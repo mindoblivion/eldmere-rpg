@@ -1,0 +1,137 @@
+package com.example.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.OsrsCyan
+import com.example.ui.theme.OsrsDropShadow
+import com.example.ui.theme.OsrsOrange
+import com.example.ui.theme.OsrsTextParchment
+import com.example.ui.theme.OsrsYellow
+
+data class ChooseOptionAction(
+  val actionName: String,
+  val targetName: String = "",
+  val targetColor: Color = OsrsOrange,
+  val onSelect: () -> Unit
+)
+
+@Composable
+fun OsrsChooseOptionDialog(
+  title: String = "Choose Option",
+  actions: List<ChooseOptionAction>,
+  onDismiss: () -> Unit
+) {
+  Dialog(
+    onDismissRequest = onDismiss,
+    properties = DialogProperties(usePlatformDefaultWidth = false)
+  ) {
+    Box(
+      modifier = Modifier
+        .padding(24.dp)
+        .widthIn(min = 220.dp, max = 340.dp)
+        .shadow(8.dp, RoundedCornerShape(2.dp))
+        .background(Color(0xFF0C1626))
+        .border(1.dp, Color(0xFF2C3E5B), RoundedCornerShape(2.dp))
+        .clickable(enabled = false) {}
+    ) {
+      Column(modifier = Modifier.fillMaxWidth()) {
+        // 1. Classic OSRS Dark Navy Title Bar
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .background(
+              Brush.verticalGradient(
+                listOf(Color(0xFF1B2B44), Color(0xFF0F1A2A))
+              )
+            )
+            .border(1.dp, Color(0xFF334A6E))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+          Text(
+            text = title,
+            color = Color(0xFF86A7D9),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Serif,
+            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+          )
+        }
+
+        // 2. Action Items
+        actions.forEachIndexed { index, action ->
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clickable {
+                action.onSelect()
+                onDismiss()
+              }
+              .padding(horizontal = 10.dp, vertical = 6.dp)
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(
+                text = action.actionName,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = FontFamily.Serif,
+                style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+              )
+              if (action.targetName.isNotEmpty()) {
+                Spacer(modifier = Modifier.width(5.dp))
+                Text(
+                  text = action.targetName,
+                  color = action.targetColor,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                  fontFamily = FontFamily.Serif,
+                  style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+                )
+              }
+            }
+          }
+        }
+
+        // 3. Cancel Option
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onDismiss() }
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+        ) {
+          Text(
+            text = "Cancel",
+            color = Color.White,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = FontFamily.Serif,
+            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+          )
+        }
+      }
+    }
+  }
+}
