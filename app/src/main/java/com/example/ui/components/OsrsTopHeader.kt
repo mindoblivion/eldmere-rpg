@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.OsrsBorderGold
 import com.example.ui.theme.OsrsBorderStone
+import com.example.ui.theme.OsrsFontFamily
 import com.example.ui.theme.OsrsBroadcastInfo
 import com.example.ui.theme.OsrsBroadcastRare
 import com.example.ui.theme.OsrsCyan
@@ -96,7 +97,7 @@ fun OsrsTopHeader(
           color = OsrsGold,
           fontSize = 15.sp,
           fontWeight = FontWeight.Black,
-          fontFamily = FontFamily.Serif
+          fontFamily = OsrsFontFamily
         )
         Spacer(modifier = Modifier.width(6.dp))
         Box(
@@ -178,7 +179,7 @@ fun OsrsTopHeader(
           color = OsrsGreen,
           fontSize = 11.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Monospace
+          fontFamily = OsrsFontFamily
         )
 
         Spacer(modifier = Modifier.width(10.dp))
@@ -190,7 +191,7 @@ fun OsrsTopHeader(
           color = OsrsRed,
           fontSize = 11.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Monospace
+          fontFamily = OsrsFontFamily
         )
       }
 
@@ -198,13 +199,15 @@ fun OsrsTopHeader(
         Text(
           text = "Combat: ",
           color = OsrsTextMuted,
-          fontSize = 10.sp
+          fontSize = 10.sp,
+          fontFamily = OsrsFontFamily
         )
         Text(
           text = "$combatLevel",
           color = OsrsYellow,
           fontSize = 11.sp,
-          fontWeight = FontWeight.Bold
+          fontWeight = FontWeight.Bold,
+          fontFamily = OsrsFontFamily
         )
       }
     }
@@ -239,7 +242,7 @@ fun OsrsTopHeader(
           text = text,
           color = broadcastColor,
           fontSize = 10.sp,
-          fontFamily = FontFamily.Monospace,
+          fontFamily = OsrsFontFamily,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis
         )

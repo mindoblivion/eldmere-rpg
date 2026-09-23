@@ -123,10 +123,30 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
+  val xpDropEvents = kotlinx.coroutines.flow.MutableStateFlow<List<com.example.data.model.OsrsXpDropEvent>>(emptyList())
+  val sessionTotalXp = kotlinx.coroutines.flow.MutableStateFlow<Long>(0L)
+  val lastTrainedSkill = kotlinx.coroutines.flow.MutableStateFlow<String>("Hitpoints")
+  val sessionStartTimeMillis: Long = System.currentTimeMillis()
+
   fun addXp(skillName: String, amount: Long) {
     viewModelScope.launch {
       gameRepository.addXp(skillName, amount)
+      val settings = serverSettings.value
+      val multiplier = (settings?.xpMultiplier ?: 50).toLong()
+      val totalAdded = amount * multiplier
+
+      val newDrop = com.example.data.model.OsrsXpDropEvent(
+        skillName = skillName,
+        xpAmount = totalAdded
+      )
+      xpDropEvents.value = (xpDropEvents.value + newDrop).takeLast(8)
+      sessionTotalXp.value += totalAdded
+      lastTrainedSkill.value = skillName
     }
+  }
+
+  fun clearXpDrop(dropId: Long) {
+    xpDropEvents.value = xpDropEvents.value.filter { it.id != dropId }
   }
 
   fun rewardItem(itemId: String, qty: Long) {

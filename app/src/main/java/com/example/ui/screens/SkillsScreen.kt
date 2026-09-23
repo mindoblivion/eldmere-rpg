@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.OsrsFontFamily
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -165,7 +167,7 @@ fun SkillsScreen(
             color = OsrsGold,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
           Text(
             text = "Total XP: ${formatGpAbbreviated(totalXp)} • Rate: ${xpMultiplier}x",
@@ -244,7 +246,7 @@ fun SkillsScreen(
                       color = if (entity.level >= 99) OsrsGreen else OsrsYellow,
                       fontSize = 12.sp,
                       fontWeight = FontWeight.Bold,
-                      fontFamily = FontFamily.Monospace
+                      fontFamily = OsrsFontFamily
                     )
                     Text(
                       text = name,
@@ -297,7 +299,7 @@ fun SkillsScreen(
             text = "XP: ${formatGpAbbreviated(progress.currentXp)}",
             color = OsrsYellow,
             fontSize = 11.sp,
-            fontFamily = FontFamily.Monospace
+            fontFamily = OsrsFontFamily
           )
         }
 
@@ -341,7 +343,7 @@ fun SkillsScreen(
       color = OsrsGold,
       fontSize = 13.sp,
       fontWeight = FontWeight.Bold,
-      fontFamily = FontFamily.Serif
+      fontFamily = OsrsFontFamily
     )
 
     Spacer(modifier = Modifier.height(6.dp))

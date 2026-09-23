@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.OsrsFontFamily
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -37,6 +39,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.OverheadPrayer
+import com.example.ui.theme.DefaultOsrsTextStyle
 import com.example.ui.theme.OsrsBorderGold
 import com.example.ui.theme.OsrsBorderStone
 import com.example.ui.theme.OsrsCyan
@@ -138,6 +141,7 @@ fun PrayerSpellbookScreen(
 
   val spells = remember {
     listOf(
+      OsrsSpellDef("high_alchemy", "High Alchemy", 55, "🪙", "Utility", "Converts an inventory item into coins + 65 Magic XP."),
       OsrsSpellDef("ice_barrage", "Ice Barrage", 94, "❄️", "Combat", "Freezes target for 20 seconds. Hits up to 30!"),
       OsrsSpellDef("blood_barrage", "Blood Barrage", 92, "🩸", "Combat", "Deals damage and restores 25% of damage as HP."),
       OsrsSpellDef("shadow_barrage", "Shadow Barrage", 88, "🌑", "Combat", "Lowers opponent's Attack level by 15%."),
@@ -181,8 +185,8 @@ fun PrayerSpellbookScreen(
             color = if (isSelected) OsrsYellow else OsrsTextParchment,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
           )
         }
       }
@@ -206,8 +210,8 @@ fun PrayerSpellbookScreen(
           color = OsrsPrayerCyan,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Serif,
-          style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+          fontFamily = OsrsFontFamily,
+          style = DefaultOsrsTextStyle
         )
 
         if (activeOverhead != OverheadPrayer.NONE) {
@@ -216,8 +220,8 @@ fun PrayerSpellbookScreen(
             color = OsrsYellow,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
           )
         }
       }
@@ -289,15 +293,15 @@ fun PrayerSpellbookScreen(
                 fontSize = 9.sp,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
-                fontFamily = FontFamily.Serif,
-                style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+                fontFamily = OsrsFontFamily,
+                style = DefaultOsrsTextStyle
               )
               Text(
                 text = "Lvl ${pray.level}",
                 color = OsrsCyan,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif
+                fontFamily = OsrsFontFamily
               )
             }
           }
@@ -319,15 +323,15 @@ fun PrayerSpellbookScreen(
           color = Color(0xFFC77DFF),
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Serif,
-          style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+          fontFamily = OsrsFontFamily,
+          style = DefaultOsrsTextStyle
         )
         Text(
           text = "Runes: Unlimited (ImpactPS)",
           color = OsrsGreen,
           fontSize = 10.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Monospace
+          fontFamily = OsrsFontFamily
         )
       }
 
@@ -361,8 +365,8 @@ fun PrayerSpellbookScreen(
                     color = if (spell.name.contains("Ice")) OsrsCyan else if (spell.name.contains("Blood")) OsrsRed else OsrsYellow,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif,
-                    style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+                    fontFamily = OsrsFontFamily,
+                    style = DefaultOsrsTextStyle
                   )
                   Text(
                     text = "Lvl ${spell.level} • ${spell.spellType}",
@@ -376,7 +380,7 @@ fun PrayerSpellbookScreen(
                 text = spell.description,
                 color = OsrsTextParchment,
                 fontSize = 10.sp,
-                fontFamily = FontFamily.Serif,
+                fontFamily = OsrsFontFamily,
                 lineHeight = 13.sp
               )
             }

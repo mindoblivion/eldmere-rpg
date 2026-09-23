@@ -65,6 +65,7 @@ import com.example.ui.components.formatGp
 import com.example.ui.components.formatGpAbbreviated
 import com.example.ui.theme.OsrsBorderGold
 import com.example.ui.theme.OsrsBorderStone
+import com.example.ui.theme.OsrsFontFamily
 import com.example.ui.theme.OsrsCyan
 import com.example.ui.theme.OsrsDarkStone
 import com.example.ui.theme.OsrsGold
@@ -256,7 +257,7 @@ fun GrandExchangeScreen(
                         color = OsrsYellow,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = OsrsFontFamily
                       )
 
                       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -316,7 +317,7 @@ fun GrandExchangeScreen(
             color = OsrsGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
 
           Spacer(modifier = Modifier.height(6.dp))
@@ -423,7 +424,7 @@ fun GrandExchangeScreen(
             color = OsrsGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
 
           Spacer(modifier = Modifier.height(6.dp))

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.OsrsFontFamily
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -186,7 +188,7 @@ fun ServerManagerScreen(
                 color = OsrsGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif
+                fontFamily = OsrsFontFamily
               )
               Text(
                 text = "Adjust combat and skilling progression speed.",
@@ -228,7 +230,7 @@ fun ServerManagerScreen(
                   color = OsrsGold,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.Bold,
-                  fontFamily = FontFamily.Serif
+                  fontFamily = OsrsFontFamily
                 )
                 Text(
                   text = "${String.format(java.util.Locale.US, "%.1f", currentSettings.dropRateMultiplier)}x",
@@ -307,7 +309,7 @@ fun ServerManagerScreen(
                 color = OsrsGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif
+                fontFamily = OsrsFontFamily
               )
               Text(
                 text = "Set account restrictions and private server ruleset.",
@@ -371,7 +373,7 @@ fun ServerManagerScreen(
                     color = OsrsGold,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Serif
+                    fontFamily = OsrsFontFamily
                   )
                 }
                 Text(
@@ -446,7 +448,7 @@ fun ServerManagerScreen(
                 color = OsrsGold,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif
+                fontFamily = OsrsFontFamily
               )
               Text(
                 text = "Spin the wheel for rare custom items, weapons, and 50M cash caskets!",
@@ -580,7 +582,7 @@ fun ServerManagerScreen(
                 color = OsrsGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif
+                fontFamily = OsrsFontFamily
               )
               Text(
                 text = "Private server admin test sandbox. Spawn any custom item!",
@@ -656,7 +658,7 @@ fun ServerManagerScreen(
                         text = "ID: ::item ${itemDef.id} • ${itemDef.tier.label}",
                         color = OsrsTextMuted,
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace
+                        fontFamily = OsrsFontFamily
                       )
                     }
                   }
@@ -689,7 +691,7 @@ fun ServerManagerScreen(
             color = OsrsGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
           Text(
             text = "Track all unique boss drops obtained on your account.",

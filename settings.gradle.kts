@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "ImpactPS"
+rootProject.name = "Old School RuneScape"
 
 include(":app")

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.OsrsFontFamily
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,7 +55,9 @@ import com.example.ui.components.ChooseOptionAction
 import com.example.ui.components.OsrsBevelBox
 import com.example.ui.components.OsrsButton
 import com.example.ui.components.OsrsChooseOptionDialog
+import com.example.ui.components.OsrsClassicInventoryGrid
 import com.example.ui.components.OsrsItemSlot
+import com.example.ui.components.OsrsMobileFunctionMode
 import com.example.ui.components.formatGp
 import com.example.ui.theme.OsrsBorderGold
 import com.example.ui.theme.OsrsBorderStone
@@ -147,8 +151,9 @@ fun InventoryEquipmentScreen(
             modifier = Modifier.size(16.dp)
           )
           Spacer(modifier = Modifier.width(4.dp))
+          val filledCount = inventory.count { it.amount > 0 }
           Text(
-            text = "Inventory (${inventory.size}/28)",
+            text = "Inventory ($filledCount/28)",
             color = if (selectedTab == 0) OsrsYellow else OsrsTextMuted,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
@@ -191,36 +196,31 @@ fun InventoryEquipmentScreen(
     Spacer(modifier = Modifier.height(8.dp))
 
     if (selectedTab == 0) {
-      // Inventory 4x7 grid
-      OsrsBevelBox(
+      // Authentic 28-slot Inventory Grid with item selecting, pulsating highlight & actions
+      OsrsClassicInventoryGrid(
+        inventory = inventory,
+        selectedSlot = selectedInventorySlot?.slotIndex,
+        onSlotSelected = { slot ->
+          selectedInventorySlot = slot?.let { s -> inventory.find { it.slotIndex == s } }
+        },
+        onItemClick = { slot ->
+          val item = inventory.find { it.slotIndex == slot }
+          if (item != null) {
+            val def = GameCatalog.getItem(item.itemId)
+            if (def.isEquippable) onEquipItem(slot)
+            else if (def.isConsumable) onConsumeItem(slot)
+          }
+        },
+        onDropItem = onDropItem,
+        onItemContextMenu = { slot, _ ->
+          selectedInventorySlot = inventory.find { it.slotIndex == slot }
+        },
+        showDetailsPanel = true,
+        allowItemSelection = true,
         modifier = Modifier
           .fillMaxWidth()
-          .weight(1f),
-        backgroundColor = Color(0xFF1E1A16)
-      ) {
-        LazyVerticalGrid(
-          columns = GridCells.Fixed(4),
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
-          modifier = Modifier.fillMaxSize()
-        ) {
-          items(28) { index ->
-            val slotItem = inventoryGrid[index]
-            val itemDef = slotItem?.let { GameCatalog.getItem(it.itemId) }
-
-            OsrsItemSlot(
-              item = itemDef,
-              amount = slotItem?.amount ?: 1L,
-              isSelected = selectedInventorySlot?.slotIndex == index,
-              onClick = {
-                if (slotItem != null) {
-                  selectedInventorySlot = slotItem
-                }
-              }
-            )
-          }
-        }
-      }
+          .weight(1f)
+      )
     } else {
       // Equipment Paperdoll & Stats Sheet
       Column(
@@ -337,7 +337,7 @@ fun InventoryEquipmentScreen(
               color = OsrsGold,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold,
-              fontFamily = FontFamily.Serif
+              fontFamily = OsrsFontFamily
             )
 
             Spacer(modifier = Modifier.height(4.dp))
@@ -447,7 +447,7 @@ fun InventoryEquipmentScreen(
           color = OsrsGold,
           fontSize = 15.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Serif
+          fontFamily = OsrsFontFamily
         )
       },
       text = {

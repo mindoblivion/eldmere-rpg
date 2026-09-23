@@ -58,6 +58,7 @@ import com.example.ui.theme.HitsplatRed
 import com.example.ui.theme.OsrsBorderGold
 import com.example.ui.theme.OsrsBorderStone
 import com.example.ui.theme.OsrsBroadcastRare
+import com.example.ui.theme.OsrsFontFamily
 import com.example.ui.theme.OsrsCyan
 import com.example.ui.theme.OsrsDarkStone
 import com.example.ui.theme.OsrsGold
@@ -132,7 +133,7 @@ fun OsrsButton(
         color = if (enabled) (if (isPrimary) OsrsYellow else OsrsTextParchment) else Color.Gray,
         fontSize = 13.sp,
         fontWeight = FontWeight.Bold,
-        fontFamily = FontFamily.Serif
+        fontFamily = OsrsFontFamily
       )
     }
   }
@@ -182,7 +183,7 @@ fun OsrsItemSlot(
           color = qtyColor,
           fontSize = 10.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Monospace,
+          fontFamily = OsrsFontFamily,
           modifier = Modifier
             .align(Alignment.TopStart)
             .padding(1.dp)
@@ -288,7 +289,7 @@ fun AnimatedHitsplat(
       color = textColor,
       fontSize = if (hitsplat.isMaxHit || hitsplat.isSpecial) 16.sp else 13.sp,
       fontWeight = FontWeight.Black,
-      fontFamily = FontFamily.Monospace
+      fontFamily = OsrsFontFamily
     )
   }
 }

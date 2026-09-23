@@ -1,9 +1,11 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 
 private val ImpactPsColorScheme = darkColorScheme(
   primary = OsrsGold,
@@ -36,7 +38,16 @@ fun MyApplicationTheme(
 ) {
   MaterialTheme(
     colorScheme = ImpactPsColorScheme,
-    typography = Typography,
-    content = content
-  )
+    typography = Typography
+  ) {
+    androidx.compose.runtime.CompositionLocalProvider(
+      androidx.compose.material3.LocalTextStyle provides TextStyle(
+        fontFamily = OsrsFontFamily,
+        shadow = OsrsDropShadow,
+        color = OsrsTextParchment
+      )
+    ) {
+      content()
+    }
+  }
 }

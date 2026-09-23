@@ -16,12 +16,31 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.sp
+import com.example.ui.theme.OsrsFontFamily
+
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = RobolectricDeviceQualifiers.Pixel8, sdk = [34])
 class GreetingScreenshotTest {
 
   @get:Rule val composeTestRule = createComposeRule()
+
+  @Test
+  fun test_font_rendering() {
+    composeTestRule.setContent {
+      MyApplicationTheme {
+        Column {
+          Text(text = "Hero (level-126)", fontFamily = OsrsFontFamily, fontSize = 16.sp, color = Color.Yellow)
+          Text(text = "HUD Numbers: 99/99", fontFamily = OsrsFontFamily, fontSize = 16.sp, color = Color.White)
+        }
+      }
+    }
+    composeTestRule.onRoot().captureRoboImage(filePath = "src/test/screenshots/font_test.png")
+  }
 
   @Test
   fun app_header_screenshot() {

@@ -44,11 +44,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.DefaultOsrsTextStyle
 import com.example.ui.theme.OsrsBorderGold
 import com.example.ui.theme.OsrsBorderStone
 import com.example.ui.theme.OsrsCyan
 import com.example.ui.theme.OsrsDarkStone
 import com.example.ui.theme.OsrsDropShadow
+import com.example.ui.theme.OsrsFontFamily
 import com.example.ui.theme.OsrsGold
 import com.example.ui.theme.OsrsGreen
 import com.example.ui.theme.OsrsOrange
@@ -136,17 +138,22 @@ fun OsrsChatbox(
         )
       )
     } else {
-      // Normal chat
+      val (cat, col, rk) = when (selectedTab) {
+        "Clan" -> Triple("Clan", 0xFF00E5FF, "🛡️")
+        "Trade" -> Triple("Trade", 0xFF81C784, "💰")
+        "Private" -> Triple("Private", 0xFF00FFFF, "🔒")
+        else -> Triple("Public", 0xFFFFFF00, "⭐")
+      }
       chatMessages.add(
         OsrsChatMessage(
           sender = "You",
           message = trimmed,
-          category = "Public",
-          rankEmoji = "⭐",
-          colorHex = 0xFFFFFF00
+          category = cat,
+          rankEmoji = rk,
+          colorHex = col
         )
       )
-      onBroadcastMessage(trimmed)
+      onBroadcastMessage("[$cat] $trimmed")
     }
     inputQuery = ""
   }
@@ -163,29 +170,31 @@ fun OsrsChatbox(
         .fillMaxWidth()
         .background(Color(0xFF241F19), RoundedCornerShape(3.dp))
         .border(1.dp, Color(0xFF3B3227), RoundedCornerShape(3.dp))
+        .horizontalScroll(rememberScrollState())
         .padding(2.dp),
-      horizontalArrangement = Arrangement.SpaceBetween,
+      horizontalArrangement = Arrangement.spacedBy(2.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
       listOf("All", "Game", "Public", "Private", "Clan", "Trade").forEach { tab ->
         val isSelected = selectedTab == tab
         Box(
           modifier = Modifier
-            .weight(1f)
             .clip(RoundedCornerShape(2.dp))
             .background(if (isSelected) Color(0xFF4A3A22) else Color.Transparent)
             .border(1.dp, if (isSelected) OsrsBorderGold else Color.Transparent, RoundedCornerShape(2.dp))
             .clickable { selectedTab = tab }
-            .padding(vertical = 3.dp),
+            .padding(horizontal = 6.dp, vertical = 2.dp),
           contentAlignment = Alignment.Center
         ) {
           Text(
             text = tab,
             color = if (isSelected) OsrsYellow else OsrsTextParchment,
-            fontSize = 10.sp,
+            fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+            fontFamily = OsrsFontFamily,
+            maxLines = 1,
+            softWrap = false,
+            style = DefaultOsrsTextStyle
           )
         }
       }
@@ -229,17 +238,17 @@ fun OsrsChatbox(
                 color = if (msg.sender == "Mod Impact") OsrsGold else if (msg.sender == "Server") OsrsRed else OsrsYellow,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif,
-                style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+                fontFamily = OsrsFontFamily,
+                style = DefaultOsrsTextStyle
               )
             }
             Text(
               text = msg.message,
               color = Color(msg.colorHex),
               fontSize = 11.sp,
-              fontFamily = FontFamily.Serif,
+              fontFamily = OsrsFontFamily,
               lineHeight = 14.sp,
-              style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+              style = DefaultOsrsTextStyle
             )
           }
         }
@@ -276,8 +285,8 @@ fun OsrsChatbox(
             color = col,
             fontSize = 9.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
           )
         }
       }
@@ -306,7 +315,7 @@ fun OsrsChatbox(
             text = "Press enter to chat or type ::tourny / ::spec",
             color = OsrsTextMuted,
             fontSize = 11.sp,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
         }
         BasicTextField(
@@ -319,7 +328,7 @@ fun OsrsChatbox(
           textStyle = androidx.compose.ui.text.TextStyle(
             color = OsrsYellow,
             fontSize = 11.sp,
-            fontFamily = FontFamily.Serif,
+            fontFamily = OsrsFontFamily,
             shadow = OsrsDropShadow
           ),
           modifier = Modifier

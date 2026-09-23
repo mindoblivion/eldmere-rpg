@@ -41,6 +41,13 @@ enum class OverheadPrayer(val title: String, val levelReq: Int, val iconName: St
   AUGURY("Augury (+25% Magic)", 77, "ic_augury"),
 }
 
+data class OsrsXpDropEvent(
+  val id: Long = System.currentTimeMillis() + (0..9999).random(),
+  val skillName: String,
+  val xpAmount: Long,
+  val timestamp: Long = System.currentTimeMillis()
+)
+
 data class ItemDefinition(
   val id: String,
   val name: String,
@@ -120,6 +127,18 @@ data class CombatLogEntry(
   val id: Long = System.nanoTime(),
   val text: String,
   val colorHex: Long = 0xFFFFFFFF,
+)
+
+data class WorldGroundItem(
+  val id: String = java.util.UUID.randomUUID().toString(),
+  val itemId: String,
+  val name: String,
+  val qty: Long = 1L,
+  val tileX: Int,
+  val tileY: Int,
+  val valueCoins: Long = 1000L,
+  val isValuable: Boolean = false,
+  val isBeam: Boolean = false
 )
 
 data class SkillProgress(

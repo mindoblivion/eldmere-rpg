@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.OsrsFontFamily
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -383,7 +385,7 @@ fun CombatScreen(
             color = OsrsYellow,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
           Text(
             text = "Lvl ${currentBoss.combatLevel} • ${currentBoss.attackStyle}",
@@ -436,7 +438,7 @@ fun CombatScreen(
             color = if (bossHpPercent > 0.3f) OsrsGreen else OsrsRed,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace
+            fontFamily = OsrsFontFamily
           )
         }
 
@@ -481,6 +483,7 @@ fun CombatScreen(
           isSkulled = false,
           playerHpPercent = playerHp.toFloat() / playerMaxHp.toFloat(),
           playerCombatLevel = 126,
+          equippedItems = equippedItems,
           entities = listOf(
             WorldEntity(
               id = currentBoss.id,
@@ -759,7 +762,7 @@ fun CombatScreen(
             text = log.text,
             color = Color(log.colorHex),
             fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = OsrsFontFamily,
             modifier = Modifier.padding(vertical = 1.dp)
           )
         }
@@ -775,7 +778,7 @@ fun CombatScreen(
         Text(
           text = "Choose Your Encounter",
           color = OsrsGold,
-          fontFamily = FontFamily.Serif,
+          fontFamily = OsrsFontFamily,
           fontWeight = FontWeight.Bold
         )
       },
@@ -908,7 +911,7 @@ fun CombatScreen(
           Text(
             text = "Victory Loot Beam!",
             color = OsrsGold,
-            fontFamily = FontFamily.Serif,
+            fontFamily = OsrsFontFamily,
             fontWeight = FontWeight.Bold
           )
         }

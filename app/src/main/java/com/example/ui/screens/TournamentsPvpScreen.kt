@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import com.example.ui.theme.OsrsFontFamily
+import com.example.ui.theme.DefaultOsrsTextStyle
+import com.example.ui.theme.getRelativeCombatLevelColor
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -226,7 +230,7 @@ fun TournamentsPvpScreen(
               color = OsrsGold,
               fontSize = 15.sp,
               fontWeight = FontWeight.Black,
-              fontFamily = FontFamily.Serif
+              fontFamily = OsrsFontFamily
             )
             Spacer(modifier = Modifier.width(6.dp))
             Box(
@@ -295,7 +299,7 @@ fun TournamentsPvpScreen(
           color = OsrsRed,
           fontSize = 10.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Monospace
+          fontFamily = OsrsFontFamily
         )
       }
       Text(
@@ -518,7 +522,7 @@ fun TournamentsPvpScreen(
           color = OsrsGold,
           fontSize = 18.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Serif
+          fontFamily = OsrsFontFamily
         )
       },
       text = {
@@ -560,7 +564,7 @@ fun TournamentsPvpScreen(
           color = OsrsGold,
           fontSize = 16.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = FontFamily.Serif
+          fontFamily = OsrsFontFamily
         )
       },
       text = {
@@ -627,7 +631,7 @@ fun TournamentsTabContent(
                   color = OsrsGold,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.Bold,
-                  fontFamily = FontFamily.Serif
+                  fontFamily = OsrsFontFamily
                 )
                 Text(
                   text = "${tourny.time} • ${tourny.format}",
@@ -703,7 +707,7 @@ fun TournamentsTabContent(
             color = OsrsGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Black,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
           Text(
             text = "Fighting for the 100,000,000 OSRS GP Trophy",
@@ -899,12 +903,25 @@ fun EdgevillePvpContent(
               Text(text = opp.avatarEmoji, fontSize = 24.sp)
               Spacer(modifier = Modifier.width(8.dp))
               Column {
-                Text(
-                  text = "${opp.name} (lvl ${opp.combatLevel})",
-                  color = if (isSelected) OsrsYellow else OsrsTextParchment,
-                  fontSize = 13.sp,
-                  fontWeight = FontWeight.Bold
-                )
+                Row {
+                  Text(
+                    text = opp.name,
+                    color = if (isSelected) OsrsYellow else OsrsTextParchment,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = OsrsFontFamily,
+                    style = DefaultOsrsTextStyle
+                  )
+                  Spacer(modifier = Modifier.width(4.dp))
+                  Text(
+                    text = "(lvl ${opp.combatLevel})",
+                    color = getRelativeCombatLevelColor(opp.combatLevel, 126),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = OsrsFontFamily,
+                    style = DefaultOsrsTextStyle
+                  )
+                }
                 Text(
                   text = "Build: ${opp.style} • Gear: ${opp.gear}",
                   color = OsrsTextMuted,
@@ -941,7 +958,7 @@ fun EdgevillePvpContent(
             color = OsrsRed,
             fontSize = 13.sp,
             fontWeight = FontWeight.Black,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
 
           Spacer(modifier = Modifier.height(8.dp))
@@ -951,12 +968,25 @@ fun EdgevillePvpContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
           ) {
-            Text(
-              text = "${selectedOpponent.name} (lvl ${selectedOpponent.combatLevel})",
-              color = OsrsRed,
-              fontWeight = FontWeight.Bold,
-              fontSize = 13.sp
-            )
+            Row {
+              Text(
+                text = selectedOpponent.name,
+                color = OsrsYellow,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                fontFamily = OsrsFontFamily,
+                style = DefaultOsrsTextStyle
+              )
+              Spacer(modifier = Modifier.width(4.dp))
+              Text(
+                text = "(lvl ${selectedOpponent.combatLevel})",
+                color = getRelativeCombatLevelColor(selectedOpponent.combatLevel, 126),
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                fontFamily = OsrsFontFamily,
+                style = DefaultOsrsTextStyle
+              )
+            }
             Text(
               text = "$opponentHp / ${selectedOpponent.maxHp} HP",
               color = OsrsHpGreen,
@@ -1103,7 +1133,7 @@ fun LoadoutPresetsContent(
       color = OsrsGold,
       fontSize = 13.sp,
       fontWeight = FontWeight.Bold,
-      fontFamily = FontFamily.Serif
+      fontFamily = OsrsFontFamily
     )
     Text(
       text = "Single-tap to equip official competitive tournament gear and full inventory loadouts:",
@@ -1260,7 +1290,7 @@ fun LeaderboardContent() {
             color = OsrsGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif
+            fontFamily = OsrsFontFamily
           )
           Text(
             text = "Top killers receive automatic OSRS GP bounties every 4 hours.",

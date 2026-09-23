@@ -25,11 +25,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ui.theme.DefaultOsrsTextStyle
 import com.example.ui.theme.OsrsCyan
 import com.example.ui.theme.OsrsDropShadow
+import com.example.ui.theme.OsrsFontFamily
 import com.example.ui.theme.OsrsOrange
 import com.example.ui.theme.OsrsTextParchment
 import com.example.ui.theme.OsrsYellow
+
+import com.example.ui.theme.MyApplicationTheme
 
 data class ChooseOptionAction(
   val actionName: String,
@@ -48,15 +52,16 @@ fun OsrsChooseOptionDialog(
     onDismissRequest = onDismiss,
     properties = DialogProperties(usePlatformDefaultWidth = false)
   ) {
-    Box(
-      modifier = Modifier
-        .padding(24.dp)
-        .widthIn(min = 220.dp, max = 340.dp)
-        .shadow(8.dp, RoundedCornerShape(2.dp))
-        .background(Color(0xFF0C1626))
-        .border(1.dp, Color(0xFF2C3E5B), RoundedCornerShape(2.dp))
-        .clickable(enabled = false) {}
-    ) {
+    MyApplicationTheme {
+      Box(
+        modifier = Modifier
+          .padding(24.dp)
+          .widthIn(min = 220.dp, max = 340.dp)
+          .shadow(8.dp, RoundedCornerShape(2.dp))
+          .background(Color(0xFF0C1626))
+          .border(1.dp, Color(0xFF2C3E5B), RoundedCornerShape(2.dp))
+          .clickable(enabled = false) {}
+      ) {
       Column(modifier = Modifier.fillMaxWidth()) {
         // 1. Classic OSRS Dark Navy Title Bar
         Box(
@@ -75,8 +80,8 @@ fun OsrsChooseOptionDialog(
             color = Color(0xFF86A7D9),
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
           )
         }
 
@@ -97,19 +102,41 @@ fun OsrsChooseOptionDialog(
                 color = Color.White,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif,
-                style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+                fontFamily = OsrsFontFamily,
+                style = DefaultOsrsTextStyle
               )
               if (action.targetName.isNotEmpty()) {
                 Spacer(modifier = Modifier.width(5.dp))
-                Text(
-                  text = action.targetName,
-                  color = action.targetColor,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
-                  fontFamily = FontFamily.Serif,
-                  style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
-                )
+                val openParenIdx = action.targetName.indexOf(" (")
+                if (openParenIdx != -1) {
+                  val entityNamePart = action.targetName.substring(0, openParenIdx)
+                  val levelPart = action.targetName.substring(openParenIdx)
+                  Text(
+                    text = entityNamePart,
+                    color = OsrsYellow,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = OsrsFontFamily,
+                    style = DefaultOsrsTextStyle
+                  )
+                  Text(
+                    text = levelPart,
+                    color = action.targetColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = OsrsFontFamily,
+                    style = DefaultOsrsTextStyle
+                  )
+                } else {
+                  Text(
+                    text = action.targetName,
+                    color = action.targetColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = OsrsFontFamily,
+                    style = DefaultOsrsTextStyle
+                  )
+                }
               }
             }
           }
@@ -127,11 +154,12 @@ fun OsrsChooseOptionDialog(
             color = Color.White,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Serif,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
           )
         }
       }
     }
   }
+}
 }

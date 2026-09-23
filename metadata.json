@@ -1,6 +1,6 @@
 {
-  "name": "ImpactPS",
-  "description": "Old School RuneScape custom private server simulation with unique bosses, custom items, and dynamic economy.",
+  "name": "Old School RuneScape",
+  "description": "Authentic Old School RuneScape Mobile client simulation featuring isometric low-poly 2007 graphics, standard minimap with compass, 99 HP/Prayer status orbs, classic brown chatbox, authentic 28-slot inventory grid, and mobile stone interface tabs.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -57,11 +57,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.ui.theme.DefaultOsrsTextStyle
 import com.example.ui.theme.OsrsBorderGold
 import com.example.ui.theme.OsrsBorderStone
 import com.example.ui.theme.OsrsCyan
 import com.example.ui.theme.OsrsDarkStone
 import com.example.ui.theme.OsrsDropShadow
+import com.example.ui.theme.OsrsFontFamily
 import com.example.ui.theme.OsrsGold
 import com.example.ui.theme.OsrsGreen
 import com.example.ui.theme.OsrsHpGreen
@@ -108,7 +110,7 @@ fun OsrsMinimapAndOrbs(
       .osrsStonePanel(borderGold = false)
       .padding(4.dp)
   ) {
-    // 1. Top Impact.gg Server Bar & Currency Header
+    // 1. Top OSRS Header
     Row(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
@@ -116,32 +118,9 @@ fun OsrsMinimapAndOrbs(
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-          text = "⚔️ IMPACT.GG",
-          style = OsrsTextStyle.GoldHeader.copy(fontSize = 14.sp)
+          text = "Old School RuneScape",
+          style = OsrsTextStyle.GoldHeader.copy(fontSize = 12.sp)
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Box(
-          modifier = Modifier
-            .background(Color(0xFF142416), RoundedCornerShape(8.dp))
-            .border(1.dp, OsrsGreen, RoundedCornerShape(8.dp))
-            .padding(horizontal = 5.dp, vertical = 1.dp)
-        ) {
-          Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-              modifier = Modifier
-                .size(5.dp)
-                .background(OsrsGreen, CircleShape)
-            )
-            Spacer(modifier = Modifier.width(3.dp))
-            Text(
-              text = "$onlineCount Online",
-              color = OsrsGreen,
-              fontSize = 9.sp,
-              fontWeight = FontWeight.Bold,
-              fontFamily = FontFamily.Serif
-            )
-          }
-        }
       }
 
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -154,24 +133,8 @@ fun OsrsMinimapAndOrbs(
             color = if (coins >= 10_000_000L) OsrsGreen else OsrsYellow,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
-          )
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        // Blood Money
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text(text = "🩸", fontSize = 11.sp)
-          Spacer(modifier = Modifier.width(2.dp))
-          Text(
-            text = "${formatGpAbbreviated(bloodMoney)} BM",
-            color = OsrsRed,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
-            style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
           )
         }
 
@@ -285,7 +248,8 @@ fun OsrsMinimapAndOrbs(
                 color = OsrsRed,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold,
-                style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+                fontFamily = OsrsFontFamily,
+                style = DefaultOsrsTextStyle
               )
             }
           }
@@ -301,7 +265,8 @@ fun OsrsMinimapAndOrbs(
               color = OsrsGreen,
               fontSize = 9.sp,
               fontWeight = FontWeight.Bold,
-              style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+              fontFamily = OsrsFontFamily,
+              style = DefaultOsrsTextStyle
             )
           }
         }
@@ -330,6 +295,24 @@ fun OsrsMinimapAndOrbs(
               )
             )
 
+            // Subtle Wilderness Area Tint (~25-30% soft red gradient fading toward boundary)
+            if (wildernessLevel > 0) {
+              val wildyTopY = center.y - radius
+              val wildyBoundaryY = center.y - radius * 0.18f
+              drawCircle(
+                brush = Brush.verticalGradient(
+                  0.0f to Color(0x48FF2A2A), // ~28% soft red at northern wilderness depth
+                  0.55f to Color(0x30FF2A2A), // ~19% soft red
+                  0.85f to Color(0x12FF2A2A), // ~7% subtle fade
+                  1.0f to Color.Transparent,  // 0% transparent at boundary
+                  startY = wildyTopY,
+                  endY = wildyBoundaryY
+                ),
+                radius = radius,
+                center = center
+              )
+            }
+
             // Radar crosshair
             drawLine(
               color = Color(0x3300FF00),
@@ -344,15 +327,19 @@ fun OsrsMinimapAndOrbs(
               strokeWidth = 1f
             )
 
-            // Player dot in center (White)
+            // 1. Local Player (Center White Dot)
             drawCircle(color = Color.White, radius = 2.5f, center = center)
 
-            // NPC dots (Yellow)
-            drawCircle(color = Color(0xFFFFD700), radius = 2f, center = Offset(center.x + 8f, center.y - 7f))
-            drawCircle(color = Color(0xFFFFD700), radius = 2f, center = Offset(center.x - 10f, center.y + 6f))
+            // 2. Other Players (White Dots)
+            drawCircle(color = Color.White, radius = 2f, center = Offset(center.x + 12f, center.y - 8f))
 
-            // Loot dot (Red)
-            drawCircle(color = Color(0xFFFF1744), radius = 2f, center = Offset(center.x + 11f, center.y + 10f))
+            // 3. NPC / Monster Dots (Yellow)
+            drawCircle(color = Color(0xFFFFEE00), radius = 2f, center = Offset(center.x + 8f, center.y - 7f))
+            drawCircle(color = Color(0xFFFFEE00), radius = 2f, center = Offset(center.x - 10f, center.y + 6f))
+
+            // 4. Ground Item / Loot Drop Dots (Red)
+            drawCircle(color = Color(0xFFFF0000), radius = 2f, center = Offset(center.x + 11f, center.y + 10f))
+            drawCircle(color = Color(0xFFFF0000), radius = 2f, center = Offset(center.x - 6f, center.y + 12f))
           }
 
           // Top Compass North indicator ('N')
@@ -367,8 +354,8 @@ fun OsrsMinimapAndOrbs(
               color = OsrsYellow,
               fontSize = 8.sp,
               fontWeight = FontWeight.Black,
-              fontFamily = FontFamily.Serif,
-              style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+              fontFamily = OsrsFontFamily,
+              style = DefaultOsrsTextStyle
             )
           }
         }
@@ -447,8 +434,8 @@ fun OsrsCircularStatusOrb(
         color = if (meterPercent < 0.25f) OsrsRed else if (isGlowing) glowColor else OsrsTextParchment,
         fontSize = 9.sp,
         fontWeight = FontWeight.Bold,
-        fontFamily = FontFamily.Serif,
-        style = androidx.compose.ui.text.TextStyle(shadow = OsrsDropShadow)
+        fontFamily = OsrsFontFamily,
+        style = DefaultOsrsTextStyle
       )
     }
   }
