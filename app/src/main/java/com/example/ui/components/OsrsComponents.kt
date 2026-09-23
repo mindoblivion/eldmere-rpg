@@ -33,7 +33,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Hitsplat
+import com.example.data.model.HitsplatType
 import com.example.data.model.ItemDefinition
 import com.example.data.model.ItemTier
 import com.example.ui.theme.HitsplatBlue
@@ -247,49 +250,206 @@ fun MiniPriceChart(
   }
 }
 
+data class HitsplatVisualTheme(
+  val baseColor: Color,
+  val darkEdgeColor: Color,
+  val textColor: Color,
+  val label: String
+)
+
+/**
+ * Authentic OSRS Scalloped Shield Hitsplat Badge with retro bitmap typography.
+ */
+@Composable
+fun OsrsClassicHitsplatBadge(
+  damage: Int,
+  type: HitsplatType = HitsplatType.DAMAGE,
+  modifier: Modifier = Modifier
+) {
+  val theme = when (type) {
+    HitsplatType.DAMAGE -> HitsplatVisualTheme(
+      baseColor = Color(0xFFD32F2F),
+      darkEdgeColor = Color(0xFF8E0000),
+      textColor = Color.White,
+      label = "$damage"
+    )
+    HitsplatType.PRAYER_BLOCKED -> HitsplatVisualTheme(
+      baseColor = Color(0xFF1976D2),
+      darkEdgeColor = Color(0xFF0D47A1),
+      textColor = Color.White,
+      label = if (damage == 0) "0" else "$damage"
+    )
+    HitsplatType.MISS -> HitsplatVisualTheme(
+      baseColor = Color(0xFF1976D2),
+      darkEdgeColor = Color(0xFF0D47A1),
+      textColor = Color.White,
+      label = "0"
+    )
+    HitsplatType.SPECIAL_CRIT -> HitsplatVisualTheme(
+      baseColor = Color(0xFFFFB300),
+      darkEdgeColor = Color(0xFFE65100),
+      textColor = Color.Black,
+      label = "$damage!"
+    )
+    HitsplatType.POISON -> HitsplatVisualTheme(
+      baseColor = Color(0xFF2E7D32),
+      darkEdgeColor = Color(0xFF1B5E20),
+      textColor = Color(0xFFB9F6CA),
+      label = "$damage"
+    )
+    HitsplatType.VENOM -> HitsplatVisualTheme(
+      baseColor = Color(0xFF00897B),
+      darkEdgeColor = Color(0xFF004D40),
+      textColor = Color(0xFFA7FFEB),
+      label = "$damage"
+    )
+    HitsplatType.HEAL -> HitsplatVisualTheme(
+      baseColor = Color(0xFF8E24AA),
+      darkEdgeColor = Color(0xFF4A148C),
+      textColor = Color.White,
+      label = "+$damage"
+    )
+  }
+
+  val isLarge = theme.label.length >= 3 || type == HitsplatType.SPECIAL_CRIT
+  val badgeW = if (isLarge) 32.dp else 26.dp
+  val badgeH = 24.dp
+
+  Box(
+    modifier = modifier.size(badgeW, badgeH),
+    contentAlignment = Alignment.Center
+  ) {
+    Canvas(modifier = Modifier.matchParentSize()) {
+      val w = size.width
+      val h = size.height
+
+      // Authentic 8-lobed scalloped hitsplat outline
+      val splatPath = Path().apply {
+        moveTo(w * 0.35f, 0f)
+        cubicTo(w * 0.45f, h * 0.08f, w * 0.55f, h * 0.08f, w * 0.65f, 0f)
+        cubicTo(w * 0.85f, 0f, w, h * 0.15f, w, h * 0.35f)
+        cubicTo(w * 0.92f, h * 0.45f, w * 0.92f, h * 0.55f, w, h * 0.65f)
+        cubicTo(w, h * 0.85f, w * 0.85f, h, w * 0.65f, h)
+        cubicTo(w * 0.55f, h * 0.92f, w * 0.45f, h * 0.92f, w * 0.35f, h)
+        cubicTo(w * 0.15f, h, 0f, h * 0.85f, 0f, h * 0.65f)
+        cubicTo(w * 0.08f, h * 0.55f, w * 0.08f, h * 0.45f, 0f, h * 0.35f)
+        cubicTo(0f, h * 0.15f, w * 0.15f, 0f, w * 0.35f, 0f)
+        close()
+      }
+
+      // 1. Drop shadow
+      drawPath(
+        path = splatPath,
+        color = Color(0x77000000)
+      )
+
+      // 2. Rich 3D gradient fill
+      drawPath(
+        path = splatPath,
+        brush = Brush.verticalGradient(
+          colors = listOf(
+            theme.baseColor.copy(alpha = 0.95f),
+            theme.baseColor,
+            theme.darkEdgeColor
+          ),
+          startY = 0f,
+          endY = h
+        )
+      )
+
+      // 3. Crisp outer black border
+      drawPath(
+        path = splatPath,
+        color = Color.Black,
+        style = Stroke(width = 1.3.dp.toPx())
+      )
+
+      // 4. Subtle top specular bevel highlight
+      drawPath(
+        path = splatPath,
+        color = Color(0x33FFFFFF),
+        style = Stroke(width = 0.7.dp.toPx())
+      )
+    }
+
+    // Centered Damage Number with 8-way multi-directional shadow for retro bitmap look
+    Box(contentAlignment = Alignment.Center) {
+      val outlineOffsets = listOf(
+        IntOffset(-1, -1), IntOffset(1, -1),
+        IntOffset(-1, 1), IntOffset(1, 1),
+        IntOffset(0, -1), IntOffset(0, 1),
+        IntOffset(-1, 0), IntOffset(1, 0)
+      )
+      for (offset in outlineOffsets) {
+        Text(
+          text = theme.label,
+          color = Color.Black,
+          fontSize = if (isLarge) 11.sp else 12.sp,
+          fontWeight = FontWeight.Black,
+          fontFamily = OsrsFontFamily,
+          modifier = Modifier.offset { offset }
+        )
+      }
+
+      Text(
+        text = theme.label,
+        color = theme.textColor,
+        fontSize = if (isLarge) 11.sp else 12.sp,
+        fontWeight = FontWeight.Black,
+        fontFamily = OsrsFontFamily
+      )
+    }
+  }
+}
+
 @Composable
 fun AnimatedHitsplat(
   hitsplat: Hitsplat,
   onDismiss: () -> Unit
 ) {
-  val offsetY = remember { Animatable(0f) }
-  val alpha = remember { Animatable(1f) }
+  val animY = remember { Animatable(0f) }
+  val animScale = remember { Animatable(0.5f) }
+  val animAlpha = remember { Animatable(1f) }
 
   LaunchedEffect(hitsplat.id) {
-    offsetY.animateTo(
-      targetValue = -35f,
-      animationSpec = tween(700, easing = LinearEasing)
+    // Initial pop bounce
+    animScale.animateTo(
+      targetValue = 1.2f,
+      animationSpec = tween(durationMillis = 120, easing = LinearEasing)
     )
-    alpha.animateTo(
+    animScale.animateTo(
+      targetValue = 1.0f,
+      animationSpec = tween(durationMillis = 80, easing = LinearEasing)
+    )
+  }
+
+  LaunchedEffect(hitsplat.id) {
+    // Smooth upward float
+    animY.animateTo(
+      targetValue = -38f,
+      animationSpec = tween(750, easing = LinearEasing)
+    )
+  }
+
+  LaunchedEffect(hitsplat.id) {
+    kotlinx.coroutines.delay(550)
+    animAlpha.animateTo(
       targetValue = 0f,
-      animationSpec = tween(300)
+      animationSpec = tween(280, easing = LinearEasing)
     )
     onDismiss()
   }
 
-  val (bgColor, textColor, label) = when {
-    hitsplat.isHeal -> Triple(HitsplatHeal, Color.White, "+${hitsplat.damage}")
-    hitsplat.damage == 0 -> Triple(HitsplatBlue, Color.White, "0")
-    hitsplat.isMaxHit -> Triple(HitsplatGold, Color.Black, "${hitsplat.damage}!")
-    hitsplat.isSpecial -> Triple(OsrsOrange, Color.Black, "⚡${hitsplat.damage}")
-    else -> Triple(HitsplatRed, Color.White, "${hitsplat.damage}")
-  }
-
   Box(
     modifier = Modifier
-      .offset { IntOffset(0, offsetY.value.dp.roundToPx()) }
-      .shadow(4.dp, RoundedCornerShape(4.dp))
-      .background(bgColor, RoundedCornerShape(4.dp))
-      .border(1.dp, Color.Black, RoundedCornerShape(4.dp))
-      .padding(horizontal = 6.dp, vertical = 2.dp),
+      .offset { IntOffset(0, animY.value.dp.roundToPx()) }
+      .androidx.compose.ui.draw.scale(animScale.value)
+      .androidx.compose.ui.draw.alpha(animAlpha.value),
     contentAlignment = Alignment.Center
   ) {
-    Text(
-      text = label,
-      color = textColor,
-      fontSize = if (hitsplat.isMaxHit || hitsplat.isSpecial) 16.sp else 13.sp,
-      fontWeight = FontWeight.Black,
-      fontFamily = OsrsFontFamily
+    OsrsClassicHitsplatBadge(
+      damage = hitsplat.damage,
+      type = hitsplat.type
     )
   }
 }

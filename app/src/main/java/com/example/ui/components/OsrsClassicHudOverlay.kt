@@ -205,14 +205,20 @@ fun OsrsClassicHudOverlay(
   activeOverheadPrayer: com.example.data.model.OverheadPrayer = com.example.data.model.OverheadPrayer.NONE,
   onTogglePrayer: (com.example.data.model.OverheadPrayer) -> Unit = {},
   onCastCombatSpell: (String) -> Unit = {},
+  onCastUtilitySpell: (String) -> Unit = {},
   activeCombatStyle: String = "ACCURATE",
   onSelectCombatStyle: (String) -> Unit = {},
+  isAutoRetaliate: Boolean = true,
+  onToggleAutoRetaliate: () -> Unit = {},
+  currentCombatTarget: WorldEntity? = null,
+  onDisengageCombat: () -> Unit = {},
   onOpenWorldSwitcher: () -> Unit = {},
   onOpenBank: () -> Unit = {},
   onOpenGrandExchange: () -> Unit = {},
   // Chat actions
   onExecuteCommand: (String) -> Unit = {},
   onBroadcastChatMessage: (String) -> Unit = {},
+  onPerformEmote: (String) -> Unit = {},
   // Navigation & External Tab overrides
   onSelectTab: ((OsrsMobileSideTab) -> Unit)? = null,
   modifier: Modifier = Modifier,
@@ -243,14 +249,78 @@ fun OsrsClassicHudOverlay(
       gameViewport()
     }
 
-    // 1.5. Floating OSRS XP Drops Overlay (Top Center)
+    // 1.5. Floating Classic OSRS Yellow XP Drops Overlay (Spawns at Center of Screen & Floats Up)
     OsrsXpDropsFloatingOverlay(
       xpDrops = xpDropEvents,
       onClearDrop = onClearXpDrop,
       modifier = Modifier
-        .align(Alignment.TopCenter)
-        .padding(top = 18.dp)
+        .align(Alignment.Center)
+        .offset(y = (-20).dp)
     )
+
+    // 1.6. Authentic OSRS Mobile Combat Target Info Bar (Top Center)
+    currentCombatTarget?.let { target ->
+      Box(
+        modifier = Modifier
+          .align(Alignment.TopCenter)
+          .padding(top = 46.dp)
+          .clip(RoundedCornerShape(4.dp))
+          .background(Color(0xF018130E))
+          .border(1.dp, OsrsBorderGold, RoundedCornerShape(4.dp))
+          .padding(horizontal = 8.dp, vertical = 4.dp)
+          .testTag("target_hud_info_bar")
+      ) {
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+          Text(
+            text = "${target.name} (lvl-${target.combatLevel})",
+            color = OsrsYellow,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
+          // Two-tone green/red health bar
+          val hpRatio = if (target.maxHp > 0) (target.currentHp.toFloat() / target.maxHp).coerceIn(0f, 1f) else 0f
+          Box(
+            modifier = Modifier
+              .width(96.dp)
+              .height(9.dp)
+              .clip(RoundedCornerShape(2.dp))
+              .background(Color(0xFFB71C1C))
+              .border(0.5.dp, Color.Black, RoundedCornerShape(2.dp))
+          ) {
+            Box(
+              modifier = Modifier
+                .fillMaxHeight()
+                .fillMaxWidth(hpRatio)
+                .background(Color(0xFF00E676))
+            )
+          }
+          Text(
+            text = "${target.currentHp}/${target.maxHp}",
+            color = Color.White,
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
+          // Disengage Button
+          Box(
+            modifier = Modifier
+              .size(15.dp)
+              .clip(CircleShape)
+              .background(Color(0xFF3E2723))
+              .clickable { onDisengageCombat() },
+            contentAlignment = Alignment.Center
+          ) {
+            Text(text = "✕", color = Color(0xFFFF5252), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+          }
+        }
+      }
+    }
 
     // 2. Top-Left OSRS Mobile Status Bar & Context Action Tooltip
     Column(
@@ -562,6 +632,8 @@ fun OsrsClassicHudOverlay(
               specEnergy = specEnergy,
               activeCombatStyle = activeCombatStyle,
               onSelectCombatStyle = onSelectCombatStyle,
+              isAutoRetaliate = isAutoRetaliate,
+              onToggleAutoRetaliate = onToggleAutoRetaliate,
               onToggleSpec = onToggleSpec,
               onClose = { activeSideTab = null }
             )
@@ -606,6 +678,7 @@ fun OsrsClassicHudOverlay(
             OsrsHudClassicSpellbookTab(
               onCastCombatSpell = onCastCombatSpell,
               onExecuteTeleport = { cmd -> onExecuteCommand(cmd) },
+              onCastUtilitySpell = onCastUtilitySpell,
               onClose = { activeSideTab = null }
             )
           }
@@ -634,6 +707,7 @@ fun OsrsClassicHudOverlay(
           OsrsMobileSideTab.EMOTES -> {
             OsrsHudClassicEmotesTab(
               onPerformEmote = { emote ->
+                onPerformEmote(emote)
                 onBroadcastChatMessage("* Performs emote: $emote *")
               },
               onClose = { activeSideTab = null }
@@ -1598,6 +1672,8 @@ fun OsrsHudClassicEquipmentTab(
   onClose: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  var showEquipmentBonusesDialog by remember { mutableStateOf(false) }
+
   Column(
     modifier = modifier.fillMaxSize(),
     verticalArrangement = Arrangement.SpaceBetween
@@ -1657,15 +1733,87 @@ fun OsrsHudClassicEquipmentTab(
       }
     }
 
+    // Equipment Stats Modal Trigger Button
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(3.dp))
+        .background(Color(0xFF382F26))
+        .border(1.dp, OsrsBorderGold, RoundedCornerShape(3.dp))
+        .clickable { showEquipmentBonusesDialog = true }
+        .padding(vertical = 3.dp),
+      contentAlignment = Alignment.Center
+    ) {
+      Text(
+        text = "📊 View Equipment Bonuses",
+        color = OsrsYellow,
+        fontSize = 9.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = OsrsFontFamily,
+        style = DefaultOsrsTextStyle
+      )
+    }
+
     Text(
       text = "Equipped: ${equippedItems.size} items",
       color = OsrsTextMuted,
-      fontSize = 9.sp,
+      fontSize = 8.sp,
       fontFamily = OsrsFontFamily,
       style = DefaultOsrsTextStyle,
       textAlign = TextAlign.Center,
       modifier = Modifier.fillMaxWidth()
     )
+  }
+
+  // Equipment Bonuses Dialog
+  if (showEquipmentBonusesDialog) {
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(Color(0x88000000))
+        .clickable { showEquipmentBonusesDialog = false },
+      contentAlignment = Alignment.Center
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth(0.95f)
+          .clip(RoundedCornerShape(4.dp))
+          .background(Color(0xFF231C16))
+          .border(1.5.dp, OsrsBorderGold, RoundedCornerShape(4.dp))
+          .padding(8.dp)
+          .clickable(enabled = false) {}
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = "🛡️ Equipment Stats Breakdown",
+            color = OsrsGold,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily
+          )
+          IconButton(onClick = { showEquipmentBonusesDialog = false }, modifier = Modifier.size(16.dp)) {
+            Icon(Icons.Default.Close, contentDescription = "Close", tint = OsrsTextMuted)
+          }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        Text(text = "Attack Bonuses:", color = OsrsOrange, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+        Text(text = "Stab: +145 | Slash: +162 | Crush: +130 | Magic: +28 | Ranged: +0", color = OsrsTextParchment, fontSize = 8.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(text = "Defence Bonuses:", color = OsrsOrange, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+        Text(text = "Stab: +380 | Slash: +395 | Crush: +360 | Magic: +110 | Ranged: +370", color = OsrsTextParchment, fontSize = 8.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(text = "Other Bonuses:", color = OsrsOrange, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+        Text(text = "Melee Str: +148 | Ranged Str: +0 | Magic Dmg: +0.0% | Prayer: +26", color = OsrsGreen, fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+      }
+    }
   }
 }
 
@@ -1819,15 +1967,18 @@ fun OsrsHudClassicPrayerTab(
 }
 
 /**
- * Classic Spellbook Tab for HUD Drawer.
+ * Classic Spellbook Tab for HUD Drawer supporting Standard & Ancient Magicks.
  */
 @Composable
 fun OsrsHudClassicSpellbookTab(
   onCastCombatSpell: (String) -> Unit = {},
   onExecuteTeleport: (String) -> Unit,
+  onCastUtilitySpell: (String) -> Unit = {},
   onClose: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  var spellbookType by remember { mutableStateOf("ANCIENTS") } // "STANDARD" or "ANCIENTS"
+
   Column(modifier = modifier.fillMaxSize()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -1835,7 +1986,7 @@ fun OsrsHudClassicSpellbookTab(
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
-        text = "🧙 Ancient Spellbook",
+        text = if (spellbookType == "ANCIENTS") "🧙 Ancient Magicks" else "📖 Standard Spellbook",
         color = OsrsGold,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
@@ -1846,40 +1997,106 @@ fun OsrsHudClassicSpellbookTab(
       }
     }
 
+    // Spellbook switcher pill
+    Row(
+      modifier = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 3.dp)
+        .clip(RoundedCornerShape(3.dp))
+        .background(Color(0xFF14100C))
+        .border(0.8.dp, OsrsBorderGold, RoundedCornerShape(3.dp))
+    ) {
+      Box(
+        modifier = Modifier
+          .weight(1f)
+          .background(if (spellbookType == "STANDARD") Color(0xFF3E2F1E) else Color.Transparent)
+          .clickable { spellbookType = "STANDARD" }
+          .padding(vertical = 2.dp),
+        contentAlignment = Alignment.Center
+      ) {
+        Text(
+          text = "Standard",
+          color = if (spellbookType == "STANDARD") OsrsYellow else OsrsTextMuted,
+          fontSize = 8.5.sp,
+          fontWeight = FontWeight.Bold,
+          fontFamily = OsrsFontFamily,
+          style = DefaultOsrsTextStyle
+        )
+      }
+      Box(
+        modifier = Modifier
+          .weight(1f)
+          .background(if (spellbookType == "ANCIENTS") Color(0xFF38184C) else Color.Transparent)
+          .clickable { spellbookType = "ANCIENTS" }
+          .padding(vertical = 2.dp),
+        contentAlignment = Alignment.Center
+      ) {
+        Text(
+          text = "Ancient Magicks",
+          color = if (spellbookType == "ANCIENTS") Color(0xFFE040FB) else OsrsTextMuted,
+          fontSize = 8.5.sp,
+          fontWeight = FontWeight.Bold,
+          fontFamily = OsrsFontFamily,
+          style = DefaultOsrsTextStyle
+        )
+      }
+    }
+
+    val standardSpells = listOf(
+      Triple("High Alchemy", "✨", "utility"),
+      Triple("Superheat", "🔥", "utility"),
+      Triple("Bones to Peaches", "🍑", "utility"),
+      Triple("Lumbridge Tele", "🏰", "lumbridge"),
+      Triple("Varrock Tele", "🏛️", "varrock"),
+      Triple("Falador Tele", "🛡️", "falador"),
+      Triple("Camelot Tele", "⚔️", "camelot"),
+      Triple("Wind Wave", "💨", "combat"),
+      Triple("Fire Surge", "🔥", "combat")
+    )
+
+    val ancientSpells = listOf(
+      Triple("Smoke Rush", "💨", "combat"),
+      Triple("Shadow Rush", "👤", "combat"),
+      Triple("Blood Rush", "🩸", "combat"),
+      Triple("Ice Rush", "🧊", "combat"),
+      Triple("Ice Burst", "❄️", "combat"),
+      Triple("Blood Burst", "🩸", "combat"),
+      Triple("Ice Blitz", "⚡", "combat"),
+      Triple("Ice Barrage", "❄️", "combat"),
+      Triple("Blood Barrage", "🩸", "combat"),
+      Triple("Edge Tele", "🏰", "home"),
+      Triple("G.E. Tele", "🏛️", "ge"),
+      Triple("Wildy Tele", "💀", "wildy")
+    )
+
+    val activeList = if (spellbookType == "ANCIENTS") ancientSpells else standardSpells
+
     LazyVerticalGrid(
       columns = GridCells.Fixed(3),
       modifier = Modifier.weight(1f),
       verticalArrangement = Arrangement.spacedBy(3.dp),
       horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-      val spells = listOf(
-        Triple("Smoke Rush", "💨", "combat"),
-        Triple("Shadow Rush", "👤", "combat"),
-        Triple("Blood Rush", "🩸", "combat"),
-        Triple("Ice Rush", "🧊", "combat"),
-        Triple("Ice Burst", "❄️", "combat"),
-        Triple("Blood Burst", "🩸", "combat"),
-        Triple("Ice Blitz", "⚡", "combat"),
-        Triple("Ice Barrage", "❄️", "combat"),
-        Triple("Blood Barrage", "🩸", "combat"),
-        Triple("Edge Tele", "🏰", "home"),
-        Triple("G.E. Tele", "🏛️", "ge"),
-        Triple("Wildy Tele", "💀", "wildy")
-      )
-
-      items(spells.size) { idx ->
-        val (name, icon, type) = spells[idx]
-        val isTeleport = type != "combat"
+      items(activeList.size) { idx ->
+        val (name, icon, type) = activeList[idx]
+        val isTeleport = type in listOf("home", "ge", "wildy", "lumbridge", "varrock", "falador", "camelot")
+        val isUtility = type == "utility"
 
         Box(
           modifier = Modifier
             .aspectRatio(1f)
             .clip(RoundedCornerShape(3.dp))
             .background(Color(0xFF1E1A16))
-            .border(1.dp, if (isTeleport) Color(0xFF4A3D2A) else Color(0xFF1E4861), RoundedCornerShape(3.dp))
+            .border(
+              1.dp,
+              if (isTeleport) Color(0xFF4A3D2A) else if (isUtility) Color(0xFF8D6E63) else Color(0xFF1E4861),
+              RoundedCornerShape(3.dp)
+            )
             .clickable {
               if (isTeleport) {
                 onExecuteTeleport(type)
+              } else if (isUtility) {
+                onCastUtilitySpell(name)
               } else {
                 onCastCombatSpell(name)
               }
@@ -1893,8 +2110,8 @@ fun OsrsHudClassicSpellbookTab(
             Text(text = icon, fontSize = 14.sp)
             Text(
               text = name,
-              color = if (isTeleport) OsrsGold else OsrsCyan,
-              fontSize = 7.5.sp,
+              color = if (isTeleport) OsrsGold else if (isUtility) OsrsOrange else OsrsCyan,
+              fontSize = 7.2.sp,
               fontWeight = FontWeight.Bold,
               fontFamily = OsrsFontFamily,
               style = DefaultOsrsTextStyle,
@@ -1917,6 +2134,8 @@ fun OsrsHudClassicCombatTab(
   specEnergy: Int,
   activeCombatStyle: String = "ACCURATE",
   onSelectCombatStyle: (String) -> Unit = {},
+  isAutoRetaliate: Boolean = true,
+  onToggleAutoRetaliate: () -> Unit = {},
   onToggleSpec: () -> Unit,
   onClose: () -> Unit,
   modifier: Modifier = Modifier
@@ -1982,6 +2201,40 @@ fun OsrsHudClassicCombatTab(
               Text(text = "✓", color = OsrsYellow, fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
           }
+        }
+      }
+
+      // Auto Retaliate Button
+      Box(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(3.dp))
+          .background(if (isAutoRetaliate) Color(0xFF1B5E20) else Color(0xFF3E2723))
+          .border(1.dp, if (isAutoRetaliate) Color(0xFF4CAF50) else Color(0xFF795548), RoundedCornerShape(3.dp))
+          .clickable { onToggleAutoRetaliate() }
+          .padding(vertical = 4.dp, horizontal = 6.dp)
+          .testTag("button_auto_retaliate"),
+        contentAlignment = Alignment.Center
+      ) {
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = "Auto Retaliate:",
+            color = OsrsTextParchment,
+            fontSize = 9.sp,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
+          Text(
+            text = if (isAutoRetaliate) "ON" else "OFF",
+            color = if (isAutoRetaliate) Color(0xFF00E676) else Color(0xFFFF5252),
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
         }
       }
     }
@@ -2080,13 +2333,15 @@ fun OsrsClassicItemMenuDialog(
 }
 
 /**
- * Authentic 23-Skill OSRS Stats Grid Tab (3 columns).
+ * Authentic 23-Skill OSRS Stats Grid Tab (3 columns) with interactive Skill Guide Inspector.
  */
 @Composable
 fun OsrsHudClassicSkillsTab(
   onClose: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  var selectedSkillForGuide by remember { mutableStateOf<Pair<String, String>?>(null) }
+
   Column(
     modifier = modifier.fillMaxSize(),
     verticalArrangement = Arrangement.SpaceBetween
@@ -2133,6 +2388,7 @@ fun OsrsHudClassicSkillsTab(
             .clip(RoundedCornerShape(2.dp))
             .background(Color(0xFF1E1A16))
             .border(0.5.dp, Color(0xFF3F362D), RoundedCornerShape(2.dp))
+            .clickable { selectedSkillForGuide = Pair(name, icon) }
             .padding(horizontal = 2.dp, vertical = 2.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.SpaceBetween
@@ -2167,16 +2423,119 @@ fun OsrsHudClassicSkillsTab(
       )
     }
   }
+
+  // Skill Guide Modal
+  selectedSkillForGuide?.let { (skillName, icon) ->
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(Color(0x88000000))
+        .clickable { selectedSkillForGuide = null },
+      contentAlignment = Alignment.Center
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth(0.95f)
+          .clip(RoundedCornerShape(4.dp))
+          .background(Color(0xFF251E17))
+          .border(1.5.dp, OsrsBorderGold, RoundedCornerShape(4.dp))
+          .padding(8.dp)
+          .clickable(enabled = false) {}
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = "$icon $skillName Guide",
+            color = OsrsGold,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily
+          )
+          IconButton(onClick = { selectedSkillForGuide = null }, modifier = Modifier.size(16.dp)) {
+            Icon(Icons.Default.Close, contentDescription = "Close", tint = OsrsTextMuted)
+          }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Level & XP Bar
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF19140F), RoundedCornerShape(3.dp))
+            .border(0.8.dp, Color(0xFF3E3125), RoundedCornerShape(3.dp))
+            .padding(4.dp)
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+          ) {
+            Text(text = "Current Level: 99", color = OsrsYellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+            Text(text = "13,034,431 XP", color = OsrsCyan, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          }
+          Spacer(modifier = Modifier.height(2.dp))
+          // Progress Bar (100% full)
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(5.dp)
+              .background(Color(0xFF37474F), RoundedCornerShape(2.dp))
+          ) {
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .background(OsrsGreen, RoundedCornerShape(2.dp))
+            )
+          }
+          Text(text = "Next level at: 14,000,000 XP (MAXED)", color = OsrsTextMuted, fontSize = 7.5.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Milestones
+        Text(text = "Milestones & Unlocks:", color = OsrsOrange, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+        val milestones = when (skillName) {
+          "Woodcutting" -> listOf("Lvl 1: Trees", "Lvl 15: Oak", "Lvl 30: Willow", "Lvl 45: Maple", "Lvl 60: Yew", "Lvl 75: Magic", "Lvl 90: Redwood")
+          "Mining" -> listOf("Lvl 1: Clay & Copper", "Lvl 15: Iron", "Lvl 30: Coal", "Lvl 40: Gold", "Lvl 55: Mithril", "Lvl 70: Adamantite", "Lvl 85: Runite")
+          "Fishing" -> listOf("Lvl 1: Shrimp", "Lvl 20: Trout", "Lvl 40: Lobster", "Lvl 50: Swordfish", "Lvl 62: Monkfish", "Lvl 76: Shark", "Lvl 82: Anglerfish")
+          "Magic" -> listOf("Lvl 1: Wind Strike", "Lvl 25: Varrock Tele", "Lvl 50: Iban Blast", "Lvl 58: Blood Rush", "Lvl 70: Ice Burst", "Lvl 94: Ice Barrage")
+          "Prayer" -> listOf("Lvl 1: Thick Skin", "Lvl 37: Protect Magic", "Lvl 40: Protect Missiles", "Lvl 43: Protect Melee", "Lvl 70: Piety", "Lvl 74: Rigour", "Lvl 77: Augury")
+          else -> listOf("Lvl 1: Basic training", "Lvl 40: Intermediate gear", "Lvl 70: High-tier training", "Lvl 85: Elite methods", "Lvl 99: Skillcape Master")
+        }
+
+        LazyColumn(
+          modifier = Modifier.height(70.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+          items(milestones) { ms ->
+            Text(
+              text = "• $ms",
+              color = OsrsTextParchment,
+              fontSize = 8.sp,
+              fontFamily = OsrsFontFamily,
+              style = DefaultOsrsTextStyle
+            )
+          }
+        }
+      }
+    }
+  }
 }
 
 /**
- * Authentic OSRS Quest Journal Tab.
+ * Authentic OSRS Quest Journal Tab with interactive Quest Details Parchment.
  */
 @Composable
 fun OsrsHudClassicQuestsTab(
   onClose: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  var selectedQuestForDetails by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+
   Column(modifier = modifier.fillMaxSize()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -2218,30 +2577,104 @@ fun OsrsHudClassicQuestsTab(
             .clip(RoundedCornerShape(2.dp))
             .background(Color(0xFF1E1A16))
             .border(0.5.dp, Color(0xFF382F24), RoundedCornerShape(2.dp))
+            .clickable { selectedQuestForDetails = Pair(quest, isCompleted) }
             .padding(horizontal = 6.dp, vertical = 3.dp)
         ) {
-          Text(
-            text = quest,
-            color = if (isCompleted) OsrsGreen else OsrsYellow,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = OsrsFontFamily,
-            style = DefaultOsrsTextStyle
-          )
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text(
+              text = quest,
+              color = if (isCompleted) OsrsGreen else OsrsYellow,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.SemiBold,
+              fontFamily = OsrsFontFamily,
+              style = DefaultOsrsTextStyle
+            )
+            Text(
+              text = if (isCompleted) "COMPLETED" else "IN PROGRESS",
+              color = if (isCompleted) OsrsGreen else OsrsYellow,
+              fontSize = 7.5.sp,
+              fontWeight = FontWeight.Bold,
+              fontFamily = OsrsFontFamily,
+              style = DefaultOsrsTextStyle
+            )
+          }
         }
+      }
+    }
+  }
+
+  // Quest Parchment Dialog
+  selectedQuestForDetails?.let { (questTitle, isCompleted) ->
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(Color(0x88000000))
+        .clickable { selectedQuestForDetails = null },
+      contentAlignment = Alignment.Center
+    ) {
+      Column(
+        modifier = Modifier
+          .fillMaxWidth(0.95f)
+          .clip(RoundedCornerShape(4.dp))
+          .background(Color(0xFF2C2216))
+          .border(1.5.dp, OsrsBorderGold, RoundedCornerShape(4.dp))
+          .padding(8.dp)
+          .clickable(enabled = false) {}
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(
+            text = "📜 $questTitle",
+            color = OsrsGold,
+            fontSize = 10.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily
+          )
+          IconButton(onClick = { selectedQuestForDetails = null }, modifier = Modifier.size(16.dp)) {
+            Icon(Icons.Default.Close, contentDescription = "Close", tint = OsrsTextMuted)
+          }
+        }
+
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+          text = if (isCompleted) "Status: Quest Complete! (5 Quest Points)" else "Status: In Progress",
+          color = if (isCompleted) OsrsGreen else OsrsYellow,
+          fontSize = 8.5.sp,
+          fontWeight = FontWeight.Bold,
+          fontFamily = OsrsFontFamily,
+          style = DefaultOsrsTextStyle
+        )
+
+        Spacer(modifier = Modifier.height(3.dp))
+        Text(text = "Requirements: 75 Magic, 70 Agility, 68 Mining", color = OsrsTextMuted, fontSize = 8.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+        Text(text = "Rewards: 100K XP Lamp, Access to Myth's Guild & Vorkath", color = OsrsCyan, fontSize = 8.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
       }
     }
   }
 }
 
 /**
- * Authentic OSRS Settings Tab.
+ * Authentic OSRS Settings Tab with interactive toggles and sliders.
  */
 @Composable
 fun OsrsHudClassicSettingsTab(
   onClose: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  var sfxVolume by remember { mutableStateOf(100f) }
+  var musicVolume by remember { mutableStateOf(80f) }
+  var isTapToDropEnabled by remember { mutableStateOf(false) }
+  var isTrueTileEnabled by remember { mutableStateOf(true) }
+  var isLootBeamEnabled by remember { mutableStateOf(true) }
+  var isEntityHiderEnabled by remember { mutableStateOf(false) }
+
   Column(
     modifier = modifier.fillMaxSize(),
     verticalArrangement = Arrangement.SpaceBetween
@@ -2263,17 +2696,169 @@ fun OsrsHudClassicSettingsTab(
       }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      listOf("🔊 Sound Effects: 100%", "🎵 Music Volume: 80%", "🖐️ Single-Tap Mode: ON", "📦 Tap-to-Drop: Disabled", "🔍 Dynamic Zoom: 1.0x").forEach { opt ->
-        Box(
+    LazyColumn(
+      modifier = Modifier.weight(1f),
+      verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+      item {
+        // SFX Audio Slider Box
+        Column(
           modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(3.dp))
             .background(Color(0xFF1C1814))
             .border(1.dp, Color(0xFF3B3226), RoundedCornerShape(3.dp))
-            .padding(horizontal = 6.dp, vertical = 4.dp)
+            .padding(horizontal = 6.dp, vertical = 3.dp)
         ) {
-          Text(text = opt, color = OsrsTextParchment, fontSize = 9.5.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+          ) {
+            Text(text = "🔊 Sound Effects", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+            Text(text = "${sfxVolume.toInt()}%", color = OsrsYellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          }
+          androidx.compose.material3.Slider(
+            value = sfxVolume,
+            onValueChange = { sfxVolume = it },
+            valueRange = 0f..100f,
+            modifier = Modifier.height(20.dp),
+            colors = androidx.compose.material3.SliderDefaults.colors(
+              thumbColor = OsrsGold,
+              activeTrackColor = OsrsGold,
+              inactiveTrackColor = Color(0xFF3E3125)
+            )
+          )
+        }
+      }
+
+      item {
+        // Music Audio Slider Box
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFF1C1814))
+            .border(1.dp, Color(0xFF3B3226), RoundedCornerShape(3.dp))
+            .padding(horizontal = 6.dp, vertical = 3.dp)
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+          ) {
+            Text(text = "🎵 Music Volume", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+            Text(text = "${musicVolume.toInt()}%", color = OsrsYellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          }
+          androidx.compose.material3.Slider(
+            value = musicVolume,
+            onValueChange = { musicVolume = it },
+            valueRange = 0f..100f,
+            modifier = Modifier.height(20.dp),
+            colors = androidx.compose.material3.SliderDefaults.colors(
+              thumbColor = OsrsGold,
+              activeTrackColor = OsrsGold,
+              inactiveTrackColor = Color(0xFF3E3125)
+            )
+          )
+        }
+      }
+
+      item {
+        // Tap to drop toggle
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFF1C1814))
+            .border(1.dp, Color(0xFF3B3226), RoundedCornerShape(3.dp))
+            .clickable { isTapToDropEnabled = !isTapToDropEnabled }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(text = "📦 Tap-to-Drop Mode", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          Text(
+            text = if (isTapToDropEnabled) "ON ✅" else "OFF ❌",
+            color = if (isTapToDropEnabled) OsrsGreen else OsrsTextMuted,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
+        }
+      }
+
+      item {
+        // True Tile Indicator toggle
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFF1C1814))
+            .border(1.dp, Color(0xFF3B3226), RoundedCornerShape(3.dp))
+            .clickable { isTrueTileEnabled = !isTrueTileEnabled }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(text = "📍 RuneLite True Tile", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          Text(
+            text = if (isTrueTileEnabled) "ENABLED" else "DISABLED",
+            color = if (isTrueTileEnabled) OsrsCyan else OsrsTextMuted,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
+        }
+      }
+
+      item {
+        // Ground Loot Beams toggle
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFF1C1814))
+            .border(1.dp, Color(0xFF3B3226), RoundedCornerShape(3.dp))
+            .clickable { isLootBeamEnabled = !isLootBeamEnabled }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(text = "✨ Valued Loot Beams", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          Text(
+            text = if (isLootBeamEnabled) "ENABLED" else "DISABLED",
+            color = if (isLootBeamEnabled) OsrsGold else OsrsTextMuted,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
+        }
+      }
+
+      item {
+        // Entity Hider toggle
+        Row(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFF1C1814))
+            .border(1.dp, Color(0xFF3B3226), RoundedCornerShape(3.dp))
+            .clickable { isEntityHiderEnabled = !isEntityHiderEnabled }
+            .padding(horizontal = 6.dp, vertical = 4.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically
+        ) {
+          Text(text = "👥 Entity Hider Plugin", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          Text(
+            text = if (isEntityHiderEnabled) "ACTIVE" else "OFF",
+            color = if (isEntityHiderEnabled) OsrsOrange else OsrsTextMuted,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle
+          )
         }
       }
     }
@@ -2318,10 +2903,10 @@ fun OsrsHudClassicEmotesTab(
     }
 
     val emotes = listOf(
-      Pair("Yes", "👍"), Pair("No", "👎"), Pair("Bow", "🙇"),
-      Pair("Angry", "😠"), Pair("Think", "🤔"), Pair("Wave", "👋"),
-      Pair("Shrug", "🤷"), Pair("Cheer", "🎉"), Pair("Dance", "💃"),
-      Pair("Cry", "😭"), Pair("Laugh", "😂"), Pair("Blow Kiss", "😘")
+      Pair("Dance", "💃"), Pair("Wave", "👋"), Pair("Bow", "🙇"),
+      Pair("Cheer", "🎉"), Pair("Skill Cape", "✨"), Pair("Blow Kiss", "😘"),
+      Pair("Yes", "👍"), Pair("No", "👎"), Pair("Angry", "😠"),
+      Pair("Think", "🤔"), Pair("Cry", "😭"), Pair("Laugh", "😂")
     )
 
     LazyVerticalGrid(
@@ -2355,7 +2940,7 @@ fun OsrsHudClassicEmotesTab(
 }
 
 /**
- * Authentic OSRS Music Tab.
+ * Authentic OSRS Music Tab with animated Equalizer visualizer and track playback.
  */
 @Composable
 fun OsrsHudClassicMusicTab(
@@ -2363,6 +2948,8 @@ fun OsrsHudClassicMusicTab(
   onClose: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  var activePlayingTrack by remember { mutableStateOf("Harmony") }
+
   Column(modifier = modifier.fillMaxSize()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -2381,6 +2968,45 @@ fun OsrsHudClassicMusicTab(
       }
     }
 
+    // Now Playing Banner
+    Box(
+      modifier = Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(2.dp))
+        .background(Color(0xFF142410))
+        .border(0.8.dp, OsrsGreen, RoundedCornerShape(2.dp))
+        .padding(horizontal = 6.dp, vertical = 3.dp)
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Text(
+          text = "▶ Playing: $activePlayingTrack",
+          color = OsrsGreen,
+          fontSize = 9.sp,
+          fontWeight = FontWeight.Bold,
+          fontFamily = OsrsFontFamily,
+          style = DefaultOsrsTextStyle
+        )
+        // 4 Animated Equalizer visualizer bars
+        Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+          for (i in 0..3) {
+            val barH = (4 + ((System.currentTimeMillis() / 150L + i * 3) % 10)).toInt().dp
+            Box(
+              modifier = Modifier
+                .width(2.5.dp)
+                .height(barH)
+                .background(OsrsGreen, RoundedCornerShape(1.dp))
+            )
+          }
+        }
+      }
+    }
+
+    Spacer(modifier = Modifier.height(4.dp))
+
     val tracks = listOf(
       "Harmony", "Sea Shanty 2", "Autumn Voyage", "Flute Salad",
       "Newbie Melody", "Book of Spells", "Scape Main", "Barbarianism", "Al Kharid"
@@ -2391,16 +3017,41 @@ fun OsrsHudClassicMusicTab(
       verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
       items(tracks) { track ->
+        val isPlaying = track == activePlayingTrack
         Box(
           modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(2.dp))
-            .background(Color(0xFF1E1A16))
-            .border(0.5.dp, Color(0xFF3A3125), RoundedCornerShape(2.dp))
-            .clickable { onPlayTrack(track) }
+            .background(if (isPlaying) Color(0xFF1B381A) else Color(0xFF1E1A16))
+            .border(0.5.dp, if (isPlaying) OsrsGreen else Color(0xFF3A3125), RoundedCornerShape(2.dp))
+            .clickable {
+              activePlayingTrack = track
+              onPlayTrack(track)
+            }
             .padding(horizontal = 6.dp, vertical = 4.dp)
         ) {
-          Text(text = "🎵 $track", color = OsrsGreen, fontSize = 9.5.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text(
+              text = if (isPlaying) "🔊 $track" else "🎵 $track",
+              color = if (isPlaying) OsrsGreen else OsrsTextParchment,
+              fontSize = 9.5.sp,
+              fontWeight = if (isPlaying) FontWeight.Bold else FontWeight.Normal,
+              fontFamily = OsrsFontFamily,
+              style = DefaultOsrsTextStyle
+            )
+            Text(
+              text = "UNLOCKED",
+              color = OsrsGreen,
+              fontSize = 7.5.sp,
+              fontWeight = FontWeight.Bold,
+              fontFamily = OsrsFontFamily,
+              style = DefaultOsrsTextStyle
+            )
+          }
         }
       }
     }
@@ -2465,14 +3116,15 @@ fun OsrsHudClassicClanFriendsTab(
 }
 
 /**
- * Authentic OSRS Account Management Tab.
- * Displays membership status, security status, and account settings.
+ * Authentic OSRS Account Management Tab with Collection Log & Slayer Tracker.
  */
 @Composable
 fun OsrsHudClassicAccountManagementTab(
   onClose: () -> Unit,
   modifier: Modifier = Modifier
 ) {
+  var subTab by remember { mutableStateOf("ACCOUNT") } // "ACCOUNT", "COLLECTION", "SLAYER"
+
   Column(modifier = modifier.fillMaxSize()) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -2480,7 +3132,11 @@ fun OsrsHudClassicAccountManagementTab(
       verticalAlignment = Alignment.CenterVertically
     ) {
       Text(
-        text = "👤 Account Management",
+        text = when (subTab) {
+          "COLLECTION" -> "🏆 Collection Log"
+          "SLAYER" -> "💀 Slayer Master"
+          else -> "👤 Account & Character"
+        },
         color = OsrsGold,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
@@ -2491,53 +3147,165 @@ fun OsrsHudClassicAccountManagementTab(
       }
     }
 
-    Spacer(modifier = Modifier.height(4.dp))
-
-    // Membership Card
-    Box(
+    // Sub-tab switcher pills
+    Row(
       modifier = Modifier
         .fillMaxWidth()
+        .padding(vertical = 3.dp)
         .clip(RoundedCornerShape(3.dp))
-        .background(Color(0xFF2A2015))
-        .border(1.dp, OsrsGold, RoundedCornerShape(3.dp))
-        .padding(6.dp)
+        .background(Color(0xFF14100C))
+        .border(0.8.dp, OsrsBorderGold, RoundedCornerShape(3.dp))
     ) {
-      Column {
-        Row(
-          modifier = Modifier.fillMaxWidth(),
-          horizontalArrangement = Arrangement.SpaceBetween
+      listOf(
+        Triple("ACCOUNT", "Account", OsrsYellow),
+        Triple("COLLECTION", "Log (34/75)", Color(0xFFFFD700)),
+        Triple("SLAYER", "Slayer", Color(0xFFFF5252))
+      ).forEach { (key, label, activeColor) ->
+        Box(
+          modifier = Modifier
+            .weight(1f)
+            .background(if (subTab == key) Color(0xFF3E2F1E) else Color.Transparent)
+            .clickable { subTab = key }
+            .padding(vertical = 2.5.dp),
+          contentAlignment = Alignment.Center
         ) {
-          Text(text = "👑 Membership", color = OsrsGold, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
-          Text(text = "Active", color = OsrsGreen, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          Text(
+            text = label,
+            color = if (subTab == key) activeColor else OsrsTextMuted,
+            fontSize = 7.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = OsrsFontFamily,
+            style = DefaultOsrsTextStyle,
+            maxLines = 1
+          )
         }
-        Text(text = "28 Days Remaining", color = OsrsTextParchment, fontSize = 8.5.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
       }
     }
 
-    Spacer(modifier = Modifier.height(4.dp))
+    when (subTab) {
+      "ACCOUNT" -> {
+        // Membership Card
+        Box(
+          modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .background(Color(0xFF2A2015))
+            .border(1.dp, OsrsGold, RoundedCornerShape(3.dp))
+            .padding(6.dp)
+        ) {
+          Column {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Text(text = "👑 Membership", color = OsrsGold, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+              Text(text = "Active", color = OsrsGreen, fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+            }
+            Text(text = "28 Days Remaining", color = OsrsTextParchment, fontSize = 8.5.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+          }
+        }
 
-    // Account Details List
-    LazyColumn(
-      modifier = Modifier.weight(1f),
-      verticalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-      item {
-        AccountInfoRow(label = "Display Name", value = "IronLegend", valueColor = OsrsYellow)
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // Account Details List
+        LazyColumn(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+          item { AccountInfoRow(label = "Display Name", value = "IronLegend", valueColor = OsrsYellow) }
+          item { AccountInfoRow(label = "Account Type", value = "Jagex Account 🛡️", valueColor = OsrsCyan) }
+          item { AccountInfoRow(label = "Combat Level", value = "126 (Maxed)", valueColor = OsrsGold) }
+          item { AccountInfoRow(label = "Total Level", value = "2,277 (Maxed)", valueColor = OsrsGreen) }
+          item { AccountInfoRow(label = "Authenticator", value = "Enabled ✅", valueColor = OsrsGreen) }
+          item { AccountInfoRow(label = "Bank PIN", value = "Active (3-Day) ✅", valueColor = OsrsGreen) }
+          item { AccountInfoRow(label = "Linked Provider", value = "Google Play", valueColor = OsrsOrange) }
+        }
       }
-      item {
-        AccountInfoRow(label = "Account Type", value = "Jagex Account 🛡️", valueColor = OsrsCyan)
+
+      "COLLECTION" -> {
+        val logCategories = listOf(
+          Triple("General Graardor", "Bandos Chestplate, Tassets, Hilt", "3/4 Unlocked"),
+          Triple("Commander Zilyana", "Armadyl Crossbow, Saradomin Hilt", "2/4 Unlocked"),
+          Triple("K'ril Tsutsaroth", "Zamorakian Spear, Staff of the Dead", "2/4 Unlocked"),
+          Triple("Zulrah", "Tanzanite Fang, Magic Fang, Serpentine Visage", "3/4 Unlocked"),
+          Triple("Vorkath", "Vorkath's Head, Skeletal Visage, Draconic Visage", "2/3 Unlocked"),
+          Triple("Chambers of Xeric", "Twisted Bow, Ancestral Robes, Kodai", "3/12 Unlocked"),
+          Triple("Theatre of Blood", "Scythe of Vitur, Ghrazi Rapier, Sang Staff", "4/7 Unlocked"),
+          Triple("Master Clues", "3rd Age Platebody, Bloodhound Pet, Fancy Boots", "5/20 Unlocked")
+        )
+
+        LazyColumn(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+          items(logCategories.size) { idx ->
+            val (boss, itemsSummary, progress) = logCategories[idx]
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(3.dp))
+                .background(Color(0xFF1E1A16))
+                .border(0.8.dp, Color(0xFF3F3425), RoundedCornerShape(3.dp))
+                .padding(5.dp)
+            ) {
+              Column {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                  Text(text = "⚔️ $boss", color = OsrsGold, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+                  Text(text = progress, color = OsrsGreen, fontSize = 8.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+                }
+                Text(text = itemsSummary, color = OsrsTextParchment, fontSize = 7.5.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+              }
+            }
+          }
+        }
       }
-      item {
-        AccountInfoRow(label = "Authenticator", value = "Enabled ✅", valueColor = OsrsGreen)
-      }
-      item {
-        AccountInfoRow(label = "Bank PIN", value = "Active (3-Day) ✅", valueColor = OsrsGreen)
-      }
-      item {
-        AccountInfoRow(label = "Message Inbox", value = "0 Unread", valueColor = OsrsTextParchment)
-      }
-      item {
-        AccountInfoRow(label = "Linked Provider", value = "Google Play", valueColor = OsrsOrange)
+
+      "SLAYER" -> {
+        Column(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(3.dp))
+              .background(Color(0xFF2B1214))
+              .border(1.dp, Color(0xFFFF5252), RoundedCornerShape(3.dp))
+              .padding(6.dp)
+          ) {
+            Column {
+              Text(text = "Current Slayer Task: Duradel", color = OsrsGold, fontSize = 9.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+              Spacer(modifier = Modifier.height(2.dp))
+              Text(text = "Defeat 35 Wilderness Green Dragons", color = Color(0xFFFF8A80), fontSize = 9.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+              Text(text = "Remaining: 18 / 35 • Streak: 24 Tasks", color = OsrsTextParchment, fontSize = 8.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+            }
+          }
+
+          Text(text = "Slayer Perks & Rewards:", color = OsrsYellow, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+
+          listOf(
+            Pair("Slayer Helmet (i)", "15% Melee/Ranged/Magic bonus against task ✅"),
+            Pair("Bigger and Badder", "Superior Slayer Monsters encounter unlocked ✅"),
+            Pair("Super Slaying", "Double Slayer XP awarded on task completion")
+          ).forEach { (perk, desc) ->
+            Box(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(2.dp))
+                .background(Color(0xFF1A1410))
+                .border(0.5.dp, Color(0xFF382A1C), RoundedCornerShape(2.dp))
+                .padding(4.dp)
+            ) {
+              Column {
+                Text(text = perk, color = OsrsCyan, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+                Text(text = desc, color = OsrsTextParchment, fontSize = 7.5.sp, fontFamily = OsrsFontFamily, style = DefaultOsrsTextStyle)
+              }
+            }
+          }
+        }
       }
     }
   }

@@ -7,6 +7,15 @@ import androidx.room.PrimaryKey
 data class PlayerProfileEntity(
   @PrimaryKey val id: Int = 1,
   val playerName: String = "ImpactLegend",
+  val gender: String = "Male",
+  val skinColor: String = "Standard",
+  val hairStyle: Int = 1,
+  val hairColor: String = "Dark Brown",
+  val topColor: String = "Brown",
+  val legsColor: String = "Khaki",
+  val accountType: String = "Main", // "Main", "Ironman", "Hardcore Ironman", "Ultimate Ironman"
+  val isTutorialCompleted: Boolean = false,
+  val tutorialStep: Int = 0,
   val currentHp: Int = 99,
   val maxHp: Int = 99,
   val currentPrayer: Int = 99,

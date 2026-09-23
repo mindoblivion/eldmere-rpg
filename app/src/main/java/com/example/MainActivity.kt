@@ -84,7 +84,13 @@ fun OsrsMobileApp(viewModel: GameViewModel) {
       onConsumeItem = { slotIndex -> viewModel.consumeItem(slotIndex) },
       onDropItem = { slotIndex -> viewModel.dropItem(slotIndex) },
       onUpdateVitals = { hp, prayer, spec -> viewModel.updateVitals(hp, prayer, spec) },
-      onBroadcast = { msg -> viewModel.broadcastAnnouncement(msg) }
+      onBroadcast = { msg -> viewModel.broadcastAnnouncement(msg) },
+      onSaveCustomization = { name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType ->
+        viewModel.saveCharacterCustomization(name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType)
+      },
+      onUpdateTutorialStep = { step, isCompleted ->
+        viewModel.updateTutorialStep(step, isCompleted)
+      }
     )
   }
 }

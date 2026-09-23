@@ -72,7 +72,8 @@ object OsrsCharacterRenderer {
     capeItemId: String? = "infernal_max_cape",
     weaponItemId: String? = null,
     shieldItemId: String? = "elysian_spirit_shield",
-    cameraYaw: Float = 0f
+    cameraYaw: Float = 0f,
+    activeEmote: String? = null
   ) {
     scope.run {
       val s = scale
@@ -88,15 +89,29 @@ object OsrsCharacterRenderer {
       val isFacingAway = facingSin < -0.25f // Heading North / facing away from camera
 
       // Authentic OSRS bouncy vertical stride
-      val bob = if (walkCycle > 0f) {
+      val emotePhase = (System.currentTimeMillis() % 1000L) / 1000f
+      val emoteTime = System.currentTimeMillis() * 0.008f
+      val isDancing = activeEmote.equals("Dance", ignoreCase = true)
+      val isWaving = activeEmote.equals("Wave", ignoreCase = true)
+      val isCheering = activeEmote.equals("Cheer", ignoreCase = true)
+      val isBowing = activeEmote.equals("Bow", ignoreCase = true)
+      val isSkillcape = activeEmote.equals("Skill Cape", ignoreCase = true)
+
+      val bob = if (isSkillcape) {
+        -12f * s + sin(emoteTime * 0.8f) * 3f * s
+      } else if (isDancing) {
+        -kotlin.math.abs(sin(emoteTime * 2f)) * 4f * s
+      } else if (walkCycle > 0f) {
         -kotlin.math.abs(sin(walkCycle * Math.PI.toFloat())) * 3.5f * s
       } else {
         // Subtle breathing sway while idling
         sin(System.currentTimeMillis() * 0.003f) * 0.8f * s
       }
-      val legSwing = sin(walkCycle * Math.PI.toFloat() * 2f) * 13f * s
 
-      val base = Offset(center.x, center.y + bob)
+      val danceShiftX = if (isDancing) sin(emoteTime * 2f) * 5f * s else 0f
+      val legSwing = if (isDancing) sin(emoteTime * 2f) * 8f * s else sin(walkCycle * Math.PI.toFloat() * 2f) * 13f * s
+
+      val base = Offset(center.x + danceShiftX, center.y + bob)
       val effectiveWeaponId = (weaponItemId ?: weaponType).lowercase()
 
       // LAYER 0: Ground Shadow (OSRS Oval)
@@ -125,13 +140,25 @@ object OsrsCharacterRenderer {
       }
 
       // LAYER 6: Head / Helmet Layer (Mesh fitted over base head)
-      val headCenter = Offset(base.x, base.y - 22f * s)
+      val bowHeadY = if (isBowing) 6f * s else 0f
+      val headCenter = Offset(base.x, base.y - 22f * s + bowHeadY)
       drawHelmetLayer(this, headCenter, headItemId, s, isFacingAway = isFacingAway, facingCos = facingCos)
 
       // LAYER 7: Gloves / Hand Guards Layer
       val handShiftX = facingCos * 2.5f * s
-      val weaponHand = Offset(base.x + (13f + handShiftX) * s, base.y - 2f * s)
-      val shieldHand = Offset(base.x - (14f - handShiftX) * s, base.y - 2f * s)
+      var weaponHand = Offset(base.x + (13f + handShiftX) * s, base.y - 2f * s)
+      var shieldHand = Offset(base.x - (14f - handShiftX) * s, base.y - 2f * s)
+
+      if (isWaving) {
+        weaponHand = Offset(base.x + 14f * s + sin(emoteTime * 3f) * 4f * s, base.y - 24f * s)
+      } else if (isCheering) {
+        weaponHand = Offset(base.x + 14f * s, base.y - 22f * s)
+        shieldHand = Offset(base.x - 14f * s, base.y - 22f * s)
+      } else if (isSkillcape) {
+        weaponHand = Offset(base.x + 16f * s, base.y - 18f * s)
+        shieldHand = Offset(base.x - 16f * s, base.y - 18f * s)
+      }
+
       drawGlovesLayer(this, weaponHand, shieldHand, glovesItemId, s)
 
       // Dynamic Main-hand Weapon & Shield depth ordering based on lateral facing
@@ -167,6 +194,23 @@ object OsrsCharacterRenderer {
           shieldId = shieldItemId,
           weaponId = effectiveWeaponId
         )
+      }
+
+      // Emote visual flair overlays
+      if (isSkillcape) {
+        // Radiant golden particles swirling around player
+        for (i in 0..5) {
+          val pAngle = emoteTime * 2f + (i * 1.047f)
+          val pRad = 24f * s
+          val px = base.x + cos(pAngle) * pRad
+          val py = base.y + sin(pAngle) * (pRad * 0.45f)
+          drawCircle(color = Color(0xFFFFD700), radius = 2.5f * s, center = Offset(px, py))
+          drawCircle(color = Color(0xFFFFFFFF), radius = 1.2f * s, center = Offset(px, py))
+        }
+      } else if (isCheering) {
+        // Confetti stars
+        drawCircle(color = Color(0xFFFF4081), radius = 2f * s, center = Offset(weaponHand.x + 4f * s, weaponHand.y - 8f * s))
+        drawCircle(color = Color(0xFF00E5FF), radius = 2f * s, center = Offset(shieldHand.x - 4f * s, shieldHand.y - 8f * s))
       }
 
       // LAYER 10: Overhead Prayer, Wilderness Skull & Health Bar
@@ -1284,6 +1328,9 @@ object OsrsCharacterRenderer {
    * - Yellow 'X' for walking to a tile
    * - Red 'X' for attacking an entity or interacting with an object
    */
+  /**
+   * Draws authentic Old School RuneScape 4-chevron expanding cross click marker (Yellow for ground walk, Red for object/NPC interact).
+   */
   fun drawClickMarker(
     scope: DrawScope,
     center: Offset,
@@ -1294,46 +1341,61 @@ object OsrsCharacterRenderer {
     scope.run {
       val s = scale
       val alpha = (1f - progress).coerceIn(0f, 1f)
-      val currentSize = (10f + progress * 8f) * s
+      val expand = progress * 6f * s
+      val outer = (13f * s) + expand
+      val mid = (7f * s) + expand * 0.7f
+      val inner = (3.5f * s) + expand * 0.4f
 
-      val markerColor = if (isRedInteract) {
-        Color(0xFFFF1744).copy(alpha = alpha)
+      val strokeW = (2.6f - progress * 0.8f).coerceAtLeast(1.4f) * s
+
+      val primaryColor = if (isRedInteract) {
+        Color(0xFFFF0000).copy(alpha = alpha)
       } else {
         Color(0xFFFFFF00).copy(alpha = alpha)
       }
+      val shadowColor = Color.Black.copy(alpha = alpha * 0.75f)
 
-      val strokeWidth = (2.5f - progress * 1.0f).coerceAtLeast(1.2f) * s
+      fun drawCrossLayer(offset: Offset, color: Color) {
+        val cx = center.x + offset.x
+        val cy = center.y + offset.y
 
-      // 4 arrows converging to a center 'X'
-      drawLine(
-        color = markerColor,
-        start = Offset(center.x - currentSize, center.y - currentSize),
-        end = Offset(center.x + currentSize, center.y + currentSize),
-        strokeWidth = strokeWidth,
-        cap = StrokeCap.Round
-      )
-      drawLine(
-        color = markerColor,
-        start = Offset(center.x - currentSize, center.y + currentSize),
-        end = Offset(center.x + currentSize, center.y - currentSize),
-        strokeWidth = strokeWidth,
-        cap = StrokeCap.Round
-      )
+        // Top-Left Chevron pointing inward
+        drawLine(color = color, start = Offset(cx - outer, cy - mid), end = Offset(cx - inner, cy - inner), strokeWidth = strokeW, cap = StrokeCap.Square)
+        drawLine(color = color, start = Offset(cx - mid, cy - outer), end = Offset(cx - inner, cy - inner), strokeWidth = strokeW, cap = StrokeCap.Square)
 
-      // Center diamond/box
-      drawRect(
-        color = markerColor,
-        topLeft = Offset(center.x - 2f * s, center.y - 2f * s),
-        size = Size(4f * s, 4f * s)
-      )
+        // Top-Right Chevron pointing inward
+        drawLine(color = color, start = Offset(cx + outer, cy - mid), end = Offset(cx + inner, cy - inner), strokeWidth = strokeW, cap = StrokeCap.Square)
+        drawLine(color = color, start = Offset(cx + mid, cy - outer), end = Offset(cx + inner, cy - inner), strokeWidth = strokeW, cap = StrokeCap.Square)
+
+        // Bottom-Left Chevron pointing inward
+        drawLine(color = color, start = Offset(cx - outer, cy + mid), end = Offset(cx - inner, cy + inner), strokeWidth = strokeW, cap = StrokeCap.Square)
+        drawLine(color = color, start = Offset(cx - mid, cy + outer), end = Offset(cx - inner, cy + inner), strokeWidth = strokeW, cap = StrokeCap.Square)
+
+        // Bottom-Right Chevron pointing inward
+        drawLine(color = color, start = Offset(cx + outer, cy + mid), end = Offset(cx + inner, cy + inner), strokeWidth = strokeW, cap = StrokeCap.Square)
+        drawLine(color = color, start = Offset(cx + mid, cy + outer), end = Offset(cx + inner, cy + inner), strokeWidth = strokeW, cap = StrokeCap.Square)
+
+        // Center crosshair diamond
+        val centerSize = 2f * s
+        drawRect(
+          color = color,
+          topLeft = Offset(cx - centerSize / 2f, cy - centerSize / 2f),
+          size = Size(centerSize, centerSize)
+        )
+      }
+
+      // Draw shadow layer first (offset by 1.5px)
+      drawCrossLayer(Offset(1.5f * s, 1.5f * s), shadowColor)
+      // Draw foreground bright cross
+      drawCrossLayer(Offset.Zero, primaryColor)
 
       if (isRedInteract) {
-        // Additional red pulse ring
+        // Red interaction combat flare dot
         drawCircle(
-          color = Color(0xFFFF5252).copy(alpha = alpha * 0.6f),
-          radius = (currentSize * 1.3f),
+          color = Color(0xFFFF5252).copy(alpha = alpha * 0.45f),
+          radius = (outer * 1.15f),
           center = center,
-          style = Stroke(1.5f * s)
+          style = Stroke(1.2f * s)
         )
       }
     }
@@ -1476,26 +1538,66 @@ object OsrsCharacterRenderer {
       val s = scale
       when (type) {
         "yew_tree" -> {
-          // Tree trunk with root flaring
+          // Tree trunk with root flaring and bark texture
           val trunkPath = Path().apply {
             moveTo(center.x - 7f * s, center.y - 12f * s)
             lineTo(center.x + 7f * s, center.y - 12f * s)
-            lineTo(center.x + 9f * s, center.y + 16f * s)
-            lineTo(center.x - 9f * s, center.y + 16f * s)
+            lineTo(center.x + 9.5f * s, center.y + 16f * s)
+            lineTo(center.x - 9.5f * s, center.y + 16f * s)
             close()
           }
-          drawPath(trunkPath, color = Color(0xFF3E2723))
-          drawPath(trunkPath, color = Color(0xFF1B0000), style = Stroke(1.5f * s))
+          drawPath(
+            trunkPath,
+            brush = Brush.horizontalGradient(
+              listOf(Color(0xFF2D1810), Color(0xFF4A2E1B), Color(0xFF6B4428), Color(0xFF3B2014)),
+              startX = center.x - 10f * s,
+              endX = center.x + 10f * s
+            )
+          )
+          drawPath(trunkPath, color = Color(0xFF1B0C06), style = Stroke(1.4f * s))
 
-          // Multi-tiered dense Yew foliage spheres
-          drawCircle(color = Color(0xFF0F380A), radius = 24f * s, center = Offset(center.x, center.y - 28f * s))
-          drawCircle(color = Color(0xFF1E5212), radius = 19f * s, center = Offset(center.x - 6f * s, center.y - 32f * s))
-          drawCircle(color = Color(0xFF2E6B1B), radius = 18f * s, center = Offset(center.x + 7f * s, center.y - 30f * s))
-          drawCircle(color = Color(0xFF438A29), radius = 13f * s, center = Offset(center.x, center.y - 38f * s))
+          // Multi-tiered dense Yew foliage spheres with smooth radial gradient shading
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF2A5E1E), Color(0xFF1B4212), Color(0xFF0D2808)),
+              center = Offset(center.x - 4f * s, center.y - 32f * s),
+              radius = 26f * s
+            ),
+            radius = 24f * s,
+            center = Offset(center.x, center.y - 28f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF3D7A28), Color(0xFF255716), Color(0xFF13340A)),
+              center = Offset(center.x - 9f * s, center.y - 35f * s),
+              radius = 20f * s
+            ),
+            radius = 19f * s,
+            center = Offset(center.x - 6f * s, center.y - 32f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF4E8E34), Color(0xFF336C20), Color(0xFF1B4210)),
+              center = Offset(center.x + 4f * s, center.y - 33f * s),
+              radius = 19f * s
+            ),
+            radius = 18f * s,
+            center = Offset(center.x + 7f * s, center.y - 30f * s)
+          )
+          // Crown canopy highlight
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF6BB247), Color(0xFF438A29), Color(0xFF265B15)),
+              center = Offset(center.x - 2f * s, center.y - 41f * s),
+              radius = 14f * s
+            ),
+            radius = 13f * s,
+            center = Offset(center.x, center.y - 38f * s)
+          )
         }
 
         "dead_tree" -> {
-          // Skeletal charred wilderness dead tree
+          // Skeletal charred wilderness dead tree with textured bark
           val trunkPath = Path().apply {
             moveTo(center.x - 5f * s, center.y + 14f * s)
             lineTo(center.x + 5f * s, center.y + 14f * s)
@@ -1503,15 +1605,22 @@ object OsrsCharacterRenderer {
             lineTo(center.x - 3f * s, center.y - 8f * s)
             close()
           }
-          drawPath(trunkPath, color = Color(0xFF1E1712))
-          drawPath(trunkPath, color = Color(0xFF0A0705), style = Stroke(1.5f * s))
+          drawPath(
+            trunkPath,
+            brush = Brush.horizontalGradient(
+              listOf(Color(0xFF150F0B), Color(0xFF2B211A), Color(0xFF1C140E)),
+              startX = center.x - 6f * s,
+              endX = center.x + 6f * s
+            )
+          )
+          drawPath(trunkPath, color = Color(0xFF0A0705), style = Stroke(1.3f * s))
 
           // Gnarled bare twisted branches
-          drawLine(color = Color(0xFF261D17), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x - 18f * s, center.y - 24f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
-          drawLine(color = Color(0xFF261D17), start = Offset(center.x - 12f * s, center.y - 18f * s), end = Offset(center.x - 24f * s, center.y - 14f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
-          drawLine(color = Color(0xFF261D17), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x + 16f * s, center.y - 26f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
-          drawLine(color = Color(0xFF261D17), start = Offset(center.x + 10f * s, center.y - 18f * s), end = Offset(center.x + 22f * s, center.y - 12f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
-          drawLine(color = Color(0xFF261D17), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x + 2f * s, center.y - 34f * s), strokeWidth = 2.5f * s, cap = StrokeCap.Round)
+          drawLine(color = Color(0xFF2D231C), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x - 18f * s, center.y - 24f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
+          drawLine(color = Color(0xFF2D231C), start = Offset(center.x - 12f * s, center.y - 18f * s), end = Offset(center.x - 24f * s, center.y - 14f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
+          drawLine(color = Color(0xFF2D231C), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x + 16f * s, center.y - 26f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
+          drawLine(color = Color(0xFF2D231C), start = Offset(center.x + 10f * s, center.y - 18f * s), end = Offset(center.x + 22f * s, center.y - 12f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
+          drawLine(color = Color(0xFF2D231C), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x + 2f * s, center.y - 34f * s), strokeWidth = 2.5f * s, cap = StrokeCap.Round)
         }
 
         "spirit_tree" -> {
@@ -1688,6 +1797,45 @@ object OsrsCharacterRenderer {
           // Horizontal crossbars
           drawLine(color = Color(0xFF6D4C41), start = Offset(center.x - 16f * s, center.y - 8f * s), end = Offset(center.x + 16f * s, center.y - 8f * s), strokeWidth = 2.5f * s)
           drawLine(color = Color(0xFF6D4C41), start = Offset(center.x - 16f * s, center.y + 2f * s), end = Offset(center.x + 16f * s, center.y + 2f * s), strokeWidth = 2.5f * s)
+        }
+
+        "tree_stump", "stump" -> {
+          // Chopped down tree stump with tree rings
+          val stumpPath = Path().apply {
+            moveTo(center.x - 7f * s, center.y + 12f * s)
+            lineTo(center.x + 7f * s, center.y + 12f * s)
+            lineTo(center.x + 6f * s, center.y + 2f * s)
+            lineTo(center.x - 6f * s, center.y + 2f * s)
+            close()
+          }
+          drawPath(stumpPath, color = Color(0xFF3E2723))
+          drawPath(stumpPath, color = Color(0xFF1B0000), style = Stroke(1.5f * s))
+          // Cut flat surface with wood rings
+          drawOval(color = Color(0xFF8D6E63), topLeft = Offset(center.x - 6f * s, center.y), size = Size(12f * s, 6f * s))
+          drawOval(color = Color(0xFF5D4037), topLeft = Offset(center.x - 4f * s, center.y + 1f * s), size = Size(8f * s, 4f * s), style = Stroke(1f * s))
+        }
+
+        "empty_rock" -> {
+          // Depleted grey stone rock (no ore veins)
+          val rockPath = Path().apply {
+            moveTo(center.x - 13f * s, center.y + 10f * s)
+            lineTo(center.x - 16f * s, center.y - 5f * s)
+            lineTo(center.x - 3f * s, center.y - 15f * s)
+            lineTo(center.x + 13f * s, center.y - 12f * s)
+            lineTo(center.x + 16f * s, center.y + 8f * s)
+            close()
+          }
+          drawPath(rockPath, color = Color(0xFF546E7A))
+          drawPath(rockPath, color = Color(0xFF263238), style = Stroke(2f * s))
+          drawCircle(color = Color(0xFF78909C), radius = 2.5f * s, center = Offset(center.x - 3f * s, center.y - 4f * s))
+        }
+
+        "fishing_spot" -> {
+          // Swirling river ripples with leaping silver fish
+          drawOval(color = Color(0x6600E5FF), topLeft = Offset(center.x - 14f * s, center.y - 6f * s), size = Size(28f * s, 12f * s), style = Stroke(1.8f * s))
+          drawOval(color = Color(0xAA80D8FF), topLeft = Offset(center.x - 8f * s, center.y - 3f * s), size = Size(16f * s, 6f * s), style = Stroke(1.4f * s))
+          // Tiny silver fish leaping
+          drawLine(color = Color(0xFFE0F7FA), start = Offset(center.x - 3f * s, center.y - 4f * s), end = Offset(center.x + 3f * s, center.y - 8f * s), strokeWidth = 2.2f * s, cap = StrokeCap.Round)
         }
 
         "flowerbed" -> {

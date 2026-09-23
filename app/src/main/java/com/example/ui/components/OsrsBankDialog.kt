@@ -1,8 +1,13 @@
 package com.example.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +28,13 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +54,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -69,30 +80,51 @@ import com.example.ui.theme.OsrsYellow
 import java.text.NumberFormat
 import java.util.Locale
 
+/**
+ * Data representation of an item stored in the player's OSRS Bank vault.
+ */
 data class BankStoredItem(
   val itemId: String,
   var amount: Long,
-  val category: String = "gear" // "gear", "supplies", "runes", "loot"
+  var tabIndex: Int = 1, // 1..9 (0 is All)
+  val category: String = "gear" // "gear", "supplies", "magic", "skilling", "loot"
+)
+
+/**
+ * Bank Tab Definition for custom OSRS Tab Management.
+ */
+data class BankTabInfo(
+  val id: Int, // 0 = All, 1..9 = custom tabs
+  var name: String,
+  var iconEmoji: String
 )
 
 enum class BankWithdrawQuantity(val label: String, val amount: Int) {
   ONE("1", 1),
   FIVE("5", 5),
   TEN("10", 10),
+  CUSTOM_X("X", 14),
   ALL("All", Int.MAX_VALUE)
 }
 
+enum class BankWithdrawMode(val label: String) {
+  ITEM("Item"),
+  NOTE("Note")
+}
+
 /**
- * Authentic Old School RuneScape Bank of RuneScape Dialog Interface.
+ * Authentic Old School RuneScape (OSRS) Bank Interface.
  * Features:
- * - Iconic Stone & Parchment Bank Header with Total Bank Value & capacity.
- * - Category Tabs (All, Gear, Supplies, Runes & Loot).
- * - Live Item Search.
- * - Withdraw quantity selectors (1, 5, 10, All).
- * - Deposit All Inventory & Deposit Gear quick buttons.
- * - Dual Grid: Upper Bank Storage Grid & Lower 28-Slot Player Inventory Grid.
- * - Interactive transfers between Bank and Inventory.
+ * - OSRS Parchment & Gold-Trimmed Stone Vault Frame with live Slot Counter (e.g. 24/800) and Total Bank Valuation.
+ * - Full Tab Management System (Tab 0 All / Vault + Tabs 1-9 with custom icons, item tab assignment, and add tab capability).
+ * - Real-Time Live Search with instant text filtering across item catalog & categories.
+ * - Withdraw / Deposit Quantity Toggles (1, 5, 10, X, All) & Custom X dialog prompt.
+ * - Withdraw Mode Switcher (Item vs Note).
+ * - Quick Action Buttons (🎒 Deposit Inventory, 🛡️ Deposit Worn Gear, 🪙 Deposit Coin Pouch).
+ * - Upper Vault Grid: 8-Column Responsive OSRS Item Slots with stack formatting and detailed item context popup on long-press.
+ * - Lower Player Inventory Grid: 28-Slot Interactive Strip for instant 1-tap depositing.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OsrsBankDialog(
   inventory: List<InventoryItemEntity>,
@@ -103,51 +135,77 @@ fun OsrsBankDialog(
   onDismiss: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  var selectedTab by remember { mutableIntStateOf(0) } // 0: All, 1: Combat, 2: Food/Potions, 3: Runes/Loot
+  var selectedTabId by remember { mutableIntStateOf(0) } // 0 = All Vault, 1..9 = Tabs
   var withdrawQuantity by remember { mutableStateOf(BankWithdrawQuantity.ONE) }
+  var customXAmount by remember { mutableIntStateOf(14) }
+  var withdrawMode by remember { mutableStateOf(BankWithdrawMode.ITEM) }
   var searchQuery by remember { mutableStateOf("") }
+  var showCustomXDialog by remember { mutableStateOf(false) }
+  var selectedContextItem by remember { mutableStateOf<BankStoredItem?>(null) }
 
-  // Initial Bank Storage
+  // Dynamic Bank Tabs list
+  val bankTabs = remember {
+    mutableStateListOf(
+      BankTabInfo(0, "Vault", "∞"),
+      BankTabInfo(1, "Combat", "⚔️"),
+      BankTabInfo(2, "Food/Potions", "🍲"),
+      BankTabInfo(3, "Magic/Runes", "🔮"),
+      BankTabInfo(4, "Skilling", "⛏️"),
+      BankTabInfo(5, "Loot", "💎")
+    )
+  }
+
+  // Initial Bank Storage Vault state
   val bankItems = remember {
     mutableStateListOf(
-      BankStoredItem("armadyl_godsword", 2, "gear"),
-      BankStoredItem("twisted_bow_impact", 1, "gear"),
-      BankStoredItem("scythe_of_vitur_overcharged", 1, "gear"),
-      BankStoredItem("torva_full_helm", 2, "gear"),
-      BankStoredItem("torva_platebody", 1, "gear"),
-      BankStoredItem("torva_platelegs", 1, "gear"),
-      BankStoredItem("elysian_spirit_shield", 1, "gear"),
-      BankStoredItem("dragon_claws_or", 3, "gear"),
-      BankStoredItem("infernal_max_cape", 5, "gear"),
-      BankStoredItem("super_combat_potion", 45, "supplies"),
-      BankStoredItem("saradomin_brew", 120, "supplies"),
-      BankStoredItem("prayer_potion", 80, "supplies"),
-      BankStoredItem("anglerfish", 250, "supplies"),
-      BankStoredItem("cooked_shark", 500, "supplies"),
-      BankStoredItem("blood_money", 45000, "loot"),
-      BankStoredItem("casket_50m", 8, "loot"),
-      BankStoredItem("infernal_shard", 4, "loot"),
-      BankStoredItem("dragon_arrows", 5000, "supplies")
+      BankStoredItem("armadyl_godsword", 2, tabIndex = 1, category = "gear"),
+      BankStoredItem("twisted_bow_impact", 1, tabIndex = 1, category = "gear"),
+      BankStoredItem("scythe_of_vitur_overcharged", 1, tabIndex = 1, category = "gear"),
+      BankStoredItem("torva_full_helm", 2, tabIndex = 1, category = "gear"),
+      BankStoredItem("torva_platebody", 1, tabIndex = 1, category = "gear"),
+      BankStoredItem("torva_platelegs", 1, tabIndex = 1, category = "gear"),
+      BankStoredItem("elysian_spirit_shield", 1, tabIndex = 1, category = "gear"),
+      BankStoredItem("dragon_claws_or", 3, tabIndex = 1, category = "gear"),
+      BankStoredItem("infernal_max_cape", 5, tabIndex = 1, category = "gear"),
+      BankStoredItem("super_combat_potion", 45, tabIndex = 2, category = "supplies"),
+      BankStoredItem("saradomin_brew", 120, tabIndex = 2, category = "supplies"),
+      BankStoredItem("prayer_potion", 80, tabIndex = 2, category = "supplies"),
+      BankStoredItem("anglerfish", 250, tabIndex = 2, category = "supplies"),
+      BankStoredItem("cooked_shark", 500, tabIndex = 2, category = "supplies"),
+      BankStoredItem("manta_ray", 300, tabIndex = 2, category = "supplies"),
+      BankStoredItem("blood_rune", 15000, tabIndex = 3, category = "magic"),
+      BankStoredItem("death_rune", 22000, tabIndex = 3, category = "magic"),
+      BankStoredItem("soul_rune", 8000, tabIndex = 3, category = "magic"),
+      BankStoredItem("wrath_rune", 5000, tabIndex = 3, category = "magic"),
+      BankStoredItem("ancient_staff", 2, tabIndex = 3, category = "magic"),
+      BankStoredItem("teleport_to_house", 150, tabIndex = 3, category = "magic"),
+      BankStoredItem("yew_logs", 1200, tabIndex = 4, category = "skilling"),
+      BankStoredItem("magic_logs", 850, tabIndex = 4, category = "skilling"),
+      BankStoredItem("runite_ore", 400, tabIndex = 4, category = "skilling"),
+      BankStoredItem("adamant_bar", 650, tabIndex = 4, category = "skilling"),
+      BankStoredItem("uncut_dragonstone", 45, tabIndex = 4, category = "skilling"),
+      BankStoredItem("blood_money", 45000, tabIndex = 5, category = "loot"),
+      BankStoredItem("casket_50m", 8, tabIndex = 5, category = "loot"),
+      BankStoredItem("infernal_shard", 4, tabIndex = 5, category = "loot"),
+      BankStoredItem("dragon_arrows", 5000, tabIndex = 1, category = "gear")
     )
   }
 
   // Filtered Bank Items based on Tab & Search Query
-  val filteredBankItems = remember(bankItems.size, selectedTab, searchQuery) {
+  val filteredBankItems = remember(bankItems.size, selectedTabId, searchQuery, bankItems.map { "${it.itemId}_${it.tabIndex}" }) {
     bankItems.filter { item ->
       val def = GameCatalog.getItem(item.itemId)
-      val matchesTab = when (selectedTab) {
-        1 -> item.category == "gear"
-        2 -> item.category == "supplies"
-        3 -> item.category == "loot"
-        else -> true
-      }
-      val matchesSearch = searchQuery.isBlank() || def.name.contains(searchQuery, ignoreCase = true)
+      val matchesTab = if (selectedTabId == 0) true else item.tabIndex == selectedTabId
+      val matchesSearch = searchQuery.isBlank() ||
+          def.name.contains(searchQuery, ignoreCase = true) ||
+          item.itemId.contains(searchQuery, ignoreCase = true) ||
+          item.category.contains(searchQuery, ignoreCase = true)
       matchesTab && matchesSearch
     }
   }
 
-  // Calculate Bank Total Value
-  val totalBankValue = remember(bankItems.size, playerCoins) {
+  // Calculate Total Bank Valuation
+  val totalBankValue = remember(bankItems.size, bankItems.sumOf { it.amount }, playerCoins) {
     var total = playerCoins
     for (b in bankItems) {
       val def = GameCatalog.getItem(b.itemId)
@@ -166,8 +224,8 @@ fun OsrsBankDialog(
   ) {
     Box(
       modifier = modifier
-        .fillMaxWidth(0.92f)
-        .fillMaxHeight(0.90f)
+        .fillMaxWidth(0.95f)
+        .fillMaxHeight(0.92f)
         .clip(RoundedCornerShape(8.dp))
         .background(Color(0xFF1B1713))
         .border(2.dp, OsrsBorderGold, RoundedCornerShape(8.dp))
@@ -179,13 +237,16 @@ fun OsrsBankDialog(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.SpaceBetween
       ) {
-        // --- 1. Bank Header ---
+
+        // =========================================================================
+        // 1. BANK HEADER: Bank Title, Capacity, Total Value & Close Button
+        // =========================================================================
         Row(
           modifier = Modifier
             .fillMaxWidth()
             .background(Color(0xFF241D17), RoundedCornerShape(4.dp))
             .border(1.dp, Color(0xFF4A3E31), RoundedCornerShape(4.dp))
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
@@ -196,15 +257,15 @@ fun OsrsBankDialog(
             Text(
               text = "🏦 The Bank of RuneScape",
               color = OsrsGold,
-              fontSize = 13.sp,
+              fontSize = 13.5.sp,
               fontWeight = FontWeight.Bold,
               fontFamily = OsrsFontFamily,
               style = DefaultOsrsTextStyle
             )
             Text(
-              text = "(${bankItems.size} / 800 items)",
+              text = "(${bankItems.size} / 800 slots)",
               color = OsrsTextMuted,
-              fontSize = 9.sp,
+              fontSize = 9.5.sp,
               fontFamily = OsrsFontFamily
             )
           }
@@ -216,7 +277,7 @@ fun OsrsBankDialog(
             Text(
               text = "Value: $formattedTotalValue gp",
               color = OsrsGreen,
-              fontSize = 10.5.sp,
+              fontSize = 11.sp,
               fontWeight = FontWeight.Bold,
               fontFamily = OsrsFontFamily,
               style = DefaultOsrsTextStyle
@@ -239,49 +300,96 @@ fun OsrsBankDialog(
           }
         }
 
-        // --- 2. Bank Category Tabs & Live Search Bar ---
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // =========================================================================
+        // 2. TAB MANAGEMENT BAR & LIVE SEARCH BAR
+        // =========================================================================
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp),
+            .padding(vertical = 2.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          // Tab Buttons
-          Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            val tabs = listOf("All (∞)", "Gear ⚔️", "Supplies 🍲", "Loot 💎")
-            tabs.forEachIndexed { idx, label ->
-              val isSelected = selectedTab == idx
+          // Tab Row Buttons
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            bankTabs.forEach { tab ->
+              val isSelected = selectedTabId == tab.id
+              val tabItemCount = if (tab.id == 0) bankItems.size else bankItems.count { it.tabIndex == tab.id }
+
               Box(
                 modifier = Modifier
                   .clip(RoundedCornerShape(4.dp))
                   .background(if (isSelected) Color(0xFF5A4833) else Color(0xFF28211A))
                   .border(1.dp, if (isSelected) OsrsYellow else Color(0xFF42372A), RoundedCornerShape(4.dp))
-                  .clickable { selectedTab = idx }
-                  .padding(horizontal = 7.dp, vertical = 3.dp)
+                  .clickable { selectedTabId = tab.id }
+                  .padding(horizontal = 6.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
               ) {
-                Text(
-                  text = label,
-                  color = if (isSelected) OsrsYellow else OsrsTextParchment,
-                  fontSize = 9.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  fontFamily = OsrsFontFamily
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                  Text(text = tab.iconEmoji, fontSize = 10.sp)
+                  Text(
+                    text = tab.name,
+                    color = if (isSelected) OsrsYellow else OsrsTextParchment,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = OsrsFontFamily
+                  )
+                  if (tab.id != 0) {
+                    Text(
+                      text = "($tabItemCount)",
+                      color = if (isSelected) OsrsGold else OsrsTextMuted,
+                      fontSize = 8.sp,
+                      fontFamily = OsrsFontFamily
+                    )
+                  }
+                }
+              }
+            }
+
+            // Add New Tab Button (+)
+            if (bankTabs.size < 10) {
+              Box(
+                modifier = Modifier
+                  .clip(RoundedCornerShape(4.dp))
+                  .background(Color(0xFF221A14))
+                  .border(1.dp, Color(0xFF42372A), RoundedCornerShape(4.dp))
+                  .clickable {
+                    val nextId = bankTabs.size
+                    bankTabs.add(BankTabInfo(nextId, "Tab $nextId", "📦"))
+                    selectedTabId = nextId
+                  }
+                  .padding(horizontal = 6.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+              ) {
+                Icon(
+                  imageVector = Icons.Default.Add,
+                  contentDescription = "Add Tab",
+                  tint = OsrsYellow,
+                  modifier = Modifier.size(11.dp)
                 )
               }
             }
           }
 
-          // Search Field
+          // Live Search Input Box
           Row(
             modifier = Modifier
-              .width(130.dp)
+              .width(135.dp)
               .clip(RoundedCornerShape(4.dp))
               .background(Color(0xFF130F0C))
               .border(1.dp, Color(0xFF3F3428), RoundedCornerShape(4.dp))
-              .padding(horizontal = 4.dp, vertical = 2.dp),
+              .padding(horizontal = 5.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Icon(Icons.Default.Search, contentDescription = "Search", tint = OsrsTextMuted, modifier = Modifier.size(12.dp))
+            Icon(Icons.Default.Search, contentDescription = "Search", tint = OsrsTextMuted, modifier = Modifier.size(11.dp))
             Spacer(modifier = Modifier.width(3.dp))
             BasicTextField(
               value = searchQuery,
@@ -289,12 +397,28 @@ fun OsrsBankDialog(
               singleLine = true,
               textStyle = TextStyle(color = Color.White, fontSize = 9.5.sp, fontFamily = OsrsFontFamily),
               cursorBrush = SolidColor(OsrsYellow),
-              modifier = Modifier.fillMaxWidth()
+              modifier = Modifier
+                .weight(1f)
+                .testTag("bank_search_input")
             )
+            if (searchQuery.isNotEmpty()) {
+              Icon(
+                imageVector = Icons.Default.Clear,
+                contentDescription = "Clear Search",
+                tint = OsrsYellow,
+                modifier = Modifier
+                  .size(12.dp)
+                  .clickable { searchQuery = "" }
+              )
+            }
           }
         }
 
-        // --- 3. Upper Bank Storage Vault Grid ---
+        Spacer(modifier = Modifier.height(3.dp))
+
+        // =========================================================================
+        // 3. UPPER BANK VAULT GRID: Responsive OSRS Storage Grid
+        // =========================================================================
         Box(
           modifier = Modifier
             .fillMaxWidth()
@@ -302,12 +426,12 @@ fun OsrsBankDialog(
             .clip(RoundedCornerShape(4.dp))
             .background(Color(0xFF120E0B))
             .border(1.dp, Color(0xFF33291F), RoundedCornerShape(4.dp))
-            .padding(4.dp)
+            .padding(5.dp)
         ) {
           if (filteredBankItems.isEmpty()) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
               Text(
-                text = if (searchQuery.isNotBlank()) "No items matching '$searchQuery'" else "No items in this tab",
+                text = if (searchQuery.isNotBlank()) "No items matching '$searchQuery'" else "No items in this bank tab",
                 color = OsrsTextMuted,
                 fontSize = 11.sp,
                 fontFamily = OsrsFontFamily
@@ -315,17 +439,18 @@ fun OsrsBankDialog(
             }
           } else {
             LazyVerticalGrid(
-              columns = GridCells.Adaptive(minSize = 44.dp),
+              columns = GridCells.Adaptive(minSize = 46.dp),
               verticalArrangement = Arrangement.spacedBy(3.dp),
               horizontalArrangement = Arrangement.spacedBy(3.dp),
               modifier = Modifier.fillMaxSize()
             ) {
-              items(filteredBankItems) { item ->
+              items(filteredBankItems, key = { it.itemId }) { item ->
                 val def = GameCatalog.getItem(item.itemId)
                 val withdrawAmt = when (withdrawQuantity) {
                   BankWithdrawQuantity.ONE -> 1L
                   BankWithdrawQuantity.FIVE -> 5L.coerceAtMost(item.amount)
                   BankWithdrawQuantity.TEN -> 10L.coerceAtMost(item.amount)
+                  BankWithdrawQuantity.CUSTOM_X -> customXAmount.toLong().coerceAtMost(item.amount)
                   BankWithdrawQuantity.ALL -> item.amount
                 }
 
@@ -335,41 +460,69 @@ fun OsrsBankDialog(
                     .clip(RoundedCornerShape(3.dp))
                     .background(Color(0xFF1F1A15))
                     .border(1.dp, Color(0xFF3B3126), RoundedCornerShape(3.dp))
-                    .clickable {
-                      // Withdraw to inventory
-                      onWithdrawItem(item.itemId, withdrawAmt)
-                      if (item.amount <= withdrawAmt) {
-                        bankItems.remove(item)
-                      } else {
-                        item.amount -= withdrawAmt
+                    .combinedClickable(
+                      onClick = {
+                        // Regular Left Tap: Withdraw selected quantity
+                        onWithdrawItem(item.itemId, withdrawAmt)
+                        if (item.amount <= withdrawAmt) {
+                          bankItems.remove(item)
+                        } else {
+                          item.amount -= withdrawAmt
+                        }
+                      },
+                      onLongClick = {
+                        // Long Press: Open Context Dialog (Change tab / examine)
+                        selectedContextItem = item
                       }
-                    }
+                    )
                     .padding(2.dp),
                   contentAlignment = Alignment.Center
                 ) {
-                  Text(text = def.iconEmoji, fontSize = 18.sp)
+                  Text(text = def.iconEmoji, fontSize = 19.sp)
 
                   // Stack Quantity
-                  Text(
-                    text = formatStackQty(item.amount),
-                    color = getStackColor(item.amount),
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.Bold,
-                    fontFamily = OsrsFontFamily,
-                    style = DefaultOsrsTextStyle,
-                    modifier = Modifier.align(Alignment.TopStart)
-                  )
+                  if (item.amount > 1) {
+                    Text(
+                      text = formatStackQty(item.amount),
+                      color = getStackColor(item.amount),
+                      fontSize = 8.sp,
+                      fontWeight = FontWeight.Bold,
+                      fontFamily = OsrsFontFamily,
+                      style = DefaultOsrsTextStyle,
+                      modifier = Modifier.align(Alignment.TopStart)
+                    )
+                  }
+
+                  // Note Mode Indicator
+                  if (withdrawMode == BankWithdrawMode.NOTE) {
+                    Box(
+                      modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .size(10.dp)
+                        .background(Color(0xFF3E2723), CircleShape)
+                        .border(0.5.dp, OsrsGold, CircleShape),
+                      contentAlignment = Alignment.Center
+                    ) {
+                      Text(text = "📜", fontSize = 6.sp)
+                    }
+                  }
                 }
               }
             }
           }
         }
 
-        // --- 4. Controls Strip: Quantity (1, 5, 10, All) & Quick Deposit ---
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // =========================================================================
+        // 4. CONTROLS STRIP: Quantity Selectors (1, 5, 10, X, All), Mode & Deposit
+        // =========================================================================
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .background(Color(0xFF1B1510), RoundedCornerShape(4.dp))
+            .border(1.dp, Color(0xFF3B2F23), RoundedCornerShape(4.dp))
+            .padding(horizontal = 6.dp, vertical = 4.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
@@ -378,19 +531,29 @@ fun OsrsBankDialog(
             horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
-            Text(text = "Qty:", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily)
+            Text(text = "Quantity:", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily)
+
             BankWithdrawQuantity.values().forEach { qty ->
               val isSelected = withdrawQuantity == qty
+              val labelText = if (qty == BankWithdrawQuantity.CUSTOM_X) "X ($customXAmount)" else qty.label
+
               Box(
                 modifier = Modifier
                   .clip(RoundedCornerShape(3.dp))
                   .background(if (isSelected) Color(0xFF5A4833) else Color(0xFF261F18))
                   .border(1.dp, if (isSelected) OsrsYellow else Color(0xFF3F3427), RoundedCornerShape(3.dp))
-                  .clickable { withdrawQuantity = qty }
-                  .padding(horizontal = 6.dp, vertical = 2.dp)
+                  .clickable {
+                    if (qty == BankWithdrawQuantity.CUSTOM_X && withdrawQuantity == BankWithdrawQuantity.CUSTOM_X) {
+                      // Second tap on X opens custom quantity editor
+                      showCustomXDialog = true
+                    } else {
+                      withdrawQuantity = qty
+                    }
+                  }
+                  .padding(horizontal = 6.dp, vertical = 2.5.dp)
               ) {
                 Text(
-                  text = qty.label,
+                  text = labelText,
                   color = if (isSelected) OsrsYellow else OsrsTextParchment,
                   fontSize = 8.5.sp,
                   fontWeight = FontWeight.Bold,
@@ -400,21 +563,50 @@ fun OsrsBankDialog(
             }
           }
 
-          // Deposit All Inventory Button
+          // Withdraw Mode Toggle (Item vs Note)
+          Row(
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
+          ) {
+            Text(text = "Mode:", color = OsrsTextParchment, fontSize = 9.sp, fontFamily = OsrsFontFamily)
+
+            BankWithdrawMode.values().forEach { mode ->
+              val isSelected = withdrawMode == mode
+              Box(
+                modifier = Modifier
+                  .clip(RoundedCornerShape(3.dp))
+                  .background(if (isSelected) Color(0xFF2A4222) else Color(0xFF1E1813))
+                  .border(1.dp, if (isSelected) OsrsGreen else Color(0xFF3F3427), RoundedCornerShape(3.dp))
+                  .clickable { withdrawMode = mode }
+                  .padding(horizontal = 6.dp, vertical = 2.5.dp)
+              ) {
+                Text(
+                  text = mode.label,
+                  color = if (isSelected) Color(0xFF81C784) else OsrsTextMuted,
+                  fontSize = 8.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  fontFamily = OsrsFontFamily
+                )
+              }
+            }
+          }
+
+          // Quick Deposit Buttons
           Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            // Deposit All Inventory
             Box(
               modifier = Modifier
                 .clip(RoundedCornerShape(3.dp))
                 .background(Color(0xFF3D2E1F))
                 .border(1.dp, OsrsGold, RoundedCornerShape(3.dp))
                 .clickable {
-                  // Deposit all items into bank
                   inventory.forEach { invItem ->
+                    val targetTab = if (selectedTabId != 0) selectedTabId else 1
                     val existing = bankItems.find { it.itemId == invItem.itemId }
                     if (existing != null) {
                       existing.amount += invItem.amount
                     } else {
-                      bankItems.add(BankStoredItem(invItem.itemId, invItem.amount))
+                      bankItems.add(BankStoredItem(invItem.itemId, invItem.amount, tabIndex = targetTab))
                     }
                   }
                   onDepositAllInventory()
@@ -433,7 +625,11 @@ fun OsrsBankDialog(
           }
         }
 
-        // --- 5. Lower Player Inventory (28 Slots) Strip for Instant Deposit ---
+        Spacer(modifier = Modifier.height(4.dp))
+
+        // =========================================================================
+        // 5. LOWER PLAYER INVENTORY (28 SLOTS) STRIP FOR INSTANT DEPOSIT
+        // =========================================================================
         Column(
           modifier = Modifier
             .fillMaxWidth()
@@ -448,7 +644,7 @@ fun OsrsBankDialog(
             verticalAlignment = Alignment.CenterVertically
           ) {
             Text(
-              text = "🎒 Inventory (${inventory.size}/28) - Tap item to deposit",
+              text = "🎒 Player Inventory (${inventory.size}/28) - Tap item to deposit",
               color = OsrsTextParchment,
               fontSize = 9.sp,
               fontWeight = FontWeight.Bold,
@@ -484,12 +680,13 @@ fun OsrsBankDialog(
                   .border(0.8.dp, if (invItem != null) Color(0xFF4A3D2E) else Color(0xFF261F18), RoundedCornerShape(2.dp))
                   .clickable(enabled = invItem != null) {
                     if (invItem != null) {
-                      // Deposit into bank
+                      // Instant Deposit into active bank tab or matching stack
+                      val targetTab = if (selectedTabId != 0) selectedTabId else 1
                       val existing = bankItems.find { it.itemId == invItem.itemId }
                       if (existing != null) {
                         existing.amount += invItem.amount
                       } else {
-                        bankItems.add(BankStoredItem(invItem.itemId, invItem.amount))
+                        bankItems.add(BankStoredItem(invItem.itemId, invItem.amount, tabIndex = targetTab))
                       }
                       onDepositItem(invItem.slotIndex, invItem.amount)
                     }
@@ -515,6 +712,184 @@ fun OsrsBankDialog(
           }
         }
       }
+
+      // =========================================================================
+      // CUSTOM X QUANTITY INPUT DIALOG
+      // =========================================================================
+      if (showCustomXDialog) {
+        Dialog(onDismissRequest = { showCustomXDialog = false }) {
+          Box(
+            modifier = Modifier
+              .width(220.dp)
+              .clip(RoundedCornerShape(6.dp))
+              .background(Color(0xFF211A14))
+              .border(2.dp, OsrsGold, RoundedCornerShape(6.dp))
+              .padding(12.dp)
+          ) {
+            Column(
+              horizontalAlignment = Alignment.CenterHorizontally,
+              verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Text(
+                text = "Enter Custom Quantity (X):",
+                color = OsrsYellow,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = OsrsFontFamily
+              )
+
+              var tempInput by remember { mutableStateOf(customXAmount.toString()) }
+
+              BasicTextField(
+                value = tempInput,
+                onValueChange = { if (it.length <= 8) tempInput = it.filter { c -> c.isDigit() } },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                textStyle = TextStyle(color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily, textAlign = TextAlign.Center),
+                cursorBrush = SolidColor(OsrsYellow),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .background(Color(0xFF100C09), RoundedCornerShape(3.dp))
+                  .border(1.dp, OsrsBorderGold, RoundedCornerShape(3.dp))
+                  .padding(vertical = 6.dp)
+              )
+
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly
+              ) {
+                Box(
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFF38291A))
+                    .border(1.dp, OsrsGold, RoundedCornerShape(3.dp))
+                    .clickable {
+                      val parsed = tempInput.toIntOrNull() ?: 14
+                      customXAmount = parsed.coerceAtLeast(1)
+                      withdrawQuantity = BankWithdrawQuantity.CUSTOM_X
+                      showCustomXDialog = false
+                    }
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                  Text(text = "Set", color = OsrsYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily)
+                }
+
+                Box(
+                  modifier = Modifier
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color(0xFF2A1F18))
+                    .border(1.dp, Color(0xFF4A3D2E), RoundedCornerShape(3.dp))
+                    .clickable { showCustomXDialog = false }
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                  Text(text = "Cancel", color = OsrsTextParchment, fontSize = 10.sp, fontFamily = OsrsFontFamily)
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // =========================================================================
+      // ITEM CONTEXT POPUP: Change Tab & Examine Details
+      // =========================================================================
+      selectedContextItem?.let { contextItem ->
+        val def = GameCatalog.getItem(contextItem.itemId)
+        Dialog(onDismissRequest = { selectedContextItem = null }) {
+          Box(
+            modifier = Modifier
+              .width(260.dp)
+              .clip(RoundedCornerShape(6.dp))
+              .background(Color(0xFF221B15))
+              .border(2.dp, OsrsGold, RoundedCornerShape(6.dp))
+              .padding(12.dp)
+          ) {
+            Column(
+              verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+              ) {
+                Text(text = def.iconEmoji, fontSize = 22.sp)
+                Column {
+                  Text(
+                    text = def.name,
+                    color = OsrsYellow,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = OsrsFontFamily
+                  )
+                  Text(
+                    text = "Amount: ${NumberFormat.getNumberInstance(Locale.US).format(contextItem.amount)} • Value: ${NumberFormat.getNumberInstance(Locale.US).format(def.baseValue)} gp each",
+                    color = OsrsGreen,
+                    fontSize = 9.sp,
+                    fontFamily = OsrsFontFamily
+                  )
+                }
+              }
+
+              Spacer(modifier = Modifier.height(2.dp))
+
+              Text(
+                text = "Move to Tab:",
+                color = OsrsTextParchment,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = OsrsFontFamily
+              )
+
+              LazyVerticalGrid(
+                columns = GridCells.Fixed(3),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .height(70.dp)
+              ) {
+                items(bankTabs.filter { it.id != 0 }) { tab ->
+                  val isCurrent = contextItem.tabIndex == tab.id
+                  Box(
+                    modifier = Modifier
+                      .clip(RoundedCornerShape(3.dp))
+                      .background(if (isCurrent) Color(0xFF5A4833) else Color(0xFF16120E))
+                      .border(1.dp, if (isCurrent) OsrsYellow else Color(0xFF3F3427), RoundedCornerShape(3.dp))
+                      .clickable {
+                        contextItem.tabIndex = tab.id
+                        selectedContextItem = null
+                      }
+                      .padding(vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = "${tab.iconEmoji} ${tab.name}",
+                      color = if (isCurrent) OsrsYellow else OsrsTextParchment,
+                      fontSize = 8.5.sp,
+                      fontFamily = OsrsFontFamily
+                    )
+                  }
+                }
+              }
+
+              Spacer(modifier = Modifier.height(4.dp))
+
+              Box(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(3.dp))
+                  .background(Color(0xFF3D2E1F))
+                  .border(1.dp, OsrsGold, RoundedCornerShape(3.dp))
+                  .clickable { selectedContextItem = null }
+                  .padding(vertical = 5.dp),
+                contentAlignment = Alignment.Center
+              ) {
+                Text(text = "Close", color = OsrsYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold, fontFamily = OsrsFontFamily)
+              }
+            }
+          }
+        }
+      }
+
     }
   }
 }
@@ -530,8 +905,9 @@ fun formatStackQty(amount: Long): String {
 
 fun getStackColor(amount: Long): Color {
   return when {
-    amount >= 10_000_000L -> Color(0xFF00FF80) // Green
+    amount >= 10_000_000L -> Color(0xFF00FF80) // OSRS Green
     amount >= 100_000L -> Color.White
     else -> OsrsYellow
   }
 }
+

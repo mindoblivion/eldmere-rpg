@@ -251,4 +251,28 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
       broadcastAnnouncement("💀 [PVP] Player vanquished $opponentName in Edgeville for ${com.example.ui.components.formatGp(bountyGp)} & $bmReward Blood Money!")
     }
   }
+
+  fun saveCharacterCustomization(
+    name: String,
+    gender: String,
+    skinColor: String,
+    hairStyle: Int,
+    hairColor: String,
+    topColor: String,
+    legsColor: String,
+    accountType: String
+  ) {
+    viewModelScope.launch {
+      gameRepository.saveCharacterCustomization(
+        name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType
+      )
+      broadcastAnnouncement("👤 Character profile saved for $name ($accountType Account). Welcome to Gielinor!")
+    }
+  }
+
+  fun updateTutorialStep(step: Int, isCompleted: Boolean = false) {
+    viewModelScope.launch {
+      gameRepository.updateTutorialStep(step, isCompleted)
+    }
+  }
 }

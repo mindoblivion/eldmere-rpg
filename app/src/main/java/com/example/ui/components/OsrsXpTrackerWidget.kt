@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,8 +48,17 @@ import com.example.ui.theme.OsrsYellow
 import java.text.NumberFormat
 import java.util.Locale
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+
 /**
- * Animated Floating OSRS XP Drop item that floats upward and fades away.
+ * Animated Floating OSRS Classic Yellow XP Drop item that floats upward from center screen and fades away.
  */
 @Composable
 fun OsrsSingleXpDropItem(
@@ -56,21 +66,40 @@ fun OsrsSingleXpDropItem(
   onDismiss: () -> Unit
 ) {
   val animY = remember { Animatable(0f) }
+  val animScale = remember { Animatable(0.5f) }
   val animAlpha = remember { Animatable(1f) }
 
   LaunchedEffect(drop.id) {
-    animY.animateTo(
-      targetValue = -50f,
-      animationSpec = tween(durationMillis = 1300)
+    // Initial pop bounce
+    animScale.animateTo(
+      targetValue = 1.2f,
+      animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
     )
+    animScale.animateTo(
+      targetValue = 1.0f,
+      animationSpec = tween(durationMillis = 90, easing = LinearEasing)
+    )
+  }
+
+  LaunchedEffect(drop.id) {
+    // Smooth upward floating motion
+    animY.animateTo(
+      targetValue = -110f,
+      animationSpec = tween(durationMillis = 1600, easing = LinearEasing)
+    )
+  }
+
+  LaunchedEffect(drop.id) {
+    // Fade out near end of float
+    kotlinx.coroutines.delay(1000)
     animAlpha.animateTo(
       targetValue = 0f,
-      animationSpec = tween(durationMillis = 300)
+      animationSpec = tween(durationMillis = 600, easing = LinearEasing)
     )
     onDismiss()
   }
 
-  val (iconStr, badgeColor) = when (drop.skillName.lowercase()) {
+  val (iconStr, skillColor) = when (drop.skillName.lowercase()) {
     "hitpoints" -> Pair("🩸", Color(0xFFFF3333))
     "attack" -> Pair("⚔️", Color(0xFFFF9100))
     "strength" -> Pair("💪", Color(0xFFFF5252))
@@ -78,45 +107,110 @@ fun OsrsSingleXpDropItem(
     "ranged" -> Pair("🏹", Color(0xFF00E676))
     "magic" -> Pair("🪄", Color(0xFF00E5FF))
     "prayer" -> Pair("✨", Color(0xFFFFD700))
-    "woodcutting" -> Pair("🪓", Color(0xFF66BB6A))
-    "mining" -> Pair("⛏️", Color(0xFFB0BEC5))
-    "slayer" -> Pair("💀", Color(0xFFE040FB))
-    else -> Pair("⭐", OsrsYellow)
+    "woodcutting" -> Pair("🪓", Color(0xFF4CAF50))
+    "mining" -> Pair("⛏️", Color(0xFF90A4AE))
+    "fishing" -> Pair("🎣", Color(0xFF42A5F5))
+    "cooking" -> Pair("🍳", Color(0xFFFF7043))
+    "smithing" -> Pair("🔨", Color(0xFFFFB74D))
+    "firemaking" -> Pair("🔥", Color(0xFFFF5722))
+    "crafting" -> Pair("🧵", Color(0xFFBCAAA4))
+    "fletching" -> Pair("🏹", Color(0xFF26A69A))
+    "agility" -> Pair("🏃", Color(0xFF26C6DA))
+    "herblore" -> Pair("🌿", Color(0xFF66BB6A))
+    "thieving" -> Pair("🪙", Color(0xFFAB47BC))
+    "slayer" -> Pair("💀", Color(0xFFBA68C8))
+    "farming" -> Pair("🌾", Color(0xFF81C784))
+    "runecraft" -> Pair("🔮", Color(0xFFCE93D8))
+    "hunter" -> Pair("⛺", Color(0xFFFFB300))
+    "construction" -> Pair("🏗️", Color(0xFF8D6E63))
+    else -> Pair("⭐", Color(0xFFFFEB3B))
   }
 
   val formattedXp = NumberFormat.getNumberInstance(Locale.US).format(drop.xpAmount)
+  val isBigDrop = drop.xpAmount >= 400
 
   Box(
     modifier = Modifier
       .offset { IntOffset(0, animY.value.toInt()) }
+      .scale(animScale.value)
       .alpha(animAlpha.value)
-      .clip(RoundedCornerShape(12.dp))
-      .background(Color(0xCC14100C))
-      .border(1.dp, badgeColor, RoundedCornerShape(12.dp))
-      .padding(horizontal = 8.dp, vertical = 3.dp)
+      .padding(vertical = 2.dp)
   ) {
+    // Subtle backdrop glow for big XP drops
+    if (isBigDrop) {
+      Box(
+        modifier = Modifier
+          .align(Alignment.Center)
+          .size(width = 120.dp, height = 28.dp)
+          .clip(RoundedCornerShape(14.dp))
+          .background(Color(0x33FFEB3B))
+      )
+    }
+
     Row(
+      modifier = Modifier
+        .clip(RoundedCornerShape(14.dp))
+        .background(Color(0xB3100C08))
+        .border(1.2.dp, skillColor.copy(alpha = 0.85f), RoundedCornerShape(14.dp))
+        .padding(horizontal = 8.dp, vertical = 3.dp),
       verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(4.dp)
+      horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-      Text(
-        text = iconStr,
-        fontSize = 11.sp
-      )
-      Text(
-        text = "${drop.skillName} +$formattedXp XP",
-        color = badgeColor,
-        fontFamily = OsrsFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 12.sp,
-        style = DefaultOsrsTextStyle
-      )
+      // Skill Icon circular badge
+      Box(
+        modifier = Modifier
+          .size(18.dp)
+          .clip(CircleShape)
+          .background(skillColor.copy(alpha = 0.3f))
+          .border(0.8.dp, skillColor, CircleShape),
+        contentAlignment = Alignment.Center
+      ) {
+        Text(
+          text = iconStr,
+          fontSize = 10.sp
+        )
+      }
+
+      // Classic OSRS Yellow XP Number with multi-directional black outline/shadow
+      Box {
+        // Black outline layers (8 directions for crisp retro bitmap look)
+        val outlineOffsets = listOf(
+          IntOffset(-1, -1), IntOffset(1, -1),
+          IntOffset(-1, 1), IntOffset(1, 1),
+          IntOffset(0, -1), IntOffset(0, 1),
+          IntOffset(-1, 0), IntOffset(1, 0),
+          IntOffset(0, 2)
+        )
+        for (offset in outlineOffsets) {
+          Text(
+            text = "+$formattedXp",
+            color = Color.Black,
+            fontFamily = OsrsFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 14.sp,
+            modifier = Modifier.offset { offset }
+          )
+        }
+
+        // Crisp Classic OSRS Bright Yellow text foreground
+        Text(
+          text = "+$formattedXp",
+          color = Color(0xFFFFFF00),
+          fontFamily = OsrsFontFamily,
+          fontWeight = FontWeight.Bold,
+          fontSize = 14.sp
+        )
+      }
+
+      if (isBigDrop) {
+        Text(text = "✨", fontSize = 10.sp)
+      }
     }
   }
 }
 
 /**
- * Floating Top-Center XP Drops Overlay for game view.
+ * Floating Center Screen XP Drops Overlay for authentic OSRS skill actions.
  */
 @Composable
 fun OsrsXpDropsFloatingOverlay(
@@ -124,16 +218,22 @@ fun OsrsXpDropsFloatingOverlay(
   onClearDrop: (Long) -> Unit,
   modifier: Modifier = Modifier
 ) {
-  Column(
+  Box(
     modifier = modifier.testTag("osrs_xp_drops_overlay"),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(3.dp)
+    contentAlignment = Alignment.Center
   ) {
-    xpDrops.takeLast(4).forEach { drop ->
-      OsrsSingleXpDropItem(
-        drop = drop,
-        onDismiss = { onClearDrop(drop.id) }
-      )
+    Column(
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+      xpDrops.takeLast(5).forEach { drop ->
+        key(drop.id) {
+          OsrsSingleXpDropItem(
+            drop = drop,
+            onDismiss = { onClearDrop(drop.id) }
+          )
+        }
+      }
     }
   }
 }

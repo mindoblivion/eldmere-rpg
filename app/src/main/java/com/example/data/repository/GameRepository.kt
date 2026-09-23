@@ -413,4 +413,39 @@ class GameRepository(private val db: AppDatabase) {
       addItemToInventory("blood_money_key", 1)
     }
   }
+
+  suspend fun saveCharacterCustomization(
+    name: String,
+    gender: String,
+    skinColor: String,
+    hairStyle: Int,
+    hairColor: String,
+    topColor: String,
+    legsColor: String,
+    accountType: String
+  ) {
+    val current = db.playerDao().getPlayerProfile().firstOrNull() ?: PlayerProfileEntity()
+    db.playerDao().updatePlayerProfile(
+      current.copy(
+        playerName = name.ifBlank { "Adventurer" },
+        gender = gender,
+        skinColor = skinColor,
+        hairStyle = hairStyle,
+        hairColor = hairColor,
+        topColor = topColor,
+        legsColor = legsColor,
+        accountType = accountType
+      )
+    )
+  }
+
+  suspend fun updateTutorialStep(step: Int, isCompleted: Boolean = false) {
+    val current = db.playerDao().getPlayerProfile().firstOrNull() ?: PlayerProfileEntity()
+    db.playerDao().updatePlayerProfile(
+      current.copy(
+        tutorialStep = step,
+        isTutorialCompleted = isCompleted
+      )
+    )
+  }
 }

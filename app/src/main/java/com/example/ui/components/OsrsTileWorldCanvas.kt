@@ -2,6 +2,8 @@ package com.example.ui.components
 
 import androidx.compose.ui.text.withStyle
 import com.example.ui.theme.getRelativeCombatLevelColor
+import kotlin.math.sin
+import kotlin.math.cos
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -54,11 +56,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,6 +80,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.EquippedItemEntity
+import com.example.data.model.HitsplatType
 import com.example.data.model.OverheadPrayer
 import com.example.ui.theme.DefaultOsrsTextStyle
 import com.example.ui.theme.OsrsBorderGold
@@ -141,8 +147,19 @@ data class WorldHitsplat(
   val isMiss: Boolean = false,
   val isPoison: Boolean = false,
   val isSpec: Boolean = false,
+  val isPrayerBlocked: Boolean = false,
+  val isHeal: Boolean = false,
+  val type: HitsplatType = when {
+    isPrayerBlocked -> HitsplatType.PRAYER_BLOCKED
+    isHeal -> HitsplatType.HEAL
+    isSpec -> HitsplatType.SPECIAL_CRIT
+    isPoison -> HitsplatType.POISON
+    damage == 0 || isMiss -> HitsplatType.MISS
+    else -> HitsplatType.DAMAGE
+  },
   val tileX: Float,
   val tileY: Float,
+  val offsetX: Float = 0f,
   val startTime: Long = System.currentTimeMillis(),
   val id: Long = System.nanoTime()
 )
@@ -498,6 +515,331 @@ fun draw2d5BasaltSpire(
   }
 }
 
+fun draw2d5BankBooth(
+  scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+  center: Offset,
+  scale: Float = 1.0f
+) {
+  scope.run {
+    val s = scale
+    val boothHeight = 28f * s
+    // Mahogany base
+    drawRect(
+      color = Color(0xFF3E2723),
+      topLeft = Offset(center.x - 14f * s, center.y - boothHeight),
+      size = Size(28f * s, boothHeight)
+    )
+    drawRect(
+      color = Color(0xFF1E100B),
+      topLeft = Offset(center.x - 14f * s, center.y - boothHeight),
+      size = Size(28f * s, boothHeight),
+      style = Stroke(1.2f * s)
+    )
+    // Polished Oak Counter Top
+    drawRect(
+      color = Color(0xFF5D4037),
+      topLeft = Offset(center.x - 16f * s, center.y - boothHeight - 4f * s),
+      size = Size(32f * s, 6f * s)
+    )
+    // Brass Teller Security Grille / Bars
+    for (i in -2..2) {
+      drawLine(
+        color = Color(0xFFFFD700),
+        start = Offset(center.x + i * 5f * s, center.y - boothHeight - 4f * s),
+        end = Offset(center.x + i * 5f * s, center.y - boothHeight - 20f * s),
+        strokeWidth = 1.5f * s
+      )
+    }
+    // Brass Top Rail
+    drawLine(
+      color = Color(0xFFFFD700),
+      start = Offset(center.x - 13f * s, center.y - boothHeight - 20f * s),
+      end = Offset(center.x + 13f * s, center.y - boothHeight - 20f * s),
+      strokeWidth = 2f * s
+    )
+    // Banker ledger / gold coins on counter
+    drawRect(color = Color(0xFFFFF9C4), topLeft = Offset(center.x - 6f * s, center.y - boothHeight - 3f * s), size = Size(6f * s, 4f * s))
+    drawCircle(color = Color(0xFFFFD700), radius = 2f * s, center = Offset(center.x + 5f * s, center.y - boothHeight - 1f * s))
+  }
+}
+
+fun draw2d5Furnace(
+  scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+  center: Offset,
+  scale: Float = 1.0f
+) {
+  scope.run {
+    val s = scale
+    val fHeight = 36f * s
+    // Heavy Clay / Brick Kiln Body
+    val kiln = Path().apply {
+      moveTo(center.x - 16f * s, center.y + 4f * s)
+      lineTo(center.x + 16f * s, center.y + 4f * s)
+      lineTo(center.x + 12f * s, center.y - fHeight)
+      lineTo(center.x - 12f * s, center.y - fHeight)
+      close()
+    }
+    drawPath(kiln, color = Color(0xFF4E342E))
+    drawPath(kiln, color = Color(0xFF2E1C14), style = Stroke(1.5f * s))
+
+    // Chimney Stack
+    drawRect(
+      color = Color(0xFF3E2723),
+      topLeft = Offset(center.x - 6f * s, center.y - fHeight - 14f * s),
+      size = Size(12f * s, 14f * s)
+    )
+
+    // Glowing Molten Fire Hearth / Coals
+    val hearth = Path().apply {
+      moveTo(center.x - 8f * s, center.y)
+      lineTo(center.x + 8f * s, center.y)
+      lineTo(center.x + 6f * s, center.y - 14f * s)
+      lineTo(center.x - 6f * s, center.y - 14f * s)
+      close()
+    }
+    drawPath(hearth, color = Color(0xFFFF3D00))
+    drawCircle(color = Color(0xFFFFEB3B), radius = 4f * s, center = Offset(center.x, center.y - 7f * s))
+
+    // Smoke Particles rising from chimney
+    val time = System.currentTimeMillis() * 0.003f
+    for (i in 0..2) {
+      val sy = (center.y - fHeight - 16f * s) - ((time * 15f + i * 8f) % 24f) * s
+      val sx = center.x + sin(time + i) * 4f * s
+      drawCircle(color = Color(0x66B0BEC5), radius = (3f + i * 1.5f) * s, center = Offset(sx, sy))
+    }
+  }
+}
+
+fun draw2d5Anvil(
+  scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+  center: Offset,
+  scale: Float = 1.0f
+) {
+  scope.run {
+    val s = scale
+    // Granite Block Base
+    drawRect(
+      color = Color(0xFF37474F),
+      topLeft = Offset(center.x - 10f * s, center.y - 10f * s),
+      size = Size(20f * s, 12f * s)
+    )
+    // Cast Iron Anvil
+    val anvil = Path().apply {
+      moveTo(center.x - 14f * s, center.y - 18f * s) // Horn
+      lineTo(center.x + 12f * s, center.y - 18f * s) // Heel
+      lineTo(center.x + 12f * s, center.y - 12f * s)
+      lineTo(center.x + 6f * s, center.y - 10f * s)
+      lineTo(center.x - 6f * s, center.y - 10f * s)
+      lineTo(center.x - 14f * s, center.y - 14f * s)
+      close()
+    }
+    drawPath(anvil, color = Color(0xFF212121))
+    drawPath(anvil, color = Color(0xFF78909C), style = Stroke(1.2f * s))
+
+    // Smithing Hammer resting on anvil
+    drawLine(
+      color = Color(0xFF8D6E63),
+      start = Offset(center.x - 2f * s, center.y - 17f * s),
+      end = Offset(center.x + 8f * s, center.y - 23f * s),
+      strokeWidth = 2f * s
+    )
+    drawRect(
+      color = Color(0xFFB0BEC5),
+      topLeft = Offset(center.x + 6f * s, center.y - 26f * s),
+      size = Size(5f * s, 6f * s)
+    )
+  }
+}
+
+fun draw2d5WaterFountain(
+  scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+  center: Offset,
+  scale: Float = 1.0f
+) {
+  scope.run {
+    val s = scale
+    // Stone Basin Outer Ring
+    drawOval(
+      color = Color(0xFF455A64),
+      topLeft = Offset(center.x - 22f * s, center.y - 10f * s),
+      size = Size(44f * s, 20f * s)
+    )
+    drawOval(
+      color = Color(0xFFCFD8DC),
+      topLeft = Offset(center.x - 22f * s, center.y - 10f * s),
+      size = Size(44f * s, 20f * s),
+      style = Stroke(2f * s)
+    )
+    // Water Pool
+    drawOval(
+      color = Color(0xFF0288D1),
+      topLeft = Offset(center.x - 18f * s, center.y - 8f * s),
+      size = Size(36f * s, 16f * s)
+    )
+
+    // Center Spire Pillar
+    drawRect(
+      color = Color(0xFF78909C),
+      topLeft = Offset(center.x - 4f * s, center.y - 28f * s),
+      size = Size(8f * s, 24f * s)
+    )
+    // Upper Tier Bowl
+    drawOval(
+      color = Color(0xFFB0BEC5),
+      topLeft = Offset(center.x - 10f * s, center.y - 32f * s),
+      size = Size(20f * s, 8f * s)
+    )
+
+    // Animated Water Jet Sprays
+    val time = System.currentTimeMillis() * 0.005f
+    for (i in 0..3) {
+      val angle = time + i * 1.57f
+      val jetX = center.x + cos(angle) * 12f * s
+      val jetY = center.y - 2f * s + sin(angle) * 5f * s
+      drawLine(
+        color = Color(0xCCB3E5FC),
+        start = Offset(center.x, center.y - 30f * s),
+        end = Offset(jetX, jetY),
+        strokeWidth = 1.5f * s
+      )
+    }
+  }
+}
+
+fun draw2d5Altar(
+  scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+  center: Offset,
+  scale: Float = 1.0f
+) {
+  scope.run {
+    val s = scale
+    // Obsidian Pedestal
+    drawRect(
+      color = Color(0xFF1A120B),
+      topLeft = Offset(center.x - 16f * s, center.y - 18f * s),
+      size = Size(32f * s, 20f * s)
+    )
+    drawRect(
+      color = Color(0xFF7B1FA2),
+      topLeft = Offset(center.x - 16f * s, center.y - 18f * s),
+      size = Size(32f * s, 20f * s),
+      style = Stroke(1.5f * s)
+    )
+    // Chaos Rune Cloth Tabletop
+    drawRect(
+      color = Color(0xFF4A148C),
+      topLeft = Offset(center.x - 18f * s, center.y - 22f * s),
+      size = Size(36f * s, 6f * s)
+    )
+    // Glowing Demonic Rune Sigil
+    drawCircle(color = Color(0xFFE040FB), radius = 4f * s, center = Offset(center.x, center.y - 10f * s))
+    drawCircle(color = Color(0xFFFF80AB), radius = 2f * s, center = Offset(center.x, center.y - 10f * s))
+
+    // Flanking Braziers
+    for (dir in listOf(-1, 1)) {
+      val bx = center.x + dir * 18f * s
+      val by = center.y - 8f * s
+      drawRect(color = Color(0xFF212121), topLeft = Offset(bx - 3f * s, by - 10f * s), size = Size(6f * s, 12f * s))
+      drawCircle(color = Color(0xFFBA68C8), radius = 3.5f * s, center = Offset(bx, by - 12f * s))
+    }
+  }
+}
+
+fun draw2d5TeleportObelisk(
+  scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+  center: Offset,
+  scale: Float = 1.0f
+) {
+  scope.run {
+    val s = scale
+    // Obelisk Floor Platform
+    drawOval(
+      color = Color(0xFF263238),
+      topLeft = Offset(center.x - 22f * s, center.y - 10f * s),
+      size = Size(44f * s, 20f * s)
+    )
+    drawOval(
+      color = Color(0xFF00E5FF),
+      topLeft = Offset(center.x - 22f * s, center.y - 10f * s),
+      size = Size(44f * s, 20f * s),
+      style = Stroke(1.5f * s)
+    )
+
+    // 4 Arcane Pillar Pylons
+    val pillarOffsets = listOf(
+      Offset(-14f * s, -6f * s),
+      Offset(14f * s, -6f * s),
+      Offset(-10f * s, 4f * s),
+      Offset(10f * s, 4f * s)
+    )
+
+    pillarOffsets.forEach { off ->
+      val px = center.x + off.x
+      val py = center.y + off.y
+      val pH = 32f * s
+      drawRect(
+        color = Color(0xFF37474F),
+        topLeft = Offset(px - 3f * s, py - pH),
+        size = Size(6f * s, pH)
+      )
+      // Glowing Cyan Gem on top
+      drawCircle(color = Color(0xFF00E5FF), radius = 3f * s, center = Offset(px, py - pH - 2f * s))
+    }
+
+    // Swirling Teleport Energy Vortex in center
+    val time = System.currentTimeMillis() * 0.004f
+    for (i in 0..2) {
+      val r = (8f + sin(time + i * 2f) * 4f) * s
+      drawCircle(
+        color = Color(0x8800E5FF),
+        radius = r,
+        center = Offset(center.x, center.y - 2f * s),
+        style = Stroke(1.2f * s)
+      )
+    }
+  }
+}
+
+fun draw2d5SpiritTree(
+  scope: androidx.compose.ui.graphics.drawscope.DrawScope,
+  center: Offset,
+  scale: Float = 1.0f
+) {
+  scope.run {
+    val s = scale
+    // Giant Ancient Trunk
+    val trunk = Path().apply {
+      moveTo(center.x - 16f * s, center.y + 12f * s)
+      lineTo(center.x + 16f * s, center.y + 12f * s)
+      lineTo(center.x + 10f * s, center.y - 30f * s)
+      lineTo(center.x - 10f * s, center.y - 30f * s)
+      close()
+    }
+    drawPath(trunk, color = Color(0xFF3E2723))
+    drawPath(trunk, color = Color(0xFF1B0000), style = Stroke(2f * s))
+
+    // Carved Ancient Wisdom Face on Trunk
+    drawCircle(color = Color(0xFF1B0000), radius = 2f * s, center = Offset(center.x - 4f * s, center.y - 12f * s)) // Left eye
+    drawCircle(color = Color(0xFF1B0000), radius = 2f * s, center = Offset(center.x + 4f * s, center.y - 12f * s)) // Right eye
+    drawLine(color = Color(0xFF1B0000), start = Offset(center.x - 5f * s, center.y - 4f * s), end = Offset(center.x + 5f * s, center.y - 4f * s), strokeWidth = 2f * s)
+
+    // Huge Emerald Canopy Spheres with swaying breeze
+    val time = System.currentTimeMillis() * 0.002f
+    val swayX = sin(time) * 3f * s
+    drawCircle(color = Color(0xFF1B5E20), radius = 28f * s, center = Offset(center.x + swayX, center.y - 48f * s))
+    drawCircle(color = Color(0xFF2E7D32), radius = 22f * s, center = Offset(center.x - 12f * s + swayX, center.y - 54f * s))
+    drawCircle(color = Color(0xFF388E3C), radius = 20f * s, center = Offset(center.x + 12f * s + swayX, center.y - 52f * s))
+    drawCircle(color = Color(0xFF4CAF50), radius = 14f * s, center = Offset(center.x + swayX, center.y - 64f * s))
+  }
+}
+
+data class MarkedWorldTile(
+  val x: Int,
+  val y: Int,
+  val color: Color = Color(0xFF00E5FF),
+  val label: String? = null
+)
+
 /**
  * Interactive 2.5D Isometric OSRS Tile-Grid World Canvas.
  * Features:
@@ -530,9 +872,12 @@ fun OsrsTileWorldCanvas(
   shieldItemId: String? = null,
   entities: List<WorldEntity> = emptyList(),
   worldGroundItems: List<com.example.data.model.WorldGroundItem> = emptyList(),
+  markedTiles: List<MarkedWorldTile> = emptyList(),
   showTrueTile: Boolean = true,
   isCombatMode: Boolean = false,
   showOverheadCombatLevel: Boolean = true,
+  activeEmote: String? = null,
+  externalHitsplats: List<WorldHitsplat> = emptyList(),
   onTileClicked: (tileX: Int, tileY: Int) -> Unit = { _, _ -> },
   onEntityClicked: (WorldEntity) -> Unit = {},
   onRunToggle: (Boolean) -> Unit = {},
@@ -585,6 +930,17 @@ fun OsrsTileWorldCanvas(
   val textMeasurer = rememberTextMeasurer()
   var showOverheadCombatText by remember { mutableStateOf(true) }
   var isOverheadCombatLevelEnabled by remember { mutableStateOf(showOverheadCombatLevel) }
+
+  // Sync external hitsplats passed from WorldScreen / Combat Engine
+  LaunchedEffect(externalHitsplats.size) {
+    if (externalHitsplats.isNotEmpty()) {
+      externalHitsplats.forEach { extSplat ->
+        if (hitsplats.none { it.id == extSplat.id }) {
+          hitsplats.add(extSplat)
+        }
+      }
+    }
+  }
 
   // Camera Pan, Zoom, Tilt & 360-Degree Orbital Controls (OSRS Mobile Style)
   var cameraPanX by remember { mutableFloatStateOf(0f) }
@@ -788,6 +1144,7 @@ fun OsrsTileWorldCanvas(
             damage = hitDamage,
             isMiss = isMiss,
             isSpec = isSpec,
+            type = if (isMiss) HitsplatType.MISS else if (isSpec) HitsplatType.SPECIAL_CRIT else HitsplatType.DAMAGE,
             tileX = targetEntity.tileX + (targetEntity.size - 1) / 2f,
             tileY = targetEntity.tileY + (targetEntity.size - 1) / 2f
           )
@@ -1071,38 +1428,38 @@ fun OsrsTileWorldCanvas(
         return (rotX + rotY) + (elevation * 0.005f)
       }
 
-      // 1. Draw Checkered & Multi-Shade Isometric Terrain Tiles with Ambient Occlusion
+      // 1. Draw Checkered & Multi-Shade Isometric Terrain Tiles with Medieval Fantasy Textures
       val grassShadePalette = listOf(
-        Color(0xFF1E3A0E), // Deep shadow woodland loam
-        Color(0xFF335B19), // Rich forest moss green
-        Color(0xFF4D7E24), // Classic OSRS field green
-        Color(0xFF68A331), // Sunlit meadow green
-        Color(0xFF82BD3E), // Highlighted bright blade green
-        Color(0xFF567220)  // Golden olive dry grass
+        Color(0xFF244816), // Deep mossy loam
+        Color(0xFF35631E), // Rich medieval forest turf
+        Color(0xFF4C8227), // Classic Gielinor field green
+        Color(0xFF65A132), // Sunlit meadow green
+        Color(0xFF7EBF3F), // Bright blade green highlight
+        Color(0xFF536E1D)  // Golden olive clover turf
       )
 
       val wildyShadePalette = listOf(
-        Color(0xFF18120C),
-        Color(0xFF241B13),
-        Color(0xFF30251B),
-        Color(0xFF3E3023),
-        Color(0xFF4C3B2C)
+        Color(0xFF19130D),
+        Color(0xFF261D15),
+        Color(0xFF33271D),
+        Color(0xFF423326),
+        Color(0xFF524030)
       )
 
       val geStoneShadePalette = listOf(
-        Color(0xFF2B2824),
-        Color(0xFF38342E),
-        Color(0xFF47423B),
-        Color(0xFF565047),
-        Color(0xFF666055)
+        Color(0xFF2E2A25),
+        Color(0xFF3B362F),
+        Color(0xFF4B453D),
+        Color(0xFF5B544B),
+        Color(0xFF6D655A)
       )
 
       val doomShadePalette = listOf(
-        Color(0xFF0F0806),
-        Color(0xFF1A0E0A),
-        Color(0xFF271610),
-        Color(0xFF361F17),
-        Color(0xFF472A1F)
+        Color(0xFF100705),
+        Color(0xFF1D0E09),
+        Color(0xFF2B160F),
+        Color(0xFF3B1F16),
+        Color(0xFF4E2A1E)
       )
 
       for (y in 0 until gridRows) {
@@ -1201,7 +1558,7 @@ fun OsrsTileWorldCanvas(
           }
 
           if (isGrassTile) {
-            // Pick distinct grass shades for this specific tile
+            // Pick smooth medieval grass shades
             val baseIdx = (h1 + if (isCheckerEven) 1 else 0) % grassShadePalette.size
             val topIdx = (h2 + 2) % grassShadePalette.size
             val botIdx = (h3 + 4) % grassShadePalette.size
@@ -1210,7 +1567,7 @@ fun OsrsTileWorldCanvas(
             val cMid = grassShadePalette[baseIdx]
             val cBot = grassShadePalette[botIdx]
 
-            // 1. Primary multi-shade directional gradient (sunlit north, shadowed south)
+            // 1. Smooth multi-stop directional illumination gradient
             drawPath(
               path = diamond,
               brush = Brush.linearGradient(
@@ -1220,59 +1577,88 @@ fun OsrsTileWorldCanvas(
               )
             )
 
-            // 2. Dual-triangle quad split (classic OSRS low-poly mesh polygon shading)
+            // 2. Soft polygon facets (smooth low-poly lighting)
             val westTriangle = Path().apply {
               moveTo(topPt.x, topPt.y)
               lineTo(leftPt.x, leftPt.y)
               lineTo(bottomPt.x, bottomPt.y)
               close()
             }
-            val eastTriangle = Path().apply {
-              moveTo(topPt.x, topPt.y)
-              lineTo(rightPt.x, rightPt.y)
-              lineTo(bottomPt.x, bottomPt.y)
-              close()
-            }
-            drawPath(path = westTriangle, color = Color(0x1AFFFFFF))
-            drawPath(path = eastTriangle, color = Color(0x24000000))
+            drawPath(path = westTriangle, color = Color(0x12FFFFFF))
 
-            // 3. Random organic multi-shade grass patches and blade tufts
+            // 3. Smooth organic meadow patches, blade tufts & medieval wildflowers
             val patchCount = 2 + (h1 % 3)
             for (p in 0 until patchCount) {
               val pHash = Math.abs((h1 * (p + 3) xor h2 * (p + 7)))
-              val relX = ((pHash % 100) / 100f - 0.5f) * 0.62f
-              val relY = (((pHash / 100) % 100) / 100f - 0.5f) * 0.62f
+              val relX = ((pHash % 100) / 100f - 0.5f) * 0.58f
+              val relY = (((pHash / 100) % 100) / 100f - 0.5f) * 0.58f
               val patchCenter = Offset(
                 tileCenter.x + relX * (tileW / 2f),
                 tileCenter.y + relY * (tileH / 2f)
               )
-              val patchRadius = 2.4f + (pHash % 4) * 0.8f
+              val patchRadius = 2.6f + (pHash % 4) * 0.9f
               val patchShade = grassShadePalette[(baseIdx + p + 2) % grassShadePalette.size]
 
+              // Smooth moss / turf patch
               drawCircle(
-                color = patchShade.copy(alpha = 0.55f),
+                color = patchShade.copy(alpha = 0.45f),
                 radius = patchRadius,
                 center = patchCenter
               )
 
+              // Delicate medieval grass blade tufts
               if (p % 2 == 0) {
                 drawLine(
-                  color = Color(0x999CCC65),
+                  color = Color(0x88A5D6A7),
                   start = patchCenter,
                   end = Offset(patchCenter.x - 2f, patchCenter.y - 4.5f),
-                  strokeWidth = 1.3f
+                  strokeWidth = 1.2f,
+                  cap = StrokeCap.Round
                 )
                 drawLine(
-                  color = Color(0x9933691E),
+                  color = Color(0x882E7D32),
                   start = patchCenter,
-                  end = Offset(patchCenter.x + 2f, patchCenter.y - 4.0f),
-                  strokeWidth = 1.3f
+                  end = Offset(patchCenter.x + 2.2f, patchCenter.y - 4.2f),
+                  strokeWidth = 1.2f,
+                  cap = StrokeCap.Round
                 )
               }
             }
 
+            // 4. Medieval Wildflowers & Clovers (Poppies, Buttercups, Heather, Daisies)
+            if (h3 % 4 == 0) {
+              val flowerX = tileCenter.x + (((h1 % 100) / 100f - 0.5f) * tileW * 0.4f)
+              val flowerY = tileCenter.y + (((h2 % 100) / 100f - 0.5f) * tileH * 0.4f)
+              val fCenter = Offset(flowerX, flowerY)
+              val flowerType = h2 % 4
+
+              when (flowerType) {
+                0 -> {
+                  // Crimson Poppy (Classic medieval meadow blossom)
+                  drawCircle(color = Color(0xDDFF1744), radius = 2.2f, center = fCenter)
+                  drawCircle(color = Color(0xFFFF8A80), radius = 1.1f, center = Offset(fCenter.x - 0.5f, fCenter.y - 0.5f))
+                  drawCircle(color = Color(0xFF212121), radius = 0.7f, center = fCenter)
+                }
+                1 -> {
+                  // Golden Buttercup
+                  drawCircle(color = Color(0xEEFFD600), radius = 2.0f, center = fCenter)
+                  drawCircle(color = Color(0xFFFFEA00), radius = 1.0f, center = fCenter)
+                }
+                2 -> {
+                  // White Meadow Daisy
+                  drawCircle(color = Color(0xEEFAFAFA), radius = 2.2f, center = fCenter)
+                  drawCircle(color = Color(0xFFFFD600), radius = 1.0f, center = fCenter)
+                }
+                3 -> {
+                  // Purple Heather / Bellflower
+                  drawCircle(color = Color(0xDDAB47BC), radius = 1.9f, center = fCenter)
+                  drawCircle(color = Color(0xFFCE93D8), radius = 0.9f, center = fCenter)
+                }
+              }
+            }
+
           } else if (isWildyTile) {
-            // Authentic Deep Wilderness Terrain (darker craggy soil deeper north)
+            // Authentic Deep Wilderness Terrain (Craggy volcanic ash & scorched loam)
             val wildyDepthFactor = ((10 - y).toFloat() / 10f).coerceIn(0.1f, 1f)
             val baseIdx = (h1 + if (isCheckerEven) 1 else 0) % wildyShadePalette.size
             val topIdx = (h2 + 1) % wildyShadePalette.size
@@ -1293,7 +1679,7 @@ fun OsrsTileWorldCanvas(
 
             // Deep wilderness scorched ash darkening
             if (y <= 5) {
-              drawPath(path = diamond, color = Color(0x44000000))
+              drawPath(path = diamond, color = Color(0x40000000))
             }
 
             // Craggy ground cracks & ash stippling
@@ -1302,12 +1688,16 @@ fun OsrsTileWorldCanvas(
                 tileCenter.x + ((h1 % 11) - 5) * (tileW / 24f),
                 tileCenter.y + ((h2 % 9) - 4) * (tileH / 20f)
               )
-              drawLine(color = Color(0x550A0705), start = tileCenter, end = crackEnd, strokeWidth = 1.4f)
+              drawLine(color = Color(0x660A0705), start = tileCenter, end = crackEnd, strokeWidth = 1.3f)
+              if (y <= 4 && h2 % 2 == 0) {
+                // Faint glowing magma fissure in deep wildy
+                drawLine(color = Color(0x99FF5722), start = tileCenter, end = crackEnd, strokeWidth = 0.8f)
+              }
             }
 
           } else if (isDitchTile) {
-            // Authentic Wilderness Ditch: Stone block trench with recessed shadow
-            drawPath(path = diamond, color = Color(0xFF2E261F))
+            // Authentic Wilderness Ditch: Medieval carved stone trench
+            drawPath(path = diamond, color = Color(0xFF332B23))
             // Recessed trench shadow
             val trenchPath = Path().apply {
               moveTo(leftPt.x + tileW * 0.15f, tileCenter.y)
@@ -1316,13 +1706,20 @@ fun OsrsTileWorldCanvas(
               lineTo(tileCenter.x, bottomPt.y - tileH * 0.25f)
               close()
             }
-            drawPath(path = trenchPath, color = Color(0xFF120C08))
+            drawPath(path = trenchPath, color = Color(0xFF140E0A))
+            // Stone curb lip highlight
+            drawLine(
+              color = Color(0x44FFFFFF),
+              start = Offset(leftPt.x + tileW * 0.15f, tileCenter.y - 1f),
+              end = Offset(rightPt.x - tileW * 0.15f, tileCenter.y - 1f),
+              strokeWidth = 1.2f
+            )
             // Red warning skull marker line along the north ditch curb
             drawLine(
               color = Color(0xCCFF1744),
               start = Offset(leftPt.x + tileW * 0.1f, tileCenter.y - 2f),
               end = Offset(rightPt.x - tileW * 0.1f, tileCenter.y - 2f),
-              strokeWidth = 1.8f
+              strokeWidth = 1.6f
             )
             // Wooden warning post with skull every 3 tiles
             if (x % 3 == 0) {
@@ -1331,54 +1728,107 @@ fun OsrsTileWorldCanvas(
             }
 
           } else if (isWaterTile) {
-            // River Lum: Flowing animated water with sine wave ripples
+            // River Lum: Smooth crystalline water with animated waves and specular ripples
             val wavePhase = (fluidAnim.value * 6.283f + x * 0.9f + y * 0.6f).toFloat()
-            val waveOffset = kotlin.math.sin(wavePhase) * (tileH * 0.12f)
+            val waveOffset = kotlin.math.sin(wavePhase) * (tileH * 0.11f)
             drawPath(
               path = diamond,
               brush = Brush.verticalGradient(
-                listOf(Color(0xFF0D47A1), Color(0xFF1565C0), Color(0xFF1976D2)),
+                listOf(Color(0xFF0A3C72), Color(0xFF1565C0), Color(0xFF1E88E5), Color(0xFF29B6F6)),
                 startY = topPt.y,
                 endY = bottomPt.y
               )
             )
-            // Shimmering specular wave line
+            // Shimmering specular wave highlights
             drawLine(
-              color = Color(0x8880D8FF),
+              color = Color(0x99B3E5FC),
               start = Offset(leftPt.x + tileW * 0.2f, tileCenter.y + waveOffset),
               end = Offset(rightPt.x - tileW * 0.2f, tileCenter.y + waveOffset),
-              strokeWidth = 1.6f
+              strokeWidth = 1.4f,
+              cap = StrokeCap.Round
+            )
+            drawLine(
+              color = Color(0x55E1F5FE),
+              start = Offset(leftPt.x + tileW * 0.35f, tileCenter.y + waveOffset - 2f),
+              end = Offset(rightPt.x - tileW * 0.35f, tileCenter.y + waveOffset - 2f),
+              strokeWidth = 1.0f,
+              cap = StrokeCap.Round
             )
 
           } else if (isBridgeTile) {
-            // Wooden bridge crossing River Lum
+            // Medieval timber bridge crossing River Lum
             drawPath(path = diamond, color = Color(0xFF4E342E))
             drawLine(color = Color(0xFF2E1C14), start = topPt, end = bottomPt, strokeWidth = 2f)
             drawLine(color = Color(0xFF2E1C14), start = leftPt, end = rightPt, strokeWidth = 1.5f)
+            // Wood plank grain
+            drawLine(color = Color(0x33FFFFFF), start = Offset(topPt.x, topPt.y + 2f), end = Offset(bottomPt.x, bottomPt.y + 2f), strokeWidth = 1f)
 
           } else if (isBankFloor) {
-            // Edgeville Bank: Polished oak wood parquet floorboards
+            // Edgeville Bank: Polished medieval oak parquet timber floor
             val woodBase = if (isCheckerEven) Color(0xFF5D4037) else Color(0xFF4E342E)
-            drawPath(path = diamond, color = woodBase)
-            // Wood plank grain lines
-            drawLine(
-              color = Color(0xFF3E2723),
-              start = Offset(leftPt.x + tileW * 0.25f, topPt.y + tileH * 0.25f),
-              end = Offset(leftPt.x + tileW * 0.75f, bottomPt.y - tileH * 0.25f),
-              strokeWidth = 1f
+            drawPath(
+              path = diamond,
+              brush = Brush.linearGradient(
+                colors = listOf(woodBase.copy(alpha = 0.95f), woodBase, woodBase.copy(red = woodBase.red * 0.85f)),
+                start = topPt,
+                end = bottomPt
+              )
             )
+            // Tongue & groove plank seams
+            val p1Start = Offset(leftPt.x + tileW * 0.25f, topPt.y + tileH * 0.25f)
+            val p1End = Offset(leftPt.x + tileW * 0.75f, bottomPt.y - tileH * 0.25f)
+            drawLine(color = Color(0xFF2A170F), start = p1Start, end = p1End, strokeWidth = 1.1f)
+            drawLine(color = Color(0x22FFFFFF), start = Offset(p1Start.x, p1Start.y - 1f), end = Offset(p1End.x, p1End.y - 1f), strokeWidth = 0.8f)
+            // Brass corner nail heads
+            drawCircle(color = Color(0xFFFFD54F), radius = 1.2f, center = Offset(tileCenter.x - 4f, tileCenter.y - 2f))
+            drawCircle(color = Color(0xFFFFD54F), radius = 1.2f, center = Offset(tileCenter.x + 4f, tileCenter.y + 2f))
 
           } else if (isCobbleRoad) {
-            // Cobblestone Road: Textured stone pavers with mortar seams
-            val roadBase = if (isCheckerEven) Color(0xFF5C5449) else Color(0xFF4E473D)
+            // Hand-hewn medieval cobblestone road: Interlocking rounded stone pavers with mossy joints
+            val roadBase = if (isCheckerEven) Color(0xFF5A5247) else Color(0xFF4C453C)
             drawPath(path = diamond, color = roadBase)
-            // Cobblestone highlights
-            drawCircle(color = Color(0x33FFFFFF), radius = 2.2f, center = Offset(tileCenter.x - 3f, tileCenter.y - 2f))
-            drawCircle(color = Color(0x33000000), radius = 2.0f, center = Offset(tileCenter.x + 3f, tileCenter.y + 2f))
+
+            // Distinct rounded cobblestone pavers
+            val cobbleOffsets = listOf(
+              Triple(-tileW * 0.20f, -tileH * 0.12f, 4.2f),
+              Triple(tileW * 0.18f, -tileH * 0.16f, 3.8f),
+              Triple(-tileW * 0.05f, tileH * 0.05f, 4.5f),
+              Triple(-tileW * 0.22f, tileH * 0.18f, 3.6f),
+              Triple(tileW * 0.20f, tileH * 0.15f, 4.0f)
+            )
+
+            for ((ox, oy, rad) in cobbleOffsets) {
+              val stonePos = Offset(tileCenter.x + ox, tileCenter.y + oy)
+              // Stone body
+              drawCircle(
+                brush = Brush.radialGradient(
+                  colors = listOf(Color(0xFF7A7062), Color(0xFF524A3F), Color(0xFF38322A)),
+                  center = Offset(stonePos.x - 1f, stonePos.y - 1f),
+                  radius = rad * 1.3f
+                ),
+                radius = rad,
+                center = stonePos
+              )
+              // Top sunlit specular highlight
+              drawCircle(
+                color = Color(0x33FFFFFF),
+                radius = rad * 0.45f,
+                center = Offset(stonePos.x - rad * 0.25f, stonePos.y - rad * 0.25f)
+              )
+            }
+            // Mossy joints in mortar
+            if (h1 % 2 == 0) {
+              drawCircle(color = Color(0x444CAF50), radius = 2.0f, center = Offset(tileCenter.x + 2f, tileCenter.y - 3f))
+            }
 
           } else if (isFurnaceFloor) {
             // Furnace & Smithy floor flagstones
             drawPath(path = diamond, color = Color(0xFF38322B))
+            // Soot and ember stippling
+            drawCircle(color = Color(0x33000000), radius = 3.5f, center = tileCenter)
+            if (h1 % 2 == 0) {
+              drawCircle(color = Color(0x55FF5722), radius = 1.5f, center = Offset(tileCenter.x - 2f, tileCenter.y + 1f))
+            }
 
           } else if (theme == WorldTheme.GRAND_EXCHANGE) {
             val distFromCenter = kotlin.math.sqrt(((x - 9) * (x - 9) + (y - 9) * (y - 9)).toFloat())
@@ -1389,12 +1839,19 @@ fun OsrsTileWorldCanvas(
               drawPath(path = diamond, color = Color(0xFF335B19))
               drawCircle(color = Color(0xFF4D7E24), radius = 2f, center = tileCenter)
             } else if (isCenterHub) {
-              // Concentric marble hub ring
+              // Concentric polished marble hub ring with gilded filigree
               val baseIdx = (h1 + if (isCheckerEven) 1 else 0) % geStoneShadePalette.size
-              drawPath(path = diamond, color = geStoneShadePalette[baseIdx])
+              drawPath(
+                path = diamond,
+                brush = Brush.radialGradient(
+                  colors = listOf(geStoneShadePalette[baseIdx], geStoneShadePalette[baseIdx].copy(red = geStoneShadePalette[baseIdx].red * 0.88f)),
+                  center = tileCenter,
+                  radius = tileW * 0.5f
+                )
+              )
               // Golden brass inlay rim on perimeter ring
               if (distFromCenter in 3.0f..3.8f) {
-                drawPath(path = diamond, color = Color(0xAAFFD700), style = Stroke(width = 1.5f))
+                drawPath(path = diamond, color = Color(0xDDFFD700), style = Stroke(width = 1.6f))
               }
             } else {
               val baseIdx = (h1 + if (isCheckerEven) 1 else 0) % geStoneShadePalette.size
@@ -1444,26 +1901,26 @@ fun OsrsTileWorldCanvas(
             }
           }
 
-          // === PROMINENT AMBIENT OCCLUSION & EDGE DARKENING ===
+          // === SMOOTH AMBIENT OCCLUSION & MEDIEVAL BEVEL SHADING ===
 
-          // 1. Radial Ambient Occlusion (Pronounced dark vignette around diamond perimeter)
+          // 1. Soft Radial Ambient Occlusion (Smooth vignette gradient towards tile edges)
           drawPath(
             path = diamond,
             brush = Brush.radialGradient(
-              colors = listOf(Color.Transparent, Color(0x22000000), Color(0x66000000)),
+              colors = listOf(Color.Transparent, Color(0x15000000), Color(0x40000000)),
               center = tileCenter,
               radius = tileW * 0.48f
             )
           )
 
-          // 2. Tile Seam Outline (Crisp dark grid definition between tiles)
+          // 2. Tile Seam Outline (Subtle blended grid definition between tiles)
           drawPath(
             path = diamond,
-            color = Color(0x66000000),
-            style = Stroke(width = 1.8f, join = StrokeJoin.Miter)
+            color = Color(0x3B000000),
+            style = Stroke(width = 1.2f, join = StrokeJoin.Round)
           )
 
-          // 3. South-facing crevice contact shadow (Deep shadow along bottom seams)
+          // 3. South-facing crevice contact shadow (Smooth shadow along bottom seams)
           val southCrevicePath = Path().apply {
             moveTo(leftPt.x, leftPt.y)
             lineTo(bottomPt.x, bottomPt.y)
@@ -1471,8 +1928,8 @@ fun OsrsTileWorldCanvas(
           }
           drawPath(
             path = southCrevicePath,
-            color = Color(0x7A000000),
-            style = Stroke(width = 2.4f, join = StrokeJoin.Miter)
+            color = Color(0x4D000000),
+            style = Stroke(width = 1.6f, join = StrokeJoin.Round)
           )
 
           // 4. Subtle North-facing directional light edge highlight
@@ -1483,15 +1940,15 @@ fun OsrsTileWorldCanvas(
           }
           drawPath(
             path = northBevelPath,
-            color = Color(0x26FFFFFF),
-            style = Stroke(width = 1.2f)
+            color = Color(0x22FFFFFF),
+            style = Stroke(width = 1.0f)
           )
 
           // 5. Ambient Occlusion vertex corner contact dots where 4 tiles intersect
-          drawCircle(color = Color(0x88000000), radius = 2.4f, center = topPt)
-          drawCircle(color = Color(0x88000000), radius = 2.4f, center = bottomPt)
-          drawCircle(color = Color(0x88000000), radius = 2.4f, center = leftPt)
-          drawCircle(color = Color(0x88000000), radius = 2.4f, center = rightPt)
+          drawCircle(color = Color(0x55000000), radius = 1.8f, center = topPt)
+          drawCircle(color = Color(0x55000000), radius = 1.8f, center = bottomPt)
+          drawCircle(color = Color(0x55000000), radius = 1.8f, center = leftPt)
+          drawCircle(color = Color(0x55000000), radius = 1.8f, center = rightPt)
         }
       }
 
@@ -1537,6 +1994,21 @@ fun OsrsTileWorldCanvas(
           color = Color(0xFF00E5FF),
           fillAlpha = 0.15f,
           strokeWidth = 2.0f
+        )
+      }
+
+      // 4b. RuneLite Ground Markers (Custom User Marked World Tiles)
+      markedTiles.forEach { mt ->
+        val mtElev = getTileElevation(theme, mt.x, mt.y)
+        val mtPos = gridToScreen(mt.x.toFloat(), mt.y.toFloat(), mtElev)
+        OsrsCharacterRenderer.drawTileHighlight(
+          scope = this,
+          tileCenter = mtPos,
+          tileWidth = tileW,
+          tileHeight = tileH,
+          color = mt.color,
+          fillAlpha = 0.22f,
+          strokeWidth = 2.2f
         )
       }
 
@@ -1761,12 +2233,37 @@ fun OsrsTileWorldCanvas(
                 )
               }
             } else {
-              OsrsCharacterRenderer.drawWorldObject(
-                scope = this,
-                center = entityCenter,
-                type = entity.type,
-                scale = 1.0f
-              )
+              when (entity.type) {
+                "bank_booth", "bank_chest", "bank" -> {
+                  draw2d5BankBooth(this, entityCenter, scale = cameraZoomScale)
+                }
+                "furnace" -> {
+                  draw2d5Furnace(this, entityCenter, scale = cameraZoomScale)
+                }
+                "anvil" -> {
+                  draw2d5Anvil(this, entityCenter, scale = cameraZoomScale)
+                }
+                "water_fountain", "fountain" -> {
+                  draw2d5WaterFountain(this, entityCenter, scale = cameraZoomScale)
+                }
+                "altar", "prayer_altar" -> {
+                  draw2d5Altar(this, entityCenter, scale = cameraZoomScale)
+                }
+                "teleport_obelisk" -> {
+                  draw2d5TeleportObelisk(this, entityCenter, scale = cameraZoomScale)
+                }
+                "spirit_tree" -> {
+                  draw2d5SpiritTree(this, entityCenter, scale = cameraZoomScale)
+                }
+                else -> {
+                  OsrsCharacterRenderer.drawWorldObject(
+                    scope = this,
+                    center = entityCenter,
+                    type = entity.type,
+                    scale = 1.0f
+                  )
+                }
+              }
             }
 
             // Authentic OSRS overhead monster combat level: name + combat level in red/yellow depending on relative strength
@@ -1864,7 +2361,8 @@ fun OsrsTileWorldCanvas(
             capeItemId = effectiveCape,
             weaponItemId = effectiveWeapon,
             shieldItemId = effectiveShield,
-            cameraYaw = cameraYaw
+            cameraYaw = cameraYaw,
+            activeEmote = activeEmote
           )
 
           // Authentic OSRS overhead player text: only combat level when in combat (toggleable, no player name by default)
@@ -1942,36 +2440,48 @@ fun OsrsTileWorldCanvas(
       }
     }
 
-    // Animated Hitsplats Floating Overlay
+    // Animated Hitsplats Floating Overlay (Classic OSRS upward pop & fade-out)
     val currentNow = System.currentTimeMillis()
     val hitsplatIter = hitsplats.iterator()
     while (hitsplatIter.hasNext()) {
       val splat = hitsplatIter.next()
       val elapsed = (currentNow - splat.startTime).toFloat()
-      val duration = 850f
+      val duration = 900f
       if (elapsed >= duration) {
         hitsplatIter.remove()
       } else {
-        val floatUpY = -35f - (elapsed / duration) * 25f
+        val splatElev = getTileElevation(theme, splat.tileX.toInt().coerceIn(0, gridCols - 1), splat.tileY.toInt().coerceIn(0, gridRows - 1))
+        val splatScreen = gridToScreen(splat.tileX, splat.tileY, splatElev)
+
+        // 1. Pop bounce: 0.5 -> 1.22 -> 1.0
+        val scaleVal = when {
+          elapsed < 110f -> 0.5f + (elapsed / 110f) * 0.72f
+          elapsed < 200f -> 1.22f - ((elapsed - 110f) / 90f) * 0.22f
+          else -> 1.0f
+        }
+        // 2. Smooth upward float: -46dp to -82dp
+        val floatUpY = -46f - (elapsed / duration) * 36f
+        // 3. Smooth alpha fade out near end
+        val alphaVal = if (elapsed > 600f) {
+          (1f - (elapsed - 600f) / 300f).coerceIn(0f, 1f)
+        } else {
+          1f
+        }
+
         Box(
           modifier = Modifier
-            .align(Alignment.Center)
-            .offset { IntOffset(0, floatUpY.toInt()) }
-            .clip(RoundedCornerShape(4.dp))
-            .background(
-              if (splat.isMiss) Color(0xFF1E88E5)
-              else if (splat.isSpec) Color(0xFFFFD600)
-              else Color(0xFFD32F2F)
-            )
-            .border(1.dp, Color.Black, RoundedCornerShape(4.dp))
-            .padding(horizontal = 6.dp, vertical = 2.dp)
+            .offset {
+              IntOffset(
+                (splatScreen.x - 14f + splat.offsetX).toInt(),
+                (splatScreen.y + floatUpY).toInt()
+              )
+            }
+            .scale(scaleVal)
+            .alpha(alphaVal)
         ) {
-          Text(
-            text = if (splat.isMiss) "0" else "${splat.damage}",
-            color = if (splat.isSpec) Color.Black else Color.White,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Black,
-            fontFamily = OsrsFontFamily
+          OsrsClassicHitsplatBadge(
+            damage = splat.damage,
+            type = splat.type
           )
         }
       }

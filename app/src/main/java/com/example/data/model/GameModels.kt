@@ -113,13 +113,34 @@ data class BossDefinition(
   val slayerXpReward: Int,
 )
 
+enum class HitsplatType {
+  DAMAGE,           // Classic OSRS Red splat (standard hit)
+  PRAYER_BLOCKED,   // Classic OSRS Blue splat (prayer-mitigated / blocked damage)
+  MISS,             // Classic OSRS Blue splat (0 damage miss)
+  POISON,           // Emerald green splat
+  VENOM,            // Dark teal splat
+  SPECIAL_CRIT,     // Radiant amber-gold splat
+  HEAL              // Amethyst purple / emerald heal splat (+HP)
+}
+
 data class Hitsplat(
   val id: Long = System.nanoTime(),
   val damage: Int,
-  val isTargetPlayer: Boolean,
+  val isTargetPlayer: Boolean = false,
   val isMaxHit: Boolean = false,
   val isHeal: Boolean = false,
   val isSpecial: Boolean = false,
+  val isPrayerBlocked: Boolean = false,
+  val type: HitsplatType = when {
+    isPrayerBlocked -> HitsplatType.PRAYER_BLOCKED
+    isHeal -> HitsplatType.HEAL
+    isSpecial || isMaxHit -> HitsplatType.SPECIAL_CRIT
+    damage == 0 -> HitsplatType.MISS
+    else -> HitsplatType.DAMAGE
+  },
+  val tileX: Float = 0f,
+  val tileY: Float = 0f,
+  val offsetX: Float = 0f,
   val timestamp: Long = System.currentTimeMillis(),
 )
 
