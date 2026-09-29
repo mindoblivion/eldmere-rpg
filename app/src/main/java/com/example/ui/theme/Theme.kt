@@ -8,25 +8,25 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 
 private val ImpactPsColorScheme = darkColorScheme(
-  primary = OsrsGold,
+  primary = GameGold,
   onPrimary = Color.Black,
-  primaryContainer = OsrsLightStone,
-  onPrimaryContainer = OsrsGold,
-  secondary = OsrsOrange,
+  primaryContainer = GameLightStone,
+  onPrimaryContainer = GameGold,
+  secondary = GameOrange,
   onSecondary = Color.Black,
-  secondaryContainer = OsrsMediumStone,
-  onSecondaryContainer = OsrsTextParchment,
-  tertiary = OsrsCyan,
+  secondaryContainer = GameMediumStone,
+  onSecondaryContainer = GameTextParchment,
+  tertiary = GameCyan,
   onTertiary = Color.Black,
-  background = OsrsDarkStone,
-  onBackground = OsrsTextParchment,
-  surface = OsrsMediumStone,
-  onSurface = OsrsTextParchment,
-  surfaceVariant = OsrsLightStone,
-  onSurfaceVariant = OsrsTextMuted,
-  outline = OsrsBorderGold,
-  outlineVariant = OsrsBorderStone,
-  error = OsrsRed,
+  background = GameDarkStone,
+  onBackground = GameTextParchment,
+  surface = GameMediumStone,
+  onSurface = GameTextParchment,
+  surfaceVariant = GameLightStone,
+  onSurfaceVariant = GameTextMuted,
+  outline = GameBorderGold,
+  outlineVariant = GameBorderStone,
+  error = GameRed,
   onError = Color.White
 )
 
@@ -42,9 +42,9 @@ fun MyApplicationTheme(
   ) {
     androidx.compose.runtime.CompositionLocalProvider(
       androidx.compose.material3.LocalTextStyle provides TextStyle(
-        fontFamily = OsrsFontFamily,
-        shadow = OsrsDropShadow,
-        color = OsrsTextParchment
+        fontFamily = GameFontFamily,
+        shadow = GameDropShadow,
+        color = GameTextParchment
       )
     ) {
       content()

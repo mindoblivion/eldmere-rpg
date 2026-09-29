@@ -3,16 +3,23 @@ package com.example.data.repository
 import com.example.data.local.AppDatabase
 import com.example.data.local.CollectionLogEntity
 import com.example.data.local.EquippedItemEntity
+import com.example.data.local.GroundItemEntity
 import com.example.data.local.InventoryItemEntity
+import com.example.data.local.ItemCatalogEntity
+import com.example.data.local.KillCountEntity
+import com.example.data.local.NpcCatalogEntity
+import com.example.data.local.NpcSpawnEntity
 import com.example.data.local.PlayerProfileEntity
 import com.example.data.local.ServerSettingsEntity
 import com.example.data.local.SkillEntity
+import com.example.data.local.WorldObjectStateEntity
 import com.example.data.model.CombatStyle
 import com.example.data.model.EquipmentSlot
 import com.example.data.model.GameCatalog
 import com.example.data.model.ItemDefinition
 import com.example.data.model.OverheadPrayer
 import com.example.data.model.SkillProgress
+import com.example.data.model.SkillsConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.firstOrNull
 
@@ -31,16 +38,16 @@ class GameRepository(private val db: AppDatabase) {
       db.playerDao().updatePlayerProfile(
         PlayerProfileEntity(
           id = 1,
-          playerName = "ImpactLegend",
-          currentHp = 99,
-          maxHp = 99,
-          currentPrayer = 99,
-          maxPrayer = 99,
+          playerName = "Adventurer",
+          currentHp = 10,
+          maxHp = 10,
+          currentPrayer = 1,
+          maxPrayer = 1,
           specialAttackEnergy = 100,
           runEnergy = 100,
-          coins = 250_000_000L,
-          bloodMoney = 1_500L,
-          donorPoints = 50,
+          coins = 100L,
+          bloodMoney = 0L,
+          donorPoints = 0,
           totalBossKills = 0,
           totalDeaths = 0,
           activeCombatStyle = "ACCURATE",
@@ -53,54 +60,36 @@ class GameRepository(private val db: AppDatabase) {
     val existingInv = db.inventoryDao().getAllInventoryItems().firstOrNull()
     if (existingInv.isNullOrEmpty()) {
       val starterItems = listOf(
-        InventoryItemEntity(0, "scythe_of_vitur_overcharged", 1),
-        InventoryItemEntity(1, "twisted_bow_impact", 1),
-        InventoryItemEntity(2, "dragon_claws_or", 1),
-        InventoryItemEntity(3, "dragon_arrows", 1000),
-        InventoryItemEntity(4, "super_combat_potion", 4),
-        InventoryItemEntity(5, "saradomin_brew", 4),
-        InventoryItemEntity(6, "saradomin_brew", 4),
-        InventoryItemEntity(7, "prayer_potion", 4),
-        InventoryItemEntity(8, "anglerfish", 10),
-        InventoryItemEntity(9, "cooked_shark", 15),
-        InventoryItemEntity(10, "impact_mystery_box", 3),
-        InventoryItemEntity(11, "casket_50m", 1)
+        InventoryItemEntity(0, "bronze_sword", 1),
+        InventoryItemEntity(1, "bronze_axe", 1),
+        InventoryItemEntity(2, "bronze_pickaxe", 1),
+        InventoryItemEntity(3, "small_fishing_net", 1),
+        InventoryItemEntity(4, "feathers", 25),
+        InventoryItemEntity(5, "tinderbox", 1),
+        InventoryItemEntity(6, "bread", 5),
+        InventoryItemEntity(7, "coins", 100)
       )
       db.inventoryDao().insertAllSlots(starterItems)
     }
 
-    val existingEquipment = db.equipmentDao().getAllEquippedItems().firstOrNull()
-    if (existingEquipment.isNullOrEmpty()) {
-      val starterGear = listOf(
-        EquippedItemEntity("HEAD", "torva_full_helm"),
-        EquippedItemEntity("BODY", "torva_platebody"),
-        EquippedItemEntity("LEGS", "torva_platelegs"),
-        EquippedItemEntity("WEAPON", "ancient_godsword"),
-        EquippedItemEntity("SHIELD", "divine_spirit_shield"),
-        EquippedItemEntity("CAPE", "infernal_max_cape"),
-        EquippedItemEntity("AMULET", "amulet_of_torture_or"),
-        EquippedItemEntity("GLOVES", "ferocious_gloves"),
-        EquippedItemEntity("BOOTS", "primordial_boots"),
-        EquippedItemEntity("RING", "berserker_ring_i")
-      )
-      for (gear in starterGear) {
-        db.equipmentDao().equipItem(gear)
-      }
-    }
-
     val existingSkills = db.skillsDao().getAllSkills().firstOrNull()
-    if (existingSkills.isNullOrEmpty()) {
-      val skillNames = listOf(
-        "Attack", "Strength", "Defence", "Hitpoints",
-        "Ranged", "Prayer", "Magic", "Cooking",
-        "Woodcutting", "Fishing", "Mining", "Slayer"
-      )
-      val defaultSkills = skillNames.map { name ->
-        val level = if (name in listOf("Attack", "Strength", "Defence", "Hitpoints", "Ranged", "Magic")) 99 else 90
-        val xp = SkillProgress.getXpForLevel(level)
-        SkillEntity(name, level, xp)
+    if (existingSkills.isNullOrEmpty() || existingSkills.all { it.level == 99 }) {
+      val defaultSkills = SkillsConfig.SKILLS.map { def ->
+        SkillEntity(def.name, def.defaultLevel, def.defaultXp)
       }
       db.skillsDao().insertAllSkills(defaultSkills)
+      val prof = db.playerDao().getPlayerProfile().firstOrNull()
+      if (prof != null && prof.maxHp == 99) {
+        db.playerDao().updatePlayerProfile(prof.copy(currentHp = 10, maxHp = 10, currentPrayer = 1, maxPrayer = 1))
+      }
+    } else {
+      val existingNames = existingSkills.map { it.skillName.lowercase() }.toSet()
+      val missingSkills = SkillsConfig.SKILLS.filter { it.name.lowercase() !in existingNames }.map { def ->
+        SkillEntity(def.name, def.defaultLevel, def.defaultXp)
+      }
+      if (missingSkills.isNotEmpty()) {
+        db.skillsDao().insertAllSkills(missingSkills)
+      }
     }
 
     val existingSettings = db.serverSettingsDao().getServerSettings().firstOrNull()
@@ -117,6 +106,92 @@ class GameRepository(private val db: AppDatabase) {
         )
       )
     }
+
+    val existingNpcs = db.npcCatalogDao().getAllNpcs().firstOrNull()
+    if (existingNpcs.isNullOrEmpty()) {
+      val npcs = listOf(
+        NpcCatalogEntity("chicken", "Chicken", 1, 3, "Melee", "A standard farm chicken."),
+        NpcCatalogEntity("cow", "Cow", 2, 8, "Melee", "A gentle farm cow."),
+        NpcCatalogEntity("goblin", "Goblin", 2, 5, "Melee", "An ugly green creature."),
+        NpcCatalogEntity("giant_spider", "Giant Spider", 24, 30, "Melee", "A venomous giant arachnid."),
+        NpcCatalogEntity("poacher", "Poacher", 9, 12, "Ranged", "A rogue archer in the woods."),
+        NpcCatalogEntity("hedge_mage", "Hedge Mage", 7, 10, "Magic", "A rogue practitioner of wind spells."),
+        NpcCatalogEntity("nex", "Nex: The Zarosian God", 1001, 3400, "Magic & Ranged", "Zaros's divine general.", isBoss = true),
+        NpcCatalogEntity("vorath", "Vorath the Undead Dragon", 732, 2200, "Dragonfire & Melee", "An ancient skeletal dragon.", isBoss = true),
+        NpcCatalogEntity("tzkal_zuk", "TzKal-Zuk", 1400, 4200, "Magma Meteor & Melee", "The supreme champion of the Inferno.", isBoss = true)
+      )
+      db.npcCatalogDao().insertAllNpcs(npcs)
+    }
+
+    val existingItems = db.itemCatalogDao().getAllItems().firstOrNull()
+    if (existingItems.isNullOrEmpty()) {
+      val catalogItems = GameCatalog.ITEMS.values.take(100).map { def ->
+        ItemCatalogEntity(
+          id = def.id,
+          name = def.name,
+          examine = def.examine,
+          tierName = def.tier.name,
+          baseValue = def.baseValue,
+          isEquippable = def.isEquippable,
+          slotName = def.slot?.name,
+          attackBonus = def.attackBonus + def.attackSlash + def.attackStab,
+          defenceBonus = def.defenceBonus + def.defenceMelee,
+          strengthBonus = def.strengthBonus,
+          iconEmoji = def.iconEmoji
+        )
+      }
+      db.itemCatalogDao().insertAllItems(catalogItems)
+    }
+  }
+
+  val allNpcs: Flow<List<NpcCatalogEntity>> = db.npcCatalogDao().getAllNpcs()
+  val allItems: Flow<List<ItemCatalogEntity>> = db.itemCatalogDao().getAllItems()
+  val killCounts: Flow<List<KillCountEntity>> = db.killCountDao().getAllKillCounts()
+
+  fun getNpcSpawnsForZone(zoneId: String): Flow<List<NpcSpawnEntity>> = db.npcSpawnsDao().getNpcSpawnsForZone(zoneId)
+  fun getObjectStatesForZone(zoneId: String): Flow<List<WorldObjectStateEntity>> = db.worldObjectStatesDao().getObjectStatesForZone(zoneId)
+  fun getGroundItemsForZone(zoneId: String): Flow<List<GroundItemEntity>> = db.groundItemsDao().getGroundItemsForZone(zoneId)
+
+  suspend fun updateNpcSpawnState(spawn: NpcSpawnEntity) {
+    db.npcSpawnsDao().insertOrUpdateNpcSpawn(spawn)
+  }
+
+  suspend fun updateWorldObjectState(state: WorldObjectStateEntity) {
+    db.worldObjectStatesDao().updateObjectState(state)
+  }
+
+  suspend fun dropGroundItem(zoneId: String, tileX: Int, tileY: Int, itemId: String, amount: Long) {
+    val dropId = "drop-${System.currentTimeMillis()}-${(0..999).random()}"
+    db.groundItemsDao().dropGroundItem(
+      GroundItemEntity(
+        dropId = dropId,
+        zoneId = zoneId,
+        tileX = tileX,
+        tileY = tileY,
+        itemId = itemId,
+        amount = amount,
+        droppedTimestamp = System.currentTimeMillis()
+      )
+    )
+  }
+
+  suspend fun pickUpGroundItem(dropId: String) {
+    db.groundItemsDao().removeGroundItem(dropId)
+  }
+
+  suspend fun recordMonsterKill(monsterId: String, monsterName: String, killTimeMs: Long = 0L) {
+    val existing = db.killCountDao().getKillCount(monsterId)
+    val newCount = (existing?.killCount ?: 0) + 1
+    val bestTime = if (existing == null || existing.bestKillTimeMs == 0L) killTimeMs else minOf(existing.bestKillTimeMs, killTimeMs)
+    db.killCountDao().recordKill(
+      KillCountEntity(
+        monsterId = monsterId,
+        monsterName = monsterName,
+        killCount = newCount,
+        bestKillTimeMs = bestTime,
+        lastKilledTimestamp = System.currentTimeMillis()
+      )
+    )
   }
 
   suspend fun updatePlayerProfile(profile: PlayerProfileEntity) {
@@ -183,7 +258,7 @@ class GameRepository(private val db: AppDatabase) {
   suspend fun addItemToInventory(itemId: String, amount: Long = 1): Boolean {
     val invItems = db.inventoryDao().getAllInventoryItems().firstOrNull() ?: emptyList()
     // If coins or stackable, check if already in inv
-    val isStackable = itemId == "coins" || itemId == "blood_money" || itemId == "dragon_arrows"
+    val isStackable = itemId == "coins" || itemId == "blood_money" || itemId == "dragon_arrows" || itemId == "feathers"
     if (isStackable) {
       val existing = invItems.find { it.itemId == itemId }
       if (existing != null) {
@@ -232,7 +307,28 @@ class GameRepository(private val db: AppDatabase) {
     db.collectionLogDao().recordDrop(CollectionLogEntity(key, bossId, itemId, newCount))
   }
 
-  suspend fun addXp(skillName: String, rawXp: Long) {
+  suspend fun setSkillLevel(skillName: String, level: Int) {
+    val clampedLevel = level.coerceIn(1, 99)
+    val targetXp = SkillProgress.getXpForLevel(clampedLevel)
+    val allSkills = db.skillsDao().getAllSkills().firstOrNull() ?: emptyList()
+    val currentSkill = allSkills.find { it.skillName.equals(skillName, ignoreCase = true) }
+      ?: SkillEntity(skillName, clampedLevel, targetXp)
+
+    val oldLevel = currentSkill.level
+    db.skillsDao().insertOrUpdateSkill(
+      SkillEntity(currentSkill.skillName, clampedLevel, targetXp)
+    )
+
+    if (skillName.equals("Hitpoints", ignoreCase = true) && clampedLevel > oldLevel) {
+      val profile = db.playerDao().getPlayerProfile().firstOrNull()
+      if (profile != null) {
+        val hpDiff = clampedLevel - oldLevel
+        db.playerDao().updatePlayerProfile(profile.copy(maxHp = profile.maxHp + hpDiff, currentHp = profile.currentHp + hpDiff))
+      }
+    }
+  }
+
+  suspend fun addXp(skillName: String, rawXp: Long): Pair<Boolean, Int>? {
     val settings = db.serverSettingsDao().getServerSettings().firstOrNull()
     val multiplier = settings?.xpMultiplier ?: 50
     val totalXpToAdd = rawXp * multiplier
@@ -241,12 +337,28 @@ class GameRepository(private val db: AppDatabase) {
     val currentSkill = allSkills.find { it.skillName.equals(skillName, ignoreCase = true) }
       ?: SkillEntity(skillName, 1, 0L)
 
-    val newTotalXp = currentSkill.currentXp + totalXpToAdd
+    val oldLevel = currentSkill.level
+    val newTotalXp = (currentSkill.currentXp + totalXpToAdd).coerceAtMost(200_000_000L)
     val newLevel = SkillProgress.getLevelForXp(newTotalXp)
 
     db.skillsDao().insertOrUpdateSkill(
       SkillEntity(currentSkill.skillName, newLevel, newTotalXp)
     )
+
+    if (skillName.equals("Hitpoints", ignoreCase = true) && newLevel > oldLevel) {
+      val profile = db.playerDao().getPlayerProfile().firstOrNull()
+      if (profile != null) {
+        val hpDiff = newLevel - oldLevel
+        val newMaxHp = profile.maxHp + hpDiff
+        val newCurrHp = profile.currentHp + hpDiff
+        db.playerDao().updatePlayerProfile(profile.copy(maxHp = newMaxHp, currentHp = newCurrHp))
+      }
+    }
+
+    if (newLevel > oldLevel) {
+      return Pair(true, newLevel)
+    }
+    return null
   }
 
   suspend fun updateServerSettings(settings: ServerSettingsEntity) {
@@ -344,9 +456,9 @@ class GameRepository(private val db: AppDatabase) {
         db.inventoryDao().insertAllSlots(inv)
       }
       "MAX_PVM" -> {
-        db.equipmentDao().equipItem(EquippedItemEntity("HEAD", "torva_full_helm"))
-        db.equipmentDao().equipItem(EquippedItemEntity("BODY", "torva_platebody"))
-        db.equipmentDao().equipItem(EquippedItemEntity("LEGS", "torva_platelegs"))
+        db.equipmentDao().equipItem(EquippedItemEntity("HEAD", "vanguard_full_helm"))
+        db.equipmentDao().equipItem(EquippedItemEntity("BODY", "vanguard_platebody"))
+        db.equipmentDao().equipItem(EquippedItemEntity("LEGS", "vanguard_platelegs"))
         db.equipmentDao().equipItem(EquippedItemEntity("WEAPON", "scythe_of_vitur_overcharged"))
         db.equipmentDao().equipItem(EquippedItemEntity("SHIELD", "avernic_defender"))
         db.equipmentDao().equipItem(EquippedItemEntity("CAPE", "infernal_max_cape"))
@@ -446,6 +558,20 @@ class GameRepository(private val db: AppDatabase) {
         tutorialStep = step,
         isTutorialCompleted = isCompleted
       )
+    )
+  }
+
+  suspend fun updateCurrentZone(zoneId: String) {
+    val current = db.playerDao().getPlayerProfile().firstOrNull() ?: PlayerProfileEntity()
+    db.playerDao().updatePlayerProfile(
+      current.copy(currentZone = zoneId)
+    )
+  }
+
+  suspend fun updateQuestProgressData(questDataJson: String) {
+    val current = db.playerDao().getPlayerProfile().firstOrNull() ?: PlayerProfileEntity()
+    db.playerDao().updatePlayerProfile(
+      current.copy(questProgressData = questDataJson)
     )
   }
 }

@@ -1,6 +1,6 @@
 package com.example
 
-import com.example.ui.components.OsrsCameraPerspective
+import com.example.ui.components.CameraPerspective
 import com.example.ui.components.WorldTheme
 import com.example.ui.components.getTileElevation
 import org.junit.Assert.assertEquals
@@ -12,11 +12,11 @@ class WorldPerspectiveTest {
   @Test
   fun testPerspectiveTiltRatios() {
     // 2.5D Classic should have a 0.50 tilt ratio for authentic isometric diamond geometry
-    assertEquals(0.50f, OsrsCameraPerspective.CLASSIC_25D.tiltRatio, 0.001f)
+    assertEquals(0.50f, CameraPerspective.CLASSIC_25D.tiltRatio, 0.001f)
     // Low Horizon should have a lower tilt (flatter angle)
-    assertTrue(OsrsCameraPerspective.CINEMATIC_LOW.tiltRatio < OsrsCameraPerspective.CLASSIC_25D.tiltRatio)
+    assertTrue(CameraPerspective.CINEMATIC_LOW.tiltRatio < CameraPerspective.CLASSIC_25D.tiltRatio)
     // Tactical High should have a steeper tilt (more top-down)
-    assertTrue(OsrsCameraPerspective.TACTICAL_HIGH.tiltRatio > OsrsCameraPerspective.CLASSIC_25D.tiltRatio)
+    assertTrue(CameraPerspective.TACTICAL_HIGH.tiltRatio > CameraPerspective.CLASSIC_25D.tiltRatio)
   }
 
   @Test
@@ -45,7 +45,7 @@ class WorldPerspectiveTest {
 
   @Test
   fun testGrandExchangeAndDoomElevations() {
-    // Grand Exchange center marble dais
+    // Grand Market center marble dais
     val geCenterElev = getTileElevation(WorldTheme.GRAND_EXCHANGE, 9, 9)
     assertEquals(12f, geCenterElev, 0.01f)
 

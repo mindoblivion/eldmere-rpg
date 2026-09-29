@@ -3,7 +3,7 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/osrs_mobile_app_icon_1788974602730"
+        android:drawable="@drawable/game_app_icon_1788974602730"
         android:gravity="center" />
 </layer-list>
 

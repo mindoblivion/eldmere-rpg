@@ -1,6 +1,6 @@
 {
-  "name": "Old School RuneScape",
-  "description": "Authentic Old School RuneScape Mobile client simulation featuring isometric low-poly 2007 graphics, standard minimap with compass, 99 HP/Prayer status orbs, classic brown chatbox, authentic 28-slot inventory grid, and mobile stone interface tabs.",
+  "name": "Eldorath Legends",
+  "description": "Authentic Eldorath Legends mobile RPG client featuring isometric low-poly retro graphics, standard minimap with compass, status orbs, classic chatbox, authentic 28-slot inventory grid, and mobile stone interface tabs.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

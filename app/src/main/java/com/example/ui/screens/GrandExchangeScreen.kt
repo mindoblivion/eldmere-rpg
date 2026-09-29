@@ -58,25 +58,25 @@ import com.example.data.model.MarketSentiment
 import com.example.data.model.OrderStatus
 import com.example.data.model.PlayerOrder
 import com.example.ui.components.MiniPriceChart
-import com.example.ui.components.OsrsBevelBox
-import com.example.ui.components.OsrsButton
-import com.example.ui.components.OsrsItemSlot
+import com.example.ui.components.GameBevelBox
+import com.example.ui.components.GameButton
+import com.example.ui.components.GameItemSlot
 import com.example.ui.components.formatGp
 import com.example.ui.components.formatGpAbbreviated
-import com.example.ui.theme.OsrsBorderGold
-import com.example.ui.theme.OsrsBorderStone
-import com.example.ui.theme.OsrsFontFamily
-import com.example.ui.theme.OsrsCyan
-import com.example.ui.theme.OsrsDarkStone
-import com.example.ui.theme.OsrsGold
-import com.example.ui.theme.OsrsGreen
-import com.example.ui.theme.OsrsLightStone
-import com.example.ui.theme.OsrsMediumStone
-import com.example.ui.theme.OsrsOrange
-import com.example.ui.theme.OsrsRed
-import com.example.ui.theme.OsrsTextMuted
-import com.example.ui.theme.OsrsTextParchment
-import com.example.ui.theme.OsrsYellow
+import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameBorderStone
+import com.example.ui.theme.GameFontFamily
+import com.example.ui.theme.GameCyan
+import com.example.ui.theme.GameDarkStone
+import com.example.ui.theme.GameGold
+import com.example.ui.theme.GameGreen
+import com.example.ui.theme.GameLightStone
+import com.example.ui.theme.GameMediumStone
+import com.example.ui.theme.GameOrange
+import com.example.ui.theme.GameRed
+import com.example.ui.theme.GameTextMuted
+import com.example.ui.theme.GameTextParchment
+import com.example.ui.theme.GameYellow
 
 @Composable
 fun GrandExchangeScreen(
@@ -108,15 +108,15 @@ fun GrandExchangeScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .background(OsrsDarkStone)
+      .background(GameDarkStone)
       .padding(8.dp)
   ) {
-    // Grand Exchange Navigation Header Tabs
+    // Grand Market Navigation Header Tabs
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .background(OsrsMediumStone, RoundedCornerShape(4.dp))
-        .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+        .background(GameMediumStone, RoundedCornerShape(4.dp))
+        .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
         .padding(3.dp),
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -126,10 +126,10 @@ fun GrandExchangeScreen(
           modifier = Modifier
             .weight(1f)
             .clip(RoundedCornerShape(4.dp))
-            .background(if (isSelected) OsrsLightStone else Color.Transparent)
+            .background(if (isSelected) GameLightStone else Color.Transparent)
             .border(
               1.dp,
-              if (isSelected) OsrsBorderGold else Color.Transparent,
+              if (isSelected) GameBorderGold else Color.Transparent,
               RoundedCornerShape(4.dp)
             )
             .clickable { selectedTab = index }
@@ -138,7 +138,7 @@ fun GrandExchangeScreen(
         ) {
           Text(
             text = title,
-            color = if (isSelected) OsrsYellow else OsrsTextParchment,
+            color = if (isSelected) GameYellow else GameTextParchment,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
           )
@@ -164,18 +164,18 @@ fun GrandExchangeScreen(
               placeholder = { Text("Search items...", color = Color.Gray, fontSize = 11.sp) },
               singleLine = true,
               leadingIcon = {
-                Icon(Icons.Default.Search, contentDescription = null, tint = OsrsGold, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.Search, contentDescription = null, tint = GameGold, modifier = Modifier.size(16.dp))
               },
               modifier = Modifier
                 .weight(1f)
                 .height(44.dp),
               colors = TextFieldDefaults.colors(
-                focusedContainerColor = OsrsMediumStone,
-                unfocusedContainerColor = OsrsMediumStone,
+                focusedContainerColor = GameMediumStone,
+                unfocusedContainerColor = GameMediumStone,
                 focusedTextColor = Color.White,
                 unfocusedTextColor = Color.White,
-                focusedIndicatorColor = OsrsBorderGold,
-                unfocusedIndicatorColor = OsrsBorderStone
+                focusedIndicatorColor = GameBorderGold,
+                unfocusedIndicatorColor = GameBorderStone
               )
             )
           }
@@ -189,10 +189,10 @@ fun GrandExchangeScreen(
               Box(
                 modifier = Modifier
                   .clip(RoundedCornerShape(4.dp))
-                  .background(if (isSelected) Color(0xFF423522) else OsrsMediumStone)
+                  .background(if (isSelected) Color(0xFF423522) else GameMediumStone)
                   .border(
                     1.dp,
-                    if (isSelected) OsrsBorderGold else OsrsBorderStone,
+                    if (isSelected) GameBorderGold else GameBorderStone,
                     RoundedCornerShape(4.dp)
                   )
                   .clickable { selectedCategory = cat }
@@ -200,7 +200,7 @@ fun GrandExchangeScreen(
               ) {
                 Text(
                   text = cat,
-                  color = if (isSelected) OsrsYellow else OsrsTextMuted,
+                  color = if (isSelected) GameYellow else GameTextMuted,
                   fontSize = 10.sp,
                   fontWeight = FontWeight.Bold
                 )
@@ -220,10 +220,10 @@ fun GrandExchangeScreen(
               val isPositive = item.change24hPercent >= 0
 
               Card(
-                colors = CardDefaults.cardColors(containerColor = OsrsMediumStone),
+                colors = CardDefaults.cardColors(containerColor = GameMediumStone),
                 modifier = Modifier
                   .fillMaxWidth()
-                  .border(1.dp, OsrsBorderStone, RoundedCornerShape(6.dp))
+                  .border(1.dp, GameBorderStone, RoundedCornerShape(6.dp))
                   .clickable { tradeModalItem = item }
               ) {
                 Row(
@@ -232,7 +232,7 @@ fun GrandExchangeScreen(
                     .padding(8.dp),
                   verticalAlignment = Alignment.CenterVertically
                 ) {
-                  OsrsItemSlot(item = itemDef)
+                  GameItemSlot(item = itemDef)
 
                   Spacer(modifier = Modifier.width(8.dp))
 
@@ -254,23 +254,23 @@ fun GrandExchangeScreen(
                     ) {
                       Text(
                         text = formatGp(item.currentPrice),
-                        color = OsrsYellow,
+                        color = GameYellow,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        fontFamily = OsrsFontFamily
+                        fontFamily = GameFontFamily
                       )
 
                       Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                           imageVector = if (isPositive) Icons.Default.TrendingUp else Icons.Default.TrendingDown,
                           contentDescription = null,
-                          tint = if (isPositive) OsrsGreen else OsrsRed,
+                          tint = if (isPositive) GameGreen else GameRed,
                           modifier = Modifier.size(12.dp)
                         )
                         Spacer(modifier = Modifier.width(2.dp))
                         Text(
                           text = String.format(java.util.Locale.US, "%+.1f%%", item.change24hPercent),
-                          color = if (isPositive) OsrsGreen else OsrsRed,
+                          color = if (isPositive) GameGreen else GameRed,
                           fontSize = 10.sp,
                           fontWeight = FontWeight.Bold
                         )
@@ -297,7 +297,7 @@ fun GrandExchangeScreen(
 
                   Spacer(modifier = Modifier.width(6.dp))
 
-                  OsrsButton(
+                  GameButton(
                     text = "Trade",
                     onClick = { tradeModalItem = item },
                     isPrimary = true
@@ -313,11 +313,11 @@ fun GrandExchangeScreen(
         // Player Orders
         Column(modifier = Modifier.fillMaxSize()) {
           Text(
-            text = "Active Grand Exchange Order Book",
-            color = OsrsGold,
+            text = "Active Grand Market Order Book",
+            color = GameGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
 
           Spacer(modifier = Modifier.height(6.dp))
@@ -327,13 +327,13 @@ fun GrandExchangeScreen(
               modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .background(OsrsMediumStone, RoundedCornerShape(6.dp))
-                .border(1.dp, OsrsBorderStone, RoundedCornerShape(6.dp)),
+                .background(GameMediumStone, RoundedCornerShape(6.dp))
+                .border(1.dp, GameBorderStone, RoundedCornerShape(6.dp)),
               contentAlignment = Alignment.Center
             ) {
               Text(
                 text = "You have no active orders.\nBrowse the market to place Buy or Sell orders!",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 12.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center
               )
@@ -346,10 +346,10 @@ fun GrandExchangeScreen(
               items(playerOrders) { order ->
                 val itemDef = GameCatalog.getItem(order.itemId)
                 Card(
-                  colors = CardDefaults.cardColors(containerColor = OsrsMediumStone),
+                  colors = CardDefaults.cardColors(containerColor = GameMediumStone),
                   modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, OsrsBorderStone, RoundedCornerShape(6.dp))
+                    .border(1.dp, GameBorderStone, RoundedCornerShape(6.dp))
                 ) {
                   Row(
                     modifier = Modifier
@@ -359,13 +359,13 @@ fun GrandExchangeScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                   ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                      OsrsItemSlot(item = itemDef, amount = order.quantity.toLong())
+                      GameItemSlot(item = itemDef, amount = order.quantity.toLong())
                       Spacer(modifier = Modifier.width(8.dp))
                       Column {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                           Text(
                             text = if (order.isBuy) "BUY" else "SELL",
-                            color = if (order.isBuy) OsrsGreen else OsrsOrange,
+                            color = if (order.isBuy) GameGreen else GameOrange,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Black
                           )
@@ -379,15 +379,15 @@ fun GrandExchangeScreen(
                         }
                         Text(
                           text = "${order.filledQuantity}/${order.quantity} filled @ ${formatGp(order.pricePerItem)}",
-                          color = OsrsYellow,
+                          color = GameYellow,
                           fontSize = 10.sp
                         )
                         Text(
                           text = "Status: ${order.status}",
                           color = when (order.status) {
-                            OrderStatus.FILLED -> OsrsGreen
-                            OrderStatus.ACTIVE -> OsrsCyan
-                            OrderStatus.CANCELLED -> OsrsRed
+                            OrderStatus.FILLED -> GameGreen
+                            OrderStatus.ACTIVE -> GameCyan
+                            OrderStatus.CANCELLED -> GameRed
                           },
                           fontSize = 10.sp,
                           fontWeight = FontWeight.Bold
@@ -396,7 +396,7 @@ fun GrandExchangeScreen(
                     }
 
                     if (order.status == OrderStatus.ACTIVE) {
-                      OsrsButton(
+                      GameButton(
                         text = "Cancel",
                         onClick = { onCancelOrder(order.orderId) }
                       )
@@ -404,7 +404,7 @@ fun GrandExchangeScreen(
                       Icon(
                         Icons.Default.CheckCircle,
                         contentDescription = "Filled",
-                        tint = OsrsGreen,
+                        tint = GameGreen,
                         modifier = Modifier.size(20.dp)
                       )
                     }
@@ -420,11 +420,11 @@ fun GrandExchangeScreen(
         // Market News & Economic Events
         Column(modifier = Modifier.fillMaxSize()) {
           Text(
-            text = "Grand Exchange News & Economic Catalysts",
-            color = OsrsGold,
+            text = "Grand Market News & Economic Catalysts",
+            color = GameGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
 
           Spacer(modifier = Modifier.height(6.dp))
@@ -435,10 +435,10 @@ fun GrandExchangeScreen(
           ) {
             items(marketNews) { news ->
               Card(
-                colors = CardDefaults.cardColors(containerColor = OsrsMediumStone),
+                colors = CardDefaults.cardColors(containerColor = GameMediumStone),
                 modifier = Modifier
                   .fillMaxWidth()
-                  .border(1.dp, OsrsBorderStone, RoundedCornerShape(6.dp))
+                  .border(1.dp, GameBorderStone, RoundedCornerShape(6.dp))
               ) {
                 Row(
                   modifier = Modifier
@@ -454,14 +454,14 @@ fun GrandExchangeScreen(
                   Column {
                     Text(
                       text = news.headline,
-                      color = if (news.isPositive) OsrsYellow else Color.White,
+                      color = if (news.isPositive) GameYellow else Color.White,
                       fontSize = 11.sp,
                       fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                       text = "${if (news.impactPercent >= 0) "+" else ""}${String.format(java.util.Locale.US, "%.1f", news.impactPercent)}% Projected Impact • ${news.timeAgo}",
-                      color = if (news.isPositive) OsrsGreen else OsrsRed,
+                      color = if (news.isPositive) GameGreen else GameRed,
                       fontSize = 10.sp
                     )
                   }
@@ -497,13 +497,13 @@ fun GrandExchangeScreen(
           Column {
             Text(
               text = itemDef.name,
-              color = OsrsGold,
+              color = GameGold,
               fontSize = 14.sp,
               fontWeight = FontWeight.Bold
             )
             Text(
               text = "Market Price: ${formatGp(marketItem.currentPrice)}",
-              color = OsrsYellow,
+              color = GameYellow,
               fontSize = 11.sp
             )
           }
@@ -518,22 +518,22 @@ fun GrandExchangeScreen(
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .background(OsrsMediumStone, RoundedCornerShape(4.dp))
-              .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+              .background(GameMediumStone, RoundedCornerShape(4.dp))
+              .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
               .padding(2.dp)
           ) {
             Box(
               modifier = Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(4.dp))
-                .background(if (tradeMode == 0) OsrsGreen.copy(alpha = 0.3f) else Color.Transparent)
+                .background(if (tradeMode == 0) GameGreen.copy(alpha = 0.3f) else Color.Transparent)
                 .clickable { tradeMode = 0 }
                 .padding(vertical = 6.dp),
               contentAlignment = Alignment.Center
             ) {
               Text(
                 text = "Buy Order",
-                color = if (tradeMode == 0) OsrsGreen else OsrsTextMuted,
+                color = if (tradeMode == 0) GameGreen else GameTextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
               )
@@ -543,14 +543,14 @@ fun GrandExchangeScreen(
               modifier = Modifier
                 .weight(1f)
                 .clip(RoundedCornerShape(4.dp))
-                .background(if (tradeMode == 1) OsrsOrange.copy(alpha = 0.3f) else Color.Transparent)
+                .background(if (tradeMode == 1) GameOrange.copy(alpha = 0.3f) else Color.Transparent)
                 .clickable { tradeMode = 1 }
                 .padding(vertical = 6.dp),
               contentAlignment = Alignment.Center
             ) {
               Text(
                 text = "Sell Order (Owned: $playerOwnedQty)",
-                color = if (tradeMode == 1) OsrsOrange else OsrsTextMuted,
+                color = if (tradeMode == 1) GameOrange else GameTextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
               )
@@ -570,17 +570,17 @@ fun GrandExchangeScreen(
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
               modifier = Modifier.weight(1f),
               colors = TextFieldDefaults.colors(
-                focusedContainerColor = OsrsMediumStone,
-                unfocusedContainerColor = OsrsMediumStone,
+                focusedContainerColor = GameMediumStone,
+                unfocusedContainerColor = GameMediumStone,
                 focusedTextColor = Color.White,
                 unfocusedTextColor = Color.White
               )
             )
 
-            OsrsButton(text = "+1", onClick = { quantityText = ((quantityText.toIntOrNull() ?: 0) + 1).toString() })
-            OsrsButton(text = "+5", onClick = { quantityText = ((quantityText.toIntOrNull() ?: 0) + 5).toString() })
+            GameButton(text = "+1", onClick = { quantityText = ((quantityText.toIntOrNull() ?: 0) + 1).toString() })
+            GameButton(text = "+5", onClick = { quantityText = ((quantityText.toIntOrNull() ?: 0) + 5).toString() })
             if (tradeMode == 1 && playerOwnedQty > 0) {
-              OsrsButton(text = "All", onClick = { quantityText = playerOwnedQty.toString() })
+              GameButton(text = "All", onClick = { quantityText = playerOwnedQty.toString() })
             }
           }
 
@@ -592,8 +592,8 @@ fun GrandExchangeScreen(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.fillMaxWidth(),
             colors = TextFieldDefaults.colors(
-              focusedContainerColor = OsrsMediumStone,
-              unfocusedContainerColor = OsrsMediumStone,
+              focusedContainerColor = GameMediumStone,
+              unfocusedContainerColor = GameMediumStone,
               focusedTextColor = Color.White,
               unfocusedTextColor = Color.White
             )
@@ -611,15 +611,15 @@ fun GrandExchangeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
               ) {
-                Text(text = "Total Value:", color = OsrsTextMuted, fontSize = 11.sp)
-                Text(text = formatGp(totalCost), color = OsrsYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Total Value:", color = GameTextMuted, fontSize = 11.sp)
+                Text(text = formatGp(totalCost), color = GameYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
               }
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
               ) {
-                Text(text = "Your Gold:", color = OsrsTextMuted, fontSize = 11.sp)
-                Text(text = formatGp(playerCoins), color = OsrsGreen, fontSize = 11.sp)
+                Text(text = "Your Gold:", color = GameTextMuted, fontSize = 11.sp)
+                Text(text = formatGp(playerCoins), color = GameGreen, fontSize = 11.sp)
               }
             }
           }
@@ -631,7 +631,7 @@ fun GrandExchangeScreen(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-              OsrsButton(
+              GameButton(
                 text = "⚡ Instant Buy",
                 onClick = {
                   onInstantBuy(marketItem.itemId, parsedQty)
@@ -640,7 +640,7 @@ fun GrandExchangeScreen(
                 modifier = Modifier.weight(1f),
                 isPrimary = true
               )
-              OsrsButton(
+              GameButton(
                 text = "Limit Order",
                 onClick = {
                   onPlaceBuyOrder(marketItem.itemId, parsedQty, parsedPrice)
@@ -655,7 +655,7 @@ fun GrandExchangeScreen(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-              OsrsButton(
+              GameButton(
                 text = "⚡ Instant Sell",
                 onClick = {
                   onInstantSell(marketItem.itemId, parsedQty)
@@ -665,7 +665,7 @@ fun GrandExchangeScreen(
                 enabled = playerOwnedQty >= parsedQty,
                 isPrimary = true
               )
-              OsrsButton(
+              GameButton(
                 text = "List on GE",
                 onClick = {
                   onPlaceSellOrder(marketItem.itemId, parsedQty, parsedPrice)
@@ -679,9 +679,9 @@ fun GrandExchangeScreen(
         }
       },
       confirmButton = {
-        OsrsButton(text = "Close", onClick = { tradeModalItem = null })
+        GameButton(text = "Close", onClick = { tradeModalItem = null })
       },
-      containerColor = OsrsDarkStone
+      containerColor = GameDarkStone
     )
   }
 }

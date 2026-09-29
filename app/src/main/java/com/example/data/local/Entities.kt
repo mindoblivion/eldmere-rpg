@@ -30,6 +30,8 @@ data class PlayerProfileEntity(
   val activeCombatStyle: String = "ACCURATE",
   val activeOverhead: String = "NONE",
   val isSpecialAttackEnabled: Boolean = false,
+  val currentZone: String = "tutorial_island",
+  val questProgressData: String = "{}"
 )
 
 @Entity(tableName = "inventory_items")
@@ -69,4 +71,75 @@ data class ServerSettingsEntity(
   val wellOfGoodwillDonated: Long = 420_000_000L,
   val wellOfGoodwillGoal: Long = 1_000_000_000L,
   val serverMode: String = "REGULAR",
+)
+
+@Entity(tableName = "npc_catalog")
+data class NpcCatalogEntity(
+  @PrimaryKey val id: String,
+  val name: String,
+  val combatLevel: Int,
+  val maxHp: Int,
+  val attackStyle: String,
+  val description: String,
+  val isBoss: Boolean = false,
+  val slayerReq: Int = 1
+)
+
+@Entity(tableName = "item_catalog")
+data class ItemCatalogEntity(
+  @PrimaryKey val id: String,
+  val name: String,
+  val examine: String,
+  val tierName: String,
+  val baseValue: Long,
+  val isEquippable: Boolean,
+  val slotName: String? = null,
+  val attackBonus: Int = 0,
+  val defenceBonus: Int = 0,
+  val strengthBonus: Int = 0,
+  val iconEmoji: String = "📦"
+)
+
+@Entity(tableName = "kill_counts")
+data class KillCountEntity(
+  @PrimaryKey val monsterId: String,
+  val monsterName: String,
+  val killCount: Int = 0,
+  val bestKillTimeMs: Long = 0L,
+  val lastKilledTimestamp: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "npc_spawns")
+data class NpcSpawnEntity(
+  @PrimaryKey val spawnId: String,
+  val zoneId: String,
+  val entityType: String,
+  val tileX: Int,
+  val tileY: Int,
+  val currentHp: Int,
+  val maxHp: Int,
+  val isDead: Boolean = false,
+  val respawnTicksRemaining: Int = 0
+)
+
+@Entity(tableName = "world_object_states")
+data class WorldObjectStateEntity(
+  @PrimaryKey val objectId: String,
+  val zoneId: String,
+  val tileX: Int,
+  val tileY: Int,
+  val isDepleted: Boolean = false,
+  val respawnTimestamp: Long = 0L
+)
+
+@Entity(tableName = "ground_items")
+data class GroundItemEntity(
+  @PrimaryKey val dropId: String,
+  val zoneId: String,
+  val tileX: Int,
+  val tileY: Int,
+  val itemId: String,
+  val amount: Long = 1L,
+  val droppedTimestamp: Long = System.currentTimeMillis(),
+  val isPublic: Boolean = true
 )

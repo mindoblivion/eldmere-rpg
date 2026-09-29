@@ -41,7 +41,7 @@ enum class OverheadPrayer(val title: String, val levelReq: Int, val iconName: St
   AUGURY("Augury (+25% Magic)", 77, "ic_augury"),
 }
 
-data class OsrsXpDropEvent(
+data class XpDropEvent(
   val id: Long = System.currentTimeMillis() + (0..9999).random(),
   val skillName: String,
   val xpAmount: Long,
@@ -54,6 +54,7 @@ data class ItemDefinition(
   val examine: String,
   val tier: ItemTier,
   val baseValue: Long,
+  val value: Long = baseValue,
   val slot: EquipmentSlot? = null,
   val isEquippable: Boolean = slot != null,
   val isConsumable: Boolean = false,
@@ -61,7 +62,13 @@ data class ItemDefinition(
   val prayerRestore: Int = 0,
   val boostStat: String? = null,
   val isMysteryBox: Boolean = false,
-  // Equipment stats
+  val isStackable: Boolean = false,
+  val prayerXp: Float = 0f,
+  // Equipment stats & requirements
+  val levelRequirement: Int = 1,
+  val skillRequirement: String? = null,
+  val attackBonus: Int = 0,
+  val defenceBonus: Int = 0,
   val attackSlash: Int = 0,
   val attackCrush: Int = 0,
   val attackStab: Int = 0,
@@ -78,7 +85,16 @@ data class ItemDefinition(
   val specialAttackCost: Int = 0, // e.g. 50% for DDS, 50% for AGS
   val specialAttackName: String? = null,
   val specialAttackDescription: String? = null,
+  val taskBonus: Float = 0f, // e.g. 0.10f = +10% accuracy & damage on task
   val iconEmoji: String = "⚔️",
+)
+
+data class NpcDropEntry(
+  val itemId: String,
+  val qtyMin: Int = 1,
+  val qtyMax: Int = 1,
+  val chance: Float = 1.0f,
+  val isRare: Boolean = false
 )
 
 data class DropItem(
@@ -114,9 +130,9 @@ data class BossDefinition(
 )
 
 enum class HitsplatType {
-  DAMAGE,           // Classic OSRS Red splat (standard hit)
-  PRAYER_BLOCKED,   // Classic OSRS Blue splat (prayer-mitigated / blocked damage)
-  MISS,             // Classic OSRS Blue splat (0 damage miss)
+  DAMAGE,           // Classic Classic Red splat (standard hit)
+  PRAYER_BLOCKED,   // Classic Classic Blue splat (prayer-mitigated / blocked damage)
+  MISS,             // Classic Classic Blue splat (0 damage miss)
   POISON,           // Emerald green splat
   VENOM,            // Dark teal splat
   SPECIAL_CRIT,     // Radiant amber-gold splat
@@ -159,7 +175,8 @@ data class WorldGroundItem(
   val tileY: Int,
   val valueCoins: Long = 1000L,
   val isValuable: Boolean = false,
-  val isBeam: Boolean = false
+  val isBeam: Boolean = false,
+  var despawnTick: Long = 200L
 )
 
 data class SkillProgress(
@@ -183,22 +200,61 @@ data class SkillProgress(
     }
 
   companion object {
+    private val xpTable: LongArray = run {
+      val table = LongArray(100)
+      table[1] = 0L
+      var points = 0.0
+      for (lvl in 1 until 99) {
+        points += Math.floor(lvl + 300.0 * Math.pow(2.0, lvl / 7.0))
+        table[lvl + 1] = Math.floor(points / 4.0).toLong().coerceAtMost(200_000_000L)
+      }
+      table
+    }
+
     fun getXpForLevel(level: Int): Long {
       if (level <= 1) return 0L
-      var points = 0.0
-      var output = 0L
-      for (lvl in 1 until level) {
-        points += Math.floor(lvl + 300.0 * Math.pow(2.0, lvl / 7.0))
-        output = Math.floor(points / 4.0).toLong()
-      }
-      return output
+      if (level >= 99) return 13_034_431L
+      return xpTable[level.coerceIn(1, 99)]
     }
 
     fun getLevelForXp(xp: Long): Int {
+      if (xp >= 13_034_431L) return 99
       for (lvl in 99 downTo 1) {
         if (xp >= getXpForLevel(lvl)) return lvl
       }
       return 1
     }
   }
+}
+
+data class SkillDefinition(
+  val id: String,
+  val name: String,
+  val iconEmoji: String,
+  val defaultLevel: Int = 1,
+  val defaultXp: Long = 0L
+)
+
+object SkillsConfig {
+  val SKILLS = listOf(
+    SkillDefinition("attack", "Attack", "⚔️", 1, 0L),
+    SkillDefinition("strength", "Strength", "💪", 1, 0L),
+    SkillDefinition("defence", "Defence", "🛡️", 1, 0L),
+    SkillDefinition("hitpoints", "Hitpoints", "❤️", 10, 1154L),
+    SkillDefinition("ranged", "Ranged", "🏹", 1, 0L),
+    SkillDefinition("prayer", "Prayer", "✨", 1, 0L),
+    SkillDefinition("magic", "Magic", "🧙‍♂️", 1, 0L),
+    SkillDefinition("woodcutting", "Woodcutting", "🪓", 1, 0L),
+    SkillDefinition("mining", "Mining", "⛏️", 1, 0L),
+    SkillDefinition("fishing", "Fishing", "🎣", 1, 0L),
+    SkillDefinition("cooking", "Cooking", "🍳", 1, 0L),
+    SkillDefinition("smithing", "Smithing", "⚒️", 1, 0L),
+    SkillDefinition("crafting", "Crafting", "🧵", 1, 0L),
+    SkillDefinition("fletching", "Fletching", "🏹", 1, 0L),
+    SkillDefinition("herblore", "Herblore", "🌿", 1, 0L),
+    SkillDefinition("thieving", "Thieving", "🗡️", 1, 0L),
+    SkillDefinition("slayer", "Slayer", "💀", 1, 0L),
+    SkillDefinition("runecraft", "Runecraft", "🔮", 1, 0L),
+    SkillDefinition("firemaking", "Firemaking", "🔥", 1, 0L)
+  )
 }

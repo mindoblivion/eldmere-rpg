@@ -1,7 +1,5 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.OsrsFontFamily
-
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,6 +18,8 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -33,31 +33,33 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.local.InventoryItemEntity
+import com.example.data.model.GameCatalog
+import com.example.data.model.MagicRangedConfig
 import com.example.data.model.OverheadPrayer
-import com.example.ui.theme.DefaultOsrsTextStyle
-import com.example.ui.theme.OsrsBorderGold
-import com.example.ui.theme.OsrsBorderStone
-import com.example.ui.theme.OsrsCyan
-import com.example.ui.theme.OsrsDarkStone
-import com.example.ui.theme.OsrsDropShadow
-import com.example.ui.theme.OsrsGold
-import com.example.ui.theme.OsrsGreen
-import com.example.ui.theme.OsrsMediumStone
-import com.example.ui.theme.OsrsOrange
-import com.example.ui.theme.OsrsPrayerCyan
-import com.example.ui.theme.OsrsRed
-import com.example.ui.theme.OsrsTextMuted
-import com.example.ui.theme.OsrsTextParchment
-import com.example.ui.theme.OsrsTextStyle
-import com.example.ui.theme.OsrsYellow
-import com.example.ui.theme.osrsStonePanel
+import com.example.data.model.SpellDefinition
+import com.example.data.model.SpellType
+import com.example.ui.theme.DefaultGameTextStyle
+import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameBorderStone
+import com.example.ui.theme.GameCyan
+import com.example.ui.theme.GameDarkStone
+import com.example.ui.theme.GameFontFamily
+import com.example.ui.theme.GameGold
+import com.example.ui.theme.GameGreen
+import com.example.ui.theme.GameOrange
+import com.example.ui.theme.GamePrayerCyan
+import com.example.ui.theme.GameRed
+import com.example.ui.theme.GameTextMuted
+import com.example.ui.theme.GameTextParchment
+import com.example.ui.theme.GameYellow
 
-data class OsrsPrayerDef(
+data class GamePrayerDef(
   val id: String,
   val name: String,
   val level: Int,
@@ -67,44 +69,42 @@ data class OsrsPrayerDef(
   val description: String
 )
 
-data class OsrsSpellDef(
-  val id: String,
-  val name: String,
-  val level: Int,
-  val iconEmoji: String,
-  val spellType: String, // Combat, Teleport, Utility
-  val description: String
-)
-
 @Composable
 fun PrayerSpellbookScreen(
   currentPrayer: Int,
   maxPrayer: Int,
+  magicLevel: Int = 1,
   activeOverhead: OverheadPrayer,
+  inventory: List<InventoryItemEntity> = emptyList(),
+  equippedWeaponId: String? = null,
+  selectedSpellId: String? = null,
+  isAutocastActive: Boolean = false,
   onToggleOverhead: (OverheadPrayer) -> Unit,
   onDrainPrayer: (Int) -> Unit,
-  onCastSpell: (OsrsSpellDef) -> Unit,
+  onSelectSpell: (SpellDefinition?) -> Unit,
+  onToggleAutocast: () -> Unit,
+  onCastUtilitySpell: (SpellDefinition) -> Unit,
   onBroadcast: (String) -> Unit,
   modifier: Modifier = Modifier
 ) {
-  var selectedTab by remember { mutableIntStateOf(0) } // 0 = Prayers, 1 = Magic (Ancient Magicks)
+  var selectedTab by remember { mutableIntStateOf(0) } // 0 = Prayers, 1 = Spellbook
   val activePrayers = remember { mutableStateListOf<String>() }
 
   val prayers = remember {
     listOf(
-      OsrsPrayerDef("thick_skin", "Thick Skin", 1, "🛡️", 3, description = "+5% Defence"),
-      OsrsPrayerDef("burst_strength", "Burst of Strength", 4, "💪", 3, description = "+5% Strength"),
-      OsrsPrayerDef("clarity_thought", "Clarity of Thought", 7, "🧠", 3, description = "+5% Attack"),
-      OsrsPrayerDef("rock_skin", "Rock Skin", 10, "🪨", 6, description = "+10% Defence"),
-      OsrsPrayerDef("superhuman_str", "Superhuman Strength", 13, "💥", 6, description = "+10% Strength"),
-      OsrsPrayerDef("improved_refl", "Improved Reflexes", 16, "⚡", 6, description = "+10% Attack"),
-      OsrsPrayerDef("rapid_restore", "Rapid Restore", 19, "⏳", 1, description = "2x stat restoration"),
-      OsrsPrayerDef("rapid_heal", "Rapid Heal", 22, "❤️", 2, description = "2x HP restoration"),
-      OsrsPrayerDef("protect_item", "Protect Item", 25, "👑", 2, description = "Keep 1 extra item upon death"),
-      OsrsPrayerDef("steel_skin", "Steel Skin", 28, "⚙️", 12, description = "+15% Defence"),
-      OsrsPrayerDef("ultimate_str", "Ultimate Strength", 31, "🔥", 12, description = "+15% Strength"),
-      OsrsPrayerDef("incredible_refl", "Incredible Reflexes", 34, "🗡️", 12, description = "+15% Attack"),
-      OsrsPrayerDef(
+      GamePrayerDef("thick_skin", "Thick Skin", 1, "🛡️", 3, description = "+5% Defence"),
+      GamePrayerDef("burst_strength", "Burst of Strength", 4, "💪", 3, description = "+5% Strength"),
+      GamePrayerDef("clarity_thought", "Clarity of Thought", 7, "🧠", 3, description = "+5% Attack"),
+      GamePrayerDef("rock_skin", "Rock Skin", 10, "🪨", 6, description = "+10% Defence"),
+      GamePrayerDef("superhuman_str", "Superhuman Strength", 13, "💥", 6, description = "+10% Strength"),
+      GamePrayerDef("improved_refl", "Improved Reflexes", 16, "⚡", 6, description = "+10% Attack"),
+      GamePrayerDef("rapid_restore", "Rapid Restore", 19, "⏳", 1, description = "2x stat restoration"),
+      GamePrayerDef("rapid_heal", "Rapid Heal", 22, "❤️", 2, description = "2x HP restoration"),
+      GamePrayerDef("protect_item", "Protect Item", 25, "👑", 2, description = "Keep 1 extra item upon death"),
+      GamePrayerDef("steel_skin", "Steel Skin", 28, "⚙️", 12, description = "+15% Defence"),
+      GamePrayerDef("ultimate_str", "Ultimate Strength", 31, "🔥", 12, description = "+15% Strength"),
+      GamePrayerDef("incredible_refl", "Incredible Reflexes", 34, "🗡️", 12, description = "+15% Attack"),
+      GamePrayerDef(
         id = "prot_magic",
         name = "Protect from Magic",
         level = 37,
@@ -113,7 +113,7 @@ fun PrayerSpellbookScreen(
         overhead = OverheadPrayer.PROTECT_MAGIC,
         description = "Blocks 100% PvM magic / 40% PvP magic"
       ),
-      OsrsPrayerDef(
+      GamePrayerDef(
         id = "prot_missiles",
         name = "Protect from Missiles",
         level = 40,
@@ -122,7 +122,7 @@ fun PrayerSpellbookScreen(
         overhead = OverheadPrayer.PROTECT_MISSILES,
         description = "Blocks 100% PvM ranged / 40% PvP ranged"
       ),
-      OsrsPrayerDef(
+      GamePrayerDef(
         id = "prot_melee",
         name = "Protect from Melee",
         level = 43,
@@ -131,35 +131,29 @@ fun PrayerSpellbookScreen(
         overhead = OverheadPrayer.PROTECT_MELEE,
         description = "Blocks 100% PvM melee / 40% PvP melee"
       ),
-      OsrsPrayerDef("smite", "Smite", 52, "💀", 18, overhead = OverheadPrayer.SMITE, description = "Drains enemy prayer by 25% of damage dealt"),
-      OsrsPrayerDef("chivalry", "Chivalry", 60, "🏰", 24, description = "+15% Atk, +18% Str, +20% Def"),
-      OsrsPrayerDef("piety", "Piety", 70, "✨", 24, overhead = OverheadPrayer.PIETY, description = "+20% Atk, +23% Str, +25% Def"),
-      OsrsPrayerDef("rigour", "Rigour", 74, "🎯", 24, overhead = OverheadPrayer.RIGOUR, description = "+20% Range, +23% Range Str, +25% Def"),
-      OsrsPrayerDef("augury", "Augury", 77, "🔮", 24, overhead = OverheadPrayer.AUGURY, description = "+25% Magic, +25% Def")
+      GamePrayerDef("smite", "Smite", 52, "💀", 18, overhead = OverheadPrayer.SMITE, description = "Drains enemy prayer by 25% of damage dealt"),
+      GamePrayerDef("chivalry", "Chivalry", 60, "🏰", 24, description = "+15% Atk, +18% Str, +20% Def"),
+      GamePrayerDef("piety", "Piety", 70, "✨", 24, overhead = OverheadPrayer.PIETY, description = "+20% Atk, +23% Str, +25% Def"),
+      GamePrayerDef("rigour", "Rigour", 74, "🎯", 24, overhead = OverheadPrayer.RIGOUR, description = "+20% Range, +23% Range Str, +25% Def"),
+      GamePrayerDef("augury", "Augury", 77, "🔮", 24, overhead = OverheadPrayer.AUGURY, description = "+25% Magic, +25% Def")
     )
   }
 
-  val spells = remember {
-    listOf(
-      OsrsSpellDef("high_alchemy", "High Alchemy", 55, "🪙", "Utility", "Converts an inventory item into coins + 65 Magic XP."),
-      OsrsSpellDef("ice_barrage", "Ice Barrage", 94, "❄️", "Combat", "Freezes target for 20 seconds. Hits up to 30!"),
-      OsrsSpellDef("blood_barrage", "Blood Barrage", 92, "🩸", "Combat", "Deals damage and restores 25% of damage as HP."),
-      OsrsSpellDef("shadow_barrage", "Shadow Barrage", 88, "🌑", "Combat", "Lowers opponent's Attack level by 15%."),
-      OsrsSpellDef("smoke_barrage", "Smoke Barrage", 86, "💨", "Combat", "Poisons target starting at 4 damage."),
-      OsrsSpellDef("vengeance", "Vengeance", 94, "💀", "Utility", "Rebounds 75% of next damage taken back to enemy."),
-      OsrsSpellDef("edge_tele", "Edgeville Teleport", 1, "🏛️", "Teleport", "Teleport to Edgeville bank / Wilderness ditch."),
-      OsrsSpellDef("doom_tele", "Doom's Lair Teleport", 75, "👹", "Teleport", "Direct teleport to the Doom raid boss chamber."),
-      OsrsSpellDef("ge_tele", "Grand Exchange Teleport", 25, "🪙", "Teleport", "Teleport directly to Varrock Grand Exchange.")
-    )
+  val isStaffEquipped = equippedWeaponId != null && (equippedWeaponId.startsWith("staff") || equippedWeaponId.contains("staff"))
+
+  val invRunePairs = remember(inventory) {
+    inventory.map { it.itemId to it.amount }
   }
+
+  val spellList = remember { MagicRangedConfig.SPELLS.values.toList() }
 
   Column(
     modifier = modifier
       .fillMaxSize()
-      .background(OsrsDarkStone)
+      .background(GameDarkStone)
       .padding(6.dp)
   ) {
-    // Top Tabs: Prayers vs Magic
+    // Top Tabs: Prayers vs Spellbook
     Row(
       modifier = Modifier
         .fillMaxWidth()
@@ -168,25 +162,25 @@ fun PrayerSpellbookScreen(
         .padding(3.dp),
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-      listOf("✝️ Prayer Book" to 0, "🔮 Ancient Magicks" to 1).forEach { (label, idx) ->
+      listOf("✝️ Prayer Book" to 0, "🔮 Standard Spellbook" to 1).forEach { (label, idx) ->
         val isSelected = selectedTab == idx
         Box(
           modifier = Modifier
             .weight(1f)
             .clip(RoundedCornerShape(3.dp))
             .background(if (isSelected) Color(0xFF4A3920) else Color.Transparent)
-            .border(1.dp, if (isSelected) OsrsBorderGold else Color.Transparent, RoundedCornerShape(3.dp))
+            .border(1.dp, if (isSelected) GameBorderGold else Color.Transparent, RoundedCornerShape(3.dp))
             .clickable { selectedTab = idx }
             .padding(vertical = 6.dp),
           contentAlignment = Alignment.Center
         ) {
           Text(
             text = label,
-            color = if (isSelected) OsrsYellow else OsrsTextParchment,
+            color = if (isSelected) GameYellow else GameTextParchment,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily,
-            style = DefaultOsrsTextStyle
+            fontFamily = GameFontFamily,
+            style = DefaultGameTextStyle
           )
         }
       }
@@ -200,35 +194,34 @@ fun PrayerSpellbookScreen(
         modifier = Modifier
           .fillMaxWidth()
           .background(Color(0xFF1B1713), RoundedCornerShape(3.dp))
-          .border(1.dp, OsrsBorderStone, RoundedCornerShape(3.dp))
+          .border(1.dp, GameBorderStone, RoundedCornerShape(3.dp))
           .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
       ) {
         Text(
           text = "Prayer Points: $currentPrayer / $maxPrayer",
-          color = OsrsPrayerCyan,
+          color = GamePrayerCyan,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = OsrsFontFamily,
-          style = DefaultOsrsTextStyle
+          fontFamily = GameFontFamily,
+          style = DefaultGameTextStyle
         )
 
         if (activeOverhead != OverheadPrayer.NONE) {
           Text(
             text = "Active: ${activeOverhead.title}",
-            color = OsrsYellow,
+            color = GameYellow,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily,
-            style = DefaultOsrsTextStyle
+            fontFamily = GameFontFamily,
+            style = DefaultGameTextStyle
           )
         }
       }
 
       Spacer(modifier = Modifier.height(6.dp))
 
-      // 4-Column OSRS Prayer Grid
       LazyVerticalGrid(
         columns = GridCells.Fixed(4),
         modifier = Modifier.weight(1f),
@@ -246,7 +239,7 @@ fun PrayerSpellbookScreen(
               .background(if (isActive) Color(0xFF382A15) else Color(0xFF1A1612))
               .border(
                 1.5.dp,
-                if (isActive) OsrsGold else Color(0xFF382F24),
+                if (isActive) GameGold else Color(0xFF382F24),
                 RoundedCornerShape(3.dp)
               )
               .clickable {
@@ -289,50 +282,81 @@ fun PrayerSpellbookScreen(
               )
               Text(
                 text = pray.name,
-                color = if (isActive) OsrsYellow else OsrsTextParchment,
+                color = if (isActive) GameYellow else GameTextParchment,
                 fontSize = 9.sp,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
-                fontFamily = OsrsFontFamily,
-                style = DefaultOsrsTextStyle
+                fontFamily = GameFontFamily,
+                style = DefaultGameTextStyle
               )
               Text(
                 text = "Lvl ${pray.level}",
-                color = OsrsCyan,
+                color = GameCyan,
                 fontSize = 8.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = OsrsFontFamily
+                fontFamily = GameFontFamily
               )
             }
           }
         }
       }
     } else {
-      // ANCIENT MAGICKS SPELLBOOK VIEW
+      // SPELLBOOK VIEW
       Row(
         modifier = Modifier
           .fillMaxWidth()
           .background(Color(0xFF1B1713), RoundedCornerShape(3.dp))
-          .border(1.dp, OsrsBorderStone, RoundedCornerShape(3.dp))
+          .border(1.dp, GameBorderStone, RoundedCornerShape(3.dp))
           .padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
       ) {
-        Text(
-          text = "Spellbook: Ancient Magicks",
-          color = Color(0xFFC77DFF),
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Bold,
-          fontFamily = OsrsFontFamily,
-          style = DefaultOsrsTextStyle
-        )
-        Text(
-          text = "Runes: Unlimited (ImpactPS)",
-          color = OsrsGreen,
-          fontSize = 10.sp,
-          fontWeight = FontWeight.Bold,
-          fontFamily = OsrsFontFamily
-        )
+        Column {
+          Text(
+            text = "Magic Level: $magicLevel",
+            color = Color(0xFF80DEEA),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = GameFontFamily,
+            style = DefaultGameTextStyle
+          )
+          if (selectedSpellId != null) {
+            val sel = MagicRangedConfig.SPELLS[selectedSpellId]
+            Text(
+              text = "Selected: ${sel?.name ?: selectedSpellId}",
+              color = GameYellow,
+              fontSize = 9.5.sp,
+              fontWeight = FontWeight.Bold,
+              fontFamily = GameFontFamily
+            )
+          }
+        }
+
+        if (isStaffEquipped) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+          ) {
+            Text(
+              text = "Autocast",
+              color = if (isAutocastActive) GameGreen else GameTextMuted,
+              fontSize = 9.sp,
+              fontWeight = FontWeight.Bold,
+              fontFamily = GameFontFamily
+            )
+            Switch(
+              checked = isAutocastActive,
+              onCheckedChange = { onToggleAutocast() },
+              colors = SwitchDefaults.colors(
+                checkedThumbColor = GameGold,
+                checkedTrackColor = Color(0xFF382A15),
+                uncheckedThumbColor = GameTextMuted,
+                uncheckedTrackColor = Color(0xFF1B1713)
+              ),
+              modifier = Modifier.size(32.dp, 20.dp)
+            )
+          }
+        }
       }
 
       Spacer(modifier = Modifier.height(6.dp))
@@ -343,45 +367,113 @@ fun PrayerSpellbookScreen(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
       ) {
-        items(spells) { spell ->
+        items(spellList) { spell ->
+          val hasLevel = magicLevel >= spell.levelReq
+          val hasRunes = MagicRangedConfig.hasRunesForSpell(spell, invRunePairs, equippedWeaponId)
+          val canCast = hasLevel && hasRunes
+          val isSelected = selectedSpellId == spell.id
+
           Box(
             modifier = Modifier
               .clip(RoundedCornerShape(4.dp))
-              .background(Color(0xFF1E1815))
-              .border(1.5.dp, if (spell.name.contains("Ice")) OsrsCyan else if (spell.name.contains("Blood")) OsrsRed else OsrsBorderGold, RoundedCornerShape(4.dp))
+              .background(
+                when {
+                  isSelected -> Color(0xFF4A371F)
+                  !canCast -> Color(0xFF1B1510)
+                  else -> Color(0xFF1E1815)
+                }
+              )
+              .border(
+                1.5.dp,
+                when {
+                  isSelected -> GameGold
+                  !canCast -> Color(0xFF2B2016)
+                  spell.type == SpellType.UTILITY -> Color(0xFFFFD54F)
+                  else -> Color(0xFF80DEEA)
+                },
+                RoundedCornerShape(4.dp)
+              )
               .clickable {
-                onCastSpell(spell)
+                if (!hasLevel) {
+                  onBroadcast("You need a Magic level of ${spell.levelReq} to cast ${spell.name}.")
+                  return@clickable
+                }
+                if (!hasRunes) {
+                  val runeText = spell.runesRequired.entries.joinToString(", ") { (rId, count) ->
+                    "$count ${GameCatalog.getItem(rId).name}"
+                  }
+                  onBroadcast("You do not have enough runes to cast ${spell.name}. Required: $runeText.")
+                  return@clickable
+                }
+
+                if (spell.type == SpellType.UTILITY) {
+                  onCastUtilitySpell(spell)
+                } else {
+                  if (selectedSpellId == spell.id) {
+                    onSelectSpell(null)
+                    onBroadcast("Deselected ${spell.name}.")
+                  } else {
+                    onSelectSpell(spell)
+                    onBroadcast("Selected ${spell.name}. Tap a target to cast!")
+                  }
+                }
               }
-              .padding(8.dp)
+              .padding(6.dp)
               .testTag("spell_${spell.id}")
           ) {
             Column {
-              Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(text = spell.iconEmoji, fontSize = 24.sp)
-                Spacer(modifier = Modifier.width(6.dp))
-                Column {
+              Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+              ) {
+                Text(text = spell.iconEmoji, fontSize = 20.sp)
+                Column(modifier = Modifier.weight(1f)) {
                   Text(
                     text = spell.name,
-                    color = if (spell.name.contains("Ice")) OsrsCyan else if (spell.name.contains("Blood")) OsrsRed else OsrsYellow,
-                    fontSize = 11.sp,
+                    color = when {
+                      !canCast -> Color(0xFF8D7B68)
+                      isSelected -> GameYellow
+                      spell.type == SpellType.UTILITY -> Color(0xFFFFD54F)
+                      else -> Color(0xFF80DEEA)
+                    },
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = OsrsFontFamily,
-                    style = DefaultOsrsTextStyle
+                    fontFamily = GameFontFamily,
+                    style = DefaultGameTextStyle,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                   )
                   Text(
-                    text = "Lvl ${spell.level} • ${spell.spellType}",
-                    color = OsrsTextMuted,
-                    fontSize = 9.sp
+                    text = "Lvl ${spell.levelReq}" + (if (spell.maxHit > 0) " • Max ${spell.maxHit}" else ""),
+                    color = if (!hasLevel) Color(0xFFFF5252) else GameTextMuted,
+                    fontSize = 8.sp,
+                    fontFamily = GameFontFamily
                   )
                 }
               }
+
               Spacer(modifier = Modifier.height(4.dp))
+
+              val runesText = spell.runesRequired.entries.joinToString(" ") { (rId, req) ->
+                val available = invRunePairs.find { it.first == rId }?.second ?: 0L
+                val runeEmoji = when (rId) {
+                  "air_rune" -> "💨"
+                  "water_rune" -> "💧"
+                  "earth_rune" -> "🪨"
+                  "fire_rune" -> "🔥"
+                  "mind_rune" -> "🧠"
+                  "nature_rune" -> "🍃"
+                  "law_rune" -> "⚖️"
+                  else -> "🔮"
+                }
+                "$runeEmoji$req"
+              }
+
               Text(
-                text = spell.description,
-                color = OsrsTextParchment,
-                fontSize = 10.sp,
-                fontFamily = OsrsFontFamily,
-                lineHeight = 13.sp
+                text = "Runes: $runesText",
+                color = if (!hasRunes) Color(0xFFFF8A80) else GameGreen,
+                fontSize = 8.sp,
+                fontFamily = GameFontFamily
               )
             }
           }

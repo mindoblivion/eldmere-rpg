@@ -48,38 +48,38 @@ class EconomyRepository(
 
   private fun initializeMarket() {
     val initialItems = listOf(
-      createInitialMarketItem("twisted_bow_impact", "Custom Twisted Bow (Impact)", 1_450_000_000L, "Weapons"),
-      createInitialMarketItem("scythe_of_vitur_overcharged", "Scythe of Vitur (Overcharged)", 1_100_000_000L, "Weapons"),
+      createInitialMarketItem("twisted_bow_impact", "Custom Realm Bow", 1_450_000_000L, "Weapons"),
+      createInitialMarketItem("scythe_of_vitur_overcharged", "Scythe of Power (Overcharged)", 1_100_000_000L, "Weapons"),
       createInitialMarketItem("void_scythe", "Void Wyrm Scythe", 1_850_000_000L, "Weapons"),
-      createInitialMarketItem("ancient_godsword", "Ancient Godsword", 650_000_000L, "Weapons"),
-      createInitialMarketItem("dragon_claws_or", "Dragon Claws (or)", 120_000_000L, "Weapons"),
-      createInitialMarketItem("korasi_sword", "Korasi's Sword", 180_000_000L, "Weapons"),
-      createInitialMarketItem("torva_platebody", "Torva Platebody", 780_000_000L, "Armor"),
-      createInitialMarketItem("torva_platelegs", "Torva Platelegs", 640_000_000L, "Armor"),
-      createInitialMarketItem("torva_full_helm", "Torva Full Helm", 320_000_000L, "Armor"),
+      createInitialMarketItem("ancient_godsword", "Ancient Greatsword", 650_000_000L, "Weapons"),
+      createInitialMarketItem("dragon_claws_or", "Drakon Claws (or)", 120_000_000L, "Weapons"),
+      createInitialMarketItem("korasi_sword", "Arcane Blade", 180_000_000L, "Weapons"),
+      createInitialMarketItem("vanguard_platebody", "Vanguard Platebody", 780_000_000L, "Armor"),
+      createInitialMarketItem("vanguard_platelegs", "Vanguard Platelegs", 640_000_000L, "Armor"),
+      createInitialMarketItem("vanguard_full_helm", "Vanguard Full Helm", 320_000_000L, "Armor"),
       createInitialMarketItem("divine_spirit_shield", "Divine Spirit Shield", 920_000_000L, "Armor"),
       createInitialMarketItem("elysian_spirit_shield", "Elysian Spirit Shield", 740_000_000L, "Armor"),
       createInitialMarketItem("infernal_max_cape", "Infernal Max Cape", 450_000_000L, "Armor"),
-      createInitialMarketItem("blood_money", "Blood Money", 150_000L, "Currencies"),
+      createInitialMarketItem("blood_money", "Bounty Tokens", 150_000L, "Currencies"),
       createInitialMarketItem("impact_mystery_box", "Impact Mystery Box", 25_000_000L, "Specials"),
       createInitialMarketItem("ultra_mystery_box", "Ultra Donator Box", 100_000_000L, "Specials"),
       createInitialMarketItem("cooked_shark", "Shark", 1_800L, "Consumables"),
       createInitialMarketItem("anglerfish", "Anglerfish", 3_200L, "Consumables"),
-      createInitialMarketItem("saradomin_brew", "Saradomin Brew (4)", 12_000L, "Consumables"),
-      createInitialMarketItem("super_combat_potion", "Super Combat Potion (4)", 24_000L, "Consumables")
+      createInitialMarketItem("saradomin_brew", "Vitality Elixir (4)", 12_000L, "Consumables"),
+      createInitialMarketItem("super_combat_potion", "Grand Combat Potion (4)", 24_000L, "Consumables")
     )
     _marketItems.value = initialItems
 
     _marketNews.value = listOf(
       MarketNews(
-        headline = "Nex Mass event scheduled! Torva armor demand spikes by +14%!",
-        affectedItemId = "torva_platebody",
+        headline = "Boss raid event scheduled! Vanguard armor demand spikes by +14%!",
+        affectedItemId = "vanguard_platebody",
         impactPercent = 14f,
         isPositive = true,
         timeAgo = "1m ago"
       ),
       MarketNews(
-        headline = "Wilderness PK clan drains Blood Money reserves, price surging!",
+        headline = "Outlands PvP clan drains Bounty Tokens reserves, price surging!",
         affectedItemId = "blood_money",
         impactPercent = 9f,
         isPositive = true,

@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.OsrsFontFamily
+import com.example.ui.theme.GameFontFamily
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -52,28 +52,28 @@ import com.example.data.model.GameCatalog
 import com.example.data.model.ItemDefinition
 import com.example.data.model.ItemTier
 import com.example.ui.components.ChooseOptionAction
-import com.example.ui.components.OsrsBevelBox
-import com.example.ui.components.OsrsButton
-import com.example.ui.components.OsrsChooseOptionDialog
-import com.example.ui.components.OsrsClassicInventoryGrid
-import com.example.ui.components.OsrsItemSlot
-import com.example.ui.components.OsrsMobileFunctionMode
+import com.example.ui.components.GameBevelBox
+import com.example.ui.components.GameButton
+import com.example.ui.components.GameChooseOptionDialog
+import com.example.ui.components.ClassicInventoryGrid
+import com.example.ui.components.GameItemSlot
+import com.example.ui.components.GameMobileFunctionMode
 import com.example.ui.components.formatGp
-import com.example.ui.theme.OsrsBorderGold
-import com.example.ui.theme.OsrsBorderStone
-import com.example.ui.theme.OsrsCyan
-import com.example.ui.theme.OsrsDarkStone
-import com.example.ui.theme.OsrsGold
-import com.example.ui.theme.OsrsGreen
-import com.example.ui.theme.OsrsItemSlotBg
-import com.example.ui.theme.OsrsLightStone
-import com.example.ui.theme.OsrsMediumStone
-import com.example.ui.theme.OsrsOrange
-import com.example.ui.theme.OsrsPrayerCyan
-import com.example.ui.theme.OsrsRed
-import com.example.ui.theme.OsrsTextMuted
-import com.example.ui.theme.OsrsTextParchment
-import com.example.ui.theme.OsrsYellow
+import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameBorderStone
+import com.example.ui.theme.GameCyan
+import com.example.ui.theme.GameDarkStone
+import com.example.ui.theme.GameGold
+import com.example.ui.theme.GameGreen
+import com.example.ui.theme.GameItemSlotBg
+import com.example.ui.theme.GameLightStone
+import com.example.ui.theme.GameMediumStone
+import com.example.ui.theme.GameOrange
+import com.example.ui.theme.GamePrayerCyan
+import com.example.ui.theme.GameRed
+import com.example.ui.theme.GameTextMuted
+import com.example.ui.theme.GameTextParchment
+import com.example.ui.theme.GameYellow
 
 @Composable
 fun InventoryEquipmentScreen(
@@ -117,15 +117,15 @@ fun InventoryEquipmentScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .background(OsrsDarkStone)
+      .background(GameDarkStone)
       .padding(8.dp)
   ) {
     // Mode Switcher Tabs
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .background(OsrsMediumStone, RoundedCornerShape(4.dp))
-        .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+        .background(GameMediumStone, RoundedCornerShape(4.dp))
+        .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
         .padding(3.dp),
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -133,10 +133,10 @@ fun InventoryEquipmentScreen(
         modifier = Modifier
           .weight(1f)
           .clip(RoundedCornerShape(4.dp))
-          .background(if (selectedTab == 0) OsrsLightStone else Color.Transparent)
+          .background(if (selectedTab == 0) GameLightStone else Color.Transparent)
           .border(
             1.dp,
-            if (selectedTab == 0) OsrsBorderGold else Color.Transparent,
+            if (selectedTab == 0) GameBorderGold else Color.Transparent,
             RoundedCornerShape(4.dp)
           )
           .clickable { selectedTab = 0 }
@@ -147,14 +147,14 @@ fun InventoryEquipmentScreen(
           Icon(
             Icons.Default.Backpack,
             contentDescription = null,
-            tint = if (selectedTab == 0) OsrsYellow else OsrsTextMuted,
+            tint = if (selectedTab == 0) GameYellow else GameTextMuted,
             modifier = Modifier.size(16.dp)
           )
           Spacer(modifier = Modifier.width(4.dp))
           val filledCount = inventory.count { it.amount > 0 }
           Text(
             text = "Inventory ($filledCount/28)",
-            color = if (selectedTab == 0) OsrsYellow else OsrsTextMuted,
+            color = if (selectedTab == 0) GameYellow else GameTextMuted,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
           )
@@ -165,10 +165,10 @@ fun InventoryEquipmentScreen(
         modifier = Modifier
           .weight(1f)
           .clip(RoundedCornerShape(4.dp))
-          .background(if (selectedTab == 1) OsrsLightStone else Color.Transparent)
+          .background(if (selectedTab == 1) GameLightStone else Color.Transparent)
           .border(
             1.dp,
-            if (selectedTab == 1) OsrsBorderGold else Color.Transparent,
+            if (selectedTab == 1) GameBorderGold else Color.Transparent,
             RoundedCornerShape(4.dp)
           )
           .clickable { selectedTab = 1 }
@@ -179,13 +179,13 @@ fun InventoryEquipmentScreen(
           Icon(
             Icons.Default.Shield,
             contentDescription = null,
-            tint = if (selectedTab == 1) OsrsYellow else OsrsTextMuted,
+            tint = if (selectedTab == 1) GameYellow else GameTextMuted,
             modifier = Modifier.size(16.dp)
           )
           Spacer(modifier = Modifier.width(4.dp))
           Text(
             text = "Worn Equipment (${equippedItems.size})",
-            color = if (selectedTab == 1) OsrsYellow else OsrsTextMuted,
+            color = if (selectedTab == 1) GameYellow else GameTextMuted,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
           )
@@ -197,7 +197,7 @@ fun InventoryEquipmentScreen(
 
     if (selectedTab == 0) {
       // Authentic 28-slot Inventory Grid with item selecting, pulsating highlight & actions
-      OsrsClassicInventoryGrid(
+      ClassicInventoryGrid(
         inventory = inventory,
         selectedSlot = selectedInventorySlot?.slotIndex,
         onSlotSelected = { slot ->
@@ -231,7 +231,7 @@ fun InventoryEquipmentScreen(
         horizontalAlignment = Alignment.CenterHorizontally
       ) {
         // Paperdoll Grid Layout
-        OsrsBevelBox(
+        GameBevelBox(
           modifier = Modifier.fillMaxWidth(),
           backgroundColor = Color(0xFF1E1A16)
         ) {
@@ -327,43 +327,43 @@ fun InventoryEquipmentScreen(
         Spacer(modifier = Modifier.height(8.dp))
 
         // Stats Sheet Card
-        OsrsBevelBox(
+        GameBevelBox(
           modifier = Modifier.fillMaxWidth(),
-          backgroundColor = OsrsMediumStone
+          backgroundColor = GameMediumStone
         ) {
           Column(modifier = Modifier.fillMaxWidth()) {
             Text(
               text = "Combat Bonuses",
-              color = OsrsGold,
+              color = GameGold,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold,
-              fontFamily = OsrsFontFamily
+              fontFamily = GameFontFamily
             )
 
             Spacer(modifier = Modifier.height(4.dp))
 
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
               Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Attack Bonus", color = OsrsYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(text = "Stab: +$totalStab", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Slash: +$totalSlash", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Crush: +$totalCrush", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Magic: +$totalMagicAtk", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Range: +$totalRangedAtk", color = OsrsTextParchment, fontSize = 10.sp)
+                Text(text = "Attack Bonus", color = GameYellow, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Stab: +$totalStab", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Slash: +$totalSlash", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Crush: +$totalCrush", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Magic: +$totalMagicAtk", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Range: +$totalRangedAtk", color = GameTextParchment, fontSize = 10.sp)
               }
 
               Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Defence Bonus", color = OsrsCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(text = "Melee Def: +$totalMeleeDef", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Magic Def: +$totalMagicDef", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Range Def: +$totalRangedDef", color = OsrsTextParchment, fontSize = 10.sp)
+                Text(text = "Defence Bonus", color = GameCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Melee Def: +$totalMeleeDef", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Magic Def: +$totalMagicDef", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Range Def: +$totalRangedDef", color = GameTextParchment, fontSize = 10.sp)
               }
 
               Column(modifier = Modifier.weight(1f)) {
-                Text(text = "Other", color = OsrsOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(text = "Melee Str: +$totalMeleeStr", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Ranged Str: +$totalRangedStr", color = OsrsTextParchment, fontSize = 10.sp)
-                Text(text = "Prayer: +$totalPrayer", color = OsrsPrayerCyan, fontSize = 10.sp)
+                Text(text = "Other", color = GameOrange, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Text(text = "Melee Str: +$totalMeleeStr", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Ranged Str: +$totalRangedStr", color = GameTextParchment, fontSize = 10.sp)
+                Text(text = "Prayer: +$totalPrayer", color = GamePrayerCyan, fontSize = 10.sp)
               }
             }
           }
@@ -372,7 +372,7 @@ fun InventoryEquipmentScreen(
     }
   }
 
-  // Authentic OSRS Right-Click / Tap "Choose Option" Menu
+  // Authentic Classic Right-Click / Tap "Choose Option" Menu
   selectedInventorySlot?.let { invItem ->
     val itemDef = GameCatalog.getItem(invItem.itemId)
     val actions = mutableListOf<ChooseOptionAction>()
@@ -382,7 +382,7 @@ fun InventoryEquipmentScreen(
         ChooseOptionAction(
           actionName = "Wield",
           targetName = itemDef.name,
-          targetColor = OsrsOrange,
+          targetColor = GameOrange,
           onSelect = {
             onEquipItem(invItem.slotIndex)
             selectedInventorySlot = null
@@ -397,7 +397,7 @@ fun InventoryEquipmentScreen(
         ChooseOptionAction(
           actionName = verb,
           targetName = itemDef.name,
-          targetColor = OsrsGreen,
+          targetColor = GameGreen,
           onSelect = {
             onConsumeItem(invItem.slotIndex)
             selectedInventorySlot = null
@@ -410,7 +410,7 @@ fun InventoryEquipmentScreen(
       ChooseOptionAction(
         actionName = "Examine",
         targetName = itemDef.name,
-        targetColor = OsrsCyan,
+        targetColor = GameCyan,
         onSelect = {
           examineItem = itemDef
           selectedInventorySlot = null
@@ -422,7 +422,7 @@ fun InventoryEquipmentScreen(
       ChooseOptionAction(
         actionName = "Drop",
         targetName = itemDef.name,
-        targetColor = OsrsRed,
+        targetColor = GameRed,
         onSelect = {
           onDropItem(invItem.slotIndex)
           selectedInventorySlot = null
@@ -430,7 +430,7 @@ fun InventoryEquipmentScreen(
       )
     )
 
-    OsrsChooseOptionDialog(
+    GameChooseOptionDialog(
       title = "Choose Option",
       actions = actions,
       onDismiss = { selectedInventorySlot = null }
@@ -444,39 +444,39 @@ fun InventoryEquipmentScreen(
       title = {
         Text(
           text = itemDef.name,
-          color = OsrsGold,
+          color = GameGold,
           fontSize = 15.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = OsrsFontFamily
+          fontFamily = GameFontFamily
         )
       },
       text = {
         Column(modifier = Modifier.fillMaxWidth()) {
-          Text(text = itemDef.examine, color = OsrsTextParchment, fontSize = 12.sp)
+          Text(text = itemDef.examine, color = GameTextParchment, fontSize = 12.sp)
           Spacer(modifier = Modifier.height(8.dp))
           Text(text = "Tier: ${itemDef.tier.label}", color = Color(itemDef.tier.colorHex), fontSize = 11.sp, fontWeight = FontWeight.Bold)
-          Text(text = "Market Base Value: ${formatGp(itemDef.baseValue)}", color = OsrsYellow, fontSize = 11.sp)
+          Text(text = "Market Base Value: ${formatGp(itemDef.baseValue)}", color = GameYellow, fontSize = 11.sp)
 
           if (itemDef.isEquippable) {
             Spacer(modifier = Modifier.height(6.dp))
-            Text(text = "Equipment Stats:", color = OsrsCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-            if (itemDef.strengthBonus > 0) Text(text = "• Strength Bonus: +${itemDef.strengthBonus}", color = OsrsTextParchment, fontSize = 10.sp)
-            if (itemDef.attackSlash > 0) Text(text = "• Slash Atk: +${itemDef.attackSlash}", color = OsrsTextParchment, fontSize = 10.sp)
-            if (itemDef.attackRanged > 0) Text(text = "• Range Atk: +${itemDef.attackRanged}", color = OsrsTextParchment, fontSize = 10.sp)
-            if (itemDef.defenceMelee > 0) Text(text = "• Melee Def: +${itemDef.defenceMelee}", color = OsrsTextParchment, fontSize = 10.sp)
-            if (itemDef.prayerBonus > 0) Text(text = "• Prayer Bonus: +${itemDef.prayerBonus}", color = OsrsPrayerCyan, fontSize = 10.sp)
+            Text(text = "Equipment Stats:", color = GameCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (itemDef.strengthBonus > 0) Text(text = "• Strength Bonus: +${itemDef.strengthBonus}", color = GameTextParchment, fontSize = 10.sp)
+            if (itemDef.attackSlash > 0) Text(text = "• Slash Atk: +${itemDef.attackSlash}", color = GameTextParchment, fontSize = 10.sp)
+            if (itemDef.attackRanged > 0) Text(text = "• Range Atk: +${itemDef.attackRanged}", color = GameTextParchment, fontSize = 10.sp)
+            if (itemDef.defenceMelee > 0) Text(text = "• Melee Def: +${itemDef.defenceMelee}", color = GameTextParchment, fontSize = 10.sp)
+            if (itemDef.prayerBonus > 0) Text(text = "• Prayer Bonus: +${itemDef.prayerBonus}", color = GamePrayerCyan, fontSize = 10.sp)
             if (itemDef.specialAttackName != null) {
               Spacer(modifier = Modifier.height(4.dp))
-              Text(text = "Special Attack: ${itemDef.specialAttackName} (${itemDef.specialAttackCost}%)", color = OsrsOrange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+              Text(text = "Special Attack: ${itemDef.specialAttackName} (${itemDef.specialAttackCost}%)", color = GameOrange, fontSize = 10.sp, fontWeight = FontWeight.Bold)
               Text(text = itemDef.specialAttackDescription ?: "", color = Color.LightGray, fontSize = 9.sp)
             }
           }
         }
       },
       confirmButton = {
-        OsrsButton(text = "OK", onClick = { examineItem = null })
+        GameButton(text = "OK", onClick = { examineItem = null })
       },
-      containerColor = OsrsDarkStone
+      containerColor = GameDarkStone
     )
   }
 }
@@ -491,15 +491,15 @@ fun EquipSlotButton(
   Box(
     modifier = Modifier
       .size(46.dp)
-      .background(OsrsItemSlotBg, RoundedCornerShape(4.dp))
+      .background(GameItemSlotBg, RoundedCornerShape(4.dp))
       .border(
         1.dp,
         if (item != null) when (item.tier) {
           ItemTier.MYTHIC -> Color(0xFFE040FB)
-          ItemTier.LEGENDARY -> OsrsGold
-          ItemTier.RARE -> OsrsCyan
-          else -> OsrsBorderStone
-        } else OsrsBorderStone,
+          ItemTier.LEGENDARY -> GameGold
+          ItemTier.RARE -> GameCyan
+          else -> GameBorderStone
+        } else GameBorderStone,
         RoundedCornerShape(4.dp)
       )
       .clickable {

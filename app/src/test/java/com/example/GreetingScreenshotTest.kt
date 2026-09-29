@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
-import com.example.ui.components.OsrsTopHeader
+import com.example.ui.components.TopHeader
 import com.example.ui.theme.MyApplicationTheme
 import com.github.takahirom.roborazzi.RobolectricDeviceQualifiers
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.OsrsFontFamily
+import com.example.ui.theme.GameFontFamily
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -34,8 +34,8 @@ class GreetingScreenshotTest {
     composeTestRule.setContent {
       MyApplicationTheme {
         Column {
-          Text(text = "Hero (level-126)", fontFamily = OsrsFontFamily, fontSize = 16.sp, color = Color.Yellow)
-          Text(text = "HUD Numbers: 99/99", fontFamily = OsrsFontFamily, fontSize = 16.sp, color = Color.White)
+          Text(text = "Hero (level-126)", fontFamily = GameFontFamily, fontSize = 16.sp, color = Color.Yellow)
+          Text(text = "HUD Numbers: 99/99", fontFamily = GameFontFamily, fontSize = 16.sp, color = Color.White)
         }
       }
     }
@@ -46,7 +46,7 @@ class GreetingScreenshotTest {
   fun app_header_screenshot() {
     composeTestRule.setContent {
       MyApplicationTheme {
-        OsrsTopHeader(
+        TopHeader(
           coins = 250_000_000L,
           bloodMoney = 1_500L,
           dropRateMultiplier = 2.5f,

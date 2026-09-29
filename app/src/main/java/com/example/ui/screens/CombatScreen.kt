@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.OsrsFontFamily
+import com.example.ui.theme.GameFontFamily
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -73,10 +73,10 @@ import com.example.data.model.Hitsplat
 import com.example.data.model.ItemDefinition
 import com.example.data.model.OverheadPrayer
 import com.example.ui.components.AnimatedHitsplat
-import com.example.ui.components.OsrsBevelBox
-import com.example.ui.components.OsrsButton
-import com.example.ui.components.OsrsItemSlot
-import com.example.ui.components.OsrsTileWorldCanvas
+import com.example.ui.components.GameBevelBox
+import com.example.ui.components.GameButton
+import com.example.ui.components.GameItemSlot
+import com.example.ui.components.TileWorldCanvas
 import com.example.ui.components.WorldEntity
 import com.example.ui.components.WorldTheme
 import com.example.ui.components.formatGp
@@ -84,23 +84,23 @@ import com.example.ui.theme.HitsplatBlue
 import com.example.ui.theme.HitsplatGold
 import com.example.ui.theme.HitsplatHeal
 import com.example.ui.theme.HitsplatRed
-import com.example.ui.theme.OsrsBorderGold
-import com.example.ui.theme.OsrsBorderStone
-import com.example.ui.theme.OsrsCyan
-import com.example.ui.theme.OsrsDarkStone
-import com.example.ui.theme.OsrsGold
-import com.example.ui.theme.OsrsGreen
-import com.example.ui.theme.OsrsHpGreen
-import com.example.ui.theme.OsrsHpRed
-import com.example.ui.theme.OsrsLightStone
-import com.example.ui.theme.OsrsMediumStone
-import com.example.ui.theme.OsrsOrange
-import com.example.ui.theme.OsrsPrayerCyan
-import com.example.ui.theme.OsrsRed
-import com.example.ui.theme.OsrsSpecOrange
-import com.example.ui.theme.OsrsTextMuted
-import com.example.ui.theme.OsrsTextParchment
-import com.example.ui.theme.OsrsYellow
+import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameBorderStone
+import com.example.ui.theme.GameCyan
+import com.example.ui.theme.GameDarkStone
+import com.example.ui.theme.GameGold
+import com.example.ui.theme.GameGreen
+import com.example.ui.theme.GameHpGreen
+import com.example.ui.theme.GameHpRed
+import com.example.ui.theme.GameLightStone
+import com.example.ui.theme.GameMediumStone
+import com.example.ui.theme.GameOrange
+import com.example.ui.theme.GamePrayerCyan
+import com.example.ui.theme.GameRed
+import com.example.ui.theme.GameSpecOrange
+import com.example.ui.theme.GameTextMuted
+import com.example.ui.theme.GameTextParchment
+import com.example.ui.theme.GameYellow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -187,7 +187,7 @@ fun CombatScreen(
       }
     }
 
-    // Always drop Blood Money & Coins if not already rolled
+    // Always drop Bounty Tokens & Coins if not already rolled
     if (drops.none { it.first == "blood_money" }) {
       drops.add(Pair("blood_money", currentBoss.bloodMoneyReward.toLong()))
     }
@@ -367,7 +367,7 @@ fun CombatScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .background(OsrsDarkStone)
+      .background(GameDarkStone)
       .padding(8.dp)
   ) {
     // Top Boss Header with Change Boss Button
@@ -382,24 +382,24 @@ fun CombatScreen(
         Column {
           Text(
             text = currentBoss.name,
-            color = OsrsYellow,
+            color = GameYellow,
             fontSize = 15.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
           Text(
             text = "Lvl ${currentBoss.combatLevel} • ${currentBoss.attackStyle}",
-            color = OsrsTextMuted,
+            color = GameTextMuted,
             fontSize = 11.sp
           )
         }
       }
 
-      OsrsButton(
+      GameButton(
         text = "Change Boss",
         onClick = { showBossSelector = true },
         leadingIcon = {
-          Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = OsrsGold, modifier = Modifier.size(16.dp))
+          Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = GameGold, modifier = Modifier.size(16.dp))
         }
       )
     }
@@ -407,13 +407,13 @@ fun CombatScreen(
     Spacer(modifier = Modifier.height(6.dp))
 
     // Boss Arena Display Box
-    OsrsBevelBox(
+    GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
       borderColor = when (currentBoss.id) {
         "nex" -> Color(0xFF9C27B0)
         "void_wyrm" -> Color(0xFF673AB7)
         "corporeal_beast" -> Color(0xFF009688)
-        else -> OsrsBorderGold
+        else -> GameBorderGold
       },
       backgroundColor = Color(0xFF191410)
     ) {
@@ -429,16 +429,16 @@ fun CombatScreen(
         ) {
           Text(
             text = "Phase: ${currentPhase.name}",
-            color = OsrsCyan,
+            color = GameCyan,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
           )
           Text(
             text = "$bossCurrentHp / ${currentBoss.maxHp} HP",
-            color = if (bossHpPercent > 0.3f) OsrsGreen else OsrsRed,
+            color = if (bossHpPercent > 0.3f) GameGreen else GameRed,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
         }
 
@@ -449,7 +449,7 @@ fun CombatScreen(
             .fillMaxWidth()
             .height(14.dp)
             .background(Color.Black, RoundedCornerShape(3.dp))
-            .border(1.dp, OsrsBorderStone, RoundedCornerShape(3.dp))
+            .border(1.dp, GameBorderStone, RoundedCornerShape(3.dp))
         ) {
           Box(
             modifier = Modifier
@@ -457,9 +457,9 @@ fun CombatScreen(
               .height(14.dp)
               .background(
                 Brush.horizontalGradient(
-                  if (bossHpPercent > 0.5f) listOf(OsrsGreen, Color(0xFF2E7D32))
-                  else if (bossHpPercent > 0.2f) listOf(OsrsOrange, Color(0xFFD84315))
-                  else listOf(OsrsRed, Color(0xFFB71C1C))
+                  if (bossHpPercent > 0.5f) listOf(GameGreen, Color(0xFF2E7D32))
+                  else if (bossHpPercent > 0.2f) listOf(GameOrange, Color(0xFFD84315))
+                  else listOf(GameRed, Color(0xFFB71C1C))
                 ),
                 RoundedCornerShape(3.dp)
               )
@@ -468,8 +468,8 @@ fun CombatScreen(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Interactive OSRS Point-and-Click Isometric Tile Arena
-        OsrsTileWorldCanvas(
+        // Interactive Classic Point-and-Click Isometric Tile Arena
+        TileWorldCanvas(
           modifier = Modifier
             .fillMaxWidth()
             .height(230.dp),
@@ -511,7 +511,7 @@ fun CombatScreen(
         // Mechanic note under arena
         Text(
           text = "⚡ Mechanic: ${currentPhase.mechanicDescription}",
-          color = OsrsTextParchment,
+          color = GameTextParchment,
           fontSize = 10.sp,
           textAlign = TextAlign.Center,
           modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -531,7 +531,7 @@ fun CombatScreen(
         modifier = Modifier
           .weight(1f)
           .background(Color(0xFF2B1414), RoundedCornerShape(4.dp))
-          .border(1.dp, OsrsRed, RoundedCornerShape(4.dp))
+          .border(1.dp, GameRed, RoundedCornerShape(4.dp))
           .padding(vertical = 4.dp, horizontal = 6.dp),
         contentAlignment = Alignment.Center
       ) {
@@ -540,8 +540,8 @@ fun CombatScreen(
           LinearProgressIndicator(
             progress = { (playerHp.toFloat() / playerMaxHp.toFloat()).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(4.dp),
-            color = OsrsHpGreen,
-            trackColor = OsrsHpRed
+            color = GameHpGreen,
+            trackColor = GameHpRed
           )
         }
       }
@@ -551,16 +551,16 @@ fun CombatScreen(
         modifier = Modifier
           .weight(1f)
           .background(Color(0xFF102830), RoundedCornerShape(4.dp))
-          .border(1.dp, OsrsPrayerCyan, RoundedCornerShape(4.dp))
+          .border(1.dp, GamePrayerCyan, RoundedCornerShape(4.dp))
           .padding(vertical = 4.dp, horizontal = 6.dp),
         contentAlignment = Alignment.Center
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-          Text(text = "✨ $playerPrayer / $playerMaxPrayer", color = OsrsPrayerCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+          Text(text = "✨ $playerPrayer / $playerMaxPrayer", color = GamePrayerCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
           LinearProgressIndicator(
             progress = { (playerPrayer.toFloat() / playerMaxPrayer.toFloat()).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(4.dp),
-            color = OsrsPrayerCyan,
+            color = GamePrayerCyan,
             trackColor = Color(0xFF071820)
           )
         }
@@ -571,7 +571,7 @@ fun CombatScreen(
         modifier = Modifier
           .weight(1f)
           .background(if (isSpecEnabled) Color(0xFF5A3A05) else Color(0xFF281E10), RoundedCornerShape(4.dp))
-          .border(1.dp, if (isSpecEnabled) OsrsYellow else OsrsSpecOrange, RoundedCornerShape(4.dp))
+          .border(1.dp, if (isSpecEnabled) GameYellow else GameSpecOrange, RoundedCornerShape(4.dp))
           .clickable {
             if (specEnergy >= weapon.specialAttackCost) {
               isSpecEnabled = !isSpecEnabled
@@ -583,14 +583,14 @@ fun CombatScreen(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
             text = if (isSpecEnabled) "⚡ SPEC [ON]" else "⚡ SPEC $specEnergy%",
-            color = if (isSpecEnabled) OsrsYellow else OsrsSpecOrange,
+            color = if (isSpecEnabled) GameYellow else GameSpecOrange,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
           )
           LinearProgressIndicator(
             progress = { (specEnergy / 100f).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(4.dp),
-            color = OsrsSpecOrange,
+            color = GameSpecOrange,
             trackColor = Color(0xFF1C1306)
           )
         }
@@ -607,7 +607,7 @@ fun CombatScreen(
     ) {
       Text(
         text = "Overhead Prayers:",
-        color = OsrsTextMuted,
+        color = GameTextMuted,
         fontSize = 10.sp,
         fontWeight = FontWeight.Bold
       )
@@ -623,8 +623,8 @@ fun CombatScreen(
           Box(
             modifier = Modifier
               .clip(RoundedCornerShape(4.dp))
-              .background(if (isActive) Color(tintColor).copy(alpha = 0.35f) else OsrsMediumStone)
-              .border(1.dp, if (isActive) Color(tintColor) else OsrsBorderStone, RoundedCornerShape(4.dp))
+              .background(if (isActive) Color(tintColor).copy(alpha = 0.35f) else GameMediumStone)
+              .border(1.dp, if (isActive) Color(tintColor) else GameBorderStone, RoundedCornerShape(4.dp))
               .clickable {
                 activePrayer = if (isActive) OverheadPrayer.NONE else prayer
               }
@@ -632,7 +632,7 @@ fun CombatScreen(
           ) {
             Text(
               text = label,
-              color = if (isActive) Color(tintColor) else OsrsTextParchment,
+              color = if (isActive) Color(tintColor) else GameTextParchment,
               fontSize = 10.sp,
               fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
             )
@@ -649,7 +649,7 @@ fun CombatScreen(
       horizontalArrangement = Arrangement.spacedBy(6.dp),
       verticalAlignment = Alignment.CenterVertically
     ) {
-      Text(text = "Quick Eat:", color = OsrsTextMuted, fontSize = 10.sp)
+      Text(text = "Quick Eat:", color = GameTextMuted, fontSize = 10.sp)
 
       val consumables = inventory.filter {
         val def = GameCatalog.getItem(it.itemId)
@@ -664,8 +664,8 @@ fun CombatScreen(
           Box(
             modifier = Modifier
               .clip(RoundedCornerShape(4.dp))
-              .background(OsrsMediumStone)
-              .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+              .background(GameMediumStone)
+              .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
               .clickable {
                 // Eat/Drink
                 if (def.healAmount > 0) {
@@ -690,7 +690,7 @@ fun CombatScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(text = def.iconEmoji, fontSize = 14.sp)
               Spacer(modifier = Modifier.width(3.dp))
-              Text(text = "${invItem.amount}x", color = OsrsYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+              Text(text = "${invItem.amount}x", color = GameYellow, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
           }
         }
@@ -704,7 +704,7 @@ fun CombatScreen(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-      OsrsButton(
+      GameButton(
         text = if (isAutoAttacking) "⏹️ Stop Combat" else "⚔️ Auto-Fight",
         onClick = {
           if (bossCurrentHp <= 0) {
@@ -716,7 +716,7 @@ fun CombatScreen(
         isPrimary = !isAutoAttacking
       )
 
-      OsrsButton(
+      GameButton(
         text = "Single Hit",
         onClick = {
           if (bossCurrentHp <= 0) {
@@ -733,7 +733,7 @@ fun CombatScreen(
         modifier = Modifier.weight(1f)
       )
 
-      OsrsButton(
+      GameButton(
         text = "Respawn",
         onClick = {
           bossCurrentHp = currentBoss.maxHp
@@ -750,7 +750,7 @@ fun CombatScreen(
         .fillMaxWidth()
         .weight(1f)
         .background(Color(0xFF0F0E0C), RoundedCornerShape(4.dp))
-        .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+        .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
         .padding(6.dp)
     ) {
       LazyColumn(
@@ -762,7 +762,7 @@ fun CombatScreen(
             text = log.text,
             color = Color(log.colorHex),
             fontSize = 10.sp,
-            fontFamily = OsrsFontFamily,
+            fontFamily = GameFontFamily,
             modifier = Modifier.padding(vertical = 1.dp)
           )
         }
@@ -777,8 +777,8 @@ fun CombatScreen(
       title = {
         Text(
           text = "Choose Your Encounter",
-          color = OsrsGold,
-          fontFamily = OsrsFontFamily,
+          color = GameGold,
+          fontFamily = GameFontFamily,
           fontWeight = FontWeight.Bold
         )
       },
@@ -795,7 +795,7 @@ fun CombatScreen(
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .background(OsrsDarkStone, RoundedCornerShape(4.dp))
+              .background(GameDarkStone, RoundedCornerShape(4.dp))
               .padding(2.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp)
           ) {
@@ -805,15 +805,15 @@ fun CombatScreen(
                 modifier = Modifier
                   .weight(1f)
                   .clip(RoundedCornerShape(4.dp))
-                  .background(if (isSel) OsrsMediumStone else Color.Transparent)
-                  .border(1.dp, if (isSel) OsrsBorderGold else Color.Transparent, RoundedCornerShape(4.dp))
+                  .background(if (isSel) GameMediumStone else Color.Transparent)
+                  .border(1.dp, if (isSel) GameBorderGold else Color.Transparent, RoundedCornerShape(4.dp))
                   .clickable { bossCategory = idx }
                   .padding(vertical = 4.dp),
                 contentAlignment = Alignment.Center
               ) {
                 Text(
                   text = title,
-                  color = if (isSel) OsrsYellow else OsrsTextMuted,
+                  color = if (isSel) GameYellow else GameTextMuted,
                   fontSize = 10.sp,
                   fontWeight = FontWeight.Bold,
                   maxLines = 1
@@ -833,13 +833,13 @@ fun CombatScreen(
               val isRaid = boss.id in raidIds
               Card(
                 colors = CardDefaults.cardColors(
-                  containerColor = if (isSelected) Color(0xFF382A15) else OsrsMediumStone
+                  containerColor = if (isSelected) Color(0xFF382A15) else GameMediumStone
                 ),
                 modifier = Modifier
                   .fillMaxWidth()
                   .border(
                     1.dp,
-                    if (isSelected) OsrsBorderGold else (if (isRaid) OsrsCyan.copy(alpha = 0.5f) else OsrsBorderStone),
+                    if (isSelected) GameBorderGold else (if (isRaid) GameCyan.copy(alpha = 0.5f) else GameBorderStone),
                     RoundedCornerShape(6.dp)
                   )
                   .clickable {
@@ -859,7 +859,7 @@ fun CombatScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                       Text(
                         text = boss.name,
-                        color = if (isSelected) OsrsYellow else OsrsTextParchment,
+                        color = if (isSelected) GameYellow else GameTextParchment,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Bold
                       )
@@ -868,16 +868,16 @@ fun CombatScreen(
                         Box(
                           modifier = Modifier
                             .background(Color(0xFF00384D), RoundedCornerShape(3.dp))
-                            .border(1.dp, OsrsCyan, RoundedCornerShape(3.dp))
+                            .border(1.dp, GameCyan, RoundedCornerShape(3.dp))
                             .padding(horizontal = 4.dp, vertical = 1.dp)
                         ) {
-                          Text(text = "RAID", color = OsrsCyan, fontSize = 8.sp, fontWeight = FontWeight.Black)
+                          Text(text = "RAID", color = GameCyan, fontSize = 8.sp, fontWeight = FontWeight.Black)
                         }
                       }
                     }
                     Text(
                       text = "Lvl ${boss.combatLevel} • ${boss.maxHp} HP",
-                      color = OsrsTextMuted,
+                      color = GameTextMuted,
                       fontSize = 11.sp
                     )
                     Text(
@@ -894,9 +894,9 @@ fun CombatScreen(
         }
       },
       confirmButton = {
-        OsrsButton(text = "Close", onClick = { showBossSelector = false })
+        GameButton(text = "Close", onClick = { showBossSelector = false })
       },
-      containerColor = OsrsDarkStone
+      containerColor = GameDarkStone
     )
   }
 
@@ -910,8 +910,8 @@ fun CombatScreen(
           Spacer(modifier = Modifier.width(6.dp))
           Text(
             text = "Victory Loot Beam!",
-            color = OsrsGold,
-            fontFamily = OsrsFontFamily,
+            color = GameGold,
+            fontFamily = GameFontFamily,
             fontWeight = FontWeight.Bold
           )
         }
@@ -920,7 +920,7 @@ fun CombatScreen(
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
             text = "You defeated ${currentBoss.name}!",
-            color = OsrsTextParchment,
+            color = GameTextParchment,
             fontSize = 12.sp
           )
           Spacer(modifier = Modifier.height(10.dp))
@@ -934,14 +934,14 @@ fun CombatScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.width(70.dp)
               ) {
-                OsrsItemSlot(item = itemDef, amount = qty)
+                GameItemSlot(item = itemDef, amount = qty)
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(
                   text = itemDef.name,
                   color = when (itemDef.tier) {
                     com.example.data.model.ItemTier.MYTHIC -> Color(0xFFE040FB)
-                    com.example.data.model.ItemTier.LEGENDARY -> OsrsGold
-                    com.example.data.model.ItemTier.RARE -> OsrsCyan
+                    com.example.data.model.ItemTier.LEGENDARY -> GameGold
+                    com.example.data.model.ItemTier.RARE -> GameCyan
                     else -> Color.White
                   },
                   fontSize = 9.sp,
@@ -954,7 +954,7 @@ fun CombatScreen(
         }
       },
       confirmButton = {
-        OsrsButton(
+        GameButton(
           text = "Collect Rewards",
           onClick = {
             victoryLoot = null
@@ -963,7 +963,7 @@ fun CombatScreen(
           isPrimary = true
         )
       },
-      containerColor = OsrsDarkStone
+      containerColor = GameDarkStone
     )
   }
 }

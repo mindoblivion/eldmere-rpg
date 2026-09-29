@@ -28,22 +28,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
   private val economyRepository = EconomyRepository(gameRepository, viewModelScope)
 
   val playerProfile: StateFlow<PlayerProfileEntity?> = gameRepository.playerProfile
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
   val inventory: StateFlow<List<InventoryItemEntity>> = gameRepository.inventoryItems
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
   val equippedItems: StateFlow<List<EquippedItemEntity>> = gameRepository.equippedItems
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
   val skills: StateFlow<List<SkillEntity>> = gameRepository.skills
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
   val serverSettings: StateFlow<ServerSettingsEntity?> = gameRepository.serverSettings
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
   val collectionLog: StateFlow<List<CollectionLogEntity>> = gameRepository.collectionLog
-    .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
   val marketItems: StateFlow<List<MarketItem>> = economyRepository.marketItems
   val playerOrders: StateFlow<List<PlayerOrder>> = economyRepository.playerOrders
@@ -78,7 +78,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         val possibleLoot = listOf(
           Pair("twisted_bow_impact", 1L),
           Pair("void_scythe", 1L),
-          Pair("torva_platebody", 1L),
+          Pair("vanguard_platebody", 1L),
           Pair("ancient_godsword", 1L),
           Pair("dragon_claws_or", 1L),
           Pair("casket_50m", 1L),
@@ -123,25 +123,41 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     }
   }
 
-  val xpDropEvents = kotlinx.coroutines.flow.MutableStateFlow<List<com.example.data.model.OsrsXpDropEvent>>(emptyList())
+  val xpDropEvents = kotlinx.coroutines.flow.MutableStateFlow<List<com.example.data.model.XpDropEvent>>(emptyList())
+  val levelUpEvents = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, Int>?>(null)
   val sessionTotalXp = kotlinx.coroutines.flow.MutableStateFlow<Long>(0L)
   val lastTrainedSkill = kotlinx.coroutines.flow.MutableStateFlow<String>("Hitpoints")
   val sessionStartTimeMillis: Long = System.currentTimeMillis()
 
+  fun clearLevelUpEvent() {
+    levelUpEvents.value = null
+  }
+
+  fun setSkillLevel(skillName: String, level: Int) {
+    viewModelScope.launch {
+      gameRepository.setSkillLevel(skillName, level)
+      levelUpEvents.value = Pair(skillName, level)
+    }
+  }
+
   fun addXp(skillName: String, amount: Long) {
     viewModelScope.launch {
-      gameRepository.addXp(skillName, amount)
+      val levelUpRes = gameRepository.addXp(skillName, amount)
       val settings = serverSettings.value
       val multiplier = (settings?.xpMultiplier ?: 50).toLong()
       val totalAdded = amount * multiplier
 
-      val newDrop = com.example.data.model.OsrsXpDropEvent(
+      val newDrop = com.example.data.model.XpDropEvent(
         skillName = skillName,
         xpAmount = totalAdded
       )
       xpDropEvents.value = (xpDropEvents.value + newDrop).takeLast(8)
       sessionTotalXp.value += totalAdded
       lastTrainedSkill.value = skillName
+
+      if (levelUpRes != null && levelUpRes.first) {
+        levelUpEvents.value = Pair(skillName, levelUpRes.second)
+      }
     }
   }
 
@@ -248,7 +264,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
   fun recordPvpKill(opponentName: String, bountyGp: Long, bmReward: Long) {
     viewModelScope.launch {
       gameRepository.addPvpKill(bountyGp, bmReward)
-      broadcastAnnouncement("💀 [PVP] Player vanquished $opponentName in Edgeville for ${com.example.ui.components.formatGp(bountyGp)} & $bmReward Blood Money!")
+      broadcastAnnouncement("💀 [PVP] Player vanquished $opponentName in Border Outpost for ${com.example.ui.components.formatGp(bountyGp)} & $bmReward Bounty Tokens!")
     }
   }
 
@@ -266,13 +282,65 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
       gameRepository.saveCharacterCustomization(
         name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType
       )
-      broadcastAnnouncement("👤 Character profile saved for $name ($accountType Account). Welcome to Gielinor!")
+      broadcastAnnouncement("👤 Character profile saved for $name ($accountType Account). Welcome to ${com.example.data.model.GameConstants.WORLD_NAME}!")
     }
   }
 
   fun updateTutorialStep(step: Int, isCompleted: Boolean = false) {
     viewModelScope.launch {
       gameRepository.updateTutorialStep(step, isCompleted)
+    }
+  }
+
+  fun updatePlayerZone(zoneId: String) {
+    viewModelScope.launch {
+      gameRepository.updateCurrentZone(zoneId)
+    }
+  }
+
+  fun giveItem(itemId: String, amount: Long = 1L) {
+    viewModelScope.launch {
+      if (itemId == "coins") {
+        gameRepository.addCoins(amount)
+      } else if (itemId == "blood_money") {
+        gameRepository.addBloodMoney(amount)
+      } else {
+        gameRepository.addItemToInventory(itemId, amount)
+      }
+    }
+  }
+
+  fun takeItem(itemId: String, amount: Long = 1L) {
+    viewModelScope.launch {
+      if (itemId == "coins") {
+        gameRepository.addCoins(-amount)
+      } else {
+        gameRepository.removeSpecificItem(itemId, amount)
+      }
+    }
+  }
+
+  fun saveQuestProgress(questDataJson: String) {
+    viewModelScope.launch {
+      gameRepository.updateQuestProgressData(questDataJson)
+    }
+  }
+
+  fun buyShopItem(itemId: String, costGp: Long, amount: Long) {
+    viewModelScope.launch {
+      val coinSuccess = gameRepository.removeSpecificItem("coins", costGp)
+      if (coinSuccess) {
+        gameRepository.addItemToInventory(itemId, amount)
+      }
+    }
+  }
+
+  fun sellShopItem(itemId: String, rewardGp: Long, amount: Long) {
+    viewModelScope.launch {
+      val itemSuccess = gameRepository.removeSpecificItem(itemId, amount)
+      if (itemSuccess) {
+        gameRepository.addItemToInventory("coins", rewardGp)
+      }
     }
   }
 }

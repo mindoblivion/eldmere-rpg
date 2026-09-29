@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.OsrsFontFamily
+import com.example.ui.theme.GameFontFamily
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -52,21 +52,21 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.local.SkillEntity
 import com.example.data.model.SkillProgress
-import com.example.ui.components.OsrsBevelBox
-import com.example.ui.components.OsrsButton
+import com.example.ui.components.GameBevelBox
+import com.example.ui.components.GameButton
 import com.example.ui.components.formatGpAbbreviated
-import com.example.ui.theme.OsrsBorderGold
-import com.example.ui.theme.OsrsBorderStone
-import com.example.ui.theme.OsrsCyan
-import com.example.ui.theme.OsrsDarkStone
-import com.example.ui.theme.OsrsGold
-import com.example.ui.theme.OsrsGreen
-import com.example.ui.theme.OsrsItemSlotBg
-import com.example.ui.theme.OsrsMediumStone
-import com.example.ui.theme.OsrsOrange
-import com.example.ui.theme.OsrsTextMuted
-import com.example.ui.theme.OsrsTextParchment
-import com.example.ui.theme.OsrsYellow
+import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameBorderStone
+import com.example.ui.theme.GameCyan
+import com.example.ui.theme.GameDarkStone
+import com.example.ui.theme.GameGold
+import com.example.ui.theme.GameGreen
+import com.example.ui.theme.GameItemSlotBg
+import com.example.ui.theme.GameMediumStone
+import com.example.ui.theme.GameOrange
+import com.example.ui.theme.GameTextMuted
+import com.example.ui.theme.GameTextParchment
+import com.example.ui.theme.GameYellow
 import kotlinx.coroutines.delay
 
 data class TrainingSpot(
@@ -89,7 +89,6 @@ fun SkillsScreen(
   modifier: Modifier = Modifier
 ) {
   var selectedSkillName by remember { mutableStateOf("Attack") }
-  var activeTrainingSpot by remember { mutableStateOf<TrainingSpot?>(null) }
   var recentXpDrop by remember { mutableStateOf<Pair<String, Long>?>(null) }
 
   val skillEmojiMap = mapOf(
@@ -104,32 +103,15 @@ fun SkillsScreen(
     "Woodcutting" to "🪓",
     "Fishing" to "🎣",
     "Mining" to "⛏️",
-    "Slayer" to "💀"
+    "Smithing" to "🔨",
+    "Crafting" to "✂️",
+    "Fletching" to "🏹",
+    "Herblore" to "🌿",
+    "Thieving" to "🗡️",
+    "Slayer" to "💀",
+    "Runecraft" to "🔮",
+    "Firemaking" to "🔥"
   )
-
-  val trainingSpots = listOf(
-    TrainingSpot("sand_crabs", "Sand Crabs", "Strength", "🦀", "AFK Melee training spot. High HP & zero defence.", 350L),
-    TrainingSpot("slayer_cave", "Abyssal Slayer Cave", "Slayer", "💀", "Slay Abyssal Demons for Slayer XP and Blood Money.", 550L, "blood_money", 15),
-    TrainingSpot("magic_trees", "Magic Trees Grove", "Woodcutting", "🌲", "Chop shimmering magical logs for great XP and profit.", 400L, "coins", 45_000),
-    TrainingSpot("gem_mine", "Shilo Gem Mine", "Mining", "💎", "Mine precious uncut gemstones from ancient meteorites.", 420L, "coins", 60_000),
-    TrainingSpot("cooking_range", "Rogues' Den Fire", "Cooking", "🍳", "Cook batches of fresh sharks with zero burn rate.", 380L, "cooked_shark", 2)
-  )
-
-  // Skilling loop
-  LaunchedEffect(activeTrainingSpot) {
-    while (activeTrainingSpot != null) {
-      delay(1500)
-      activeTrainingSpot?.let { spot ->
-        val gainedXp = spot.baseXpPerTick * xpMultiplier
-        onTrainXp(spot.skill, spot.baseXpPerTick)
-        recentXpDrop = Pair(spot.skill, gainedXp)
-
-        spot.rewardItemId?.let { itemId ->
-          onRewardItem(itemId, spot.rewardQty)
-        }
-      }
-    }
-  }
 
   // Fade out recent XP drop
   LaunchedEffect(recentXpDrop) {
@@ -147,14 +129,14 @@ fun SkillsScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .background(OsrsDarkStone)
+      .background(GameDarkStone)
       .padding(8.dp)
       .verticalScroll(rememberScrollState())
   ) {
     // Total Level & XP Header
-    OsrsBevelBox(
+    GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
-      backgroundColor = OsrsMediumStone
+      backgroundColor = GameMediumStone
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -162,16 +144,17 @@ fun SkillsScreen(
         verticalAlignment = Alignment.CenterVertically
       ) {
         Column {
+          val maxTotal = if (skills.isNotEmpty()) skills.size * 99 else 2277
           Text(
-            text = "Total Level: $totalLevel / 1188",
-            color = OsrsGold,
+            text = "Total Level: $totalLevel / $maxTotal",
+            color = GameGold,
             fontSize = 14.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
           Text(
             text = "Total XP: ${formatGpAbbreviated(totalXp)} • Rate: ${xpMultiplier}x",
-            color = OsrsYellow,
+            color = GameYellow,
             fontSize = 11.sp
           )
         }
@@ -186,12 +169,12 @@ fun SkillsScreen(
             Box(
               modifier = Modifier
                 .background(Color(0xFF1E3A20), RoundedCornerShape(4.dp))
-                .border(1.dp, OsrsGreen, RoundedCornerShape(4.dp))
+                .border(1.dp, GameGreen, RoundedCornerShape(4.dp))
                 .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
               Text(
                 text = "+${formatGpAbbreviated(xp)} $skill XP",
-                color = OsrsGreen,
+                color = GameGreen,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
               )
@@ -204,7 +187,7 @@ fun SkillsScreen(
     Spacer(modifier = Modifier.height(8.dp))
 
     // 3x4 Skills Grid
-    OsrsBevelBox(
+    GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
       backgroundColor = Color(0xFF1B1814)
     ) {
@@ -224,10 +207,10 @@ fun SkillsScreen(
                 modifier = Modifier
                   .weight(1f)
                   .clip(RoundedCornerShape(4.dp))
-                  .background(if (isSelected) Color(0xFF3D3222) else OsrsItemSlotBg)
+                  .background(if (isSelected) Color(0xFF3D3222) else GameItemSlotBg)
                   .border(
                     1.dp,
-                    if (isSelected) OsrsBorderGold else OsrsBorderStone,
+                    if (isSelected) GameBorderGold else GameBorderStone,
                     RoundedCornerShape(4.dp)
                   )
                   .clickable { selectedSkillName = name }
@@ -243,14 +226,14 @@ fun SkillsScreen(
                   Column {
                     Text(
                       text = "${entity.level}/99",
-                      color = if (entity.level >= 99) OsrsGreen else OsrsYellow,
+                      color = if (entity.level >= 99) GameGreen else GameYellow,
                       fontSize = 12.sp,
                       fontWeight = FontWeight.Bold,
-                      fontFamily = OsrsFontFamily
+                      fontFamily = GameFontFamily
                     )
                     Text(
                       text = name,
-                      color = OsrsTextParchment,
+                      color = GameTextParchment,
                       fontSize = 9.sp,
                       maxLines = 1
                     )
@@ -274,9 +257,9 @@ fun SkillsScreen(
       currentXp = selectedSkillEntity.currentXp
     )
 
-    OsrsBevelBox(
+    GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
-      backgroundColor = OsrsMediumStone
+      backgroundColor = GameMediumStone
     ) {
       Column(modifier = Modifier.fillMaxWidth()) {
         Row(
@@ -289,7 +272,7 @@ fun SkillsScreen(
             Spacer(modifier = Modifier.width(6.dp))
             Text(
               text = "$selectedSkillName (Level ${progress.level})",
-              color = OsrsGold,
+              color = GameGold,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold
             )
@@ -297,9 +280,9 @@ fun SkillsScreen(
 
           Text(
             text = "XP: ${formatGpAbbreviated(progress.currentXp)}",
-            color = OsrsYellow,
+            color = GameYellow,
             fontSize = 11.sp,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
         }
 
@@ -311,7 +294,7 @@ fun SkillsScreen(
             .fillMaxWidth()
             .height(6.dp)
             .clip(RoundedCornerShape(3.dp)),
-          color = OsrsGreen,
+          color = GameGreen,
           trackColor = Color(0xFF14120E)
         )
 
@@ -323,84 +306,17 @@ fun SkillsScreen(
         ) {
           Text(
             text = "Next: Level ${progress.level + 1}",
-            color = OsrsTextMuted,
+            color = GameTextMuted,
             fontSize = 10.sp
           )
           Text(
             text = "${formatGpAbbreviated(progress.xpForNextLevel - progress.currentXp)} XP remaining",
-            color = OsrsTextParchment,
+            color = GameTextParchment,
             fontSize = 10.sp
           )
         }
       }
     }
 
-    Spacer(modifier = Modifier.height(8.dp))
-
-    // Interactive Skilling & Training Arenas
-    Text(
-      text = "Skilling & Training Arenas",
-      color = OsrsGold,
-      fontSize = 13.sp,
-      fontWeight = FontWeight.Bold,
-      fontFamily = OsrsFontFamily
-    )
-
-    Spacer(modifier = Modifier.height(6.dp))
-
-    trainingSpots.forEach { spot ->
-      val isTraining = activeTrainingSpot?.id == spot.id
-
-      Card(
-        colors = CardDefaults.cardColors(
-          containerColor = if (isTraining) Color(0xFF2E2412) else OsrsMediumStone
-        ),
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(vertical = 3.dp)
-          .border(
-            1.dp,
-            if (isTraining) OsrsBorderGold else OsrsBorderStone,
-            RoundedCornerShape(6.dp)
-          )
-      ) {
-        Row(
-          modifier = Modifier
-            .fillMaxWidth()
-            .padding(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f)
-          ) {
-            Text(text = spot.iconEmoji, fontSize = 24.sp)
-            Spacer(modifier = Modifier.width(8.dp))
-            Column {
-              Text(
-                text = spot.name,
-                color = if (isTraining) OsrsYellow else Color.White,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-              )
-              Text(
-                text = "${spot.description} (+${spot.baseXpPerTick * xpMultiplier} XP/tick)",
-                color = OsrsTextMuted,
-                fontSize = 10.sp
-              )
-            }
-          }
-
-          OsrsButton(
-            text = if (isTraining) "Stop" else "Train",
-            onClick = {
-              activeTrainingSpot = if (isTraining) null else spot
-            },
-            isPrimary = !isTraining
-          )
-        }
-      }
-    }
   }
 }

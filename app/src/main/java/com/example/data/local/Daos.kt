@@ -90,3 +90,69 @@ interface ServerSettingsDao {
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun updateServerSettings(settings: ServerSettingsEntity)
 }
+
+@Dao
+interface NpcCatalogDao {
+  @Query("SELECT * FROM npc_catalog ORDER BY combatLevel ASC")
+  fun getAllNpcs(): Flow<List<NpcCatalogEntity>>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertAllNpcs(npcs: List<NpcCatalogEntity>)
+}
+
+@Dao
+interface ItemCatalogDao {
+  @Query("SELECT * FROM item_catalog")
+  fun getAllItems(): Flow<List<ItemCatalogEntity>>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertAllItems(items: List<ItemCatalogEntity>)
+}
+
+@Dao
+interface KillCountDao {
+  @Query("SELECT * FROM kill_counts")
+  fun getAllKillCounts(): Flow<List<KillCountEntity>>
+
+  @Query("SELECT * FROM kill_counts WHERE monsterId = :monsterId LIMIT 1")
+  suspend fun getKillCount(monsterId: String): KillCountEntity?
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun recordKill(entry: KillCountEntity)
+}
+
+@Dao
+interface NpcSpawnsDao {
+  @Query("SELECT * FROM npc_spawns WHERE zoneId = :zoneId")
+  fun getNpcSpawnsForZone(zoneId: String): Flow<List<NpcSpawnEntity>>
+
+  @Query("SELECT * FROM npc_spawns")
+  fun getAllNpcSpawns(): Flow<List<NpcSpawnEntity>>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertOrUpdateNpcSpawn(spawn: NpcSpawnEntity)
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertAllSpawns(spawns: List<NpcSpawnEntity>)
+}
+
+@Dao
+interface WorldObjectStatesDao {
+  @Query("SELECT * FROM world_object_states WHERE zoneId = :zoneId")
+  fun getObjectStatesForZone(zoneId: String): Flow<List<WorldObjectStateEntity>>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun updateObjectState(state: WorldObjectStateEntity)
+}
+
+@Dao
+interface GroundItemsDao {
+  @Query("SELECT * FROM ground_items WHERE zoneId = :zoneId")
+  fun getGroundItemsForZone(zoneId: String): Flow<List<GroundItemEntity>>
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun dropGroundItem(item: GroundItemEntity)
+
+  @Query("DELETE FROM ground_items WHERE dropId = :dropId")
+  suspend fun removeGroundItem(dropId: String)
+}

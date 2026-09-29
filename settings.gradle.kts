@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Old School RuneScape"
+rootProject.name = "Eldorath Legends"
 
 include(":app")

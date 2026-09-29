@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.OsrsFontFamily
+import com.example.ui.theme.GameFontFamily
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
@@ -70,24 +70,24 @@ import com.example.data.local.ServerSettingsEntity
 import com.example.data.model.GameCatalog
 import com.example.data.model.ItemDefinition
 import com.example.data.model.ItemTier
-import com.example.ui.components.OsrsBevelBox
-import com.example.ui.components.OsrsButton
-import com.example.ui.components.OsrsItemSlot
+import com.example.ui.components.GameBevelBox
+import com.example.ui.components.GameButton
+import com.example.ui.components.GameItemSlot
 import com.example.ui.components.formatGp
 import com.example.ui.components.formatGpAbbreviated
-import com.example.ui.theme.OsrsBorderGold
-import com.example.ui.theme.OsrsBorderStone
-import com.example.ui.theme.OsrsCyan
-import com.example.ui.theme.OsrsDarkStone
-import com.example.ui.theme.OsrsGold
-import com.example.ui.theme.OsrsGreen
-import com.example.ui.theme.OsrsLightStone
-import com.example.ui.theme.OsrsMediumStone
-import com.example.ui.theme.OsrsOrange
-import com.example.ui.theme.OsrsRed
-import com.example.ui.theme.OsrsTextMuted
-import com.example.ui.theme.OsrsTextParchment
-import com.example.ui.theme.OsrsYellow
+import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameBorderStone
+import com.example.ui.theme.GameCyan
+import com.example.ui.theme.GameDarkStone
+import com.example.ui.theme.GameGold
+import com.example.ui.theme.GameGreen
+import com.example.ui.theme.GameLightStone
+import com.example.ui.theme.GameMediumStone
+import com.example.ui.theme.GameOrange
+import com.example.ui.theme.GameRed
+import com.example.ui.theme.GameTextMuted
+import com.example.ui.theme.GameTextParchment
+import com.example.ui.theme.GameYellow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -131,15 +131,15 @@ fun ServerManagerScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .background(OsrsDarkStone)
+      .background(GameDarkStone)
       .padding(8.dp)
   ) {
     // Manager Sub-Navigation Tabs
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .background(OsrsMediumStone, RoundedCornerShape(4.dp))
-        .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+        .background(GameMediumStone, RoundedCornerShape(4.dp))
+        .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
         .padding(3.dp),
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -149,10 +149,10 @@ fun ServerManagerScreen(
           modifier = Modifier
             .weight(1f)
             .clip(RoundedCornerShape(4.dp))
-            .background(if (isSelected) OsrsLightStone else Color.Transparent)
+            .background(if (isSelected) GameLightStone else Color.Transparent)
             .border(
               1.dp,
-              if (isSelected) OsrsBorderGold else Color.Transparent,
+              if (isSelected) GameBorderGold else Color.Transparent,
               RoundedCornerShape(4.dp)
             )
             .clickable { selectedSubTab = index }
@@ -161,7 +161,7 @@ fun ServerManagerScreen(
         ) {
           Text(
             text = title,
-            color = if (isSelected) OsrsYellow else OsrsTextParchment,
+            color = if (isSelected) GameYellow else GameTextParchment,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -181,18 +181,18 @@ fun ServerManagerScreen(
             .verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-          OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+          GameBevelBox(modifier = Modifier.fillMaxWidth()) {
             Column {
               Text(
                 text = "Server XP Multiplier",
-                color = OsrsGold,
+                color = GameGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = OsrsFontFamily
+                fontFamily = GameFontFamily
               )
               Text(
                 text = "Adjust combat and skilling progression speed.",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 10.sp
               )
               Spacer(modifier = Modifier.height(6.dp))
@@ -203,7 +203,7 @@ fun ServerManagerScreen(
               ) {
                 listOf(10, 50, 100, 250).forEach { rate ->
                   val isSelected = currentSettings.xpMultiplier == rate
-                  OsrsButton(
+                  GameButton(
                     text = "${rate}x Rate",
                     onClick = {
                       val updated = currentSettings.copy(xpMultiplier = rate)
@@ -218,7 +218,7 @@ fun ServerManagerScreen(
             }
           }
 
-          OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+          GameBevelBox(modifier = Modifier.fillMaxWidth()) {
             Column {
               Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -227,21 +227,21 @@ fun ServerManagerScreen(
               ) {
                 Text(
                   text = "Drop Rate Multiplier",
-                  color = OsrsGold,
+                  color = GameGold,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.Bold,
-                  fontFamily = OsrsFontFamily
+                  fontFamily = GameFontFamily
                 )
                 Text(
                   text = "${String.format(java.util.Locale.US, "%.1f", currentSettings.dropRateMultiplier)}x",
-                  color = OsrsYellow,
+                  color = GameYellow,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.Bold
                 )
               }
               Text(
                 text = "Increases chance of obtaining unique boss loot and rare drops.",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 10.sp
               )
               Spacer(modifier = Modifier.height(4.dp))
@@ -256,15 +256,15 @@ fun ServerManagerScreen(
                 valueRange = 1.0f..5.0f,
                 steps = 7,
                 colors = SliderDefaults.colors(
-                  thumbColor = OsrsGold,
-                  activeTrackColor = OsrsBorderGold,
-                  inactiveTrackColor = OsrsBorderStone
+                  thumbColor = GameGold,
+                  activeTrackColor = GameBorderGold,
+                  inactiveTrackColor = GameBorderStone
                 )
               )
             }
           }
 
-          OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+          GameBevelBox(modifier = Modifier.fillMaxWidth()) {
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -273,13 +273,13 @@ fun ServerManagerScreen(
               Column(modifier = Modifier.weight(1f)) {
                 Text(
                   text = "Double Drops Weekend",
-                  color = OsrsYellow,
+                  color = GameYellow,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.Bold
                 )
                 Text(
                   text = "Doubles the quantity of all boss drops and casket rewards.",
-                  color = OsrsTextMuted,
+                  color = GameTextMuted,
                   fontSize = 10.sp
                 )
               }
@@ -295,25 +295,25 @@ fun ServerManagerScreen(
                   }
                 },
                 colors = SwitchDefaults.colors(
-                  checkedThumbColor = OsrsGold,
+                  checkedThumbColor = GameGold,
                   checkedTrackColor = Color(0xFF4A3C20)
                 )
               )
             }
           }
 
-          OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+          GameBevelBox(modifier = Modifier.fillMaxWidth()) {
             Column {
               Text(
                 text = "Server Mode",
-                color = OsrsGold,
+                color = GameGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = OsrsFontFamily
+                fontFamily = GameFontFamily
               )
               Text(
                 text = "Set account restrictions and private server ruleset.",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 10.sp
               )
               Spacer(modifier = Modifier.height(6.dp))
@@ -328,7 +328,7 @@ fun ServerManagerScreen(
                   Triple("HARDCORE", "Hardcore", "1 Life only")
                 ).forEach { (mode, label, desc) ->
                   val isSelected = currentSettings.serverMode == mode
-                  OsrsButton(
+                  GameButton(
                     text = label,
                     onClick = {
                       val updated = currentSettings.copy(serverMode = mode)
@@ -358,7 +358,7 @@ fun ServerManagerScreen(
           val goal = currentSettings.wellOfGoodwillGoal
           val progress = (donated.toFloat() / goal.toFloat()).coerceIn(0f, 1f)
 
-          OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+          GameBevelBox(modifier = Modifier.fillMaxWidth()) {
             Column {
               Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -370,15 +370,15 @@ fun ServerManagerScreen(
                   Spacer(modifier = Modifier.width(6.dp))
                   Text(
                     text = "Well of Goodwill",
-                    color = OsrsGold,
+                    color = GameGold,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = OsrsFontFamily
+                    fontFamily = GameFontFamily
                   )
                 }
                 Text(
                   text = "${(progress * 100).toInt()}%",
-                  color = OsrsGreen,
+                  color = GameGreen,
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Bold
                 )
@@ -386,7 +386,7 @@ fun ServerManagerScreen(
 
               Text(
                 text = "Donate GP to fill the well! Reaching 1B GP triggers server-wide +50% Drop Rate for 2 hours!",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 10.sp
               )
 
@@ -398,7 +398,7 @@ fun ServerManagerScreen(
                   .fillMaxWidth()
                   .height(10.dp)
                   .clip(RoundedCornerShape(5.dp)),
-                color = OsrsGreen,
+                color = GameGreen,
                 trackColor = Color(0xFF14120E)
               )
 
@@ -408,8 +408,8 @@ fun ServerManagerScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
               ) {
-                Text(text = formatGp(donated), color = OsrsYellow, fontSize = 10.sp)
-                Text(text = "Goal: ${formatGp(goal)}", color = OsrsTextParchment, fontSize = 10.sp)
+                Text(text = formatGp(donated), color = GameYellow, fontSize = 10.sp)
+                Text(text = "Goal: ${formatGp(goal)}", color = GameTextParchment, fontSize = 10.sp)
               }
 
               Spacer(modifier = Modifier.height(8.dp))
@@ -419,7 +419,7 @@ fun ServerManagerScreen(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
               ) {
                 listOf(10_000_000L, 50_000_000L, 100_000_000L).forEach { donateAmount ->
-                  OsrsButton(
+                  GameButton(
                     text = "Donate ${formatGpAbbreviated(donateAmount)}",
                     onClick = {
                       if (playerCoins >= donateAmount) {
@@ -441,18 +441,18 @@ fun ServerManagerScreen(
           }
 
           // Mystery Box Roulette Opener Card
-          OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+          GameBevelBox(modifier = Modifier.fillMaxWidth()) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
               Text(
                 text = "🎰 Impact Mystery Box Machine",
-                color = OsrsGold,
+                color = GameGold,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = OsrsFontFamily
+                fontFamily = GameFontFamily
               )
               Text(
                 text = "Spin the wheel for rare custom items, weapons, and 50M cash caskets!",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 10.sp,
                 textAlign = TextAlign.Center
               )
@@ -465,7 +465,7 @@ fun ServerManagerScreen(
                   .fillMaxWidth()
                   .height(80.dp)
                   .background(Color(0xFF16130F), RoundedCornerShape(6.dp))
-                  .border(1.5.dp, OsrsBorderGold, RoundedCornerShape(6.dp)),
+                  .border(1.5.dp, GameBorderGold, RoundedCornerShape(6.dp)),
                 contentAlignment = Alignment.Center
               ) {
                 if (isSpinningMysteryBox) {
@@ -480,8 +480,8 @@ fun ServerManagerScreen(
                       text = "${mysteryBoxRewardQty}x ${mysteryBoxReward!!.name}!",
                       color = when (mysteryBoxReward!!.tier) {
                         ItemTier.MYTHIC -> Color(0xFFE040FB)
-                        ItemTier.LEGENDARY -> OsrsGold
-                        else -> OsrsCyan
+                        ItemTier.LEGENDARY -> GameGold
+                        else -> GameCyan
                       },
                       fontSize = 11.sp,
                       fontWeight = FontWeight.Bold
@@ -490,7 +490,7 @@ fun ServerManagerScreen(
                 } else {
                   Text(
                     text = "🎁 Tap below to Spin!",
-                    color = OsrsYellow,
+                    color = GameYellow,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold
                   )
@@ -503,7 +503,7 @@ fun ServerManagerScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
               ) {
-                OsrsButton(
+                GameButton(
                   text = "Open Impact Box",
                   onClick = {
                     scope.launch {
@@ -516,7 +516,7 @@ fun ServerManagerScreen(
                         Pair("ancient_godsword", 1L),
                         Pair("casket_50m", 1L),
                         Pair("dark_relic", 1L),
-                        Pair("torva_full_helm", 1L),
+                        Pair("vanguard_full_helm", 1L),
                         Pair("cooked_shark", 100L),
                         Pair("blood_money", 250L)
                       )
@@ -535,7 +535,7 @@ fun ServerManagerScreen(
                   isPrimary = true
                 )
 
-                OsrsButton(
+                GameButton(
                   text = "Open Ultra Box",
                   onClick = {
                     scope.launch {
@@ -545,7 +545,7 @@ fun ServerManagerScreen(
                       val possibleRewards = listOf(
                         Pair("void_scythe", 1L),
                         Pair("twisted_bow_impact", 1L),
-                        Pair("torva_platebody", 1L),
+                        Pair("vanguard_platebody", 1L),
                         Pair("divine_spirit_shield", 1L),
                         Pair("casket_50m", 2L),
                         Pair("infernal_max_cape", 1L)
@@ -579,14 +579,14 @@ fun ServerManagerScreen(
             Column {
               Text(
                 text = "::item Command Spawner",
-                color = OsrsGold,
+                color = GameGold,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = OsrsFontFamily
+                fontFamily = GameFontFamily
               )
               Text(
                 text = "Private server admin test sandbox. Spawn any custom item!",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 10.sp
               )
             }
@@ -603,12 +603,12 @@ fun ServerManagerScreen(
               .fillMaxWidth()
               .height(44.dp),
             colors = TextFieldDefaults.colors(
-              focusedContainerColor = OsrsMediumStone,
-              unfocusedContainerColor = OsrsMediumStone,
+              focusedContainerColor = GameMediumStone,
+              unfocusedContainerColor = GameMediumStone,
               focusedTextColor = Color.White,
               unfocusedTextColor = Color.White,
-              focusedIndicatorColor = OsrsBorderGold,
-              unfocusedIndicatorColor = OsrsBorderStone
+              focusedIndicatorColor = GameBorderGold,
+              unfocusedIndicatorColor = GameBorderStone
             )
           )
 
@@ -624,10 +624,10 @@ fun ServerManagerScreen(
           ) {
             items(filteredItems) { itemDef ->
               Card(
-                colors = CardDefaults.cardColors(containerColor = OsrsMediumStone),
+                colors = CardDefaults.cardColors(containerColor = GameMediumStone),
                 modifier = Modifier
                   .fillMaxWidth()
-                  .border(1.dp, OsrsBorderStone, RoundedCornerShape(6.dp))
+                  .border(1.dp, GameBorderStone, RoundedCornerShape(6.dp))
               ) {
                 Row(
                   modifier = Modifier
@@ -640,15 +640,15 @@ fun ServerManagerScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.weight(1f)
                   ) {
-                    OsrsItemSlot(item = itemDef)
+                    GameItemSlot(item = itemDef)
                     Spacer(modifier = Modifier.width(8.dp))
                     Column {
                       Text(
                         text = itemDef.name,
                         color = when (itemDef.tier) {
                           ItemTier.MYTHIC -> Color(0xFFE040FB)
-                          ItemTier.LEGENDARY -> OsrsGold
-                          ItemTier.RARE -> OsrsCyan
+                          ItemTier.LEGENDARY -> GameGold
+                          ItemTier.RARE -> GameCyan
                           else -> Color.White
                         },
                         fontSize = 12.sp,
@@ -656,20 +656,20 @@ fun ServerManagerScreen(
                       )
                       Text(
                         text = "ID: ::item ${itemDef.id} • ${itemDef.tier.label}",
-                        color = OsrsTextMuted,
+                        color = GameTextMuted,
                         fontSize = 10.sp,
-                        fontFamily = OsrsFontFamily
+                        fontFamily = GameFontFamily
                       )
                     }
                   }
 
                   Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    OsrsButton(
+                    GameButton(
                       text = "+1",
                       onClick = { onSpawnItem(itemDef.id, 1L) }
                     )
                     if (itemDef.id == "coins" || itemDef.id == "blood_money" || itemDef.isConsumable) {
-                      OsrsButton(
+                      GameButton(
                         text = "+100",
                         onClick = { onSpawnItem(itemDef.id, if (itemDef.id == "coins") 50_000_000L else 100L) },
                         isPrimary = true
@@ -688,14 +688,14 @@ fun ServerManagerScreen(
         Column(modifier = Modifier.fillMaxSize()) {
           Text(
             text = "Collection Log",
-            color = OsrsGold,
+            color = GameGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
           Text(
             text = "Track all unique boss drops obtained on your account.",
-            color = OsrsTextMuted,
+            color = GameTextMuted,
             fontSize = 10.sp
           )
 
@@ -706,7 +706,7 @@ fun ServerManagerScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
           ) {
             items(GameCatalog.BOSSES) { boss ->
-              OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+              GameBevelBox(modifier = Modifier.fillMaxWidth()) {
                 Column {
                   Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -718,7 +718,7 @@ fun ServerManagerScreen(
                       Spacer(modifier = Modifier.width(6.dp))
                       Text(
                         text = boss.name,
-                        color = OsrsYellow,
+                        color = GameYellow,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
                       )
@@ -732,7 +732,7 @@ fun ServerManagerScreen(
 
                     Text(
                       text = "$unlockedUnique / $totalUnique Completed",
-                      color = if (unlockedUnique >= totalUnique) OsrsGreen else OsrsTextMuted,
+                      color = if (unlockedUnique >= totalUnique) GameGreen else GameTextMuted,
                       fontSize = 10.sp,
                       fontWeight = FontWeight.Bold
                     )
@@ -760,7 +760,7 @@ fun ServerManagerScreen(
                             )
                             .border(
                               1.dp,
-                              if (isUnlocked) OsrsBorderGold else Color(0xFF2C2620),
+                              if (isUnlocked) GameBorderGold else Color(0xFF2C2620),
                               RoundedCornerShape(4.dp)
                             ),
                           contentAlignment = Alignment.Center
@@ -781,14 +781,14 @@ fun ServerManagerScreen(
 
                         Text(
                           text = itemDef.name,
-                          color = if (isUnlocked) OsrsTextParchment else Color.DarkGray,
+                          color = if (isUnlocked) GameTextParchment else Color.DarkGray,
                           fontSize = 8.sp,
                           maxLines = 1,
                           textAlign = TextAlign.Center
                         )
                         Text(
                           text = if (isUnlocked) "Count: $count" else "1/${drop.rateDenominator}",
-                          color = if (isUnlocked) OsrsGreen else Color.Gray,
+                          color = if (isUnlocked) GameGreen else Color.Gray,
                           fontSize = 8.sp
                         )
                       }

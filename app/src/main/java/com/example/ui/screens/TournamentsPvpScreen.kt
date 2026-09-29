@@ -1,7 +1,7 @@
 package com.example.ui.screens
 
-import com.example.ui.theme.OsrsFontFamily
-import com.example.ui.theme.DefaultOsrsTextStyle
+import com.example.ui.theme.GameFontFamily
+import com.example.ui.theme.DefaultGameTextStyle
 import com.example.ui.theme.getRelativeCombatLevelColor
 
 import androidx.compose.animation.AnimatedVisibility
@@ -71,31 +71,31 @@ import com.example.data.local.PlayerProfileEntity
 import com.example.data.model.Hitsplat
 import com.example.data.model.OverheadPrayer
 import com.example.ui.components.AnimatedHitsplat
-import com.example.ui.components.OsrsBevelBox
-import com.example.ui.components.OsrsButton
+import com.example.ui.components.GameBevelBox
+import com.example.ui.components.GameButton
 import com.example.ui.components.formatGp
 import com.example.ui.components.formatGpAbbreviated
 import com.example.ui.theme.HitsplatBlue
 import com.example.ui.theme.HitsplatGold
 import com.example.ui.theme.HitsplatHeal
 import com.example.ui.theme.HitsplatRed
-import com.example.ui.theme.OsrsBorderGold
-import com.example.ui.theme.OsrsBorderStone
-import com.example.ui.theme.OsrsCyan
-import com.example.ui.theme.OsrsDarkStone
-import com.example.ui.theme.OsrsGold
-import com.example.ui.theme.OsrsGreen
-import com.example.ui.theme.OsrsHpGreen
-import com.example.ui.theme.OsrsHpRed
-import com.example.ui.theme.OsrsLightStone
-import com.example.ui.theme.OsrsMediumStone
-import com.example.ui.theme.OsrsOrange
-import com.example.ui.theme.OsrsPrayerCyan
-import com.example.ui.theme.OsrsRed
-import com.example.ui.theme.OsrsSpecOrange
-import com.example.ui.theme.OsrsTextMuted
-import com.example.ui.theme.OsrsTextParchment
-import com.example.ui.theme.OsrsYellow
+import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameBorderStone
+import com.example.ui.theme.GameCyan
+import com.example.ui.theme.GameDarkStone
+import com.example.ui.theme.GameGold
+import com.example.ui.theme.GameGreen
+import com.example.ui.theme.GameHpGreen
+import com.example.ui.theme.GameHpRed
+import com.example.ui.theme.GameLightStone
+import com.example.ui.theme.GameMediumStone
+import com.example.ui.theme.GameOrange
+import com.example.ui.theme.GamePrayerCyan
+import com.example.ui.theme.GameRed
+import com.example.ui.theme.GameSpecOrange
+import com.example.ui.theme.GameTextMuted
+import com.example.ui.theme.GameTextParchment
+import com.example.ui.theme.GameYellow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -152,14 +152,14 @@ fun TournamentsPvpScreen(
   modifier: Modifier = Modifier
 ) {
   val scope = rememberCoroutineScope()
-  var selectedTab by remember { mutableIntStateOf(0) } // 0: 100M Tournaments, 1: Edgeville PvP, 2: Loadout Presets, 3: 4H Leaderboard
+  var selectedTab by remember { mutableIntStateOf(0) } // 0: 100M Tournaments, 1: Outpost PvP, 2: Loadout Presets, 3: 4H Leaderboard
 
   // Hotspot rotation
   val hotspots = listOf(
-    "Revenant Caves [3.0x Blood Money & 2.5x Drops]",
-    "Mage Arena II [2.5x Blood Money Hotspot]",
-    "Lava Maze [Double Wilderness Keys]",
-    "Deep Wilderness Volcano [50M High-Risk Zone]"
+    "Revenant Caves [3.0x Bounty Tokens & 2.5x Drops]",
+    "Mage Arena II [2.5x Bounty Tokens Hotspot]",
+    "Lava Maze [Double Outlands Keys]",
+    "Deep Outlands Volcano [50M High-Risk Zone]"
   )
   var currentHotspotIndex by remember { mutableIntStateOf(0) }
 
@@ -174,10 +174,10 @@ fun TournamentsPvpScreen(
   var playerPrayer by remember { mutableStateOf(OverheadPrayer.NONE) }
   var tournamentVictoryDialog by remember { mutableStateOf(false) }
 
-  // Edgeville PvP Match state
+  // Outpost PvP Match state
   val pvpOpponents = remember {
     listOf(
-      PvpOpponent("xX_TorvaPker_Xx", 126, "Melee/Claws", "Full Torva & D-Claws", "75M GP Risk", 99, 48, "💀"),
+      PvpOpponent("xX_TitanPker_Xx", 126, "Melee/Claws", "Full Titan & Relic Claws", "75M GP Risk", 99, 48, "💀"),
       PvpOpponent("VengGod_69", 126, "Dharok Bomb", "Dharoks 1HP Vengeance", "40M GP Risk", 99, 58, "🩸"),
       PvpOpponent("Hybr1d_King", 126, "Tribrid NH", "Ancestral & Toxic Staff", "90M GP Risk", 99, 44, "🧙"),
       PvpOpponent("PureRange99", 88, "Pure AGS/Gmaul", "1-Def Ghostly & Gmaul", "25M GP Risk", 85, 42, "🏹")
@@ -210,13 +210,13 @@ fun TournamentsPvpScreen(
   Column(
     modifier = modifier
       .fillMaxSize()
-      .background(OsrsDarkStone)
+      .background(GameDarkStone)
       .padding(8.dp)
   ) {
     // Impact.gg Header Banner
-    OsrsBevelBox(
+    GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
-      borderColor = OsrsCyan
+      borderColor = GameCyan
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -227,21 +227,21 @@ fun TournamentsPvpScreen(
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
               text = "🏆 IMPACT.GG",
-              color = OsrsGold,
+              color = GameGold,
               fontSize = 15.sp,
               fontWeight = FontWeight.Black,
-              fontFamily = OsrsFontFamily
+              fontFamily = GameFontFamily
             )
             Spacer(modifier = Modifier.width(6.dp))
             Box(
               modifier = Modifier
                 .background(Color(0xFF00384D), RoundedCornerShape(4.dp))
-                .border(1.dp, OsrsCyan, RoundedCornerShape(4.dp))
+                .border(1.dp, GameCyan, RoundedCornerShape(4.dp))
                 .padding(horizontal = 6.dp, vertical = 2.dp)
             ) {
               Text(
-                text = "100M OSRS GP TOURNAMENTS",
-                color = OsrsCyan,
+                text = "100M Classic GP TOURNAMENTS",
+                color = GameCyan,
                 fontSize = 9.sp,
                 fontWeight = FontWeight.Bold
               )
@@ -249,7 +249,7 @@ fun TournamentsPvpScreen(
           }
           Text(
             text = "Next 100M Tournament in $formatCountdown",
-            color = OsrsYellow,
+            color = GameYellow,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold
           )
@@ -258,12 +258,12 @@ fun TournamentsPvpScreen(
         Box(
           modifier = Modifier
             .background(Color(0xFF2B1A00), RoundedCornerShape(4.dp))
-            .border(1.dp, OsrsGold, RoundedCornerShape(4.dp))
+            .border(1.dp, GameGold, RoundedCornerShape(4.dp))
             .padding(horizontal = 8.dp, vertical = 4.dp)
         ) {
           Text(
             text = "3x Daily",
-            color = OsrsGold,
+            color = GameGold,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
           )
@@ -278,7 +278,7 @@ fun TournamentsPvpScreen(
       modifier = Modifier
         .fillMaxWidth()
         .background(Color(0xFF280B0B), RoundedCornerShape(4.dp))
-        .border(1.dp, OsrsRed, RoundedCornerShape(4.dp))
+        .border(1.dp, GameRed, RoundedCornerShape(4.dp))
         .clickable {
           currentHotspotIndex = (currentHotspotIndex + 1) % hotspots.size
         }
@@ -290,21 +290,21 @@ fun TournamentsPvpScreen(
         Icon(
           imageVector = Icons.Default.LocalFireDepartment,
           contentDescription = "Hotspot",
-          tint = OsrsRed,
+          tint = GameRed,
           modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
           text = "HOTSPOT: ${hotspots[currentHotspotIndex]}",
-          color = OsrsRed,
+          color = GameRed,
           fontSize = 10.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = OsrsFontFamily
+          fontFamily = GameFontFamily
         )
       }
       Text(
         text = "Switch ↻",
-        color = OsrsYellow,
+        color = GameYellow,
         fontSize = 9.sp
       )
     }
@@ -315,8 +315,8 @@ fun TournamentsPvpScreen(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .background(OsrsMediumStone, RoundedCornerShape(4.dp))
-        .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+        .background(GameMediumStone, RoundedCornerShape(4.dp))
+        .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
         .padding(3.dp),
       horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
@@ -329,7 +329,7 @@ fun TournamentsPvpScreen(
             .background(if (isSelected) Color(0xFF382C10) else Color.Transparent)
             .border(
               1.dp,
-              if (isSelected) OsrsBorderGold else Color.Transparent,
+              if (isSelected) GameBorderGold else Color.Transparent,
               RoundedCornerShape(4.dp)
             )
             .clickable { selectedTab = index }
@@ -339,7 +339,7 @@ fun TournamentsPvpScreen(
         ) {
           Text(
             text = title,
-            color = if (isSelected) OsrsYellow else OsrsTextParchment,
+            color = if (isSelected) GameYellow else GameTextParchment,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
             maxLines = 1
@@ -389,7 +389,7 @@ fun TournamentsPvpScreen(
                 inTournamentMatch = false
                 tournamentVictoryDialog = true
                 onRecordPvpKill("Amenity (Tournament Final)", 100_000_000L, 1_000L)
-                onBroadcast("👑 [TOURNAMENT CHAMPION] Player won the 100M OSRS GP Daily Tournament!")
+                onBroadcast("👑 [TOURNAMENT CHAMPION] Player won the 100M Classic GP Daily Tournament!")
               }
             }
           },
@@ -510,7 +510,7 @@ fun TournamentsPvpScreen(
     AlertDialog(
       onDismissRequest = { tournamentVictoryDialog = false },
       confirmButton = {
-        OsrsButton(
+        GameButton(
           text = "Claim 100M GP & Trophy",
           onClick = { tournamentVictoryDialog = false },
           isPrimary = true
@@ -519,31 +519,31 @@ fun TournamentsPvpScreen(
       title = {
         Text(
           text = "🏆 TOURNAMENT CHAMPION!",
-          color = OsrsGold,
+          color = GameGold,
           fontSize = 18.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = OsrsFontFamily
+          fontFamily = GameFontFamily
         )
       },
       text = {
         Column {
           Text(
-            text = "Congratulations! You fought through the bracket and claimed the 100M OSRS GP Impact Prize Pool!",
-            color = OsrsTextParchment,
+            text = "Congratulations! You fought through the bracket and claimed the 100M Classic GP Impact Prize Pool!",
+            color = GameTextParchment,
             fontSize = 13.sp
           )
           Spacer(modifier = Modifier.height(10.dp))
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "🪙 Reward: ", color = OsrsTextMuted, fontSize = 12.sp)
-            Text(text = "100,000,000 GP", color = OsrsGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(text = "🪙 Reward: ", color = GameTextMuted, fontSize = 12.sp)
+            Text(text = "100,000,000 GP", color = GameGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
           }
           Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(text = "🩸 Blood Money: ", color = OsrsTextMuted, fontSize = 12.sp)
-            Text(text = "+1,000 BM", color = OsrsRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Text(text = "🪙 Bounty Tokens: ", color = GameTextMuted, fontSize = 12.sp)
+            Text(text = "+1,000 BM", color = GameRed, fontWeight = FontWeight.Bold, fontSize = 13.sp)
           }
         }
       },
-      containerColor = OsrsMediumStone
+      containerColor = GameMediumStone
     )
   }
 
@@ -552,7 +552,7 @@ fun TournamentsPvpScreen(
     AlertDialog(
       onDismissRequest = { pvpVictoryReward = null },
       confirmButton = {
-        OsrsButton(
+        GameButton(
           text = "Bank Loot",
           onClick = { pvpVictoryReward = null },
           isPrimary = true
@@ -561,26 +561,26 @@ fun TournamentsPvpScreen(
       title = {
         Text(
           text = "💀 FOE VANQUISHED!",
-          color = OsrsGold,
+          color = GameGold,
           fontSize = 16.sp,
           fontWeight = FontWeight.Bold,
-          fontFamily = OsrsFontFamily
+          fontFamily = GameFontFamily
         )
       },
       text = {
         Column {
           Text(
             text = "You cleared the wilderness foe! Their bounty has been credited to your purse:",
-            color = OsrsTextParchment,
+            color = GameTextParchment,
             fontSize = 12.sp
           )
           Spacer(modifier = Modifier.height(8.dp))
-          Text(text = "🪙 +${formatGp(reward.first)} GP", color = OsrsGreen, fontWeight = FontWeight.Bold)
-          Text(text = "🩸 +${reward.second} Blood Money", color = OsrsRed, fontWeight = FontWeight.Bold)
-          Text(text = "🗝️ Wilderness Blood Key (Chance)", color = OsrsYellow, fontSize = 11.sp)
+          Text(text = "🪙 +${formatGp(reward.first)} GP", color = GameGreen, fontWeight = FontWeight.Bold)
+          Text(text = "🪙 +${reward.second} Bounty Tokens", color = GameRed, fontWeight = FontWeight.Bold)
+          Text(text = "🗝️ Outlands Bounty Key (Chance)", color = GameYellow, fontSize = 11.sp)
         }
       },
-      containerColor = OsrsMediumStone
+      containerColor = GameMediumStone
     )
   }
 }
@@ -610,13 +610,13 @@ fun TournamentsTabContent(
     if (!inMatch) {
       // Tournament Schedule Cards
       val tournaments = listOf(
-        TournamentEvent("1", "100M OSRS GP Tribrid Cup", "14:00 UTC", "NH Tribrid • Max Gear", "100,000,000 GP", "REGISTERED", "🗡️", true),
-        TournamentEvent("2", "100M OSRS GP Pure 1-Def NH", "18:00 UTC", "60 Att • 1 Def • 52 Pray", "100,000,000 GP", "Starting in 01h 42m", "🏹", false),
-        TournamentEvent("3", "100M OSRS GP PvM Raid Speedrun", "22:00 UTC", "Theatre of Blood Speed", "100,000,000 GP", "Starting in 05h 42m", "👑", false)
+        TournamentEvent("1", "100M Classic GP Tribrid Cup", "14:00 UTC", "NH Tribrid • Max Gear", "100,000,000 GP", "REGISTERED", "🗡️", true),
+        TournamentEvent("2", "100M Classic GP Pure 1-Def NH", "18:00 UTC", "60 Att • 1 Def • 52 Pray", "100,000,000 GP", "Starting in 01h 42m", "🏹", false),
+        TournamentEvent("3", "100M Classic GP PvM Raid Speedrun", "22:00 UTC", "Theatre of Blood Speed", "100,000,000 GP", "Starting in 05h 42m", "👑", false)
       )
 
       tournaments.forEach { tourny ->
-        OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+        GameBevelBox(modifier = Modifier.fillMaxWidth()) {
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -628,19 +628,19 @@ fun TournamentsTabContent(
               Column {
                 Text(
                   text = tourny.name,
-                  color = OsrsGold,
+                  color = GameGold,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.Bold,
-                  fontFamily = OsrsFontFamily
+                  fontFamily = GameFontFamily
                 )
                 Text(
                   text = "${tourny.time} • ${tourny.format}",
-                  color = OsrsTextMuted,
+                  color = GameTextMuted,
                   fontSize = 10.sp
                 )
                 Text(
                   text = "Prize: ${tourny.prizePool}",
-                  color = OsrsGreen,
+                  color = GameGreen,
                   fontSize = 11.sp,
                   fontWeight = FontWeight.Bold
                 )
@@ -648,7 +648,7 @@ fun TournamentsTabContent(
             }
 
             if (tourny.active) {
-              OsrsButton(
+              GameButton(
                 text = "Enter Arena ⚔️",
                 onClick = onStartTournament,
                 isPrimary = true,
@@ -658,12 +658,12 @@ fun TournamentsTabContent(
               Box(
                 modifier = Modifier
                   .background(Color(0xFF221F1B), RoundedCornerShape(4.dp))
-                  .border(1.dp, OsrsBorderStone, RoundedCornerShape(4.dp))
+                  .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
                   .padding(horizontal = 8.dp, vertical = 4.dp)
               ) {
                 Text(
                   text = tourny.status,
-                  color = OsrsTextMuted,
+                  color = GameTextMuted,
                   fontSize = 10.sp
                 )
               }
@@ -675,21 +675,21 @@ fun TournamentsTabContent(
       Spacer(modifier = Modifier.height(6.dp))
 
       // Tournament Rules Box
-      OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+      GameBevelBox(modifier = Modifier.fillMaxWidth()) {
         Column {
           Text(
             text = "📜 Tournament Rules & Structure",
-            color = OsrsYellow,
+            color = GameYellow,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold
           )
           Spacer(modifier = Modifier.height(4.dp))
           Text(
-            text = "• 3 Daily official tournaments paying 100M OSRS GP directly.\n" +
+            text = "• 3 Daily official tournaments paying 100M Classic GP directly.\n" +
                 "• 8-Player single elimination bracket (Quarterfinals -> Semis -> Grand Finals).\n" +
                 "• Instant tournament supplies provided inside the arena.\n" +
                 "• All prayers, 1-tick weapon switches, and spec combos active.",
-            color = OsrsTextParchment,
+            color = GameTextParchment,
             fontSize = 10.sp,
             lineHeight = 15.sp
           )
@@ -697,21 +697,21 @@ fun TournamentsTabContent(
       }
     } else {
       // Active Tournament Match Arena
-      OsrsBevelBox(
+      GameBevelBox(
         modifier = Modifier.fillMaxWidth(),
-        borderColor = OsrsGold
+        borderColor = GameGold
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
             text = "🏆 ROUND $round OF 3 • ${if (round == 1) "QUARTERFINALS" else if (round == 2) "SEMIFINALS" else "GRAND FINALS"}",
-            color = OsrsGold,
+            color = GameGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Black,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
           Text(
-            text = "Fighting for the 100,000,000 OSRS GP Trophy",
-            color = OsrsTextMuted,
+            text = "Fighting for the 100,000,000 Classic GP Trophy",
+            color = GameTextMuted,
             fontSize = 10.sp
           )
 
@@ -726,19 +726,19 @@ fun TournamentsTabContent(
             Column {
               Text(
                 text = opponentName,
-                color = OsrsRed,
+                color = GameRed,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold
               )
               Text(
                 text = "Tribrid NH Master",
-                color = OsrsTextMuted,
+                color = GameTextMuted,
                 fontSize = 10.sp
               )
             }
             Text(
               text = "$opponentHp / 99 HP",
-              color = if (opponentHp < 35) OsrsRed else OsrsHpGreen,
+              color = if (opponentHp < 35) GameRed else GameHpGreen,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold
             )
@@ -750,7 +750,7 @@ fun TournamentsTabContent(
               .fillMaxWidth()
               .height(8.dp)
               .clip(RoundedCornerShape(4.dp)),
-            color = if (opponentHp < 35) OsrsRed else OsrsHpGreen,
+            color = if (opponentHp < 35) GameRed else GameHpGreen,
             trackColor = Color(0xFF332020)
           )
 
@@ -764,13 +764,13 @@ fun TournamentsTabContent(
           ) {
             Text(
               text = "You (Impact Contender)",
-              color = OsrsCyan,
+              color = GameCyan,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold
             )
             Text(
               text = "$playerHp / 99 HP",
-              color = if (playerHp < 35) OsrsRed else OsrsHpGreen,
+              color = if (playerHp < 35) GameRed else GameHpGreen,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold
             )
@@ -782,38 +782,38 @@ fun TournamentsTabContent(
               .fillMaxWidth()
               .height(8.dp)
               .clip(RoundedCornerShape(4.dp)),
-            color = OsrsHpGreen,
+            color = GameHpGreen,
             trackColor = Color(0xFF203320)
           )
 
           Spacer(modifier = Modifier.height(12.dp))
 
           // Overhead Prayer Selectors
-          Text(text = "Active Overhead Prayer:", color = OsrsTextMuted, fontSize = 10.sp)
+          Text(text = "Active Overhead Prayer:", color = GameTextMuted, fontSize = 10.sp)
           Spacer(modifier = Modifier.height(4.dp))
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
             listOf(
-              PrayerButtonOption("🗡️ Melee", OverheadPrayer.PROTECT_MELEE, OsrsOrange),
-              PrayerButtonOption("🏹 Range", OverheadPrayer.PROTECT_MISSILES, OsrsGreen),
-              PrayerButtonOption("🧙 Mage", OverheadPrayer.PROTECT_MAGIC, OsrsCyan)
+              PrayerButtonOption("🗡️ Melee", OverheadPrayer.PROTECT_MELEE, GameOrange),
+              PrayerButtonOption("🏹 Range", OverheadPrayer.PROTECT_MISSILES, GameGreen),
+              PrayerButtonOption("🧙 Mage", OverheadPrayer.PROTECT_MAGIC, GameCyan)
             ).forEach { opt ->
               val isPrayActive = prayer == opt.prayer
               Box(
                 modifier = Modifier
                   .weight(1f)
                   .clip(RoundedCornerShape(4.dp))
-                  .background(if (isPrayActive) opt.color.copy(alpha = 0.3f) else OsrsMediumStone)
-                  .border(1.dp, if (isPrayActive) opt.color else OsrsBorderStone, RoundedCornerShape(4.dp))
+                  .background(if (isPrayActive) opt.color.copy(alpha = 0.3f) else GameMediumStone)
+                  .border(1.dp, if (isPrayActive) opt.color else GameBorderStone, RoundedCornerShape(4.dp))
                   .clickable { onSetPrayer(opt.prayer) }
                   .padding(vertical = 6.dp),
                 contentAlignment = Alignment.Center
               ) {
                 Text(
                   text = opt.label,
-                  color = if (isPrayActive) opt.color else OsrsTextParchment,
+                  color = if (isPrayActive) opt.color else GameTextParchment,
                   fontSize = 11.sp,
                   fontWeight = FontWeight.Bold
                 )
@@ -828,20 +828,20 @@ fun TournamentsTabContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
-            OsrsButton(
+            GameButton(
               text = "Attack ⚔️",
               onClick = onAttack,
               modifier = Modifier.weight(1f)
             )
 
-            OsrsButton(
+            GameButton(
               text = "Special ($specEnergy%) 🔥",
               onClick = onSpecialAttack,
               isPrimary = specEnergy >= 50,
               modifier = Modifier.weight(1f)
             )
 
-            OsrsButton(
+            GameButton(
               text = "Eat Shark 🦈",
               onClick = onEat,
               isPrimary = false,
@@ -880,19 +880,19 @@ fun EdgevillePvpContent(
   ) {
     if (!inFight) {
       Text(
-        text = "Select an Edgeville PvP Match:",
-        color = OsrsGold,
+        text = "Select a Border Town PvP Match:",
+        color = GameGold,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold
       )
 
       opponents.forEach { opp ->
         val isSelected = selectedOpponent == opp
-        OsrsBevelBox(
+        GameBevelBox(
           modifier = Modifier
             .fillMaxWidth()
             .clickable { onSelectOpponent(opp) },
-          borderColor = if (isSelected) OsrsRed else OsrsBorderStone
+          borderColor = if (isSelected) GameRed else GameBorderStone
         ) {
           Row(
             modifier = Modifier.fillMaxWidth(),
@@ -906,11 +906,11 @@ fun EdgevillePvpContent(
                 Row {
                   Text(
                     text = opp.name,
-                    color = if (isSelected) OsrsYellow else OsrsTextParchment,
+                    color = if (isSelected) GameYellow else GameTextParchment,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = OsrsFontFamily,
-                    style = DefaultOsrsTextStyle
+                    fontFamily = GameFontFamily,
+                    style = DefaultGameTextStyle
                   )
                   Spacer(modifier = Modifier.width(4.dp))
                   Text(
@@ -918,18 +918,18 @@ fun EdgevillePvpContent(
                     color = getRelativeCombatLevelColor(opp.combatLevel, 126),
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = OsrsFontFamily,
-                    style = DefaultOsrsTextStyle
+                    fontFamily = GameFontFamily,
+                    style = DefaultGameTextStyle
                   )
                 }
                 Text(
                   text = "Build: ${opp.style} • Gear: ${opp.gear}",
-                  color = OsrsTextMuted,
+                  color = GameTextMuted,
                   fontSize = 10.sp
                 )
                 Text(
                   text = "Carrying: ${opp.risk}",
-                  color = OsrsRed,
+                  color = GameRed,
                   fontSize = 10.sp,
                   fontWeight = FontWeight.Bold
                 )
@@ -937,7 +937,7 @@ fun EdgevillePvpContent(
             }
 
             if (isSelected) {
-              OsrsButton(
+              GameButton(
                 text = "Fight! ⚔️",
                 onClick = onStartFight,
                 isPrimary = true
@@ -948,17 +948,17 @@ fun EdgevillePvpContent(
       }
     } else {
       // Live Edgeville PvP Fight Box
-      OsrsBevelBox(
+      GameBevelBox(
         modifier = Modifier.fillMaxWidth(),
-        borderColor = OsrsRed
+        borderColor = GameRed
       ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
           Text(
-            text = "⚔️ EDGEVILLE WILDERNESS DITCH (LEVEL 1)",
-            color = OsrsRed,
+            text = "⚔️ BORDER TOWN OUTLANDS DITCH (LEVEL 1)",
+            color = GameRed,
             fontSize = 13.sp,
             fontWeight = FontWeight.Black,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
 
           Spacer(modifier = Modifier.height(8.dp))
@@ -971,11 +971,11 @@ fun EdgevillePvpContent(
             Row {
               Text(
                 text = selectedOpponent.name,
-                color = OsrsYellow,
+                color = GameYellow,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
-                fontFamily = OsrsFontFamily,
-                style = DefaultOsrsTextStyle
+                fontFamily = GameFontFamily,
+                style = DefaultGameTextStyle
               )
               Spacer(modifier = Modifier.width(4.dp))
               Text(
@@ -983,13 +983,13 @@ fun EdgevillePvpContent(
                 color = getRelativeCombatLevelColor(selectedOpponent.combatLevel, 126),
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.sp,
-                fontFamily = OsrsFontFamily,
-                style = DefaultOsrsTextStyle
+                fontFamily = GameFontFamily,
+                style = DefaultGameTextStyle
               )
             }
             Text(
               text = "$opponentHp / ${selectedOpponent.maxHp} HP",
-              color = OsrsHpGreen,
+              color = GameHpGreen,
               fontWeight = FontWeight.Bold,
               fontSize = 13.sp
             )
@@ -1000,7 +1000,7 @@ fun EdgevillePvpContent(
               .fillMaxWidth()
               .height(8.dp)
               .clip(RoundedCornerShape(4.dp)),
-            color = OsrsRed,
+            color = GameRed,
             trackColor = Color(0xFF331818)
           )
 
@@ -1012,15 +1012,15 @@ fun EdgevillePvpContent(
             horizontalArrangement = Arrangement.SpaceBetween
           ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(text = "You", color = OsrsCyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+              Text(text = "You", color = GameCyan, fontWeight = FontWeight.Bold, fontSize = 13.sp)
               if (isVeng) {
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(text = "🩸 VENG ACTIVE", color = OsrsRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(text = "🩸 VENG ACTIVE", color = GameRed, fontSize = 10.sp, fontWeight = FontWeight.Bold)
               }
             }
             Text(
               text = "$playerHp / 99 HP",
-              color = OsrsHpGreen,
+              color = GameHpGreen,
               fontWeight = FontWeight.Bold,
               fontSize = 13.sp
             )
@@ -1031,7 +1031,7 @@ fun EdgevillePvpContent(
               .fillMaxWidth()
               .height(8.dp)
               .clip(RoundedCornerShape(4.dp)),
-            color = OsrsHpGreen,
+            color = GameHpGreen,
             trackColor = Color(0xFF183318)
           )
 
@@ -1043,24 +1043,24 @@ fun EdgevillePvpContent(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
             listOf(
-              PrayerButtonOption("Prot Melee", OverheadPrayer.PROTECT_MELEE, OsrsOrange),
-              PrayerButtonOption("Prot Range", OverheadPrayer.PROTECT_MISSILES, OsrsGreen),
-              PrayerButtonOption("Prot Mage", OverheadPrayer.PROTECT_MAGIC, OsrsCyan)
+              PrayerButtonOption("Prot Melee", OverheadPrayer.PROTECT_MELEE, GameOrange),
+              PrayerButtonOption("Prot Range", OverheadPrayer.PROTECT_MISSILES, GameGreen),
+              PrayerButtonOption("Prot Mage", OverheadPrayer.PROTECT_MAGIC, GameCyan)
             ).forEach { opt ->
               val isPrayActive = prayer == opt.prayer
               Box(
                 modifier = Modifier
                   .weight(1f)
                   .clip(RoundedCornerShape(4.dp))
-                  .background(if (isPrayActive) opt.color.copy(alpha = 0.3f) else OsrsMediumStone)
-                  .border(1.dp, if (isPrayActive) opt.color else OsrsBorderStone, RoundedCornerShape(4.dp))
+                  .background(if (isPrayActive) opt.color.copy(alpha = 0.3f) else GameMediumStone)
+                  .border(1.dp, if (isPrayActive) opt.color else GameBorderStone, RoundedCornerShape(4.dp))
                   .clickable { onSetPrayer(opt.prayer) }
                   .padding(vertical = 5.dp),
                 contentAlignment = Alignment.Center
               ) {
                 Text(
                   text = opt.label,
-                  color = if (isPrayActive) opt.color else OsrsTextParchment,
+                  color = if (isPrayActive) opt.color else GameTextParchment,
                   fontSize = 10.sp,
                   fontWeight = FontWeight.Bold
                 )
@@ -1075,12 +1075,12 @@ fun EdgevillePvpContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
-            OsrsButton(
+            GameButton(
               text = "Attack ⚔️",
               onClick = onAttack,
               modifier = Modifier.weight(1f)
             )
-            OsrsButton(
+            GameButton(
               text = "Spec ($specEnergy%) 🔥",
               onClick = onSpec,
               isPrimary = specEnergy >= 50,
@@ -1094,13 +1094,13 @@ fun EdgevillePvpContent(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
-            OsrsButton(
+            GameButton(
               text = "Vengeance 🩸",
               onClick = onCastVeng,
               isPrimary = !isVeng,
               modifier = Modifier.weight(1f)
             )
-            OsrsButton(
+            GameButton(
               text = "Shark + Brew 🦈",
               onClick = onEatFood,
               isPrimary = false,
@@ -1130,14 +1130,14 @@ fun LoadoutPresetsContent(
   ) {
     Text(
       text = "⚡ Instant PvP & PvM Presets (Signature Impact.gg)",
-      color = OsrsGold,
+      color = GameGold,
       fontSize = 13.sp,
       fontWeight = FontWeight.Bold,
-      fontFamily = OsrsFontFamily
+      fontFamily = GameFontFamily
     )
     Text(
       text = "Single-tap to equip official competitive tournament gear and full inventory loadouts:",
-      color = OsrsTextMuted,
+      color = GameTextMuted,
       fontSize = 10.sp
     )
 
@@ -1150,22 +1150,22 @@ fun LoadoutPresetsContent(
       Triple(
         "DHAROK_RISK",
         "🗡️ Dharok 1HP Risk Fight",
-        "Full Dharok the Wretched Set, Primordial Boots, Fire Cape, Berserker Ring (i), Dragon Claws, Vengeance pots & Sharks"
+        "Full Dharok Set, Primordial Boots, Fire Cape, Berserker Ring (i), Relic Claws, Vengeance pots & Sharks"
       ),
       Triple(
         "PURE_60_ATT",
         "🏹 Pure 1-Def 60 Attack",
-        "Dragon Dagger (p++), Granite Maul (or), Armadyl Godsword, Mithril Gloves, Climbing Boots, Shark combo food"
+        "Dragon Dagger (p++), Granite Maul (or), Gryphon Godsword, Mithril Gloves, Climbing Boots, Shark combo food"
       ),
       Triple(
         "MAX_PVM",
-        "🛡️ Max PvM (Torva & T-Bow)",
-        "Full Torva Set, Scythe of Vitur, Custom Twisted Bow (Impact), Tumeken's Shadow, Avernic Defender, Saradomin Brews"
+        "🛡️ Max PvM (Titan & T-Bow)",
+        "Full Titan Set, Scythe of Vitur, Custom Twisted Bow, Tumeken's Shadow, Avernic Defender, Vitality Brews"
       )
     )
 
     presets.forEach { (id, title, desc) ->
-      OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+      GameBevelBox(modifier = Modifier.fillMaxWidth()) {
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.SpaceBetween,
@@ -1174,13 +1174,13 @@ fun LoadoutPresetsContent(
           Column(modifier = Modifier.weight(1f)) {
             Text(
               text = title,
-              color = OsrsYellow,
+              color = GameYellow,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold
             )
             Text(
               text = desc,
-              color = OsrsTextParchment,
+              color = GameTextParchment,
               fontSize = 10.sp,
               lineHeight = 14.sp
             )
@@ -1188,7 +1188,7 @@ fun LoadoutPresetsContent(
 
           Spacer(modifier = Modifier.width(8.dp))
 
-          OsrsButton(
+          GameButton(
             text = "⚡ Equip",
             onClick = {
               onEquipPreset(id)
@@ -1203,7 +1203,7 @@ fun LoadoutPresetsContent(
     lastEquippedPreset?.let {
       Text(
         text = "✓ Successfully loaded $it into your gear and inventory!",
-        color = OsrsGreen,
+        color = GameGreen,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold
       )
@@ -1212,11 +1212,11 @@ fun LoadoutPresetsContent(
     Spacer(modifier = Modifier.height(8.dp))
 
     // Quick Account Stat Toggles (::max and ::pure)
-    OsrsBevelBox(modifier = Modifier.fillMaxWidth()) {
+    GameBevelBox(modifier = Modifier.fillMaxWidth()) {
       Column {
         Text(
           text = "⚡ Instant Account Builds (RSPS Fast-Commands)",
-          color = OsrsCyan,
+          color = GameCyan,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold
         )
@@ -1226,14 +1226,14 @@ fun LoadoutPresetsContent(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-          OsrsButton(
+          GameButton(
             text = "::max (All 99s) 👑",
             onClick = onSetMaxCombat,
             isPrimary = true,
             modifier = Modifier.weight(1f)
           )
 
-          OsrsButton(
+          GameButton(
             text = "::pure (60 Att/1 Def) 🏹",
             onClick = onSetPureCombat,
             isPrimary = false,
@@ -1243,7 +1243,7 @@ fun LoadoutPresetsContent(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        OsrsButton(
+        GameButton(
           text = "::empty (Clear Inventory) 🗑️",
           onClick = onClearInventory,
           isPrimary = false,
@@ -1258,7 +1258,7 @@ fun LoadoutPresetsContent(
 fun LeaderboardContent() {
   val topKillers = remember {
     listOf(
-      LeaderboardEntry(1, "xX_TorvaPker_Xx", 412, 38, "10.84", 24, "50,000,000 GP"),
+      LeaderboardEntry(1, "xX_TitanPker_Xx", 412, 38, "10.84", 24, "50,000,000 GP"),
       LeaderboardEntry(2, "Amenity", 389, 44, "8.84", 18, "35,000,000 GP"),
       LeaderboardEntry(3, "Hybr1d_King", 340, 52, "6.53", 12, "25,000,000 GP"),
       LeaderboardEntry(4, "1013", 298, 41, "7.26", 15, "15,000,000 GP"),
@@ -1275,9 +1275,9 @@ fun LeaderboardContent() {
       .verticalScroll(rememberScrollState()),
     verticalArrangement = Arrangement.spacedBy(6.dp)
   ) {
-    OsrsBevelBox(
+    GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
-      borderColor = OsrsCyan
+      borderColor = GameCyan
     ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -1286,21 +1286,21 @@ fun LeaderboardContent() {
       ) {
         Column {
           Text(
-            text = "🏆 Edgeville 4-Hour PvP Leaderboard",
-            color = OsrsGold,
+            text = "🏆 Outpost 4-Hour PvP Leaderboard",
+            color = GameGold,
             fontSize = 13.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = OsrsFontFamily
+            fontFamily = GameFontFamily
           )
           Text(
-            text = "Top killers receive automatic OSRS GP bounties every 4 hours.",
-            color = OsrsTextMuted,
+            text = "Top killers receive automatic Classic GP bounties every 4 hours.",
+            color = GameTextMuted,
             fontSize = 10.sp
           )
         }
         Text(
           text = "01h 18m",
-          color = OsrsCyan,
+          color = GameCyan,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold
         )
@@ -1313,22 +1313,22 @@ fun LeaderboardContent() {
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .background(OsrsMediumStone, RoundedCornerShape(4.dp))
+        .background(GameMediumStone, RoundedCornerShape(4.dp))
         .padding(horizontal = 8.dp, vertical = 4.dp),
       horizontalArrangement = Arrangement.SpaceBetween
     ) {
-      Text(text = "# Player", color = OsrsTextMuted, fontSize = 10.sp, modifier = Modifier.weight(2f))
-      Text(text = "K / D", color = OsrsTextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-      Text(text = "Streak", color = OsrsTextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
-      Text(text = "Bounty", color = OsrsTextMuted, fontSize = 10.sp, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End)
+      Text(text = "# Player", color = GameTextMuted, fontSize = 10.sp, modifier = Modifier.weight(2f))
+      Text(text = "K / D", color = GameTextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+      Text(text = "Streak", color = GameTextMuted, fontSize = 10.sp, modifier = Modifier.weight(1f))
+      Text(text = "Bounty", color = GameTextMuted, fontSize = 10.sp, modifier = Modifier.weight(1.5f), textAlign = TextAlign.End)
     }
 
     topKillers.forEach { entry ->
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .background(if (entry.rank <= 3) Color(0xFF282319) else OsrsDarkStone, RoundedCornerShape(4.dp))
-          .border(1.dp, if (entry.rank == 1) OsrsBorderGold else OsrsBorderStone, RoundedCornerShape(4.dp))
+          .background(if (entry.rank <= 3) Color(0xFF282319) else GameDarkStone, RoundedCornerShape(4.dp))
+          .border(1.dp, if (entry.rank == 1) GameBorderGold else GameBorderStone, RoundedCornerShape(4.dp))
           .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
@@ -1346,7 +1346,7 @@ fun LeaderboardContent() {
           Spacer(modifier = Modifier.width(4.dp))
           Text(
             text = entry.name,
-            color = if (entry.rank <= 3) OsrsYellow else OsrsTextParchment,
+            color = if (entry.rank <= 3) GameYellow else GameTextParchment,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold
           )
@@ -1354,14 +1354,14 @@ fun LeaderboardContent() {
 
         Text(
           text = "${entry.kills}/${entry.deaths}",
-          color = OsrsTextParchment,
+          color = GameTextParchment,
           fontSize = 11.sp,
           modifier = Modifier.weight(1f)
         )
 
         Text(
           text = "🔥 ${entry.streak}",
-          color = OsrsOrange,
+          color = GameOrange,
           fontSize = 11.sp,
           fontWeight = FontWeight.Bold,
           modifier = Modifier.weight(1f)
@@ -1369,7 +1369,7 @@ fun LeaderboardContent() {
 
         Text(
           text = entry.bounty,
-          color = OsrsGreen,
+          color = GameGreen,
           fontSize = 10.sp,
           fontWeight = FontWeight.Bold,
           modifier = Modifier.weight(1.5f),

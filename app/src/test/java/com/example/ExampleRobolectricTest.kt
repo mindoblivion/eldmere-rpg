@@ -16,8 +16,8 @@ class ExampleRobolectricTest {
   fun `read string from context`() {
     val context = ApplicationProvider.getApplicationContext<Context>()
     val appName = context.getString(R.string.app_name)
-    assertEquals("Old School RuneScape", appName)
-    val font = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.osrs_pixel)
+    assertEquals("Eldorath Legends", appName)
+    val font = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.game_pixel)
     println("Loaded font: $font")
   }
 }
