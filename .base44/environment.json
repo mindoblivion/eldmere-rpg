@@ -1,7 +1,7 @@
 {
-  "previewPort": null,
-  "healthPath": null,
-  "startCommand": "docker compose -f docker-compose.base44.yml run --rm android-build",
+  "previewPort": 3000,
+  "healthPath": "/",
+  "startCommand": "docker compose -f docker-compose.base44.yml up preview -d",
   "secrets": [],
-  "notes": "Native Android app (Kotlin + Jetpack Compose). No web server / no browser preview. Build verified via assembleDebug in Docker. GEMINI_API_KEY is server-side (not bundled); not required to build."
+  "notes": "Native Android app (Kotlin + Jetpack Compose). Preview via Robolectric screenshot rendering served by a Python web server on port 3000. The 'screenshots' compose service runs a Robolectric test (AppScreenshotTest) that renders the HUD overlay + tile world canvas to PNGs, then the 'preview' service serves them in an interactive phone-frame web viewer. GEMINI_API_KEY is server-side (not bundled); not required."
 }

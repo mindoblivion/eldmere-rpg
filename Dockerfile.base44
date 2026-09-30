@@ -7,7 +7,7 @@ ENV ANDROID_HOME=/opt/android-sdk \
 
 # Install required system packages
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    unzip zip wget git ca-certificates && \
+    unzip zip wget git ca-certificates python3 && \
     rm -rf /var/lib/apt/lists/*
 
 # Install Android command-line tools
