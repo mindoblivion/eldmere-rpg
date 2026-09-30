@@ -443,8 +443,8 @@ fun AnimatedHitsplat(
   Box(
     modifier = Modifier
       .offset { IntOffset(0, animY.value.dp.roundToPx()) }
-      .androidx.compose.ui.draw.scale(animScale.value)
-      .androidx.compose.ui.draw.alpha(animAlpha.value),
+      .scale(animScale.value)
+      .alpha(animAlpha.value),
     contentAlignment = Alignment.Center
   ) {
     OsrsClassicHitsplatBadge(

@@ -1,0 +1,7 @@
+{
+  "previewPort": null,
+  "healthPath": null,
+  "startCommand": "docker compose -f docker-compose.base44.yml run --rm android-build",
+  "secrets": [],
+  "notes": "Native Android app (Kotlin + Jetpack Compose). No web server / no browser preview. Build verified via assembleDebug in Docker. GEMINI_API_KEY is server-side (not bundled); not required to build."
+}

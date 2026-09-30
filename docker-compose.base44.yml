@@ -1,0 +1,14 @@
+services:
+  android-build:
+    build:
+      context: .
+      dockerfile: Dockerfile.base44
+    volumes:
+      - .:/app
+      - gradle-cache:/root/.gradle
+    working_dir: /app
+    command: ["sh", "-c", "echo 'sdk.dir=/opt/android-sdk' > local.properties && gradle --no-daemon assembleDebug"]
+    restart: "no"
+
+volumes:
+  gradle-cache:
