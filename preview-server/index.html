@@ -2,140 +2,32 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Old School RuneScape — Mobile Preview</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: #0a0908;
-    color: #EFE8D8;
-    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    min-height: 100vh;
-    padding: 20px;
-  }
-  h1 {
-    font-size: 18px;
-    font-weight: 600;
-    margin-bottom: 4px;
-    color: #FFD700;
-    letter-spacing: 0.5px;
-  }
-  .subtitle {
-    font-size: 12px;
-    color: #ABA193;
-    margin-bottom: 24px;
-  }
-  .phone-frame {
-    width: 340px;
-    height: 700px;
-    border-radius: 36px;
-    background: #1a1a1a;
-    border: 3px solid #333;
-    padding: 8px;
-    box-shadow: 0 8px 40px rgba(0,0,0,0.6);
-    position: relative;
-    overflow: hidden;
-  }
-  .phone-screen {
-    width: 100%;
-    height: 100%;
-    border-radius: 28px;
-    overflow: hidden;
-    background: #161513;
-    position: relative;
-  }
-  .phone-screen img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    transition: opacity 0.2s ease;
-  }
-  .phone-screen img.switching { opacity: 0; }
-  .phone-notch {
-    position: absolute;
-    top: 8px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 100px;
-    height: 22px;
-    background: #1a1a1a;
-    border-radius: 0 0 14px 14px;
-    z-index: 10;
-  }
-  .tabs {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-    justify-content: center;
-    margin-top: 24px;
-    max-width: 420px;
-  }
-  .tab-btn {
-    padding: 8px 14px;
-    border-radius: 8px;
-    border: 1.5px solid #4D453C;
-    background: #23201C;
-    color: #EFE8D8;
-    font-size: 12px;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    user-select: none;
-  }
-  .tab-btn:hover { border-color: #C59B27; background: #322D27; }
-  .tab-btn.active {
-    border-color: #FFD700;
-    background: #322D27;
-    color: #FFD700;
-  }
-</style>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>OSRS Impact — Playable</title>
+<link rel="stylesheet" href="css/osrs.css">
 </head>
 <body>
-  <h1>Old School RuneScape Mobile</h1>
-  <p class="subtitle">Android app preview — rendered via Robolectric + Roborazzi</p>
-  <div class="phone-frame">
-    <div class="phone-notch"></div>
-    <div class="phone-screen">
-      <img id="screen" src="screenshots/inventory.png" alt="App screenshot">
-    </div>
-  </div>
-  <div class="tabs" id="tabs"></div>
+<div class="phone-frame">
+  <!-- Header with vitals -->
+  <div class="game-header" id="gameHeader"></div>
 
-<script>
-const screens = [
-  { id: 'inventory',  label: '🎒 Inventory',     file: 'screenshots/inventory.png' },
-  { id: 'skills',     label: '📊 Skills',        file: 'screenshots/skills.png' },
-  { id: 'combat',     label: '⚔️ Combat',        file: 'screenshots/combat.png' },
-  { id: 'equipment',  label: '🛡️ Equipment',    file: 'screenshots/equipment.png' },
-  { id: 'prayer',     label: '✝️ Prayer',        file: 'screenshots/prayer.png' },
-  { id: 'magic',      label: '🧙 Magic',          file: 'screenshots/magic.png' },
-  { id: 'world',      label: '🗺️ World View',    file: 'screenshots/world.png' },
-];
+  <!-- Main content -->
+  <div class="game-content" id="gameContent"></div>
 
-const img = document.getElementById('screen');
-const tabsEl = document.getElementById('tabs');
-let activeId = 'inventory';
+  <!-- Tab bar -->
+  <div class="tab-bar" id="tabBar"></div>
+</div>
 
-screens.forEach(s => {
-  const btn = document.createElement('button');
-  btn.className = 'tab-btn' + (s.id === activeId ? ' active' : '');
-  btn.textContent = s.label;
-  btn.onclick = () => switchScreen(s);
-  tabsEl.appendChild(btn);
-});
+<!-- Modal -->
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modalContent"></div>
+</div>
 
-function switchScreen(s) {
-  if (s.id === activeId) return;
-  activeId = s.id;
-  img.classList.add('switching');
-  img.onload = () => img.classList.remove('switching');
-  img.src = s.file;
-  document.querySelectorAll('.tab-btn').forEach((b, i) => {
-    b.classList.toggle('active', screens[i].id === s.id);
-  });
-}
-</script>
+<!-- Tooltip -->
+<div class="item-tooltip" id="itemTooltip"></div>
+
+<script src="js/data.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/ui.js"></script>
 </body>
 </html>

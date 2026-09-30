@@ -3,5 +3,5 @@
   "healthPath": "/",
   "startCommand": "docker compose -f docker-compose.base44.yml up preview -d",
   "secrets": [],
-  "notes": "Native Android app (Kotlin + Jetpack Compose). Preview via Robolectric screenshot rendering served by a Python web server on port 3000. The 'screenshots' compose service runs a Robolectric test (AppScreenshotTest) that renders the HUD overlay + tile world canvas to PNGs, then the 'preview' service serves them in an interactive phone-frame web viewer. GEMINI_API_KEY is server-side (not bundled); not required."
+  "notes": "Native Android app (Kotlin + Jetpack Compose). The web preview is a fully playable HTML/JS/CSS game that replicates the OSRS companion app's game mechanics (combat, inventory, equipment, skills, Grand Exchange, prayer, commands). Served by a Python HTTP server on port 3000 from preview-server/. No screenshots or Robolectric tests needed."
 }
