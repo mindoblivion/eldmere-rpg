@@ -1,10 +1,13 @@
-import React, { useRef, useEffect, useCallback, useState } from "react";
+import React, { useRef, useEffect, useCallback } from "react";
 import type { GameState, WorldEntity } from "./engine";
-import { findPath, dist, isBlocked } from "./engine";
+import { findPath } from "./engine";
 import { getItem } from "./data/items";
 import type { ZoneTileType } from "./types";
 
-const TILE_SIZE = 32;
+const TILE_W = 48;
+const TILE_H = 24;
+const WALL_H = 22;
+const FENCE_H = 12;
 
 const TILE_COLORS: Record<ZoneTileType, string> = {
   GRASS: "#3a5a2a",
@@ -28,6 +31,90 @@ const TILE_COLORS: Record<ZoneTileType, string> = {
   SNOW: "#eef",
 };
 
+const ELEVATED_TILES = new Set<string>(["WALL_STONE", "WALL_WOOD", "FENCE"]);
+const WATER_TILES = new Set<string>(["WATER", "OCEAN_WATER"]);
+
+function darken(hex: string, amt: number): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgb(${Math.floor(r * (1 - amt))},${Math.floor(g * (1 - amt))},${Math.floor(b * (1 - amt))})`;
+}
+
+function lighten(hex: string, amt: number): string {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  return `rgb(${Math.min(255, Math.floor(r + (255 - r) * amt))},${Math.min(255, Math.floor(g + (255 - g) * amt))},${Math.min(255, Math.floor(b + (255 - b) * amt))})`;
+}
+
+function getRelativeCombatLevelColor(target: number, player: number): string {
+  const d = target - player;
+  if (d >= 10) return "#FF3333";
+  if (d >= 4) return "#FF6600";
+  if (d >= 1) return "#FFAA00";
+  if (d === 0) return "#FFEE33";
+  if (d >= -3) return "#B4FF33";
+  if (d >= -9) return "#66FF44";
+  return "#00FF44";
+}
+
+function drawDiamond(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, fill: string) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - h / 2);
+  ctx.lineTo(cx + w / 2, cy);
+  ctx.lineTo(cx, cy + h / 2);
+  ctx.lineTo(cx - w / 2, cy);
+  ctx.closePath();
+  ctx.fillStyle = fill;
+  ctx.fill();
+}
+
+function drawDiamondStroke(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, stroke: string, lw = 1) {
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - h / 2);
+  ctx.lineTo(cx + w / 2, cy);
+  ctx.lineTo(cx, cy + h / 2);
+  ctx.lineTo(cx - w / 2, cy);
+  ctx.closePath();
+  ctx.strokeStyle = stroke;
+  ctx.lineWidth = lw;
+  ctx.stroke();
+}
+
+function drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number) {
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(0,0,0,0.35)";
+  ctx.fill();
+}
+
+function drawWallBlock(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, height: number, topColor: string) {
+  // Left face
+  ctx.beginPath();
+  ctx.moveTo(cx - w / 2, cy);
+  ctx.lineTo(cx - w / 2, cy - height);
+  ctx.lineTo(cx, cy - height + h / 2);
+  ctx.lineTo(cx, cy + h / 2);
+  ctx.closePath();
+  ctx.fillStyle = darken(topColor, 0.25);
+  ctx.fill();
+
+  // Right face
+  ctx.beginPath();
+  ctx.moveTo(cx + w / 2, cy);
+  ctx.lineTo(cx + w / 2, cy - height);
+  ctx.lineTo(cx, cy - height + h / 2);
+  ctx.lineTo(cx, cy + h / 2);
+  ctx.closePath();
+  ctx.fillStyle = darken(topColor, 0.45);
+  ctx.fill();
+
+  // Top diamond
+  drawDiamond(ctx, cx, cy - height, w, h, topColor);
+  drawDiamondStroke(ctx, cx, cy - height, w, h, "rgba(0,0,0,0.25)");
+}
+
 interface Props {
   state: GameState;
   setState: (updater: (s: GameState) => void) => void;
@@ -38,184 +125,229 @@ interface Props {
 
 export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEntityClick, onGroundItemClick }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [camera, setCamera] = useState({ x: 0, y: 0 });
-
-  // Center camera on player
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const cols = Math.ceil(canvas.width / TILE_SIZE);
-    const rows = Math.ceil(canvas.height / TILE_SIZE);
-    setCamera({
-      x: state.player.tileX - Math.floor(cols / 2),
-      y: state.player.tileY - Math.floor(rows / 2),
-    });
-  }, [state.player.tileX, state.player.tileY]);
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
+    const W = canvas.width, H = canvas.height;
 
-    const cols = Math.ceil(canvas.width / TILE_SIZE) + 2;
-    const rows = Math.ceil(canvas.height / TILE_SIZE) + 2;
-    const startX = state.player.tileX - Math.floor(cols / 2);
-    const startY = state.player.tileY - Math.floor(rows / 2);
+    const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2;
+    const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2;
 
-    ctx.fillStyle = "#1a1a2e";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const toScreen = (tx: number, ty: number) => ({
+      x: W / 2 + (tx - ty) * TILE_W / 2 - camX,
+      y: H / 2 + (tx + ty) * TILE_H / 2 - camY,
+    });
 
-    // Draw tiles
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const tx = startX + c;
-        const ty = startY + r;
-        if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) continue;
+    // Sky/void background
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+    bgGrad.addColorStop(0, "#0a0a14");
+    bgGrad.addColorStop(0.5, "#12121e");
+    bgGrad.addColorStop(1, "#0a0a14");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    const zone = state.zone;
+
+    // === PASS 1: Flat ground tiles ===
+    for (let ty = 0; ty < zone.height; ty++) {
+      for (let tx = 0; tx < zone.width; tx++) {
+        const s = toScreen(tx, ty);
+        if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
+
         const tileKey = `${tx},${ty}`;
-        const tileType = state.zone.customTileMap.get(tileKey) ?? "GRASS";
-        const color = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
-        const px = c * TILE_SIZE;
-        const py = r * TILE_SIZE;
-        ctx.fillStyle = color;
-        ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
-        // Grid lines
-        ctx.strokeStyle = "rgba(0,0,0,0.15)";
-        ctx.strokeRect(px, py, TILE_SIZE, TILE_SIZE);
+        const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
+        const baseColor = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
+        const checker = (tx + ty) % 2 === 0;
+        const color = checker ? lighten(baseColor, 0.04) : baseColor;
+
+        if (WATER_TILES.has(tileType)) {
+          // Water: darker, with subtle inner highlight
+          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.15));
+          drawDiamond(ctx, s.x, s.y, TILE_W - 6, TILE_H - 3, color);
+        } else if (ELEVATED_TILES.has(tileType)) {
+          // Draw ground base for walls
+          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.5));
+        } else {
+          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, color);
+          drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "rgba(0,0,0,0.08)");
+        }
       }
     }
 
-    // Draw ground items
-    for (const item of state.groundItems) {
-      const px = (item.tileX - startX) * TILE_SIZE;
-      const py = (item.tileY - startY) * TILE_SIZE;
-      if (px < -TILE_SIZE || py < -TILE_SIZE || px > canvas.width || py > canvas.height) continue;
-      ctx.font = "20px serif";
-      ctx.textAlign = "center";
-      ctx.fillText(getItem(item.itemId).iconEmoji, px + TILE_SIZE / 2, py + TILE_SIZE - 4);
-      if (item.qty > 1) {
-        ctx.font = "bold 10px sans-serif";
-        ctx.fillStyle = "#FFD700";
-        ctx.textAlign = "left";
-        ctx.fillText(`${item.qty}`, px + 2, py + 12);
+    // === PASS 2: Depth-sorted elevated objects ===
+    type RenderObj = { depth: number; kind: string; tx: number; ty: number; data?: any };
+    const queue: RenderObj[] = [];
+
+    for (let ty = 0; ty < zone.height; ty++) {
+      for (let tx = 0; tx < zone.width; tx++) {
+        const tileType = zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS";
+        if (!ELEVATED_TILES.has(tileType)) continue;
+        const s = toScreen(tx, ty);
+        if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 4 || s.y > H + TILE_H * 4) continue;
+        queue.push({ depth: tx + ty, kind: "wall", tx, ty, data: tileType });
       }
     }
 
-    // Draw entities
     for (const e of state.entities) {
       if (e.isDead) continue;
-      const px = (e.tileX - startX) * TILE_SIZE;
-      const py = (e.tileY - startY) * TILE_SIZE;
-      if (px < -TILE_SIZE || py < -TILE_SIZE || px > canvas.width || py > canvas.height) continue;
-      ctx.font = "22px serif";
-      ctx.textAlign = "center";
-      if (e.depleted) {
-        ctx.globalAlpha = 0.3;
-      }
-      ctx.fillText(e.emoji, px + TILE_SIZE / 2, py + TILE_SIZE - 4);
-      ctx.globalAlpha = 1;
-      // Combat level
-      if (e.combatLevel > 0) {
-        ctx.font = "bold 9px sans-serif";
-        ctx.fillStyle = e.combatLevel > state.player.combatLevel ? "#FF4444" : "#4CAF50";
-        ctx.textAlign = "left";
-        ctx.fillText(`${e.combatLevel}`, px + 1, py + 10);
-      }
-      // HP bar for damaged NPCs
-      if (e.currentHp < e.maxHp && e.maxHp > 1) {
-        const barW = TILE_SIZE - 4;
-        const barH = 3;
-        ctx.fillStyle = "#000";
-        ctx.fillRect(px + 2, py + 1, barW, barH);
-        ctx.fillStyle = "#FF4444";
-        ctx.fillRect(px + 2, py + 1, barW * (e.currentHp / e.maxHp), barH);
-      }
-      // Name for NPCs
-      if (e.isNpc || e.isInteractiveObject) {
-        ctx.font = "8px sans-serif";
-        ctx.fillStyle = "#FFF";
+      const s = toScreen(e.tileX, e.tileY);
+      if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 4 || s.y > H + TILE_H * 4) continue;
+      queue.push({ depth: e.tileX + e.tileY + 0.1, kind: "entity", tx: e.tileX, ty: e.tileY, data: e });
+    }
+
+    for (const item of state.groundItems) {
+      const s = toScreen(item.tileX, item.tileY);
+      if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
+      queue.push({ depth: item.tileX + item.tileY + 0.05, kind: "item", tx: item.tileX, ty: item.tileY, data: item });
+    }
+
+    queue.push({ depth: state.player.tileX + state.player.tileY + 0.1, kind: "player", tx: state.player.tileX, ty: state.player.tileY });
+
+    queue.sort((a, b) => a.depth - b.depth);
+
+    for (const obj of queue) {
+      const s = toScreen(obj.tx, obj.ty);
+      const cx = s.x, cy = s.y;
+
+      if (obj.kind === "wall") {
+        const tileType = obj.data as ZoneTileType;
+        const color = TILE_COLORS[tileType] ?? "#555";
+        const h = tileType === "FENCE" ? FENCE_H : WALL_H;
+        drawWallBlock(ctx, cx, cy, TILE_W, TILE_H, h, color);
+      } else if (obj.kind === "item") {
+        const item = obj.data;
+        drawShadow(ctx, cx, cy + 2, TILE_W * 0.25, TILE_H * 0.25);
+        ctx.font = "18px serif";
         ctx.textAlign = "center";
-        const name = e.name.length > 14 ? e.name.substring(0, 12) + ".." : e.name;
-        ctx.fillText(name, px + TILE_SIZE / 2, py - 2);
+        ctx.textBaseline = "middle";
+        ctx.fillText(getItem(item.itemId).iconEmoji, cx, cy - 4);
+        if (item.qty > 1) {
+          ctx.font = "bold 9px sans-serif";
+          ctx.fillStyle = "#FFD700";
+          ctx.textAlign = "left";
+          ctx.fillText(`${item.qty}`, cx - TILE_W / 4, cy + 2);
+        }
+      } else if (obj.kind === "entity") {
+        const e = obj.data as WorldEntity;
+        drawShadow(ctx, cx, cy + 2, TILE_W * 0.3, TILE_H * 0.3);
+        ctx.globalAlpha = e.depleted ? 0.3 : 1;
+        ctx.font = "24px serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(e.emoji, cx, cy - 10);
+        ctx.globalAlpha = 1;
+
+        // Name
+        if (e.isNpc || e.isInteractiveObject) {
+          ctx.font = "bold 8px sans-serif";
+          ctx.fillStyle = "#FFF";
+          ctx.textAlign = "center";
+          const name = e.name.length > 14 ? e.name.substring(0, 12) + ".." : e.name;
+          ctx.fillText(name, cx, cy - TILE_H / 2 - 10);
+        }
+
+        // Combat level
+        if (e.combatLevel > 0) {
+          ctx.font = "bold 9px sans-serif";
+          ctx.fillStyle = getRelativeCombatLevelColor(e.combatLevel, state.player.combatLevel);
+          ctx.textAlign = "center";
+          const yOffset = e.isNpc || e.isInteractiveObject ? 18 : 10;
+          ctx.fillText(`${e.combatLevel}`, cx, cy - TILE_H / 2 - yOffset);
+        }
+
+        // HP bar
+        if (e.currentHp < e.maxHp && e.maxHp > 1) {
+          const bw = TILE_W - 8, bh = 4, by = cy - TILE_H / 2 - 4;
+          ctx.fillStyle = "#000";
+          ctx.fillRect(cx - bw / 2, by, bw, bh);
+          ctx.fillStyle = "#FF4444";
+          ctx.fillRect(cx - bw / 2, by, bw * (e.currentHp / e.maxHp), bh);
+        }
+      } else if (obj.kind === "player") {
+        drawShadow(ctx, cx, cy + 2, TILE_W * 0.3, TILE_H * 0.3);
+        ctx.font = "26px serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("🧙", cx, cy - 12);
+
+        ctx.font = "bold 9px sans-serif";
+        ctx.fillStyle = "#00E5FF";
+        ctx.textAlign = "center";
+        ctx.fillText(state.player.name, cx, cy - TILE_H / 2 - 12);
+
+        if (state.player.hp < state.player.maxHp) {
+          const bw = TILE_W - 8, bh = 4, by = cy - TILE_H / 2 - 4;
+          ctx.fillStyle = "#000";
+          ctx.fillRect(cx - bw / 2, by, bw, bh);
+          ctx.fillStyle = "#00FF00";
+          ctx.fillRect(cx - bw / 2, by, bw * (state.player.hp / state.player.maxHp), bh);
+        }
       }
     }
 
-    // Draw player
-    const ppx = (state.player.tileX - startX) * TILE_SIZE;
-    const ppy = (state.player.tileY - startY) * TILE_SIZE;
-    ctx.font = "22px serif";
-    ctx.textAlign = "center";
-    ctx.fillText("🧙", ppx + TILE_SIZE / 2, ppy + TILE_SIZE - 4);
-    // Player name
-    ctx.font = "bold 9px sans-serif";
-    ctx.fillStyle = "#00E5FF";
-    ctx.fillText(state.player.name, ppx + TILE_SIZE / 2, ppy - 2);
-    // Combat target indicator
-    if (state.combatTargetId) {
-      const target = state.entities.find(e => e.id === state.combatTargetId);
-      if (target && !target.isDead) {
-        const tpx = (target.tileX - startX) * TILE_SIZE;
-        const tpy = (target.tileY - startY) * TILE_SIZE;
-        ctx.strokeStyle = "#FF4444";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(tpx + 1, tpy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-      }
-    }
-    // Skilling target indicator
-    if (state.skillingTargetId) {
-      const target = state.entities.find(e => e.id === state.skillingTargetId);
-      if (target) {
-        const tpx = (target.tileX - startX) * TILE_SIZE;
-        const tpy = (target.tileY - startY) * TILE_SIZE;
-        ctx.strokeStyle = "#4CAF50";
-        ctx.lineWidth = 2;
-        ctx.strokeRect(tpx + 1, tpy + 1, TILE_SIZE - 2, TILE_SIZE - 2);
-      }
-    }
-
-    // Draw path
+    // === PASS 3: Overlays ===
+    // Path indicators
     for (let i = 0; i < state.path.length; i++) {
       const p = state.path[i];
-      const px = (p.x - startX) * TILE_SIZE;
-      const py = (p.y - startY) * TILE_SIZE;
-      ctx.fillStyle = i === 0 ? "rgba(255,255,255,0.3)" : "rgba(255,255,255,0.15)";
-      ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+      const s = toScreen(p.x, p.y);
+      ctx.fillStyle = i === 0 ? "rgba(255,255,255,0.35)" : "rgba(255,255,255,0.15)";
+      drawDiamond(ctx, s.x, s.y, TILE_W - 8, TILE_H - 4, ctx.fillStyle);
     }
 
-    // Draw hitsplats
+    // Combat target
+    if (state.combatTargetId) {
+      const t = state.entities.find(e => e.id === state.combatTargetId);
+      if (t && !t.isDead) {
+        const s = toScreen(t.tileX, t.tileY);
+        drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "#FF4444", 2);
+      }
+    }
+    // Skilling target
+    if (state.skillingTargetId) {
+      const t = state.entities.find(e => e.id === state.skillingTargetId);
+      if (t) {
+        const s = toScreen(t.tileX, t.tileY);
+        drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "#4CAF50", 2);
+      }
+    }
+
+    // Hitsplats
     const now = Date.now();
     for (const h of state.hitsplats) {
-      const px = (h.tileX - startX) * TILE_SIZE + TILE_SIZE / 2;
-      const py = (h.tileY - startY) * TILE_SIZE;
+      const s = toScreen(h.tileX, h.tileY);
       const age = now - h.timestamp;
       const alpha = Math.max(0, 1 - age / 2000);
-      const yOffset = (age / 2000) * 20;
+      const yOff = (age / 2000) * 25;
       ctx.font = "bold 16px sans-serif";
       ctx.textAlign = "center";
       ctx.fillStyle = h.isHeal ? `rgba(0,255,0,${alpha})` : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
-      ctx.fillText(h.damage === 0 ? "0" : `${h.damage}`, px, py - yOffset);
+      ctx.fillText(h.damage === 0 ? "0" : `${h.damage}`, s.x, s.y - TILE_H / 2 - yOff);
     }
+
+    // Vignette
+    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,0.35)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, H);
   }, [state]);
 
   // Animation loop
   useEffect(() => {
     let raf: number;
-    const loop = () => {
-      draw();
-      raf = requestAnimationFrame(loop);
-    };
+    const loop = () => { draw(); raf = requestAnimationFrame(loop); };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [draw]);
 
-  // Resize canvas
+  // Resize
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const resize = () => {
-      canvas.width = canvas.clientWidth;
-      canvas.height = canvas.clientHeight;
-    };
+    const resize = () => { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; };
     resize();
     window.addEventListener("resize", resize);
     return () => window.removeEventListener("resize", resize);
@@ -225,34 +357,24 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const cols = Math.ceil(canvas.width / TILE_SIZE) + 2;
-    const rows = Math.ceil(canvas.height / TILE_SIZE) + 2;
-    const startX = state.player.tileX - Math.floor(cols / 2);
-    const startY = state.player.tileY - Math.floor(rows / 2);
-    const tx = startX + Math.floor(x / TILE_SIZE);
-    const ty = startY + Math.floor(y / TILE_SIZE);
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
 
-    // Check if clicked on an entity
+    const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2;
+    const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2;
+    const a = (sx - canvas.width / 2 + camX) / (TILE_W / 2);
+    const b = (sy - canvas.height / 2 + camY) / (TILE_H / 2);
+    const tx = Math.round((a + b) / 2);
+    const ty = Math.round((b - a) / 2);
+
     const clickedEntity = state.entities.find(en => !en.isDead && en.tileX === tx && en.tileY === ty);
-    if (clickedEntity) {
-      onEntityClick(clickedEntity);
-      return;
-    }
-    // Check ground items
+    if (clickedEntity) { onEntityClick(clickedEntity); return; }
+
     const clickedItem = state.groundItems.find(g => g.tileX === tx && g.tileY === ty);
-    if (clickedItem) {
-      onGroundItemClick(clickedItem);
-      return;
-    }
-    // Walk
+    if (clickedItem) { onGroundItemClick(clickedItem); return; }
+
     if (tx >= 0 && ty >= 0 && tx < state.zone.width && ty < state.zone.height) {
-      setState(s => {
-        s.combatTargetId = null;
-        s.skillingTargetId = null;
-        s.path = findPath(s, s.player.tileX, s.player.tileY, tx, ty);
-      });
+      setState(s => { s.combatTargetId = null; s.skillingTargetId = null; s.path = findPath(s, s.player.tileX, s.player.tileY, tx, ty); });
       forceUpdate();
     }
   }, [state, setState, forceUpdate, onEntityClick, onGroundItemClick]);
@@ -261,7 +383,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     <canvas
       ref={canvasRef}
       onClick={handleClick}
-      style={{ width: "100%", height: "100%", display: "block", cursor: "pointer", imageRendering: "pixelated" }}
+      style={{ width: "100%", height: "100%", display: "block", cursor: "pointer", touchAction: "none" }}
     />
   );
 };
