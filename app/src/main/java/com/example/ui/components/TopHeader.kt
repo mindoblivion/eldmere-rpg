@@ -93,7 +93,7 @@ fun TopHeader(
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-          text = "⚔️ IMPACT.GG",
+          text = "⚔️ ELDORATH",
           color = GameGold,
           fontSize = 15.sp,
           fontWeight = FontWeight.Black,
@@ -127,7 +127,7 @@ fun TopHeader(
         // Drop Rate Badge
         Box(
           modifier = Modifier
-            .background(Color(0xFF382C10), RoundedCornerShape(4.dp))
+            .background(Color(0xFF131B26), RoundedCornerShape(4.dp))
             .border(1.dp, GameBorderGold, RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 2.dp)
         ) {
@@ -218,7 +218,7 @@ fun TopHeader(
     val currentBroadcast = if (broadcasts.isNotEmpty()) {
       broadcasts[currentBroadcastIndex % broadcasts.size]
     } else {
-      "Welcome to ImpactPS!"
+      "Welcome to Eldorath Legends!"
     }
 
     val broadcastColor = if (currentBroadcast.contains("RARE", ignoreCase = true) || currentBroadcast.contains("DROP", ignoreCase = true)) {
@@ -230,7 +230,7 @@ fun TopHeader(
     Box(
       modifier = Modifier
         .fillMaxWidth()
-        .background(Color(0xFF0F0E0C), RoundedCornerShape(3.dp))
+        .background(Color(0xFF0F1622), RoundedCornerShape(3.dp))
         .padding(horizontal = 6.dp, vertical = 2.dp)
     ) {
       AnimatedContent(

@@ -120,29 +120,29 @@ fun WorldMapDialog(
 
   val allPois = remember {
     listOf(
-      MapPoi("brindle_dock", "Brindle Dock (Starter)", "Skilling", "⛵", "Arrival dock for new adventurers.", "tutorial_island", 0.18f, 0.72f, GameGreen),
-      MapPoi("brindle_plaza", "Brindle Town Square", "Banks", "🏦", "Main trading square with Bank, Haf's Smithy, and Ellis Tanner.", "brindle_town", 0.28f, 0.65f, GameGold),
+      MapPoi("genesis_dock", "Starter Isle (Tutorial Grounds)", "Skilling", "⛵", "Peaceful arrival island where adventurers learn essential skills and combat fundamentals before departing to the mainland.", "starter_isle", 0.18f, 0.72f, GameGreen),
+      MapPoi("brindle_plaza", "Brindle Town Square", "Banks", "🏦", "Trading square with Bank, Haf's Smithy, and Ellis Tanner.", "brindle_town", 0.28f, 0.65f, GameGold),
       MapPoi("brindle_furnace", "Brindle Furnace & Anvil", "Skilling", "⚒️", "Smelt bronze, iron, and steel bars.", "brindle_town", 0.25f, 0.60f, GameOrange),
-      MapPoi("lumbridge_castle", "Oakhaven Castle & Bank", "Banks", "🏰", "The historic seat of Oakhaven. Contains Bank Booths, General Store & Altar.", "lumbridge", 0.48f, 0.75f, GameGold),
-      MapPoi("lumbridge_swamp", "Oakhaven Swamp", "Skilling", "🐸", "Rich in mining rocks and fishing spots.", "lumbridge", 0.52f, 0.85f, GameGreen),
-      MapPoi("draynor_bank", "Shadowvale & Bank", "Banks", "🏦", "Village square with Bank, Elder Sage, and Market Stalls.", "draynor_village", 0.44f, 0.68f, GameGold),
-      MapPoi("draynor_willows", "Shadowvale Willow Pond", "Skilling", "🌳", "Famous waterside willow trees, market seed stalls, and clay rocks.", "draynor_village", 0.46f, 0.70f, GameGreen),
-      MapPoi("varrock_ge", "Grand Market", "Banks", "💹", "The central commerce market of Eldara. Trade items with players.", "grand_exchange", 0.55f, 0.38f, GameCyan),
-      MapPoi("varrock_palace", "Ironspire Citadel", "Cities", "👑", "Capital city of Eldara. Guarded by Ironspire Guards.", "varrock", 0.58f, 0.30f, GameGold),
-      MapPoi("varrock_west_bank", "Ironspire Bank", "Banks", "🏦", "Busiest trade bank with smithing furnace, anvil, and yew trees.", "varrock", 0.56f, 0.32f, GameGold),
-      MapPoi("varrock_aubury", "Arcane Elrik's Rune Shop", "Shops", "🔮", "Buy Air, Water, Earth, Fire, and Mind runes.", "varrock", 0.62f, 0.42f, GameCyan),
-      MapPoi("falador_square", "Whitefall Citadel & Bank", "Banks", "🛡️", "White Knights' fortress with East Bank, Sir Alistair, and park yews.", "falador", 0.35f, 0.45f, Color.White),
-      MapPoi("falador_mining", "Whitefall Mining Guild", "Skilling", "⛏️", "Underground guild rich in Coal, Mithril, Adamantite, and Gem rocks.", "falador", 0.34f, 0.48f, GameOrange),
-      MapPoi("catherby_bank", "Catherby Coastal Bank", "Banks", "🏦", "Premier coastal fishing harbor with Bank, Cooking range, and Harpoon spots.", "catherby", 0.32f, 0.40f, GameCyan),
-      MapPoi("seers_village", "Seers' Village Flax & Maples", "Skilling", "🍁", "Maple tree woodcutting and blue flax fields.", "catherby", 0.28f, 0.38f, GameGreen),
-      MapPoi("ardougne_market", "Silvergard Market", "Cities", "🦁", "Imperial city with North & South Banks, Thieving stalls, and Monastery.", "ardougne", 0.18f, 0.46f, GameGold),
-      MapPoi("ardougne_bank", "Royal Bank of Silvergard", "Banks", "🏦", "High security vaults in the capital.", "ardougne", 0.20f, 0.44f, GameGold),
-      MapPoi("al_kharid_bank", "Duneshire Palace & Bank", "Banks", "🕌", "Desert trading capital with Bank, Desert Guard Pass, and Furnace.", "al_kharid", 0.66f, 0.72f, GameOrange),
-      MapPoi("karamja_pier", "Sunken Isle & Musa Point", "Cities", "🏝️", "Tropical island with Customs Officer, Jungle Bank, and Plantation.", "karamja", 0.38f, 0.88f, GameGreen),
-      MapPoi("karamja_fishing", "Sunken Isle Harpoon & Karambwan", "Skilling", "🐙", "Exotic deep sea fishing and gold/gem rocks.", "karamja", 0.40f, 0.90f, GameCyan),
-      MapPoi("edgeville_bank", "Border Town Bank", "Banks", "🏦", "Border town adjacent to the dangerous Outlands Ditch.", "edgeville_wilderness", 0.45f, 0.28f, GameRed),
-      MapPoi("wildy_hotspot", "Outlands Hotspot (PvP)", "Combat", "💀", "Full PvP danger zone! Bounty Tokens keys and rare boss spawns.", "edgeville_wilderness", 0.48f, 0.15f, GameRed),
-      MapPoi("doom_dungeon", "Doom Lair & Inferno", "Combat", "🔥", "Volcanic cavern where TzKal-Zuk and Vorath await.", "doom_lair", 0.78f, 0.22f, GameRed)
+      MapPoi("aethelgard_castle", "Aethelgard Keep & Vault", "Banks", "🏰", "The historic seat of Aethelgard. Contains Vault Booths, Range & Sanctuary Altar.", "lumbridge", 0.48f, 0.75f, GameGold),
+      MapPoi("aethelgard_swamp", "Willowfen Marsh", "Skilling", "🐸", "Rich in mining rocks, willow trees, and fishing spots.", "lumbridge", 0.52f, 0.85f, GameGreen),
+      MapPoi("blackmoss_bank", "Blackmoss Glen & Vault", "Banks", "🏦", "Hamlet square with Bank, Elder Sage Gregory, and Market Stalls.", "draynor_village", 0.44f, 0.68f, GameGold),
+      MapPoi("blackmoss_willows", "Darkwillow Pond", "Skilling", "🌳", "Famous waterside darkwillow trees, seed stalls, and clay rocks.", "draynor_village", 0.46f, 0.70f, GameGreen),
+      MapPoi("grand_bazaar", "The Grand Bazaar of Eldorath", "Banks", "💹", "The central commerce market of the realm. Live order books and player trade.", "grand_exchange", 0.55f, 0.38f, GameCyan),
+      MapPoi("valtoria_citadel", "Valtoria Grand Plaza", "Cities", "👑", "Imperial capital of Eldorath. Guarded by Valtoria Sentinels.", "varrock", 0.58f, 0.30f, GameGold),
+      MapPoi("valtoria_west_bank", "Valtoria West Treasury", "Banks", "🏦", "Busiest trade treasury with smithing forge, anvil, and yew grove.", "varrock", 0.56f, 0.32f, GameGold),
+      MapPoi("valtoria_elrik", "Archmage Elrik's Arcane Runes", "Shops", "🔮", "Purchase elemental, chaos, death, and mind runes.", "varrock", 0.62f, 0.42f, GameCyan),
+      MapPoi("sunwatch_citadel", "Sunwatch Citadel & Vault", "Banks", "🛡️", "Fortress of the Sunwatch Knights with East Vault, Sir Alistair, and park yews.", "falador", 0.35f, 0.45f, Color.White),
+      MapPoi("sunwatch_mining", "Deepstone Mining Guild", "Skilling", "⛏️", "Underground guild rich in Coal, Mithril, Adamantite, and Gem veins.", "falador", 0.34f, 0.48f, GameOrange),
+      MapPoi("mistport_harbor", "Mistport Harbor & Bank", "Banks", "🏦", "Premier coastal fishing harbor with Vault, Cooking range, and Harpoon spots.", "catherby", 0.32f, 0.40f, GameCyan),
+      MapPoi("stargazer_cloister", "Stargazer Cloister Flax & Maples", "Skilling", "🍁", "Stargazer maple woodcutting, spinning wheel, and blue flax fields.", "catherby", 0.28f, 0.38f, GameGreen),
+      MapPoi("silverglade_market", "Silverglade Grand Piazza", "Cities", "🦁", "Capital city with North & South Vaults, Thieving stalls, and Cloister Altar.", "ardougne", 0.18f, 0.46f, GameGold),
+      MapPoi("silverglade_bank", "Royal Treasury of Silverglade", "Banks", "🏦", "High security vaults in the capital.", "ardougne", 0.20f, 0.44f, GameGold),
+      MapPoi("qasir_palace", "Qasir Oasis & Sultanate", "Banks", "🕌", "Desert trading capital with Vault, Tariq Pass Guard, and Sunfire Furnace.", "al_kharid", 0.66f, 0.72f, GameOrange),
+      MapPoi("zandur_pier", "Isle of Zandur & Pearl Pier", "Cities", "🏝️", "Tropical island with Customs Officer, Pearl Cove Vault, and Banana Plantation.", "karamja", 0.38f, 0.88f, GameGreen),
+      MapPoi("zandur_fishing", "Zandur Harpoon & Karambwan Reef", "Skilling", "🐙", "Exotic deep sea fishing and tropical gold/gem rocks.", "karamja", 0.40f, 0.90f, GameCyan),
+      MapPoi("ravenspire_outpost", "Ravenspire Outpost Vault", "Banks", "🏦", "Border fortress adjacent to the dangerous Abyssal Barrens Trench.", "edgeville_wilderness", 0.45f, 0.28f, GameRed),
+      MapPoi("barrens_pvp", "Abyssal Barrens (PvP Zone)", "Combat", "💀", "Full PvP danger barrens! Blood money bounties, Abyssal Altar & rare bosses.", "edgeville_wilderness", 0.48f, 0.15f, GameRed),
+      MapPoi("caldera_inferno", "The Infernal Caldera", "Combat", "🔥", "Volcanic cavern where TzKal-Zuk and Vorath await.", "doom_lair", 0.78f, 0.22f, GameRed)
     )
   }
 
@@ -154,7 +154,7 @@ fun WorldMapDialog(
   // Calculate player map position based on active zone
   val playerMapCoords = remember(currentZoneId) {
     when (currentZoneId) {
-      "tutorial_island" -> Offset(0.18f, 0.72f)
+      "starter_isle", "tutorial_island" -> Offset(0.18f, 0.72f)
       "brindle_town" -> Offset(0.28f, 0.65f)
       "lumbridge" -> Offset(0.48f, 0.75f)
       "grand_exchange" -> Offset(0.55f, 0.38f)
@@ -201,7 +201,7 @@ fun WorldMapDialog(
               .fillMaxWidth()
               .background(
                 Brush.verticalGradient(
-                  listOf(Color(0xFF3E3123), Color(0xFF261D13))
+                  listOf(Color(0xFF1E2B3C), Color(0xFF131C28))
                 ),
                 shape = RoundedCornerShape(4.dp)
               )

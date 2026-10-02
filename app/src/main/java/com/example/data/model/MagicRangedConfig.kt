@@ -11,7 +11,7 @@ data class SpellDefinition(
   val levelReq: Int,
   val baseXp: Float,
   val maxHit: Int = 0,
-  val runesRequired: Map<String, Int>,
+  val manasRequired: Map<String, Int>,
   val type: SpellType = SpellType.COMBAT,
   val iconEmoji: String,
   val projectileEmoji: String = "✨",
@@ -28,7 +28,7 @@ object MagicRangedConfig {
       levelReq = 1,
       baseXp = 5.5f,
       maxHit = 2,
-      runesRequired = mapOf("air_rune" to 1, "mind_rune" to 1),
+      manasRequired = mapOf("air_mana" to 1, "mind_mana" to 1),
       type = SpellType.COMBAT,
       iconEmoji = "💨",
       projectileEmoji = "💨",
@@ -41,7 +41,7 @@ object MagicRangedConfig {
       levelReq = 5,
       baseXp = 7.5f,
       maxHit = 4,
-      runesRequired = mapOf("air_rune" to 1, "water_rune" to 1, "mind_rune" to 1),
+      manasRequired = mapOf("air_mana" to 1, "water_mana" to 1, "mind_mana" to 1),
       type = SpellType.COMBAT,
       iconEmoji = "💧",
       projectileEmoji = "💧",
@@ -54,7 +54,7 @@ object MagicRangedConfig {
       levelReq = 9,
       baseXp = 9.5f,
       maxHit = 6,
-      runesRequired = mapOf("air_rune" to 1, "earth_rune" to 2, "mind_rune" to 1),
+      manasRequired = mapOf("air_mana" to 1, "earth_mana" to 2, "mind_mana" to 1),
       type = SpellType.COMBAT,
       iconEmoji = "🪨",
       projectileEmoji = "🪨",
@@ -67,7 +67,7 @@ object MagicRangedConfig {
       levelReq = 13,
       baseXp = 11.5f,
       maxHit = 8,
-      runesRequired = mapOf("air_rune" to 2, "fire_rune" to 3, "mind_rune" to 1),
+      manasRequired = mapOf("air_mana" to 2, "fire_mana" to 3, "mind_mana" to 1),
       type = SpellType.COMBAT,
       iconEmoji = "🔥",
       projectileEmoji = "🔥",
@@ -80,7 +80,7 @@ object MagicRangedConfig {
       levelReq = 21,
       baseXp = 31.0f,
       maxHit = 0,
-      runesRequired = mapOf("nature_rune" to 1, "fire_rune" to 3),
+      manasRequired = mapOf("nature_mana" to 1, "fire_mana" to 3),
       type = SpellType.UTILITY,
       iconEmoji = "🪙",
       elementColorHex = 0xFFFFD54F,
@@ -92,7 +92,7 @@ object MagicRangedConfig {
       levelReq = 25,
       baseXp = 35.0f,
       maxHit = 0,
-      runesRequired = mapOf("law_rune" to 1, "air_rune" to 1, "earth_rune" to 1),
+      manasRequired = mapOf("law_mana" to 1, "air_mana" to 1, "earth_mana" to 1),
       type = SpellType.UTILITY,
       iconEmoji = "🌀",
       elementColorHex = 0xFFAB47BC,
@@ -108,65 +108,55 @@ object MagicRangedConfig {
 
     var dx = Math.abs(x1 - x0)
     var dy = Math.abs(y1 - y0)
-    var x = x0
-    var y = y0
-    var n = 1 + dx + dy
-    val xInc = if (x1 > x0) 1 else -1
-    val yInc = if (y1 > y0) 1 else -1
-    var error = dx - dy
+    val sx = if (x0 < x1) 1 else -1
+    val sy = if (y0 < y1) 1 else -1
+    var err = dx - dy
 
-    dx *= 2
-    dy *= 2
+    var cx = x0
+    var cy = y0
 
-    while (n > 0) {
-      // Don't check the start or end tiles for blocking
-      if ((x != x0 || y != y0) && (x != x1 || y != y1)) {
-        if (blockedTiles.contains(Pair(x, y))) {
-          return false
-        }
+    while (true) {
+      if (cx == x1 && cy == y1) break
+      val e2 = 2 * err
+      if (e2 > -dy) {
+        err -= dy
+        cx += sx
       }
-
-      if (error > 0) {
-        x += xInc
-        error -= dy
-      } else if (error < 0) {
-        y += yInc
-        error += dx
-      } else {
-        // Diagonal step
-        x += xInc
-        y += yInc
-        error += dx - dy
-        n--
+      if (e2 < dx) {
+        err += dx
+        cy += sy
       }
-      n--
+      if (cx == x1 && cy == y1) break
+      if (blockedTiles.contains(Pair(cx, cy))) {
+        return false
+      }
     }
 
     return true
   }
 
   /**
-   * Helper to check if player/NPC has enough runes for a spell,
+   * Helper to check if player/NPC has enough manas for a spell,
    * accounting for unlimited elemental staves equipped.
    */
-  fun hasRunesForSpell(
+  fun hasManasForSpell(
     spell: SpellDefinition,
     inventory: List<Pair<String, Long>>,
     equippedWeaponId: String?
   ): Boolean {
-    val unlimitedRune = when (equippedWeaponId) {
-      "staff_of_air" -> "air_rune"
-      "staff_of_water" -> "water_rune"
-      "staff_of_earth" -> "earth_rune"
-      "staff_of_fire" -> "fire_rune"
+    val unlimitedMana = when (equippedWeaponId) {
+      "staff_of_air" -> "air_mana"
+      "staff_of_water" -> "water_mana"
+      "staff_of_earth" -> "earth_mana"
+      "staff_of_fire" -> "fire_mana"
       else -> null
     }
 
     val invMap = inventory.associate { it.first to it.second }
 
-    for ((runeId, reqQty) in spell.runesRequired) {
-      if (runeId == unlimitedRune) continue
-      val available = invMap[runeId] ?: 0L
+    for ((manaId, reqQty) in spell.manasRequired) {
+      if (manaId == unlimitedMana) continue
+      val available = invMap[manaId] ?: 0L
       if (available < reqQty) return false
     }
 
@@ -174,20 +164,20 @@ object MagicRangedConfig {
   }
 
   /**
-   * Consumes runes required for a spell (ignoring staff infinite runes).
+   * Consumes manas required for a spell (ignoring staff infinite manas).
    */
-  fun getRunesToDeduct(
+  fun getManasToDeduct(
     spell: SpellDefinition,
     equippedWeaponId: String?
   ): Map<String, Int> {
-    val unlimitedRune = when (equippedWeaponId) {
-      "staff_of_air" -> "air_rune"
-      "staff_of_water" -> "water_rune"
-      "staff_of_earth" -> "earth_rune"
-      "staff_of_fire" -> "fire_rune"
+    val unlimitedMana = when (equippedWeaponId) {
+      "staff_of_air" -> "air_mana"
+      "staff_of_water" -> "water_mana"
+      "staff_of_earth" -> "earth_mana"
+      "staff_of_fire" -> "fire_mana"
       else -> null
     }
 
-    return spell.runesRequired.filter { (runeId, _) -> runeId != unlimitedRune }
+    return spell.manasRequired.filter { (manaId, _) -> manaId != unlimitedMana }
   }
 }

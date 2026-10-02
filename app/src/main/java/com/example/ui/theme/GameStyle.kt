@@ -63,7 +63,7 @@ object GameTextStyle {
     color = GameYellow,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 14.sp,
+    fontSize = 22.sp,
     shadow = GameDropShadow
   )
 
@@ -71,7 +71,7 @@ object GameTextStyle {
     color = Color.White,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Normal,
-    fontSize = 12.sp,
+    fontSize = 20.sp,
     shadow = GameDropShadow
   )
 
@@ -79,7 +79,7 @@ object GameTextStyle {
     color = GameCyan,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 12.sp,
+    fontSize = 20.sp,
     shadow = GameDropShadow
   )
 
@@ -87,7 +87,7 @@ object GameTextStyle {
     color = GameOrange,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 12.sp,
+    fontSize = 20.sp,
     shadow = GameDropShadow
   )
 
@@ -95,7 +95,7 @@ object GameTextStyle {
     color = GameGold,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 15.sp,
+    fontSize = 23.sp,
     shadow = GameDropShadow
   )
 
@@ -103,7 +103,7 @@ object GameTextStyle {
     color = GameGreen,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Normal,
-    fontSize = 11.sp,
+    fontSize = 18.sp,
     shadow = GameDropShadow
   )
 
@@ -111,7 +111,7 @@ object GameTextStyle {
     color = GameRed,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Bold,
-    fontSize = 12.sp,
+    fontSize = 20.sp,
     shadow = GameDropShadow
   )
 
@@ -119,7 +119,7 @@ object GameTextStyle {
     color = GameTextParchment,
     fontFamily = GameFontFamily,
     fontWeight = FontWeight.Normal,
-    fontSize = 10.sp,
+    fontSize = 18.sp,
     shadow = GameDropShadow
   )
 }
@@ -148,80 +148,80 @@ fun getRelativeCombatLevelColor(targetLevel: Int, playerLevel: Int = 126): Color
   }
 }
 
-// Authentic Classic Beveled Stone Background Modifier
+// Sleek Obsidian Beveled Panel Modifier
 fun Modifier.gameStonePanel(
   borderGold: Boolean = false,
-  backgroundColor: Color = Color(0xFF26211B)
+  backgroundColor: Color = Color(0xFF131B26)
 ): Modifier = this
-  .clip(RoundedCornerShape(3.dp))
+  .clip(RoundedCornerShape(4.dp))
   .background(backgroundColor)
-  .border(1.5.dp, if (borderGold) Color(0xFF9E7822) else Color(0xFF524536), RoundedCornerShape(3.dp))
+  .border(2.dp, if (borderGold) Color(0xFF00B0FF) else Color(0xFF2B3D54), RoundedCornerShape(4.dp))
   .drawBehind {
     // 3D Bevel highlight on top and left, shadow on bottom and right
-    val strokeW = 1.5.dp.toPx()
+    val strokeW = 2.dp.toPx()
     // Light top highlight
     drawLine(
-      color = Color(0xFF5F5140),
+      color = Color(0xFF283B52),
       start = Offset(0f, 0f),
       end = Offset(size.width, 0f),
       strokeWidth = strokeW
     )
     // Light left highlight
     drawLine(
-      color = Color(0xFF5F5140),
+      color = Color(0xFF283B52),
       start = Offset(0f, 0f),
       end = Offset(0f, size.height),
       strokeWidth = strokeW
     )
     // Dark bottom shadow
     drawLine(
-      color = Color(0xFF14110E),
+      color = Color(0xFF070B10),
       start = Offset(0f, size.height),
       end = Offset(size.width, size.height),
       strokeWidth = strokeW
     )
     // Dark right shadow
     drawLine(
-      color = Color(0xFF14110E),
+      color = Color(0xFF070B10),
       start = Offset(size.width, 0f),
       end = Offset(size.width, size.height),
       strokeWidth = strokeW
     )
   }
-  .padding(3.dp)
+  .padding(6.dp)
 
-// Inset Item Slot Modifier (Sunken Recessed Stone Slot)
+// Inset Item Slot Modifier (Sunken Recessed Obsidian Slot)
 fun Modifier.gameInsetSlot(
   isSelected: Boolean = false,
-  borderColor: Color = Color(0xFF382F26)
+  borderColor: Color = Color(0xFF223246)
 ): Modifier = this
-  .clip(RoundedCornerShape(2.dp))
-  .background(Color(0xFF1E1A15))
-  .border(1.dp, if (isSelected) Color(0xFFFFD700) else borderColor, RoundedCornerShape(2.dp))
+  .clip(RoundedCornerShape(3.dp))
+  .background(Color(0xFF0F1622))
+  .border(1.5.dp, if (isSelected) Color(0xFF00E5FF) else borderColor, RoundedCornerShape(3.dp))
   .drawBehind {
-    val strokeW = 1.dp.toPx()
+    val strokeW = 1.5.dp.toPx()
     // Inner shadow on top and left (sunken appearance)
     drawLine(
-      color = Color(0xFF0F0C0A),
+      color = Color(0xFF080D14),
       start = Offset(0f, 0f),
       end = Offset(size.width, 0f),
       strokeWidth = strokeW
     )
     drawLine(
-      color = Color(0xFF0F0C0A),
+      color = Color(0xFF080D14),
       start = Offset(0f, 0f),
       end = Offset(0f, size.height),
       strokeWidth = strokeW
     )
     // Subtle bottom-right inner reflection
     drawLine(
-      color = Color(0xFF3A3228),
+      color = Color(0xFF1B2A3D),
       start = Offset(0f, size.height),
       end = Offset(size.width, size.height),
       strokeWidth = strokeW
     )
     drawLine(
-      color = Color(0xFF3A3228),
+      color = Color(0xFF1B2A3D),
       start = Offset(size.width, 0f),
       end = Offset(size.width, size.height),
       strokeWidth = strokeW

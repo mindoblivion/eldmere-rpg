@@ -33,7 +33,7 @@ class EconomyRepository(
 
   private val _serverBroadcasts = MutableStateFlow<List<String>>(
     listOf(
-      "🔥 [IMPACT.GG] Welcome to ImpactPS! Custom items, unique bosses & dynamic economy!",
+      "🔥 [ELDORATH] Welcome to Eldorath Legends! Custom items, unique bosses & dynamic economy!",
       "⚡ [WELL OF GOODWILL] Donate GP to unlock server-wide +50% Drop Rate!",
       "👑 [WORLD BOSS] The Void Wyrm lurks in the abyssal rift! ::tele wyrm",
       "🏆 [EVENT] Double Drop Weekend is now active for all Nex & Corporeal Beast runs!"
@@ -48,7 +48,7 @@ class EconomyRepository(
 
   private fun initializeMarket() {
     val initialItems = listOf(
-      createInitialMarketItem("twisted_bow_impact", "Custom Realm Bow", 1_450_000_000L, "Weapons"),
+      createInitialMarketItem("twisted_bow_eldorath", "Eldorath Bow of Power", 1_450_000_000L, "Weapons"),
       createInitialMarketItem("scythe_of_vitur_overcharged", "Scythe of Power (Overcharged)", 1_100_000_000L, "Weapons"),
       createInitialMarketItem("void_scythe", "Void Wyrm Scythe", 1_850_000_000L, "Weapons"),
       createInitialMarketItem("ancient_godsword", "Ancient Greatsword", 650_000_000L, "Weapons"),
@@ -61,7 +61,7 @@ class EconomyRepository(
       createInitialMarketItem("elysian_spirit_shield", "Elysian Spirit Shield", 740_000_000L, "Armor"),
       createInitialMarketItem("infernal_max_cape", "Infernal Max Cape", 450_000_000L, "Armor"),
       createInitialMarketItem("blood_money", "Bounty Tokens", 150_000L, "Currencies"),
-      createInitialMarketItem("impact_mystery_box", "Impact Mystery Box", 25_000_000L, "Specials"),
+      createInitialMarketItem("eldorath_mystery_box", "Eldorath Mystery Box", 25_000_000L, "Specials"),
       createInitialMarketItem("ultra_mystery_box", "Ultra Donator Box", 100_000_000L, "Specials"),
       createInitialMarketItem("cooked_shark", "Shark", 1_800L, "Consumables"),
       createInitialMarketItem("anglerfish", "Anglerfish", 3_200L, "Consumables"),

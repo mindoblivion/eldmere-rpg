@@ -159,7 +159,7 @@ fun BankDialog(
   val bankItems = remember {
     mutableStateListOf(
       BankStoredItem("armadyl_godsword", 2, tabIndex = 1, category = "gear"),
-      BankStoredItem("twisted_bow_impact", 1, tabIndex = 1, category = "gear"),
+      BankStoredItem("twisted_bow_eldorath", 1, tabIndex = 1, category = "gear"),
       BankStoredItem("scythe_of_vitur_overcharged", 1, tabIndex = 1, category = "gear"),
       BankStoredItem("vanguard_full_helm", 2, tabIndex = 1, category = "gear"),
       BankStoredItem("vanguard_platebody", 1, tabIndex = 1, category = "gear"),
@@ -173,15 +173,15 @@ fun BankDialog(
       BankStoredItem("anglerfish", 250, tabIndex = 2, category = "supplies"),
       BankStoredItem("cooked_shark", 500, tabIndex = 2, category = "supplies"),
       BankStoredItem("manta_ray", 300, tabIndex = 2, category = "supplies"),
-      BankStoredItem("blood_rune", 15000, tabIndex = 3, category = "magic"),
-      BankStoredItem("death_rune", 22000, tabIndex = 3, category = "magic"),
-      BankStoredItem("soul_rune", 8000, tabIndex = 3, category = "magic"),
-      BankStoredItem("wrath_rune", 5000, tabIndex = 3, category = "magic"),
+      BankStoredItem("blood_mana", 15000, tabIndex = 3, category = "magic"),
+      BankStoredItem("death_mana", 22000, tabIndex = 3, category = "magic"),
+      BankStoredItem("soul_mana", 8000, tabIndex = 3, category = "magic"),
+      BankStoredItem("wrath_mana", 5000, tabIndex = 3, category = "magic"),
       BankStoredItem("ancient_staff", 2, tabIndex = 3, category = "magic"),
       BankStoredItem("teleport_to_house", 150, tabIndex = 3, category = "magic"),
       BankStoredItem("yew_logs", 1200, tabIndex = 4, category = "skilling"),
       BankStoredItem("magic_logs", 850, tabIndex = 4, category = "skilling"),
-      BankStoredItem("runite_ore", 400, tabIndex = 4, category = "skilling"),
+      BankStoredItem("manite_ore", 400, tabIndex = 4, category = "skilling"),
       BankStoredItem("adamant_bar", 650, tabIndex = 4, category = "skilling"),
       BankStoredItem("uncut_dragonstone", 45, tabIndex = 4, category = "skilling"),
       BankStoredItem("blood_money", 45000, tabIndex = 5, category = "loot"),
@@ -227,7 +227,7 @@ fun BankDialog(
         .fillMaxWidth(0.95f)
         .fillMaxHeight(0.92f)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF1B1713))
+        .background(Color(0xFF131B26))
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .border(1.dp, GameBorderStone, RoundedCornerShape(7.dp))
         .padding(6.dp)
@@ -244,8 +244,8 @@ fun BankDialog(
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF241D17), RoundedCornerShape(4.dp))
-            .border(1.dp, Color(0xFF4A3E31), RoundedCornerShape(4.dp))
+            .background(Color(0xFF1F2E3D), RoundedCornerShape(4.dp))
+            .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
             .padding(horizontal = 8.dp, vertical = 5.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
@@ -255,7 +255,7 @@ fun BankDialog(
             horizontalArrangement = Arrangement.spacedBy(8.dp)
           ) {
             Text(
-              text = "🏦 The Bank of RuneScape",
+              text = "🏦 The Bank of Eldorath",
               color = GameGold,
               fontSize = 13.5.sp,
               fontWeight = FontWeight.Bold,
@@ -324,8 +324,8 @@ fun BankDialog(
               Box(
                 modifier = Modifier
                   .clip(RoundedCornerShape(4.dp))
-                  .background(if (isSelected) Color(0xFF5A4833) else Color(0xFF28211A))
-                  .border(1.dp, if (isSelected) GameYellow else Color(0xFF42372A), RoundedCornerShape(4.dp))
+                  .background(if (isSelected) Color(0xFF0D47A1) else Color(0xFF0F1622))
+                  .border(1.dp, if (isSelected) GameYellow else GameBorderStone, RoundedCornerShape(4.dp))
                   .clickable { selectedTabId = tab.id }
                   .padding(horizontal = 6.dp, vertical = 3.dp),
                 contentAlignment = Alignment.Center
@@ -359,8 +359,8 @@ fun BankDialog(
               Box(
                 modifier = Modifier
                   .clip(RoundedCornerShape(4.dp))
-                  .background(Color(0xFF221A14))
-                  .border(1.dp, Color(0xFF42372A), RoundedCornerShape(4.dp))
+                  .background(Color(0xFF0F1622))
+                  .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
                   .clickable {
                     val nextId = bankTabs.size
                     bankTabs.add(BankTabInfo(nextId, "Tab $nextId", "📦"))
@@ -384,8 +384,8 @@ fun BankDialog(
             modifier = Modifier
               .width(135.dp)
               .clip(RoundedCornerShape(4.dp))
-              .background(Color(0xFF130F0C))
-              .border(1.dp, Color(0xFF3F3428), RoundedCornerShape(4.dp))
+              .background(Color(0xFF0B1017))
+              .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
               .padding(horizontal = 5.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
           ) {
@@ -424,8 +424,8 @@ fun BankDialog(
             .fillMaxWidth()
             .weight(1f)
             .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFF120E0B))
-            .border(1.dp, Color(0xFF33291F), RoundedCornerShape(4.dp))
+            .background(Color(0xFF0B1017))
+            .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
             .padding(5.dp)
         ) {
           if (filteredBankItems.isEmpty()) {
@@ -458,8 +458,8 @@ fun BankDialog(
                   modifier = Modifier
                     .aspectRatio(1f)
                     .clip(RoundedCornerShape(3.dp))
-                    .background(Color(0xFF1F1A15))
-                    .border(1.dp, Color(0xFF3B3126), RoundedCornerShape(3.dp))
+                    .background(Color(0xFF131B26))
+                    .border(1.dp, Color(0xFF223246), RoundedCornerShape(3.dp))
                     .combinedClickable(
                       onClick = {
                         // Regular Left Tap: Withdraw selected quantity
@@ -499,7 +499,7 @@ fun BankDialog(
                       modifier = Modifier
                         .align(Alignment.BottomEnd)
                         .size(10.dp)
-                        .background(Color(0xFF3E2723), CircleShape)
+                        .background(Color(0xFF1E2B3C), CircleShape)
                         .border(0.5.dp, GameGold, CircleShape),
                       contentAlignment = Alignment.Center
                     ) {
@@ -520,8 +520,8 @@ fun BankDialog(
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .background(Color(0xFF1B1510), RoundedCornerShape(4.dp))
-            .border(1.dp, Color(0xFF3B2F23), RoundedCornerShape(4.dp))
+            .background(Color(0xFF0B1017), RoundedCornerShape(4.dp))
+            .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
             .padding(horizontal = 6.dp, vertical = 4.dp),
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
@@ -540,8 +540,8 @@ fun BankDialog(
               Box(
                 modifier = Modifier
                   .clip(RoundedCornerShape(3.dp))
-                  .background(if (isSelected) Color(0xFF5A4833) else Color(0xFF261F18))
-                  .border(1.dp, if (isSelected) GameYellow else Color(0xFF3F3427), RoundedCornerShape(3.dp))
+                  .background(if (isSelected) Color(0xFF0D47A1) else Color(0xFF131B26))
+                  .border(1.dp, if (isSelected) GameYellow else GameBorderStone, RoundedCornerShape(3.dp))
                   .clickable {
                     if (qty == BankWithdrawQuantity.CUSTOM_X && withdrawQuantity == BankWithdrawQuantity.CUSTOM_X) {
                       // Second tap on X opens custom quantity editor
@@ -575,8 +575,8 @@ fun BankDialog(
               Box(
                 modifier = Modifier
                   .clip(RoundedCornerShape(3.dp))
-                  .background(if (isSelected) Color(0xFF2A4222) else Color(0xFF1E1813))
-                  .border(1.dp, if (isSelected) GameGreen else Color(0xFF3F3427), RoundedCornerShape(3.dp))
+                  .background(if (isSelected) Color(0xFF1B5E20) else Color(0xFF131B26))
+                  .border(1.dp, if (isSelected) GameGreen else GameBorderStone, RoundedCornerShape(3.dp))
                   .clickable { withdrawMode = mode }
                   .padding(horizontal = 6.dp, vertical = 2.5.dp)
               ) {
@@ -597,7 +597,7 @@ fun BankDialog(
             Box(
               modifier = Modifier
                 .clip(RoundedCornerShape(3.dp))
-                .background(Color(0xFF3D2E1F))
+                .background(Color(0xFF1B2738))
                 .border(1.dp, GameGold, RoundedCornerShape(3.dp))
                 .clickable {
                   inventory.forEach { invItem ->
@@ -634,8 +634,8 @@ fun BankDialog(
           modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFF16120F))
-            .border(1.dp, Color(0xFF3B3125), RoundedCornerShape(4.dp))
+            .background(Color(0xFF0F1622))
+            .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
             .padding(4.dp)
         ) {
           Row(
@@ -676,8 +676,8 @@ fun BankDialog(
                 modifier = Modifier
                   .aspectRatio(1f)
                   .clip(RoundedCornerShape(2.dp))
-                  .background(if (invItem != null) Color(0xFF221C16) else Color(0xFF14100D))
-                  .border(0.8.dp, if (invItem != null) Color(0xFF4A3D2E) else Color(0xFF261F18), RoundedCornerShape(2.dp))
+                  .background(if (invItem != null) Color(0xFF131B26) else Color(0xFF0F1622))
+                  .border(0.8.dp, if (invItem != null) Color(0xFF223246) else Color(0xFF1E2B3C), RoundedCornerShape(2.dp))
                   .clickable(enabled = invItem != null) {
                     if (invItem != null) {
                       // Instant Deposit into active bank tab or matching stack
@@ -800,7 +800,7 @@ fun BankDialog(
             modifier = Modifier
               .width(260.dp)
               .clip(RoundedCornerShape(6.dp))
-              .background(Color(0xFF221B15))
+              .background(Color(0xFF131B26))
               .border(2.dp, GameGold, RoundedCornerShape(6.dp))
               .padding(12.dp)
           ) {
@@ -852,8 +852,8 @@ fun BankDialog(
                   Box(
                     modifier = Modifier
                       .clip(RoundedCornerShape(3.dp))
-                      .background(if (isCurrent) Color(0xFF5A4833) else Color(0xFF16120E))
-                      .border(1.dp, if (isCurrent) GameYellow else Color(0xFF3F3427), RoundedCornerShape(3.dp))
+                      .background(if (isCurrent) Color(0xFF0D47A1) else Color(0xFF0F1622))
+                      .border(1.dp, if (isCurrent) GameYellow else GameBorderStone, RoundedCornerShape(3.dp))
                       .clickable {
                         contextItem.tabIndex = tab.id
                         selectedContextItem = null
@@ -877,7 +877,7 @@ fun BankDialog(
                 modifier = Modifier
                   .fillMaxWidth()
                   .clip(RoundedCornerShape(3.dp))
-                  .background(Color(0xFF3D2E1F))
+                  .background(Color(0xFF1B2738))
                   .border(1.dp, GameGold, RoundedCornerShape(3.dp))
                   .clickable { selectedContextItem = null }
                   .padding(vertical = 5.dp),

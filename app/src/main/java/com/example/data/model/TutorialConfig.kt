@@ -94,8 +94,8 @@ object TutorialConfig {
     // Step 8: Departure
     TutorialStepDefinition(
       stepIndex = 8,
-      title = "Departure to Brindle",
-      instruction = "Speak to the Guide at the departure dock to conclude your training and set sail for the mainland town of Brindle.",
+      title = "Departure to Mainland",
+      instruction = "Speak to the Guide at the departure dock to conclude your training and set sail for the historic mainland castle of Aethelgard Keep.",
       targetName = "Starter Isle Guide",
       targetTileX = 9,
       targetTileY = 16
@@ -199,11 +199,11 @@ object TutorialConfig {
 
       8 -> if (isMidStep) listOf(
         "You have mastered all fundamental skills of Starter Isle! Are you ready to embark for the mainland?",
-        "Brindle is a bustling mainland haven with shops, quests, guilds, and greater adventures waiting for you.",
+        "Aethelgard Keep is a bustling mainland haven with shops, quests, guilds, and greater adventures waiting for you.",
         "Whenever you are ready, confirm with me and I will grant passage aboard the mainland ferry!"
       ) else listOf(
         "Congratulations! You have completed all 8 training trials with flying colors.",
-        "You have proven yourself worthy of entering the mainland. The ferry at the dock is prepared to take you to Brindle!"
+        "You have proven yourself worthy of entering the mainland. The ferry at the dock is prepared to take you to Aethelgard Keep!"
       )
 
       else -> listOf("Welcome to Starter Isle! Speak with me whenever you need guidance.")

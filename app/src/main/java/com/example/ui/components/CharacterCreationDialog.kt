@@ -75,8 +75,8 @@ val GameSkinTones = listOf(
   GameColorSwatch("Olive", Color(0xFFBA9672)),
   GameColorSwatch("Dark", Color(0xFF6B452B)),
   GameColorSwatch("Goblin Green", Color(0xFF4E8A51)),
-  GameColorSwatch("Zamorak Blue", Color(0xFF3A698A)),
-  GameColorSwatch("Prifddinas Purple", Color(0xFF623B8A)),
+  GameColorSwatch("Shadow Violet", Color(0xFF3A698A)),
+  GameColorSwatch("Eldorath Purple", Color(0xFF623B8A)),
   GameColorSwatch("Ashen Grey", Color(0xFF757575))
 )
 
@@ -126,13 +126,19 @@ fun CharacterCreationDialog(
     hairColor: String,
     topColor: String,
     legsColor: String,
-    accountType: String
+    accountType: String,
+    characterClass: String,
+    characterTrait: String
   ) -> Unit,
   onDismiss: () -> Unit = {}
 ) {
   var name by remember { mutableStateOf(initialName) }
   var gender by remember { mutableStateOf("Male") }
   var isSettingsOpenInsideCreation by remember { mutableStateOf(false) }
+
+  // 3 Class Options: Warrior, Mage, Ranger & Traits
+  var selectedCharacterClass by remember { mutableStateOf("Warrior") }
+  var selectedClassTrait by remember { mutableStateOf("Vanguard's Might") }
 
   // Customization Selections
   var selectedHairStyleIndex by remember { mutableIntStateOf(1) }
@@ -210,7 +216,7 @@ fun CharacterCreationDialog(
               .fillMaxWidth()
               .background(
                 Brush.verticalGradient(
-                  listOf(Color(0xFF4A3824), Color(0xFF231A10))
+                  listOf(Color(0xFF1E2B3C), Color(0xFF131C28))
                 ),
                 shape = RoundedCornerShape(4.dp)
               )
@@ -234,7 +240,7 @@ fun CharacterCreationDialog(
                 .size(36.dp)
                 .background(
                   Brush.verticalGradient(
-                    listOf(Color(0xFF5C421B), Color(0xFF2A1C0B))
+                    listOf(Color(0xFF0D47A1), Color(0xFF1565C0))
                   ),
                   shape = RoundedCornerShape(4.dp)
                 )
@@ -254,44 +260,36 @@ fun CharacterCreationDialog(
 
           Spacer(modifier = Modifier.height(6.dp))
 
-          // HELPER FUNCTIONS FOR ARCHETYPES AND RANDOMIZE
-          val onSelectArchetype: (String) -> Unit = { arch ->
-            selectedArchetype = arch
-            when (arch) {
-              "Warrior Knight" -> {
-                gender = "Male"
+          // HELPER FUNCTIONS FOR CLASSES & RANDOMIZE
+          val onSelectClass: (String) -> Unit = { cls ->
+            selectedCharacterClass = cls
+            when (cls) {
+              "Warrior" -> {
+                selectedArchetype = if (gender.equals("Female", ignoreCase = true)) "Female Knight" else "Warrior Knight"
+                selectedClassTrait = "Vanguard's Might"
                 selectedSkinIndex = 0
-                selectedHairStyleIndex = 1
+                selectedHairStyleIndex = if (gender.equals("Female", ignoreCase = true)) 5 else 1
                 selectedHairColorIndex = 3
                 selectedTopColorIndex = 3
                 selectedLegsColorIndex = 1
               }
-              "High Mage" -> {
-                gender = "Male"
+              "Mage" -> {
+                selectedArchetype = if (gender.equals("Female", ignoreCase = true)) "Female Mage" else "High Mage"
+                selectedClassTrait = "Arcane Mastery"
                 selectedSkinIndex = 1
                 selectedHairStyleIndex = 3
                 selectedHairColorIndex = 6
                 selectedTopColorIndex = 4
                 selectedLegsColorIndex = 4
               }
-              "Elite Ranger" -> {
-                gender = "Female"
+              "Ranger" -> {
+                selectedArchetype = if (gender.equals("Male", ignoreCase = true)) "Male Ranger" else "Elite Ranger"
+                selectedClassTrait = "Eagle Eye"
                 selectedSkinIndex = 2
                 selectedHairStyleIndex = 5
                 selectedHairColorIndex = 1
                 selectedTopColorIndex = 2
                 selectedLegsColorIndex = 6
-              }
-              "Master Slayer" -> {
-                gender = "Male"
-                selectedSkinIndex = 7
-                selectedHairStyleIndex = 0
-                selectedHairColorIndex = 7
-                selectedTopColorIndex = 5
-                selectedLegsColorIndex = 5
-              }
-              else -> {
-                // Custom, do nothing
               }
             }
           }
@@ -351,6 +349,7 @@ fun CharacterCreationDialog(
                     walkCycle = effectiveWalkCycle,
                     activeEmote = if (selectedStance == "Idle" || selectedStance == "Walk") null else selectedStance,
                     selectedArchetype = selectedArchetype,
+                    selectedCharacterClass = selectedCharacterClass,
                     modifier = Modifier.fillMaxSize()
                   )
                 }
@@ -363,7 +362,18 @@ fun CharacterCreationDialog(
                 ) {
                   GameCustomizationControlsSection(
                     gender = gender,
-                    onGenderSelect = { gender = it },
+                    onGenderSelect = { g ->
+                      gender = g
+                      if (selectedArchetype != "Custom") {
+                        if (selectedCharacterClass.equals("Warrior", ignoreCase = true)) {
+                          selectedArchetype = if (g.equals("Female", ignoreCase = true)) "Female Knight" else "Warrior Knight"
+                        } else if (selectedCharacterClass.equals("Ranger", ignoreCase = true)) {
+                          selectedArchetype = if (g.equals("Male", ignoreCase = true)) "Male Ranger" else "Elite Ranger"
+                        } else if (selectedCharacterClass.equals("Mage", ignoreCase = true)) {
+                          selectedArchetype = if (g.equals("Female", ignoreCase = true)) "Female Mage" else "High Mage"
+                        }
+                      }
+                    },
                     selectedHairStyleIndex = selectedHairStyleIndex,
                     onHairStyleChange = { selectedHairStyleIndex = it },
                     selectedHairColorIndex = selectedHairColorIndex,
@@ -382,8 +392,10 @@ fun CharacterCreationDialog(
                     onSkinChange = { selectedSkinIndex = it },
                     selectedAccountType = selectedAccountType,
                     onAccountTypeChange = { selectedAccountType = it },
-                    selectedArchetype = selectedArchetype,
-                    onArchetypeSelect = onSelectArchetype,
+                    selectedCharacterClass = selectedCharacterClass,
+                    onClassSelect = onSelectClass,
+                    selectedClassTrait = selectedClassTrait,
+                    onClassTraitSelect = { selectedClassTrait = it },
                     selectedStance = selectedStance,
                     onStanceSelect = { selectedStance = it },
                     onRandomize = randomizeAppearance,
@@ -427,6 +439,7 @@ fun CharacterCreationDialog(
                     walkCycle = effectiveWalkCycle,
                     activeEmote = if (selectedStance == "Idle" || selectedStance == "Walk") null else selectedStance,
                     selectedArchetype = selectedArchetype,
+                    selectedCharacterClass = selectedCharacterClass,
                     modifier = Modifier.fillMaxSize()
                   )
                 }
@@ -439,7 +452,18 @@ fun CharacterCreationDialog(
                 ) {
                   GameCustomizationControlsSection(
                     gender = gender,
-                    onGenderSelect = { gender = it },
+                    onGenderSelect = { g ->
+                      gender = g
+                      if (selectedArchetype != "Custom") {
+                        if (selectedCharacterClass.equals("Warrior", ignoreCase = true)) {
+                          selectedArchetype = if (g.equals("Female", ignoreCase = true)) "Female Knight" else "Warrior Knight"
+                        } else if (selectedCharacterClass.equals("Ranger", ignoreCase = true)) {
+                          selectedArchetype = if (g.equals("Male", ignoreCase = true)) "Male Ranger" else "Elite Ranger"
+                        } else if (selectedCharacterClass.equals("Mage", ignoreCase = true)) {
+                          selectedArchetype = if (g.equals("Female", ignoreCase = true)) "Female Mage" else "High Mage"
+                        }
+                      }
+                    },
                     selectedHairStyleIndex = selectedHairStyleIndex,
                     onHairStyleChange = { selectedHairStyleIndex = it },
                     selectedHairColorIndex = selectedHairColorIndex,
@@ -458,8 +482,10 @@ fun CharacterCreationDialog(
                     onSkinChange = { selectedSkinIndex = it },
                     selectedAccountType = selectedAccountType,
                     onAccountTypeChange = { selectedAccountType = it },
-                    selectedArchetype = selectedArchetype,
-                    onArchetypeSelect = onSelectArchetype,
+                    selectedCharacterClass = selectedCharacterClass,
+                    onClassSelect = onSelectClass,
+                    selectedClassTrait = selectedClassTrait,
+                    onClassTraitSelect = { selectedClassTrait = it },
                     selectedStance = selectedStance,
                     onStanceSelect = { selectedStance = it },
                     onRandomize = randomizeAppearance,
@@ -480,7 +506,7 @@ fun CharacterCreationDialog(
               .clip(RoundedCornerShape(4.dp))
               .background(
                 Brush.verticalGradient(
-                  listOf(Color(0xFF5C421B), Color(0xFF2A1C0B))
+                  listOf(Color(0xFF0D47A1), Color(0xFF1565C0))
                 )
               )
               .border(1.5.dp, GameGold, RoundedCornerShape(4.dp))
@@ -498,7 +524,9 @@ fun CharacterCreationDialog(
                   hairColorName,
                   topColorName,
                   legsColorName,
-                  selectedAccountType
+                  selectedAccountType,
+                  selectedCharacterClass,
+                  selectedClassTrait
                 )
               }
               .testTag("confirm_game_character_creation"),
@@ -551,11 +579,49 @@ private fun GamePedestalPreviewSection(
   walkCycle: Float,
   activeEmote: String?,
   selectedArchetype: String,
+  selectedCharacterClass: String = "Warrior",
   modifier: Modifier = Modifier
 ) {
+  val context = androidx.compose.ui.platform.LocalContext.current
+  val glbMesh = androidx.compose.runtime.remember(selectedCharacterClass, selectedArchetype, gender) {
+    if (selectedArchetype.equals("Custom", ignoreCase = true)) {
+      null // Allows full live procedural 2D customization of hair, beard, skin, and clothing colors
+    } else {
+      val (primaryPath, fallbacks) = when {
+        selectedCharacterClass.equals("Mage", ignoreCase = true) -> {
+          if (gender.equals("Male", ignoreCase = true) || selectedArchetype.contains("Male", ignoreCase = true) || selectedArchetype.contains("High", ignoreCase = true)) {
+            Pair("models/male_mage.glb", listOf("models/exportedmodel(5).glb", "models/mage.glb"))
+          } else {
+            Pair("models/female_mage.glb", listOf("models/exportedmodel(6).glb", "models/mage.glb"))
+          }
+        }
+        selectedCharacterClass.equals("Ranger", ignoreCase = true) -> {
+          if (gender.equals("Male", ignoreCase = true) || selectedArchetype.contains("Male", ignoreCase = true)) {
+            Pair("models/male_ranger.glb", listOf("models/exportedmodel(3).glb", "models/ranger.glb"))
+          } else {
+            Pair("models/female_ranger.glb", listOf("models/exportedmodel(4).glb", "models/ranger.glb"))
+          }
+        }
+        gender.equals("Female", ignoreCase = true) || selectedArchetype.contains("Female", ignoreCase = true) -> {
+          Pair("models/female_warrior.glb", listOf("models/exportedmodel(2).glb", "models/female_knight.glb"))
+        }
+        else -> {
+          Pair("models/warrior.glb", listOf("models/exportedmodel(1).glb", "models/herorigd.glb"))
+        }
+      }
+      GlbMeshLoader.loadGlbFromAssetWithFallback(
+        context = context,
+        primaryPath = primaryPath,
+        fallbackPaths = fallbacks,
+        characterClass = selectedCharacterClass,
+        gender = gender
+      )
+    }
+  }
+
   GameBevelBox(
     modifier = modifier,
-    backgroundColor = Color(0xFF14100C),
+    backgroundColor = Color(0xFF0C1118),
     borderColor = GameBorderGold
   ) {
     Column(
@@ -572,8 +638,8 @@ private fun GamePedestalPreviewSection(
         label = { Text("Display Name", color = GameGold, fontSize = 10.sp) },
         singleLine = true,
         colors = OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = Color(0xFF120E0B),
-          unfocusedContainerColor = Color(0xFF120E0B),
+          focusedContainerColor = Color(0xFF090D14),
+          unfocusedContainerColor = Color(0xFF090D14),
           focusedBorderColor = GameGold,
           unfocusedBorderColor = GameBorderStone,
           focusedTextColor = GameYellow,
@@ -590,7 +656,7 @@ private fun GamePedestalPreviewSection(
           .weight(1f)
           .background(
             Brush.verticalGradient(
-              listOf(Color(0xFF261E16), Color(0xFF0C0907))
+              listOf(Color(0xFF131D2A), Color(0xFF060A10))
             ),
             shape = RoundedCornerShape(4.dp)
           )
@@ -613,47 +679,47 @@ private fun GamePedestalPreviewSection(
           val pedW = 190f * (dynamicScale / 3.8f)
           val pedH = 34f * (dynamicScale / 3.8f)
           drawOval(
-            color = Color(0xFF2C241C),
+            color = Color(0xFF1B2738),
             topLeft = Offset(center.x - pedW / 2f, center.y - pedH / 2f),
             size = Size(pedW, pedH)
           )
           drawOval(
-            color = Color(0xFF4A3E31),
+            color = Color(0xFF2C3E56),
             topLeft = Offset(center.x - (pedW * 0.85f) / 2f, center.y - (pedH * 0.7f) / 2f),
             size = Size(pedW * 0.85f, pedH * 0.7f)
           )
 
           // Determine Archetype specific equipment
           val headId = when (selectedArchetype) {
-            "Warrior Knight" -> "vanguard_full_helm"
+            "Warrior Knight", "Female Knight" -> "vanguard_full_helm"
             "Master Slayer" -> "vanguard_full_helm"
             else -> null
           }
           val bodyId = when (selectedArchetype) {
-            "Warrior Knight" -> "vanguard_platebody"
+            "Warrior Knight", "Female Knight" -> "vanguard_platebody"
             "Master Slayer" -> "vanguard_platebody"
             else -> null
           }
           val legsId = when (selectedArchetype) {
-            "Warrior Knight" -> "vanguard_platelegs"
+            "Warrior Knight", "Female Knight" -> "vanguard_platelegs"
             "Master Slayer" -> "vanguard_platelegs"
             else -> null
           }
           val weaponId = when (selectedArchetype) {
-            "Warrior Knight" -> "ancient_godsword"
-            "High Mage" -> "korasi_sword"
-            "Elite Ranger" -> "twisted_bow_impact"
+            "Warrior Knight", "Female Knight" -> "ancient_godsword"
+            "High Mage", "Female Mage" -> "korasi_sword"
+            "Elite Ranger", "Male Ranger" -> "twisted_bow_eldorath"
             "Master Slayer" -> "scythe_of_vitur_overcharged"
             else -> null
           }
           val capeId = when (selectedArchetype) {
             "Master Slayer" -> "infernal_max_cape"
-            "High Mage" -> "infernal_max_cape"
-            "Elite Ranger" -> "infernal_max_cape"
+            "High Mage", "Female Mage" -> "infernal_max_cape"
+            "Elite Ranger", "Male Ranger" -> "infernal_max_cape"
             else -> null
           }
           val shieldId = when (selectedArchetype) {
-            "Warrior Knight" -> "elysian_spirit_shield"
+            "Warrior Knight", "Female Knight" -> "elysian_spirit_shield"
             else -> null
           }
 
@@ -681,7 +747,8 @@ private fun GamePedestalPreviewSection(
             customLegsColor = legsColor,
             customHairStyle = hairStyleIndex,
             customBeardStyle = beardStyleIndex,
-            customGender = gender
+            customGender = gender,
+            glbMesh = glbMesh
           )
         }
       }
@@ -698,7 +765,7 @@ private fun GamePedestalPreviewSection(
             .weight(1f)
             .height(34.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF4A3816), Color(0xFF231E18))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28))))
             .border(1.dp, GameGold, RoundedCornerShape(3.dp))
             .clickable { onRotateLeft() },
           contentAlignment = Alignment.Center
@@ -711,7 +778,7 @@ private fun GamePedestalPreviewSection(
             .weight(1f)
             .height(34.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF4A3816), Color(0xFF231E18))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28))))
             .border(1.dp, GameGold, RoundedCornerShape(3.dp))
             .clickable { onRotateRight() },
           contentAlignment = Alignment.Center
@@ -748,8 +815,10 @@ private fun GameCustomizationControlsSection(
   onSkinChange: (Int) -> Unit,
   selectedAccountType: String,
   onAccountTypeChange: (String) -> Unit,
-  selectedArchetype: String,
-  onArchetypeSelect: (String) -> Unit,
+  selectedCharacterClass: String,
+  onClassSelect: (String) -> Unit,
+  selectedClassTrait: String,
+  onClassTraitSelect: (String) -> Unit,
   selectedStance: String,
   onStanceSelect: (String) -> Unit,
   onRandomize: () -> Unit,
@@ -767,9 +836,9 @@ private fun GameCustomizationControlsSection(
         .verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-      // 1. Interactive Presets / Starter Classes
+      // 1. Core RPG Classes (Warrior, Mage, Ranger)
       Text(
-        text = "CLASS PRESETS",
+        text = "CHARACTER CLASS",
         color = GameGold,
         fontSize = 11.sp,
         fontWeight = FontWeight.Bold,
@@ -777,37 +846,115 @@ private fun GameCustomizationControlsSection(
         letterSpacing = 1.sp
       )
       Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
       ) {
-        listOf("Custom", "Warrior Knight", "High Mage", "Elite Ranger", "Master Slayer").forEach { arch ->
-          val isSel = selectedArchetype == arch
-          val icon = when (arch) {
-            "Warrior Knight" -> "⚔️"
-            "High Mage" -> "🧙"
-            "Elite Ranger" -> "🏹"
-            "Master Slayer" -> "🪓"
-            else -> "⚙️"
-          }
+        val classOptions = listOf(
+          Triple("Warrior", "⚔️", "Melee Master"),
+          Triple("Mage", "🧙‍♂️", "Arcane Spellcaster"),
+          Triple("Ranger", "🏹", "Ranged Marksman")
+        )
+        classOptions.forEach { (cls, icon, sub) ->
+          val isSel = selectedCharacterClass == cls
           Box(
             modifier = Modifier
+              .weight(1f)
               .clip(RoundedCornerShape(4.dp))
               .background(
-                if (isSel) Brush.verticalGradient(listOf(Color(0xFF5C421B), Color(0xFF2A1C0B)))
-                else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF120E0B)))
+                if (isSel) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+                else Brush.verticalGradient(listOf(Color(0xFF131D2A), Color(0xFF090D14)))
               )
               .border(1.5.dp, if (isSel) GameYellow else GameBorderStone, RoundedCornerShape(4.dp))
-              .clickable { onArchetypeSelect(arch) }
-              .padding(horizontal = 10.dp, vertical = 8.dp),
+              .clickable { onClassSelect(cls) }
+              .padding(vertical = 8.dp, horizontal = 4.dp),
             contentAlignment = Alignment.Center
           ) {
-            Text(
-              text = "$icon $arch",
-              color = if (isSel) GameYellow else GameTextParchment,
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Bold,
-              fontFamily = GameFontFamily
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+              Text(
+                text = "$icon $cls",
+                color = if (isSel) GameYellow else GameTextParchment,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                fontFamily = GameFontFamily
+              )
+              Text(
+                text = sub,
+                color = GameTextMuted,
+                fontSize = 8.5.sp,
+                fontFamily = GameFontFamily
+              )
+            }
+          }
+        }
+      }
+
+      // 1b. Class Specific Traits Selection
+      Text(
+        text = "$selectedCharacterClass CLASS TRAITS",
+        color = GameGold,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        fontFamily = GameFontFamily,
+        letterSpacing = 1.sp
+      )
+      val currentTraits = when (selectedCharacterClass) {
+        "Mage" -> listOf(
+          Triple("Arcane Mastery", "✨", "+15% Spell Accuracy & +10% Magic DMG"),
+          Triple("Essence Saver", "🔮", "25% Rune Conservation Chance"),
+          Triple("Mana Shield", "🌀", "15% Damage Converted to Prayer")
+        )
+        "Ranger" -> listOf(
+          Triple("Eagle Eye", "🦅", "+15% Ranged Accuracy & +10% Ranged STR"),
+          Triple("Swift Dodge", "⚡", "+20% Evasion against Melee & Magic"),
+          Triple("Fletching Precision", "🎯", "30% Double Arrow Hit Chance")
+        )
+        else -> listOf( // Warrior
+          Triple("Vanguard's Might", "🛡️", "+15% Melee Attack & Strength"),
+          Triple("Shield Wall", "🧱", "+20% Melee Defence & +10 Max HP"),
+          Triple("Berserker's Fury", "🔥", "+25% Low HP Damage Boost")
+        )
+      }
+
+      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        currentTraits.forEach { (traitName, icon, traitDesc) ->
+          val isSel = selectedClassTrait == traitName
+          Box(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(4.dp))
+              .background(if (isSel) Color(0xFF1C2B3E) else Color(0xFF0C1118))
+              .border(1.2.dp, if (isSel) GameYellow else GameBorderStone, RoundedCornerShape(4.dp))
+              .clickable { onClassTraitSelect(traitName) }
+              .padding(vertical = 6.dp, horizontal = 8.dp)
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+              Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Text(text = icon, fontSize = 13.sp)
+                Spacer(modifier = Modifier.width(6.dp))
+                Column {
+                  Text(
+                    text = traitName,
+                    color = if (isSel) GameYellow else GameTextParchment,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = GameFontFamily
+                  )
+                  Text(
+                    text = traitDesc,
+                    color = GameTextMuted,
+                    fontSize = 9.sp,
+                    fontFamily = GameFontFamily
+                  )
+                }
+              }
+              if (isSel) {
+                Text(text = "✓", color = GameYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+              }
+            }
           }
         }
       }
@@ -839,8 +986,8 @@ private fun GameCustomizationControlsSection(
             modifier = Modifier
               .clip(RoundedCornerShape(4.dp))
               .background(
-                if (isSel) Brush.verticalGradient(listOf(Color(0xFF5C421B), Color(0xFF2A1C0B)))
-                else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF120E0B)))
+                if (isSel) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+                else Brush.verticalGradient(listOf(Color(0xFF131D2A), Color(0xFF090D14)))
               )
               .border(1.5.dp, if (isSel) GameYellow else GameBorderStone, RoundedCornerShape(4.dp))
               .clickable { onStanceSelect(stance) }
@@ -879,8 +1026,8 @@ private fun GameCustomizationControlsSection(
               .height(38.dp)
               .clip(RoundedCornerShape(4.dp))
               .background(
-                if (isSel) Brush.verticalGradient(listOf(Color(0xFF5C421B), Color(0xFF2A1C0B)))
-                else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF120E0B)))
+                if (isSel) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+                else Brush.verticalGradient(listOf(Color(0xFF131D2A), Color(0xFF090D14)))
               )
               .border(1.5.dp, if (isSel) GameYellow else GameBorderStone, RoundedCornerShape(4.dp))
               .clickable { onGenderSelect(g) },
@@ -902,7 +1049,7 @@ private fun GameCustomizationControlsSection(
           .fillMaxWidth()
           .height(38.dp)
           .clip(RoundedCornerShape(4.dp))
-          .background(Brush.verticalGradient(listOf(Color(0xFF52402C), Color(0xFF342618))))
+          .background(Brush.verticalGradient(listOf(Color(0xFF1A2636), Color(0xFF101924))))
           .border(1.2.dp, GameGold, RoundedCornerShape(4.dp))
           .clickable { onRandomize() },
         contentAlignment = Alignment.Center
@@ -1001,7 +1148,7 @@ private fun GameCustomizationControlsSection(
           modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(4.dp))
-            .background(if (isSel) Color(0xFF382A18) else Color(0xFF14100C))
+            .background(if (isSel) Color(0xFF1C2B3E) else Color(0xFF0C1118))
             .border(1.dp, if (isSel) GameYellow else GameBorderStone, RoundedCornerShape(4.dp))
             .clickable { onAccountTypeChange(mode) }
             .padding(vertical = 8.dp, horizontal = 10.dp)
@@ -1024,7 +1171,7 @@ private fun GameCustomizationControlsSection(
       Box(
         modifier = Modifier
           .fillMaxWidth()
-          .background(Color(0xFF1A1510), RoundedCornerShape(4.dp))
+          .background(Color(0xFF0F1722), RoundedCornerShape(4.dp))
           .border(1.dp, GameGold.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
           .padding(10.dp)
       ) {
@@ -1055,7 +1202,7 @@ private fun GameArrowBoxRow(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(4.dp))
-      .background(Color(0xFF1B1612))
+      .background(Color(0xFF0F1722))
       .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
       .padding(horizontal = 8.dp, vertical = 6.dp)
   ) {
@@ -1074,7 +1221,7 @@ private fun GameArrowBoxRow(
           modifier = Modifier
             .size(32.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF4A3816), Color(0xFF231E18))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28))))
             .border(1.dp, GameGold, RoundedCornerShape(3.dp))
             .clickable(onClick = onPrev),
           contentAlignment = Alignment.Center
@@ -1096,7 +1243,7 @@ private fun GameArrowBoxRow(
           modifier = Modifier
             .size(32.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xFF4A3816), Color(0xFF231E18))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28))))
             .border(1.dp, GameGold, RoundedCornerShape(3.dp))
             .clickable(onClick = onNext),
           contentAlignment = Alignment.Center

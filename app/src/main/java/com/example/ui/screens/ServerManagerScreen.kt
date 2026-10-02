@@ -444,7 +444,7 @@ fun ServerManagerScreen(
           GameBevelBox(modifier = Modifier.fillMaxWidth()) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
               Text(
-                text = "🎰 Impact Mystery Box Machine",
+                text = "🎰 Eldorath Mystery Box Machine",
                 color = GameGold,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Bold,
@@ -504,14 +504,14 @@ fun ServerManagerScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
               ) {
                 GameButton(
-                  text = "Open Impact Box",
+                  text = "Open Eldorath Box",
                   onClick = {
                     scope.launch {
                       isSpinningMysteryBox = true
                       delay(1500)
                       isSpinningMysteryBox = false
                       val possibleRewards = listOf(
-                        Pair("twisted_bow_impact", 1L),
+                        Pair("twisted_bow_eldorath", 1L),
                         Pair("dragon_claws_or", 1L),
                         Pair("ancient_godsword", 1L),
                         Pair("casket_50m", 1L),
@@ -526,7 +526,7 @@ fun ServerManagerScreen(
                       mysteryBoxRewardQty = qty
                       onSpawnItem(rewardId, qty)
                       if (rewardDef.tier == ItemTier.MYTHIC || rewardDef.tier == ItemTier.LEGENDARY) {
-                        onBroadcast("🎁 [MYSTERY BOX] Lucky player pulled ${rewardDef.name} from an Impact Mystery Box!")
+                        onBroadcast("🎁 [MYSTERY BOX] Lucky player pulled ${rewardDef.name} from an Eldorath Mystery Box!")
                       }
                     }
                   },
@@ -544,7 +544,7 @@ fun ServerManagerScreen(
                       isSpinningMysteryBox = false
                       val possibleRewards = listOf(
                         Pair("void_scythe", 1L),
-                        Pair("twisted_bow_impact", 1L),
+                        Pair("twisted_bow_eldorath", 1L),
                         Pair("vanguard_platebody", 1L),
                         Pair("divine_spirit_shield", 1L),
                         Pair("casket_50m", 2L),

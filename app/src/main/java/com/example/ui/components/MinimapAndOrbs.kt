@@ -118,7 +118,7 @@ fun MinimapAndOrbs(
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
-          text = "Realm Quest",
+          text = "Dungeon Quest",
           style = GameTextStyle.GoldHeader.copy(fontSize = 12.sp)
         )
       }
@@ -143,9 +143,9 @@ fun MinimapAndOrbs(
         // Settings Button
         Box(
           modifier = Modifier
-            .size(24.dp)
-            .background(GameItemSlotBg, RoundedCornerShape(3.dp))
-            .border(1.dp, GameBorderStone, RoundedCornerShape(3.dp))
+            .size(32.dp)
+            .background(GameItemSlotBg, RoundedCornerShape(4.dp))
+            .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
             .clickable { onOpenSettings() },
           contentAlignment = Alignment.Center
         ) {
@@ -153,7 +153,7 @@ fun MinimapAndOrbs(
             imageVector = Icons.Default.Tune,
             contentDescription = "Server Settings",
             tint = GameGold,
-            modifier = Modifier.size(15.dp)
+            modifier = Modifier.size(18.dp)
           )
         }
       }

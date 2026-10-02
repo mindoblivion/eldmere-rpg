@@ -6,7 +6,7 @@ import androidx.room.PrimaryKey
 @Entity(tableName = "player_profile")
 data class PlayerProfileEntity(
   @PrimaryKey val id: Int = 1,
-  val playerName: String = "ImpactLegend",
+  val playerName: String = "EldorathHero",
   val gender: String = "Male",
   val skinColor: String = "Standard",
   val hairStyle: Int = 1,
@@ -14,6 +14,8 @@ data class PlayerProfileEntity(
   val topColor: String = "Brown",
   val legsColor: String = "Khaki",
   val accountType: String = "Main", // "Main", "Ironman", "Hardcore Ironman", "Ultimate Ironman"
+  val characterClass: String = "Warrior", // "Warrior", "Mage", "Ranger"
+  val characterTrait: String = "Vanguard's Might",
   val isTutorialCompleted: Boolean = false,
   val tutorialStep: Int = 0,
   val currentHp: Int = 99,
@@ -97,7 +99,32 @@ data class ItemCatalogEntity(
   val attackBonus: Int = 0,
   val defenceBonus: Int = 0,
   val strengthBonus: Int = 0,
-  val iconEmoji: String = "📦"
+  val iconEmoji: String = "📦",
+  val isConsumable: Boolean = false,
+  val healAmount: Int = 0,
+  val prayerRestore: Int = 0,
+  val boostStat: String? = null,
+  val isMysteryBox: Boolean = false,
+  val isStackable: Boolean = false,
+  val prayerXp: Float = 0f,
+  val levelRequirement: Int = 1,
+  val skillRequirement: String? = null,
+  val attackSlash: Int = 0,
+  val attackCrush: Int = 0,
+  val attackStab: Int = 0,
+  val attackRanged: Int = 0,
+  val attackMagic: Int = 0,
+  val defenceMelee: Int = 0,
+  val defenceRanged: Int = 0,
+  val defenceMagic: Int = 0,
+  val rangedStrengthBonus: Int = 0,
+  val magicDamageBonusPercent: Int = 0,
+  val prayerBonus: Int = 0,
+  val attackSpeedTicks: Int = 4,
+  val specialAttackCost: Int = 0,
+  val specialAttackName: String? = null,
+  val specialAttackDescription: String? = null,
+  val taskBonus: Float = 0f
 )
 
 @Entity(tableName = "kill_counts")

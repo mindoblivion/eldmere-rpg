@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import com.example.ui.theme.getRelativeCombatLevelColor
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -141,6 +142,8 @@ import com.example.ui.components.AnvilSmithingMenuDialog
 import com.example.ui.components.FletchingMenuDialog
 import com.example.ui.components.LeatherCraftingMenuDialog
 import com.example.ui.components.SpinningWheelMenuDialog
+import com.example.ui.components.ItemsDatabaseDialog
+import com.example.data.local.ItemCatalogEntity
 import kotlin.random.Random
 
 data class WorldChatLog(
@@ -154,7 +157,7 @@ data class WorldMenuTarget(
   val entity: WorldEntity?
 )
 
-data class RspsQuickCommand(
+data class GameQuickCommand(
   val cmd: String,
   val label: String,
   val color: Color,
@@ -182,7 +185,7 @@ fun WorldScreen(
   onDropItem: (Int) -> Unit = {},
   onUpdateVitals: (hp: Int, prayer: Int, spec: Int) -> Unit,
   onBroadcast: (String) -> Unit,
-  onSaveCustomization: (name: String, gender: String, skinColor: String, hairStyle: Int, hairColor: String, topColor: String, legsColor: String, accountType: String) -> Unit = { _, _, _, _, _, _, _, _ -> },
+  onSaveCustomization: (name: String, gender: String, skinColor: String, hairStyle: Int, hairColor: String, topColor: String, legsColor: String, accountType: String, characterClass: String, characterTrait: String) -> Unit = { _, _, _, _, _, _, _, _, _, _ -> },
   onUpdateTutorialStep: (step: Int, isCompleted: Boolean) -> Unit = { _, _ -> },
   onBuyShopItem: (itemId: String, costGp: Long, amount: Long) -> Unit = { _, _, _ -> },
   onSellShopItem: (itemId: String, rewardGp: Long, amount: Long) -> Unit = { _, _, _ -> },
@@ -201,11 +204,18 @@ fun WorldScreen(
 
 
 
-  var selectedTheme by remember {
+  val isTutorialCompleted = player?.isTutorialCompleted ?: false
+  val currentTutorialStep = player?.tutorialStep ?: 0
+
+  var selectedTheme by remember(isTutorialCompleted) {
     mutableStateOf(
-      sharedPrefs.getString("saved_theme", null)?.let {
-        try { WorldTheme.valueOf(it) } catch (e: Exception) { null }
-      } ?: WorldTheme.EDGEVILLE_WILDERNESS
+      if (!isTutorialCompleted) {
+        WorldTheme.STARTER_ISLE
+      } else {
+        sharedPrefs.getString("saved_theme", null)?.let {
+          try { WorldTheme.valueOf(it) } catch (e: Exception) { null }
+        } ?: WorldTheme.LUMBRIDGE
+      }
     )
   }
   var showTrueTile by remember { mutableStateOf(true) }
@@ -213,9 +223,6 @@ fun WorldScreen(
   var currentMenuTarget by remember { mutableStateOf<WorldMenuTarget?>(null) }
   var frozenEntityId by remember { mutableStateOf<String?>(null) }
   var isCustomizationDialogOpen by remember { mutableStateOf(false) }
-
-  val isTutorialCompleted = player?.isTutorialCompleted ?: false
-  val currentTutorialStep = player?.tutorialStep ?: 0
 
   // Player Vitals Local State
   var playerHp by remember(player?.currentHp) { mutableIntStateOf(player?.currentHp ?: 99) }
@@ -240,9 +247,10 @@ fun WorldScreen(
   var currentWorldNumber by remember { mutableIntStateOf(302) }
   var activeCombatStyle by remember { mutableStateOf(sharedPrefs.getString("saved_combat_style", "ACCURATE") ?: "ACCURATE") }
   var isSettingsModalOpen by remember { mutableStateOf(false) }
+  var isItemsDatabaseOpen by remember { mutableStateOf(false) }
   var isWorldMapOpen by remember { mutableStateOf(false) }
   var isShopOpen by remember { mutableStateOf(false) }
-  var shopNameState by remember { mutableStateOf("Aubury's Magic Shop") }
+  var shopNameState by remember { mutableStateOf("Elrik's Arcane Runes") }
   var shopItemsState by remember { mutableStateOf<List<com.example.ui.components.ShopItemInfo>>(emptyList()) }
   val externalHitsplats = remember { mutableStateListOf<WorldHitsplat>() }
 
@@ -270,6 +278,7 @@ fun WorldScreen(
         initialXFromPref
       } else {
         when (selectedTheme) {
+          WorldTheme.STARTER_ISLE -> 9
           WorldTheme.EDGEVILLE_WILDERNESS -> 9
           WorldTheme.GRAND_EXCHANGE -> 9
           WorldTheme.DOOM_LAIR -> 9
@@ -292,6 +301,7 @@ fun WorldScreen(
         initialYFromPref
       } else {
         when (selectedTheme) {
+          WorldTheme.STARTER_ISLE -> 12
           WorldTheme.EDGEVILLE_WILDERNESS -> 13
           WorldTheme.GRAND_EXCHANGE -> 12
           WorldTheme.DOOM_LAIR -> 14
@@ -320,6 +330,11 @@ fun WorldScreen(
   val groundItemsState = remember(selectedTheme) {
     mutableStateListOf<com.example.data.model.WorldGroundItem>().apply {
       when (selectedTheme) {
+        WorldTheme.STARTER_ISLE -> {
+          add(com.example.data.model.WorldGroundItem(itemId = "coins", name = "Coins (25 GP)", qty = 25, tileX = 9, tileY = 13, valueCoins = 25L, isBeam = false, isValuable = false))
+          add(com.example.data.model.WorldGroundItem(itemId = "bronze_dagger", name = "Bronze Dagger", qty = 1, tileX = 4, tileY = 8, valueCoins = 10L, isBeam = false, isValuable = false))
+          add(com.example.data.model.WorldGroundItem(itemId = "raw_shrimp", name = "Raw Shrimps", qty = 2, tileX = 15, tileY = 14, valueCoins = 10L, isBeam = false, isValuable = false))
+        }
         WorldTheme.EDGEVILLE_WILDERNESS -> {
           add(com.example.data.model.WorldGroundItem(itemId = "bones", name = "Bones", qty = 1, tileX = 11, tileY = 5, valueCoins = 1L, isBeam = false, isValuable = false))
           add(com.example.data.model.WorldGroundItem(itemId = "bronze_dagger", name = "Bronze Dagger", qty = 1, tileX = 10, tileY = 8, valueCoins = 10L, isBeam = false, isValuable = false))
@@ -536,6 +551,34 @@ fun WorldScreen(
   val dynamicEntities = remember { mutableStateListOf<WorldEntity>() }
   var lastGuideSpeech by remember { mutableStateOf<String?>(null) }
 
+  // MMO Shared World Multiplayer State
+  val allRemotePlayers by com.example.multiplayer.MultiplayerWorldEngine.remotePlayers.collectAsState()
+  var inspectingPlayer by remember { mutableStateOf<com.example.multiplayer.RemotePlayer?>(null) }
+  var tradingPlayer by remember { mutableStateOf<com.example.multiplayer.RemotePlayer?>(null) }
+
+  val activePlayerName = remember(sharedPrefs) { sharedPrefs.getString("setting_player_name", "Adventurer") ?: "Adventurer" }
+  val currentMmoZoneId = if (!isTutorialCompleted && selectedTheme == WorldTheme.STARTER_ISLE) "starter_isle" else "mainland"
+  val activeZoneRemotePlayers = remember(allRemotePlayers, currentMmoZoneId) {
+    allRemotePlayers.filter { it.zoneId == currentMmoZoneId }
+  }
+
+  LaunchedEffect(playerCurrentTileX, playerCurrentTileY, currentMmoZoneId, activePlayerName) {
+    com.example.multiplayer.MultiplayerWorldEngine.updateLocalPlayerPosition(
+      playerCurrentTileX.toFloat(),
+      playerCurrentTileY.toFloat(),
+      currentMmoZoneId,
+      activePlayerName
+    )
+  }
+
+  LaunchedEffect(activePlayerName) {
+    com.example.multiplayer.MultiplayerWorldEngine.chatBroadcastEvents.collect { chatEvent ->
+      if (chatEvent.sender != activePlayerName) {
+        addLog("[${chatEvent.channel.displayName}] ${if (chatEvent.sender.isNotEmpty()) chatEvent.sender + ": " else ""}${chatEvent.message}", chatEvent.colorHex)
+      }
+    }
+  }
+
   val handlePerformTutorialStep: (Int) -> Unit = { stepIndex ->
     val nextStep = (stepIndex + 1).coerceAtMost(TutorialConfig.STEPS.size - 1)
     val def = TutorialConfig.getStep(nextStep)
@@ -569,17 +612,18 @@ fun WorldScreen(
   // Zone music synchronization
   LaunchedEffect(selectedTheme) {
     val zoneKey = when (selectedTheme) {
-      WorldTheme.LUMBRIDGE -> "starter_isle"
+      WorldTheme.STARTER_ISLE -> "starter_isle"
+      WorldTheme.LUMBRIDGE -> "aethelgard"
       WorldTheme.EDGEVILLE_WILDERNESS -> "outlands"
       WorldTheme.DOOM_LAIR, WorldTheme.GRIMJAW_LAIR -> "boss"
-      else -> "brindle"
+      else -> "town"
     }
     com.example.util.SoundManager.onZoneChanged(zoneKey)
   }
 
   // Automatic tool check & re-grant on Starter Isle if player drops or loses tools
   LaunchedEffect(currentTutorialStep, selectedTheme, inventory.size) {
-    if (!isTutorialCompleted && selectedTheme == WorldTheme.LUMBRIDGE) {
+    if (!isTutorialCompleted && selectedTheme == WorldTheme.STARTER_ISLE) {
       val def = TutorialConfig.getStep(currentTutorialStep)
       def.requiredTools.forEach { (toolId, qty) ->
         if (inventory.none { it.itemId == toolId } && equippedItems.none { it.itemId == toolId }) {
@@ -597,12 +641,12 @@ fun WorldScreen(
       }
     }
     onUpdateTutorialStep(8, true)
-    selectedTheme = WorldTheme.VARROCK
+    selectedTheme = WorldTheme.LUMBRIDGE
     playerCurrentTileX = 9
     playerCurrentTileY = 10
     com.example.util.SoundManager.playSound(com.example.util.SoundManager.SoundEffect.QUEST_COMPLETE)
-    onBroadcast("🎉 [GRADUATE] ${player?.playerName ?: "Adventurer"} graduated from Starter Isle and arrived in Brindle!")
-    addLog("🎉 Congratulations! You have completed all Starter Isle trials and arrived in the mainland town of Brindle!", 0xFFFFD700)
+    onBroadcast("🎉 [GRADUATE] ${player?.playerName ?: "Adventurer"} graduated from Starter Isle and arrived in Aethelgard Keep!")
+    addLog("🎉 Congratulations! You have completed all Starter Isle training trials and arrived in the historic mainland castle of Aethelgard Keep!", 0xFFFFD700)
   }
 
   val handleSkipTutorial: () -> Unit = {
@@ -612,11 +656,11 @@ fun WorldScreen(
       }
     }
     onUpdateTutorialStep(8, true)
-    selectedTheme = WorldTheme.VARROCK
+    selectedTheme = WorldTheme.LUMBRIDGE
     playerCurrentTileX = 9
     playerCurrentTileY = 10
-    onBroadcast("⚡ [MAINLAND] ${player?.playerName ?: "Adventurer"} skipped Starter Isle and arrived in Brindle with a starter kit!")
-    addLog("⚡ Tutorial skipped! Arrived in the mainland town of Brindle with a Starter Kit (Axe, Pickaxe, Net, Tinderbox, Hammer, Dagger, 25 GP).", 0xFF00E5FF)
+    onBroadcast("⚡ [MAINLAND] ${player?.playerName ?: "Adventurer"} skipped Starter Isle and arrived in Aethelgard Keep with a starter kit!")
+    addLog("⚡ Tutorial skipped! Arrived in Aethelgard Keep with a Starter Kit (Axe, Pickaxe, Net, Tinderbox, Hammer, Dagger, 25 GP).", 0xFF00E5FF)
   }
 
   LaunchedEffect(selectedTheme, frozenEntityId) {
@@ -625,12 +669,12 @@ fun WorldScreen(
       WorldTheme.EDGEVILLE_WILDERNESS -> {
         dynamicEntities.addAll(
           listOf(
-            // --- Inside Edgeville Bank (South, Y: 14..18) ---
+            // --- Inside Ravenspire Outpost Bank (South, Y: 14..18) ---
             WorldEntity("bank_booth_1", "Bank Booth", tileX = 8, tileY = 16, type = "bank_booth"),
             WorldEntity("bank_booth_2", "Bank Booth", tileX = 10, tileY = 16, type = "bank_booth"),
             WorldEntity("banker", "Banker", tileX = 9, tileY = 17, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
 
-            // --- Edgeville Town NPCs & Surroundings (South of Ditch, Y: 11..18) ---
+            // --- Ravenspire Town NPCs & Surroundings (South of Ditch, Y: 11..18) ---
             WorldEntity("duradel", "Duradel (Slayer Master)", tileX = 7, tileY = 14, type = "npc_duradel", emoji = "💀", combatLevel = 0),
             WorldEntity("wise_old_man", "Wise Old Man", tileX = 11, tileY = 14, type = "npc_wise_old_man", emoji = "🧙", combatLevel = 0),
             WorldEntity("furnace", "Furnace", tileX = 3, tileY = 15, type = "furnace"),
@@ -645,7 +689,7 @@ fun WorldScreen(
             WorldEntity("altar", "Chaos Altar", tileX = 5, tileY = 4, type = "altar"),
             WorldEntity("dead_tree_1", "Dead Tree", tileX = 3, tileY = 7, type = "dead_tree"),
             WorldEntity("dead_tree_2", "Dead Tree", tileX = 12, tileY = 8, type = "dead_tree"),
-            WorldEntity("runite_rock", "Runite Rock", tileX = 14, tileY = 3, type = "runite_rock"),
+            WorldEntity("manite_rock", "Manite Rock", tileX = 14, tileY = 3, type = "manite_rock"),
             WorldEntity("coal_rock", "Coal Rock", tileX = 15, tileY = 5, type = "coal_rock"),
             WorldEntity("teleport_obelisk", "Wilderness Obelisk", tileX = 9, tileY = 2, type = "teleport_obelisk"),
             WorldEntity("bones_loot", "Bones", tileX = 7, tileY = 7, type = "bones"),
@@ -722,23 +766,27 @@ fun WorldScreen(
           )
         )
       }
-      WorldTheme.LUMBRIDGE -> {
+      WorldTheme.STARTER_ISLE -> {
         val guideTile = TutorialConfig.getGuideTile(currentTutorialStep)
         dynamicEntities.addAll(
           listOf(
             WorldEntity("lumbridge_guide", "Starter Isle Guide", tileX = guideTile.first, tileY = guideTile.second, type = "npc_guide", emoji = "🧙", combatLevel = 0),
-            WorldEntity("fishing_tutor", "Fishing Tutor", tileX = 14, tileY = 14, type = "npc_fishing_tutor", emoji = "🎣", combatLevel = 0),
-            WorldEntity("combat_tutor", "Combat Tutor", tileX = 6, tileY = 9, type = "npc_combat_tutor", emoji = "⚔️", combatLevel = 0),
+            WorldEntity("fishing_tutor", "Fishing & Cooking Tutor", tileX = 14, tileY = 14, type = "npc_fishing_tutor", emoji = "🎣", combatLevel = 0),
+            WorldEntity("combat_tutor", "Combat Instructor", tileX = 6, tileY = 8, type = "npc_combat_tutor", emoji = "⚔️", combatLevel = 0),
+            WorldEntity("mining_tutor", "Mining & Smithing Tutor", tileX = 5, tileY = 12, type = "npc_mining_tutor", emoji = "⛏️", combatLevel = 0),
             WorldEntity("bank_booth_lumbridge", "Bank Booth", tileX = 10, tileY = 7, type = "bank_booth"),
-            WorldEntity("banker_lumbridge", "Banker", tileX = 10, tileY = 6, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("banker_lumbridge", "Island Banker", tileX = 10, tileY = 6, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
             WorldEntity("holy_altar", "Altar", tileX = 13, tileY = 5, type = "holy_altar", emoji = "✨"),
-            WorldEntity("cooking_range", "Cooking Range", tileX = 13, tileY = 15, type = "cooking_range", emoji = "🍳"),
+            WorldEntity("brother_cedric", "Brother Cedric (Prayer Monk)", tileX = 12, tileY = 5, type = "npc_monk", emoji = "🙏", combatLevel = 0),
+            WorldEntity("cooking_range", "Cooking Range", tileX = 12, tileY = 10, type = "cooking_range", emoji = "🍳"),
             WorldEntity("furnace", "Furnace", tileX = 6, tileY = 11, type = "furnace", emoji = "🔥"),
-            WorldEntity("anvil", "Anvil", tileX = 4, tileY = 11, type = "anvil", emoji = "⚒️"),
+            WorldEntity("anvil", "Anvil", tileX = 5, tileY = 11, type = "anvil", emoji = "⚒️"),
             // Giant Rat in training enclosure (Step 5)
             WorldEntity("giant_rat_1", "Giant Rat", tileX = 4, tileY = 8, type = "npc_combat", npcId = "giant_rat", emoji = "🐀", combatLevel = 3, currentHp = 5, maxHp = 5, attackSpeed = 4, maxHit = 1, attackLevel = 3, strengthLevel = 3, defenceLevel = 3, aggressive = true, aggroRange = 3, wanderRange = 2, respawnTicks = 15, spawnTileX = 4, spawnTileY = 8, examineText = "A large training rodent."),
+            // Training Dummy
+            WorldEntity("training_dummy_1", "Combat Training Dummy", tileX = 4, tileY = 7, type = "training_dummy", emoji = "🎯", combatLevel = 1, currentHp = 999, maxHp = 999, examineText = "A padded combat training dummy for testing weapon attack styles."),
             // Fencing gate blocking combat pit until Step 5
-            WorldEntity("training_gate", if (currentTutorialStep >= 5) "Training Gate (Open)" else "Training Gate (Locked)", tileX = 5, tileY = 10, type = if (currentTutorialStep >= 5) "gate_open" else "training_gate", emoji = "🚪"),
+            WorldEntity("training_gate", if (currentTutorialStep >= 5) "Training Gate (Open)" else "Training Gate (Locked)", tileX = 5, tileY = 9, type = if (currentTutorialStep >= 5) "gate_open" else "training_gate", emoji = "🚪"),
             // Normal Trees (Step 1)
             WorldEntity("normal_tree_1", "Tree", tileX = 13, tileY = 12, type = "tree"),
             WorldEntity("normal_tree_2", "Tree", tileX = 14, tileY = 11, type = "tree"),
@@ -753,20 +801,40 @@ fun WorldScreen(
             WorldEntity("net_spot_1", "Net Fishing Spot", tileX = 15, tileY = 15, type = "net_spot", emoji = "🐟"),
             WorldEntity("net_spot_2", "Net Fishing Spot", tileX = 16, tileY = 16, type = "net_spot", emoji = "🐟"),
             // Departure Dock Landmark (Step 8)
-            WorldEntity("departure_dock", "Departure Dock & Lighthouse", tileX = 9, tileY = 17, type = "dock_landmark", emoji = "⚓")
+            WorldEntity("departure_dock", "Departure Dock & Ferry", tileX = 9, tileY = 17, type = "dock_landmark", emoji = "⛵")
+          )
+        )
+      }
+      WorldTheme.LUMBRIDGE -> {
+        dynamicEntities.addAll(
+          listOf(
+            WorldEntity("aethelgard_guard_1", "Aethelgard Castle Guard", tileX = 9, tileY = 8, type = "npc_guard", emoji = "🛡️", combatLevel = 21, currentHp = 25, maxHp = 25),
+            WorldEntity("aethelgard_guard_2", "Aethelgard Castle Guard", tileX = 7, tileY = 10, type = "npc_guard", emoji = "🛡️", combatLevel = 21, currentHp = 25, maxHp = 25),
+            WorldEntity("kings_advisor", "King's High Advisor", tileX = 9, tileY = 5, type = "npc_advisor", emoji = "👑", combatLevel = 0),
+            WorldEntity("aethelgard_banker", "Aethelgard Vault Banker", tileX = 11, tileY = 6, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("aethelgard_bank_booth", "Bank Booth", tileX = 11, tileY = 7, type = "bank_booth"),
+            WorldEntity("aethelgard_altar", "Sanctuary Altar", tileX = 6, tileY = 5, type = "holy_altar", emoji = "✨"),
+            WorldEntity("bob_merchant", "Bob (Axes & Supplies)", tileX = 12, tileY = 12, type = "npc_merchant", emoji = "🪓", combatLevel = 0),
+            WorldEntity("courtyard_fountain", "Castle Courtyard Fountain", tileX = 9, tileY = 11, type = "water_fountain", emoji = "⛲"),
+            WorldEntity("willow_tree_1", "Willow Tree", tileX = 4, tileY = 14, type = "willow_tree", emoji = "🌳"),
+            WorldEntity("willow_tree_2", "Willow Tree", tileX = 5, tileY = 15, type = "willow_tree", emoji = "🌳"),
+            WorldEntity("oak_tree_lumb", "Oak Tree", tileX = 13, tileY = 11, type = "oak_tree"),
+            WorldEntity("goblin_1", "Forest Goblin", tileX = 14, tileY = 14, type = "npc_combat", npcId = "goblin", emoji = "👺", combatLevel = 2, currentHp = 5, maxHp = 5, attackSpeed = 4, maxHit = 1, attackLevel = 2, strengthLevel = 2, defenceLevel = 2, wanderRange = 2, respawnTicks = 15, spawnTileX = 14, spawnTileY = 14),
+            WorldEntity("goblin_2", "Forest Goblin", tileX = 15, tileY = 15, type = "npc_combat", npcId = "goblin", emoji = "👺", combatLevel = 2, currentHp = 5, maxHp = 5, attackSpeed = 4, maxHit = 1, attackLevel = 2, strengthLevel = 2, defenceLevel = 2, wanderRange = 2, respawnTicks = 15, spawnTileX = 15, spawnTileY = 15),
+            WorldEntity("giant_spider_1", "Giant Spider", tileX = 3, tileY = 15, type = "npc_combat", npcId = "giant_spider", emoji = "🕷️", combatLevel = 2, currentHp = 5, maxHp = 5, wanderRange = 2, respawnTicks = 15, spawnTileX = 3, spawnTileY = 15)
           )
         )
       }
       WorldTheme.VARROCK -> {
         dynamicEntities.addAll(
           listOf(
-            WorldEntity("varr_banker", "Varrock Banker", tileX = 6, tileY = 11, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("varr_banker", "Valtoria Banker", tileX = 6, tileY = 11, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
             WorldEntity("varr_booth_1", "Bank Booth", tileX = 6, tileY = 12, type = "bank_booth"),
             WorldEntity("varr_booth_2", "Bank Booth", tileX = 7, tileY = 12, type = "bank_booth"),
             WorldEntity("aubury", "Aubury (Rune Seller)", tileX = 11, tileY = 11, type = "npc_shop_aubury", emoji = "🧙", combatLevel = 0),
             WorldEntity(
               id = "varrock_guard",
-              name = "Varrock Guard",
+              name = "Valtoria Guard",
               tileX = 7,
               tileY = 9,
               type = "boss",
@@ -776,20 +844,20 @@ fun WorldScreen(
               maxHp = 35
             ),
             WorldEntity("varr_furnace", "Furnace", tileX = 4, tileY = 14, type = "furnace"),
-            WorldEntity("anvil", "Varrock Smithy Anvil", tileX = 5, tileY = 14, type = "anvil"),
+            WorldEntity("anvil", "Valtoria Smithy Anvil", tileX = 5, tileY = 14, type = "anvil"),
             WorldEntity("varr_tea_stall", "Tea Stall", tileX = 13, tileY = 11, type = "seed_stall", emoji = "🫖"),
             WorldEntity("iron_rock", "Iron Ore Rock", tileX = 15, tileY = 15, type = "iron_rock", emoji = "🪨"),
             WorldEntity("silver_rock", "Silver Ore Rock", tileX = 16, tileY = 15, type = "silver_rock", emoji = "⚪"),
             WorldEntity("clay_rock", "Clay Ore Rock", tileX = 14, tileY = 16, type = "clay_rock", emoji = "🧱"),
-            WorldEntity("spirit_tree", "Varrock Spirit Tree", tileX = 3, tileY = 4, type = "spirit_tree"),
-            WorldEntity("yew_tree_varrock", "Varrock Yew Tree", tileX = 3, tileY = 6, type = "yew_tree", emoji = "🌳")
+            WorldEntity("spirit_tree", "Valtoria Spirit Tree", tileX = 3, tileY = 4, type = "spirit_tree"),
+            WorldEntity("yew_tree_varrock", "Valtoria Yew Tree", tileX = 3, tileY = 6, type = "yew_tree", emoji = "🌳")
           )
         )
       }
       WorldTheme.FALADOR -> {
         dynamicEntities.addAll(
           listOf(
-            WorldEntity("fal_banker", "Falador Banker", tileX = 12, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("fal_banker", "Sunwatch Banker", tileX = 12, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
             WorldEntity("fal_booth_1", "Bank Booth", tileX = 11, tileY = 10, type = "bank_booth"),
             WorldEntity("fal_booth_2", "Bank Booth", tileX = 13, tileY = 10, type = "bank_booth"),
             WorldEntity("sir_tiffy", "Sir Tiffy Cashien", tileX = 9, tileY = 11, type = "npc_sir_tiffy", emoji = "👴", combatLevel = 0),
@@ -808,14 +876,14 @@ fun WorldScreen(
             WorldEntity("mithril_rock", "Mithril Rock", tileX = 4, tileY = 15, type = "mithril_rock", emoji = "🔷"),
             WorldEntity("adamant_rock", "Adamantite Rock", tileX = 5, tileY = 15, type = "adamantite_rock", emoji = "🟩"),
             WorldEntity("gem_rock_fal", "Gem Rock", tileX = 2, tileY = 15, type = "gem_rock", emoji = "💎"),
-            WorldEntity("yew_tree", "Falador Park Yew", tileX = 13, tileY = 13, type = "yew_tree")
+            WorldEntity("yew_tree", "Sunwatch Park Yew", tileX = 13, tileY = 13, type = "yew_tree")
           )
         )
       }
       WorldTheme.AL_KHARID -> {
         dynamicEntities.addAll(
           listOf(
-            WorldEntity("alkh_banker", "Al Kharid Banker", tileX = 8, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("alkh_banker", "Qasir Banker", tileX = 8, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
             WorldEntity("alkh_booth_1", "Bank Booth", tileX = 7, tileY = 10, type = "bank_booth"),
             WorldEntity("alkh_booth_2", "Bank Booth", tileX = 9, tileY = 10, type = "bank_booth"),
             WorldEntity("shantay", "Shantay (Desert Store)", tileX = 8, tileY = 13, type = "npc_shop_shantay", emoji = "👳", combatLevel = 0),
@@ -823,7 +891,7 @@ fun WorldScreen(
             WorldEntity("alkh_furnace", "Desert Furnace", tileX = 6, tileY = 7, type = "furnace", emoji = "🔥"),
             WorldEntity(
               id = "al_kharid_warrior",
-              name = "Al Kharid Warrior",
+              name = "Qasir Warrior",
               tileX = 7,
               tileY = 8,
               type = "boss",
@@ -846,14 +914,14 @@ fun WorldScreen(
             WorldEntity("gold_rock", "Gold Ore Rock", tileX = 15, tileY = 14, type = "gold_rock", emoji = "🪙"),
             WorldEntity("iron_rock_alkh", "Iron Rock", tileX = 14, tileY = 15, type = "iron_rock", emoji = "🪨"),
             WorldEntity("silver_rock_alkh", "Silver Rock", tileX = 16, tileY = 14, type = "silver_rock", emoji = "⚪"),
-            WorldEntity("fire_altar", "Al Kharid Fire Altar", tileX = 3, tileY = 3, type = "altar")
+            WorldEntity("fire_altar", "Qasir Fire Altar", tileX = 3, tileY = 3, type = "altar")
           )
         )
       }
       WorldTheme.CATHERBY -> {
         dynamicEntities.addAll(
           listOf(
-            WorldEntity("cath_banker", "Catherby Banker", tileX = 9, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("cath_banker", "Mistport Banker", tileX = 9, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
             WorldEntity("cath_booth_1", "Bank Booth", tileX = 8, tileY = 10, type = "bank_booth"),
             WorldEntity("cath_booth_2", "Bank Booth", tileX = 10, tileY = 10, type = "bank_booth"),
             WorldEntity("cath_range", "Seaside Cooking Range", tileX = 6, tileY = 11, type = "cooking_range", emoji = "🍳"),
@@ -869,7 +937,7 @@ fun WorldScreen(
       WorldTheme.DRAYNOR_VILLAGE -> {
         dynamicEntities.addAll(
           listOf(
-            WorldEntity("dray_banker", "Draynor Banker", tileX = 8, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("dray_banker", "Blackmoss Banker", tileX = 8, tileY = 9, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
             WorldEntity("dray_booth_1", "Bank Booth", tileX = 7, tileY = 10, type = "bank_booth"),
             WorldEntity("dray_booth_2", "Bank Booth", tileX = 9, tileY = 10, type = "bank_booth"),
             WorldEntity("dray_wom", "Wise Old Man", tileX = 6, tileY = 11, type = "npc_wise_old_man", emoji = "🧙", combatLevel = 0),
@@ -921,14 +989,14 @@ fun WorldScreen(
       WorldTheme.ARDOUGNE -> {
         dynamicEntities.addAll(
           listOf(
-            WorldEntity("ard_banker", "Ardougne Banker", tileX = 13, tileY = 5, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
+            WorldEntity("ard_banker", "Silverglade Banker", tileX = 13, tileY = 5, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0),
             WorldEntity("ard_booth_1", "Bank Booth", tileX = 12, tileY = 6, type = "bank_booth"),
             WorldEntity("ard_booth_2", "Bank Booth", tileX = 14, tileY = 6, type = "bank_booth"),
             WorldEntity("ard_baker_stall", "Baker's Stall", tileX = 11, tileY = 10, type = "baker_stall", emoji = "🥖"),
             WorldEntity("ard_silk_stall", "Silk Stall", tileX = 13, tileY = 10, type = "silk_stall", emoji = "🧣"),
             WorldEntity("ard_silver_stall", "Silver Stall", tileX = 14, tileY = 11, type = "silver_stall", emoji = "🪙"),
             WorldEntity("ard_gem_stall", "Gem Stall", tileX = 12, tileY = 13, type = "gem_stall", emoji = "💎"),
-            WorldEntity("ard_knight", "Knight of Ardougne", tileX = 12, tileY = 11, type = "npc_knight_ardougne", emoji = "⚔️", combatLevel = 46),
+            WorldEntity("ard_knight", "Knight of Silverglade", tileX = 12, tileY = 11, type = "npc_knight_ardougne", emoji = "⚔️", combatLevel = 46),
             WorldEntity("ard_altar", "Monastery Altar", tileX = 4, tileY = 6, type = "church_altar", emoji = "✨"),
             WorldEntity("ard_magic_tree", "Magic Tree", tileX = 4, tileY = 14, type = "magic_tree", emoji = "✨")
           )
@@ -990,20 +1058,25 @@ fun WorldScreen(
     }
 
     fun hasFishingTool(spotId: String): Boolean {
+      val equippedWeapon = equippedItems.find { it.slotName.equals("WEAPON", ignoreCase = true) }?.itemId
+      val hasInInvOrWorn: (String) -> Boolean = { toolId ->
+        (equippedWeapon == toolId) || inventory.any { it.itemId == toolId }
+      }
+
       if (spotId == "net_spot") {
-        return inventory.any { it.itemId == "small_fishing_net" }
+        return hasInInvOrWorn("small_fishing_net")
       }
       if (spotId == "fly_fishing_spot") {
-        return inventory.any { it.itemId == "fly_fishing_rod" } && inventory.any { it.itemId == "feathers" }
+        return hasInInvOrWorn("fly_fishing_rod") && hasInInvOrWorn("feathers")
       }
       if (spotId == "lobster_spot") {
-        return inventory.any { it.itemId == "lobster_pot" || it.itemId == "small_fishing_net" }
+        return hasInInvOrWorn("lobster_pot") || hasInInvOrWorn("small_fishing_net")
       }
       if (spotId == "harpoon_spot") {
-        return inventory.any { it.itemId == "harpoon" || it.itemId == "small_fishing_net" }
+        return hasInInvOrWorn("harpoon") || hasInInvOrWorn("small_fishing_net")
       }
       if (spotId == "karambwan_spot") {
-        return inventory.any { it.itemId == "karambwan_vessel" || it.itemId == "small_fishing_net" }
+        return hasInInvOrWorn("karambwan_vessel") || hasInInvOrWorn("small_fishing_net")
       }
       return true
     }
@@ -1501,7 +1574,7 @@ fun WorldScreen(
 
                 if (playerHp == 0) {
                   com.example.util.SoundManager.playSound(com.example.util.SoundManager.SoundEffect.DEATH)
-                  if (!isTutorialCompleted && selectedTheme == WorldTheme.LUMBRIDGE) {
+                  if (!isTutorialCompleted && selectedTheme == WorldTheme.STARTER_ISLE) {
                     addLog("☠️ You collapsed during combat training!", 0xFFFF1744)
                     playerCurrentTileX = 6
                     playerCurrentTileY = 9
@@ -1796,7 +1869,7 @@ fun WorldScreen(
   // Weapon detection
   val weaponId = equippedItems.find { it.slotName == "WEAPON" }?.itemId ?: "scythe_of_vitur_overcharged"
 
-  val rspsScrollState = rememberScrollState()
+  val quickScrollState = rememberScrollState()
   var currentHoverAction by remember { mutableStateOf<String?>("Walk here") }
 
   // Authentically wrap the 2.5D Isometric World Canvas inside the Classic Mobile HUD Overlay
@@ -2077,10 +2150,10 @@ fun WorldScreen(
             }
             itemDef.id == "clue_scroll" -> {
               val riddles = listOf(
-                "The Wise Old Man of Edgeville remembers the bank deep vaults. Seek his ancient blessing to solve this clue!" to "npc_wise_old_man",
-                "Aubury teleports magic students to the Essence Mine. Talk to him or trade his rune shop in Varrock!" to "npc_shop_aubury",
-                "Sir Tiffy Cashien stands spiffingly in Falador Park. Ask him for a Knightly Blessing to solve this clue!" to "npc_sir_tiffy",
-                "Duradel is the master of Slayer in Edgeville. Ask him to Assign a Boss task or check your streak to solve this clue!" to "npc_duradel"
+                "The Wise Old Man of Ravenspire remembers the deep vaults. Seek his ancient blessing to solve this clue!" to "npc_wise_old_man",
+                "Aubury teleports magic students to the Essence Mine. Talk to him or trade his rune shop in Valtoria!" to "npc_shop_aubury",
+                "Sir Tiffy Cashien stands spiffingly in Sunwatch Park. Ask him for a Knightly Blessing to solve this clue!" to "npc_sir_tiffy",
+                "Duradel is the master of Slayer in Ravenspire. Ask him to Assign a Boss task or check your streak to solve this clue!" to "npc_duradel"
               )
               val selectedRiddle = riddles.random()
               activeClueRiddle = selectedRiddle.first
@@ -2198,15 +2271,15 @@ fun WorldScreen(
             if (ore != null) {
               val def = GameCatalog.getItem(ore.itemId)
               onDropItem(ore.slotIndex)
-              onRewardItem("runite_bar", 1L)
+              onRewardItem("manite_bar", 1L)
               onAddXp("Magic", 53L * 4)
               onAddXp("Smithing", 50L * 4)
-              addLog("🔥 Superheat: You smelt ${def.name} into a Runite Bar! (+53 Magic XP, +50 Smithing XP)", 0xFFFF9100)
+              addLog("🔥 Superheat: You smelt ${def.name} into a Manite Bar! (+53 Magic XP, +50 Smithing XP)", 0xFFFF80AB)
             } else {
-              onRewardItem("runite_bar", 1L)
+              onRewardItem("manite_bar", 1L)
               onAddXp("Magic", 53L * 4)
               onAddXp("Smithing", 50L * 4)
-              addLog("🔥 Superheat: You smelt pure ore into a Runite Bar! (+53 Magic XP, +50 Smithing XP)", 0xFFFF9100)
+              addLog("🔥 Superheat: You smelt pure ore into a Manite Bar! (+53 Magic XP, +50 Smithing XP)", 0xFFFF80AB)
             }
           }
           "Bones to Peaches" -> {
@@ -2222,25 +2295,25 @@ fun WorldScreen(
               addLog("🍑 Bones to Peaches: Summoned fresh Peaches! (+35 Magic XP)", 0xFF81C784)
             }
           }
-          "Lumbridge Tele" -> {
-            selectedTheme = WorldTheme.GRAND_EXCHANGE
+          "Aethelgard Tele" -> {
+            selectedTheme = WorldTheme.LUMBRIDGE
             onAddXp("Magic", 55L * 4)
-            addLog("🏰 Teleported to Lumbridge Plaza! (+55 Magic XP)", 0xFF00E5FF)
+            addLog("🏰 Teleported to Aethelgard Plaza! (+55 Magic XP)", 0xFF00E5FF)
           }
-          "Varrock Tele" -> {
-            selectedTheme = WorldTheme.GRAND_EXCHANGE
+          "Valtoria Tele" -> {
+            selectedTheme = WorldTheme.VARROCK
             onAddXp("Magic", 55L * 4)
-            addLog("🏛️ Teleported to Varrock Grand Market! (+55 Magic XP)", 0xFF00E5FF)
+            addLog("🏛️ Teleported to Valtoria Grand Plaza! (+55 Magic XP)", 0xFF00E5FF)
           }
-          "Falador Tele" -> {
+          "Sunwatch Tele" -> {
+            selectedTheme = WorldTheme.FALADOR
+            onAddXp("Magic", 55L * 4)
+            addLog("🛡️ Teleported to Sunwatch Citadel! (+55 Magic XP)", 0xFF00E5FF)
+          }
+          "Highcrag Tele" -> {
             selectedTheme = WorldTheme.EDGEVILLE_WILDERNESS
             onAddXp("Magic", 55L * 4)
-            addLog("🛡️ Teleported to Falador Outskirts! (+55 Magic XP)", 0xFF00E5FF)
-          }
-          "Camelot Tele" -> {
-            selectedTheme = WorldTheme.EDGEVILLE_WILDERNESS
-            onAddXp("Magic", 55L * 4)
-            addLog("⚔️ Teleported to Camelot Castle! (+55 Magic XP)", 0xFF00E5FF)
+            addLog("⚔️ Teleported to Ravenspire Outpost! (+55 Magic XP)", 0xFF00E5FF)
           }
           else -> {
             onAddXp("Magic", 45L * 4)
@@ -2282,17 +2355,53 @@ fun WorldScreen(
       onExecuteCommand = { rawCmd ->
         val cmd = rawCmd.trim().removePrefix("::").trim()
         when (cmd.lowercase()) {
-          "home" -> {
+          "home", "ravenspire" -> {
             selectedTheme = WorldTheme.EDGEVILLE_WILDERNESS
-            addLog("Teleported to Edgeville.", 0xFFFFEE33)
+            addLog("Teleported to Ravenspire Outpost.", 0xFFFFEE33)
           }
-          "wildy" -> {
+          "wildy", "barrens" -> {
             selectedTheme = WorldTheme.EDGEVILLE_WILDERNESS
-            addLog("Warning: Teleported into deep Wilderness!", 0xFFFFEE33)
+            addLog("Warning: Teleported into the dangerous Abyssal Barrens!", 0xFFFF4444)
           }
-          "ge" -> {
+          "bazaar", "ge", "market" -> {
             selectedTheme = WorldTheme.GRAND_EXCHANGE
-            addLog("Teleported to Grand Market.", 0xFFFFEE33)
+            addLog("Teleported to The Grand Bazaar of Eldorath.", 0xFFFFEE33)
+          }
+          "aethelgard", "lumb" -> {
+            selectedTheme = WorldTheme.LUMBRIDGE
+            addLog("Teleported to Aethelgard Keep.", 0xFFFFEE33)
+          }
+          "valtoria", "varrock" -> {
+            selectedTheme = WorldTheme.VARROCK
+            addLog("Teleported to Valtoria Grand Plaza.", 0xFFFFEE33)
+          }
+          "sunwatch", "fally" -> {
+            selectedTheme = WorldTheme.FALADOR
+            addLog("Teleported to Sunwatch Citadel.", 0xFFFFEE33)
+          }
+          "qasir", "oasis" -> {
+            selectedTheme = WorldTheme.AL_KHARID
+            addLog("Teleported to Qasir Oasis.", 0xFFFFEE33)
+          }
+          "mistport", "catherby" -> {
+            selectedTheme = WorldTheme.CATHERBY
+            addLog("Teleported to Mistport Shores.", 0xFFFFEE33)
+          }
+          "blackmoss", "draynor" -> {
+            selectedTheme = WorldTheme.DRAYNOR_VILLAGE
+            addLog("Teleported to Blackmoss Glen.", 0xFFFFEE33)
+          }
+          "zandur", "karamja" -> {
+            selectedTheme = WorldTheme.KARAMJA
+            addLog("Teleported to Isle of Zandur.", 0xFFFFEE33)
+          }
+          "silverglade", "ardougne" -> {
+            selectedTheme = WorldTheme.ARDOUGNE
+            addLog("Teleported to Silverglade Capital.", 0xFFFFEE33)
+          }
+          "caldera", "doom" -> {
+            selectedTheme = WorldTheme.DOOM_LAIR
+            addLog("Teleported to The Infernal Caldera.", 0xFFFF4444)
           }
           "spec" -> {
             specEnergy = 100
@@ -2314,6 +2423,10 @@ fun WorldScreen(
           "settings", "graphics", "plugin", "config" -> {
             isSettingsModalOpen = true
             addLog("Opening Plugin & Display Settings Modal...", 0xFFFFEE33)
+          }
+          "items", "itemdb", "database", "compendium" -> {
+            isItemsDatabaseOpen = true
+            addLog("Opening In-Game Items Database & Compendium...", 0xFFFFEE33)
           }
           "tutorial" -> {
             onUpdateTutorialStep(1, false)
@@ -2356,7 +2469,9 @@ fun WorldScreen(
         TileWorldCanvas(
           modifier = Modifier.fillMaxSize(),
           theme = selectedTheme,
-          tutorialTargetTile = if (!isTutorialCompleted && selectedTheme == WorldTheme.LUMBRIDGE) {
+          characterClass = player?.characterClass ?: "Warrior",
+          characterGender = player?.gender ?: "Male",
+          tutorialTargetTile = if (!isTutorialCompleted && selectedTheme == WorldTheme.STARTER_ISLE) {
             val s = TutorialConfig.getStep(currentTutorialStep)
             if (s.targetTileX != null && s.targetTileY != null) Pair(s.targetTileX, s.targetTileY) else null
           } else null,
@@ -2370,6 +2485,8 @@ fun WorldScreen(
           worldGroundItems = groundItemsState,
           markedTiles = markedTilesState,
           showTrueTile = showTrueTile,
+          remotePlayers = activeZoneRemotePlayers,
+          onInspectRemotePlayer = { inspectingPlayer = it },
           activeEmote = activeEmote,
           gameTick = gameTick,
           isRunning = isRunActive,
@@ -2455,7 +2572,7 @@ fun WorldScreen(
               "tree_stump", "stump" -> {
                 addLog("The tree has been chopped down. Wait for it to regrow.", 0xFFBCAAA4)
               }
-              "runite_rock", "coal_rock" -> {
+              "manite_rock", "runite_rock", "coal_rock" -> {
                 activeSkillingTarget = entity
                 currentCombatTarget = null
                 addLog("You swing your pickaxe at the ${entity.name.lowercase()}...", 0xFFFFFFFF)
@@ -2707,17 +2824,17 @@ fun WorldScreen(
               "npc_knight_ardougne" -> {
                 onRewardItem("coins", 50L)
                 onAddXp("Thieving", 84L)
-                addLog("⚔️ You pickpocket the Knight of Ardougne! (+84 Thieving XP, +50 Coins)", 0xFF81C784)
+                addLog("⚔️ You pickpocket the Knight of Silverglade! (+84 Thieving XP, +50 Coins)", 0xFF81C784)
               }
               "npc_customs_officer" -> {
                 activeNpcDialog = GameNpcDialogData(
                   npcName = "Customs Officer",
                   portraitEmoji = "👮",
-                  subtitle = "Boarding the ferry between Port Sarim and Karamja? Make sure you have no contraband bananas or rum!",
+                  subtitle = "Boarding the ferry between Port Solaria and Isle of Zandur? Make sure you have no contraband bananas or rum!",
                   options = listOf(
-                    "Board ferry to Port Sarim (-30 GP)" to {
+                    "Board ferry to Port Solaria (-30 GP)" to {
                       selectedTheme = WorldTheme.LUMBRIDGE
-                      addLog("👮 Sailing back to mainland Port Sarim & Lumbridge.", 0xFF00E5FF)
+                      addLog("👮 Sailing back to mainland Port Solaria & Aethelgard.", 0xFF00E5FF)
                       activeNpcDialog = null
                     },
                     "Goodbye" to { activeNpcDialog = null }
@@ -2731,7 +2848,7 @@ fun WorldScreen(
                 addLog("A sturdy wooden fence borders the perimeter.", 0xFF8D6E63)
               }
               "npc_guide" -> {
-                if (!isTutorialCompleted && selectedTheme == WorldTheme.LUMBRIDGE) {
+                if (!isTutorialCompleted && selectedTheme == WorldTheme.STARTER_ISLE) {
                   val line = TutorialConfig.getGuideDialogue(currentTutorialStep, isMidStep = true, lastLine = lastGuideSpeech)
                   lastGuideSpeech = line
                   val currentStepDef = TutorialConfig.getStep(currentTutorialStep)
@@ -2752,7 +2869,7 @@ fun WorldScreen(
                     })
                   }
                   if (currentTutorialStep == 8) {
-                    opts.add("Set sail to Brindle (Mainland)" to {
+                    opts.add("Set sail for Mainland (Aethelgard Keep)" to {
                       activeNpcDialog = null
                       handleCompleteTutorial()
                     })
@@ -2771,18 +2888,18 @@ fun WorldScreen(
                   )
                 } else {
                   activeNpcDialog = GameNpcDialogData(
-                    npcName = "Lumbridge Guide",
+                    npcName = "Aethelgard Guide",
                     portraitEmoji = "🧙",
-                    subtitle = "Greetings, traveler! Welcome to Eldara. I can give you a starter gift, teleport you, or heal you up!",
+                    subtitle = "Greetings, traveler! Welcome to Eldorath. I can give you a starter gift, teleport you, or heal you up!",
                     options = listOf(
                       "Receive Starter Gift (+5K GP)" to {
                         onRewardItem("coins", 5000L)
-                        addLog("🧙 Lumbridge Guide: Enjoy this starter coin purse!", 0xFF00E5FF)
+                        addLog("🧙 Aethelgard Guide: Enjoy this starter coin purse!", 0xFF00E5FF)
                         activeNpcDialog = null
                       },
-                      "Teleport to Edgeville" to {
+                      "Teleport to Ravenspire" to {
                         selectedTheme = WorldTheme.EDGEVILLE_WILDERNESS
-                        addLog("🧙 Lumbridge Guide: Safe travels, young hero!", 0xFF00E5FF)
+                        addLog("🧙 Aethelgard Guide: Safe travels, young hero!", 0xFF00E5FF)
                         activeNpcDialog = null
                       },
                       "Goodbye" to { activeNpcDialog = null }
@@ -2853,13 +2970,13 @@ fun WorldScreen(
                     "Trade Aubury's Rune Shop" to {
                       shopNameState = "Aubury's Rune Shop"
                       shopItemsState = listOf(
-                        com.example.ui.components.ShopItemInfo("air_rune", costGp = 4L),
-                        com.example.ui.components.ShopItemInfo("water_rune", costGp = 4L),
-                        com.example.ui.components.ShopItemInfo("earth_rune", costGp = 4L),
-                        com.example.ui.components.ShopItemInfo("fire_rune", costGp = 4L),
-                        com.example.ui.components.ShopItemInfo("mind_rune", costGp = 3L),
-                        com.example.ui.components.ShopItemInfo("death_rune", costGp = 180L),
-                        com.example.ui.components.ShopItemInfo("blood_rune", costGp = 250L)
+                        com.example.ui.components.ShopItemInfo("air_mana", costGp = 4L),
+                        com.example.ui.components.ShopItemInfo("water_mana", costGp = 4L),
+                        com.example.ui.components.ShopItemInfo("earth_mana", costGp = 4L),
+                        com.example.ui.components.ShopItemInfo("fire_mana", costGp = 4L),
+                        com.example.ui.components.ShopItemInfo("mind_mana", costGp = 3L),
+                        com.example.ui.components.ShopItemInfo("death_mana", costGp = 180L),
+                        com.example.ui.components.ShopItemInfo("blood_mana", costGp = 250L)
                       )
                       isShopOpen = true
                       activeNpcDialog = null
@@ -2877,7 +2994,7 @@ fun WorldScreen(
                 activeNpcDialog = GameNpcDialogData(
                   npcName = "Sir Tiffy Cashien",
                   portraitEmoji = "👴",
-                  subtitle = "Spiffing afternoon, old chap! We White Knights stand ready to defend Falador. Seeking a chivalrous assignment?",
+                  subtitle = "Spiffing afternoon, old chap! We White Knights stand ready to defend Sunwatch Citadel. Seeking a chivalrous assignment?",
                   options = listOf(
                     "Receive Knightly Blessing (+Attack/Strength XP)" to {
                       onAddXp("Attack", 1000L)
@@ -2986,7 +3103,7 @@ fun WorldScreen(
             verticalAlignment = Alignment.CenterVertically
           ) {
             Text(
-              text = "🛡️ Plugin • Clue Helper",
+              text = "🛡️ System • Clue Helper",
               color = Color(0xFF00E5FF),
               fontSize = 11.sp,
               fontWeight = FontWeight.Bold,
@@ -2997,7 +3114,7 @@ fun WorldScreen(
               onClick = {
                 activeClueRiddle = null
                 activeClueTargetNpcType = null
-                addLog("Plugin Clue Helper dismissed.", 0xFF9E9E9E)
+                addLog("Clue Helper dismissed.", 0xFF9E9E9E)
               },
               modifier = Modifier.size(16.dp)
             ) {
@@ -3065,9 +3182,9 @@ fun WorldScreen(
       }
     }
 
-    // Plugin Boss Health Bar & Real-Time DPS Overlay (Top Center / Left)
+    // Plugin Boss / Monster Health Bar & Real-Time DPS Overlay (Top Center / Left) - Combat Targets Only!
     val activeCombatEntity = currentCombatTarget
-    if (activeCombatEntity != null) {
+    if (activeCombatEntity != null && (activeCombatEntity.type == "boss" || activeCombatEntity.type == "npc_combat" || activeCombatEntity.combatLevel > 0) && !activeCombatEntity.name.contains("tree", ignoreCase = true) && !activeCombatEntity.name.contains("rock", ignoreCase = true) && !activeCombatEntity.name.contains("ore", ignoreCase = true)) {
       DpsOverlay(
         targetName = activeCombatEntity.name,
         targetLevel = if (activeCombatEntity.type == "boss") 725 else 126,
@@ -3092,7 +3209,7 @@ fun WorldScreen(
         .padding(top = 8.dp, end = 8.dp)
         .size(34.dp)
         .clip(CircleShape)
-        .background(Brush.verticalGradient(listOf(Color(0xFF4A3816), Color(0xFF231E18))))
+        .background(Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28))))
         .border(1.5.dp, GameBorderGold, CircleShape)
         .clickable { isSettingsModalOpen = true }
         .testTag("display_settings_cog_button"),
@@ -3222,16 +3339,16 @@ fun WorldScreen(
             }
           )
         }
-        "runite_rock" -> {
+        "manite_rock", "runite_rock" -> {
           menuActions.add(
             ChooseOptionAction(
               actionName = "Mine",
               targetName = entity.name,
-              targetColor = GameCyan
+              targetColor = Color(0xFFFF80AB)
             ) {
               currentMenuTarget = null
               onAddXp("Mining", 125L)
-              addLog("You mine some runite ore! (+125 Mining XP)", 0xFF00E5FF)
+              addLog("You mine some manite ore! (+125 Mining XP)", 0xFFFF4081)
             }
           )
         }
@@ -3262,7 +3379,7 @@ fun WorldScreen(
             ) {
               currentMenuTarget = null
               isBankOpen = true
-              addLog("Bank chest opened. Welcome to ImpactPS bank!", 0xFFFFD700)
+              addLog("Bank chest opened. Welcome to Eldorath Vault!", 0xFFFFD700)
             }
           )
         }
@@ -3330,7 +3447,7 @@ fun WorldScreen(
                   ClueRewardItem("Solaris page 4", "📜", 1, 450_000L),
                   ClueRewardItem("Coins", "🪙", 2_500_000L, 2_500_000L)
                 )
-                addLog("🎉 Plugin Clue Helper: Clue solved! Master Vanya rewarded you with a Master casket!", 0xFF00FF00)
+                addLog("🎉 Clue Helper: Clue solved! Master Vanya rewarded you with a Master casket!", 0xFF00FF00)
               }
             }
           )
@@ -3470,7 +3587,7 @@ fun WorldScreen(
                   ClueRewardItem("Purple sweets", "🍬", 38, 190_000L),
                   ClueRewardItem("Coins", "🪙", 1_500_000L, 1_500_000L)
                 )
-                addLog("🎉 Plugin Clue Helper: Clue solved! Elder Sage rewarded you with a Master casket!", 0xFF00FF00)
+                addLog("🎉 Clue Helper: Clue solved! Elder Sage rewarded you with a Master casket!", 0xFF00FF00)
               }
             }
           )
@@ -3530,7 +3647,7 @@ fun WorldScreen(
           )
         }
         "npc_guide" -> {
-          if (!isTutorialCompleted && selectedTheme == WorldTheme.LUMBRIDGE) {
+          if (!isTutorialCompleted && selectedTheme == WorldTheme.STARTER_ISLE) {
             menuActions.add(
               ChooseOptionAction(actionName = "Talk-to", targetName = "Starter Isle Guide", targetColor = GameYellow) {
                 currentMenuTarget = null
@@ -3553,7 +3670,7 @@ fun WorldScreen(
                   })
                 }
                 if (currentTutorialStep == 8) {
-                  opts.add("Set sail to Brindle (Mainland)" to {
+                  opts.add("Set sail for Mainland (Aethelgard Keep)" to {
                     activeNpcDialog = null
                     handleCompleteTutorial()
                   })
@@ -3681,15 +3798,15 @@ fun WorldScreen(
                 subtitle = "Do you want to buy some runes or teleport to the Essence Mine?",
                 options = listOf(
                   "Trade Arcane Elrik's Rune Shop" to {
-                    shopNameState = "Arcane Elrik's Rune Shop"
+                    shopNameState = "Arcane Elrik's Mana Shop"
                     shopItemsState = listOf(
-                      com.example.ui.components.ShopItemInfo("air_rune", costGp = 4L),
-                      com.example.ui.components.ShopItemInfo("water_rune", costGp = 4L),
-                      com.example.ui.components.ShopItemInfo("earth_rune", costGp = 4L),
-                      com.example.ui.components.ShopItemInfo("fire_rune", costGp = 4L),
-                      com.example.ui.components.ShopItemInfo("mind_rune", costGp = 3L),
-                      com.example.ui.components.ShopItemInfo("death_rune", costGp = 180L),
-                      com.example.ui.components.ShopItemInfo("blood_rune", costGp = 250L)
+                      com.example.ui.components.ShopItemInfo("air_mana", costGp = 4L),
+                      com.example.ui.components.ShopItemInfo("water_mana", costGp = 4L),
+                      com.example.ui.components.ShopItemInfo("earth_mana", costGp = 4L),
+                      com.example.ui.components.ShopItemInfo("fire_mana", costGp = 4L),
+                      com.example.ui.components.ShopItemInfo("mind_mana", costGp = 3L),
+                      com.example.ui.components.ShopItemInfo("death_mana", costGp = 180L),
+                      com.example.ui.components.ShopItemInfo("blood_mana", costGp = 250L)
                     )
                     isShopOpen = true
                     activeNpcDialog = null
@@ -3707,15 +3824,15 @@ fun WorldScreen(
           menuActions.add(
             ChooseOptionAction(actionName = "Trade", targetName = "Arcane Elrik", targetColor = GameOrange) {
               currentMenuTarget = null
-              shopNameState = "Arcane Elrik's Rune Shop"
+              shopNameState = "Arcane Elrik's Mana Shop"
               shopItemsState = listOf(
-                com.example.ui.components.ShopItemInfo("air_rune", costGp = 4L),
-                com.example.ui.components.ShopItemInfo("water_rune", costGp = 4L),
-                com.example.ui.components.ShopItemInfo("earth_rune", costGp = 4L),
-                com.example.ui.components.ShopItemInfo("fire_rune", costGp = 4L),
-                com.example.ui.components.ShopItemInfo("mind_rune", costGp = 3L),
-                com.example.ui.components.ShopItemInfo("death_rune", costGp = 180L),
-                com.example.ui.components.ShopItemInfo("blood_rune", costGp = 250L)
+                com.example.ui.components.ShopItemInfo("air_mana", costGp = 4L),
+                com.example.ui.components.ShopItemInfo("water_mana", costGp = 4L),
+                com.example.ui.components.ShopItemInfo("earth_mana", costGp = 4L),
+                com.example.ui.components.ShopItemInfo("fire_mana", costGp = 4L),
+                com.example.ui.components.ShopItemInfo("mind_mana", costGp = 3L),
+                com.example.ui.components.ShopItemInfo("death_mana", costGp = 180L),
+                com.example.ui.components.ShopItemInfo("blood_mana", costGp = 250L)
               )
               isShopOpen = true
               // Check if Clue active and matches Aubury
@@ -3726,7 +3843,7 @@ fun WorldScreen(
                   ClueRewardItem("Ranger boots", "🥾", 1, 34_500_000L, isRare = true),
                   ClueRewardItem("Coins", "🪙", 3_500_000L, 3_500_000L)
                 )
-                addLog("🎉 Plugin Clue Helper: Clue solved! Arcane Elrik rewarded you with a Master casket!", 0xFF00FF00)
+                addLog("🎉 Clue Helper: Clue solved! Arcane Elrik rewarded you with a Master casket!", 0xFF00FF00)
               }
             }
           )
@@ -3771,7 +3888,7 @@ fun WorldScreen(
                   ClueRewardItem("3rd age platebody", "🛡️", 1, 120_000_000L, isRare = true),
                   ClueRewardItem("Coins", "🪙", 1_000_000L, 1_000_000L)
                 )
-                addLog("🎉 Plugin Clue Helper: Clue solved! Sir Alistair rewarded you with a Master casket!", 0xFF00FF00)
+                addLog("🎉 Clue Helper: Clue solved! Sir Alistair rewarded you with a Master casket!", 0xFF00FF00)
               }
             }
           )
@@ -3982,13 +4099,70 @@ fun WorldScreen(
   // --- Plugin & Display Settings Modal ---
   if (isSettingsModalOpen) {
     SettingsModal(
-      playerName = player?.playerName ?: "ImpactLegend",
+      playerName = player?.playerName ?: "EldorathHero",
       accountType = player?.accountType ?: "Main",
       onOpenCharacterCustomization = {
         isCustomizationDialogOpen = true
       },
+      onOpenItemsDatabase = {
+        isItemsDatabaseOpen = true
+      },
       onLogout = onLogout,
       onDismiss = { isSettingsModalOpen = false }
+    )
+  }
+
+  // --- In-Game Items Database Dialog ---
+  if (isItemsDatabaseOpen) {
+    val allCatalogEntities = remember {
+      GameCatalog.ITEMS.values.map { def ->
+        ItemCatalogEntity(
+          id = def.id,
+          name = def.name,
+          examine = def.examine,
+          tierName = def.tier.name,
+          baseValue = def.baseValue,
+          isEquippable = def.isEquippable,
+          slotName = def.slot?.name,
+          attackBonus = def.attackBonus + def.attackSlash + def.attackStab,
+          defenceBonus = def.defenceBonus + def.defenceMelee,
+          strengthBonus = def.strengthBonus,
+          iconEmoji = def.iconEmoji,
+          isConsumable = def.isConsumable,
+          healAmount = def.healAmount,
+          prayerRestore = def.prayerRestore,
+          boostStat = def.boostStat,
+          isMysteryBox = def.isMysteryBox,
+          isStackable = def.isStackable,
+          prayerXp = def.prayerXp,
+          levelRequirement = def.levelRequirement,
+          skillRequirement = def.skillRequirement,
+          attackSlash = def.attackSlash,
+          attackCrush = def.attackCrush,
+          attackStab = def.attackStab,
+          attackRanged = def.attackRanged,
+          attackMagic = def.attackMagic,
+          defenceMelee = def.defenceMelee,
+          defenceRanged = def.defenceRanged,
+          defenceMagic = def.defenceMagic,
+          rangedStrengthBonus = def.rangedStrengthBonus,
+          magicDamageBonusPercent = def.magicDamageBonusPercent,
+          prayerBonus = def.prayerBonus,
+          attackSpeedTicks = def.attackSpeedTicks,
+          specialAttackCost = def.specialAttackCost,
+          specialAttackName = def.specialAttackName,
+          specialAttackDescription = def.specialAttackDescription,
+          taskBonus = def.taskBonus
+        )
+      }
+    }
+    ItemsDatabaseDialog(
+      items = allCatalogEntities,
+      onSpawnItem = { itemId, qty ->
+        onRewardItem(itemId, qty)
+        addLog("📦 Spawned ${qty}x ${GameCatalog.getItem(itemId).name} to inventory from Items Database!", 0xFF00E5FF)
+      },
+      onDismiss = { isItemsDatabaseOpen = false }
     )
   }
 
@@ -4000,20 +4174,35 @@ fun WorldScreen(
       playerTileY = playerCurrentTileY,
       onTeleportToZone = { targetZone ->
         when (targetZone.lowercase()) {
-          "tutorial_island", "brindle_town" -> selectedTheme = WorldTheme.LUMBRIDGE
-          "lumbridge" -> selectedTheme = WorldTheme.LUMBRIDGE
-          "grand_exchange" -> selectedTheme = WorldTheme.GRAND_EXCHANGE
-          "varrock" -> selectedTheme = WorldTheme.VARROCK
-          "falador" -> selectedTheme = WorldTheme.FALADOR
-          "edgeville_wilderness" -> selectedTheme = WorldTheme.EDGEVILLE_WILDERNESS
-          "al_kharid" -> selectedTheme = WorldTheme.AL_KHARID
-          "catherby" -> selectedTheme = WorldTheme.CATHERBY
-          "draynor_village", "draynor" -> selectedTheme = WorldTheme.DRAYNOR_VILLAGE
-          "karamja", "musa_point" -> selectedTheme = WorldTheme.KARAMJA
-          "ardougne", "east_ardougne" -> selectedTheme = WorldTheme.ARDOUGNE
-          "doom_lair" -> selectedTheme = WorldTheme.DOOM_LAIR
+          "starter_isle", "tutorial_island", "genesis" -> selectedTheme = WorldTheme.STARTER_ISLE
+          "lumbridge", "aethelgard", "brindle_town" -> selectedTheme = WorldTheme.LUMBRIDGE
+          "grand_exchange", "grand_bazaar", "bazaar" -> selectedTheme = WorldTheme.GRAND_EXCHANGE
+          "varrock", "valtoria" -> selectedTheme = WorldTheme.VARROCK
+          "falador", "sunwatch" -> selectedTheme = WorldTheme.FALADOR
+          "edgeville_wilderness", "ravenspire", "barrens" -> selectedTheme = WorldTheme.EDGEVILLE_WILDERNESS
+          "al_kharid", "qasir" -> selectedTheme = WorldTheme.AL_KHARID
+          "catherby", "mistport" -> selectedTheme = WorldTheme.CATHERBY
+          "draynor_village", "draynor", "blackmoss" -> selectedTheme = WorldTheme.DRAYNOR_VILLAGE
+          "karamja", "musa_point", "zandur" -> selectedTheme = WorldTheme.KARAMJA
+          "ardougne", "east_ardougne", "silverglade" -> selectedTheme = WorldTheme.ARDOUGNE
+          "doom_lair", "caldera" -> selectedTheme = WorldTheme.DOOM_LAIR
         }
-        addLog("Teleported map view to $targetZone.", 0xFFFFEE33)
+        val targetName = when (selectedTheme) {
+          WorldTheme.STARTER_ISLE -> "Starter Isle (Training Grounds)"
+          WorldTheme.LUMBRIDGE -> "Aethelgard Keep"
+          WorldTheme.GRAND_EXCHANGE -> "The Grand Bazaar of Eldorath"
+          WorldTheme.VARROCK -> "Valtoria Grand Plaza"
+          WorldTheme.FALADOR -> "Sunwatch Citadel"
+          WorldTheme.EDGEVILLE_WILDERNESS -> "Ravenspire & Abyssal Barrens"
+          WorldTheme.AL_KHARID -> "Qasir Oasis"
+          WorldTheme.CATHERBY -> "Mistport Shores"
+          WorldTheme.DRAYNOR_VILLAGE -> "Blackmoss Glen"
+          WorldTheme.KARAMJA -> "Isle of Zandur"
+          WorldTheme.ARDOUGNE -> "Silverglade Capital"
+          WorldTheme.DOOM_LAIR -> "The Infernal Caldera"
+          WorldTheme.GRIMJAW_LAIR -> "Grimjaw's Cavern"
+        }
+        addLog("Teleported to $targetName.", 0xFFFFEE33)
       },
       onDismiss = { isWorldMapOpen = false }
     )
@@ -4023,11 +4212,11 @@ fun WorldScreen(
   val shouldShowCreationDialog = isCustomizationDialogOpen || (!isTutorialCompleted && currentTutorialStep == 0)
   if (shouldShowCreationDialog) {
     CharacterCreationDialog(
-      initialName = player?.playerName ?: "ImpactLegend",
-      onConfirmCustomization = { name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType ->
-        onSaveCustomization(name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType)
+      initialName = player?.playerName ?: "EldorathHero",
+      onConfirmCustomization = { name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType, charClass, charTrait ->
+        onSaveCustomization(name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType, charClass, charTrait)
         isCustomizationDialogOpen = false
-        addLog("👤 Character customization saved for $name ($accountType Mode). Arrived on Starter Isle!", 0xFFFFEE33)
+        addLog("👤 Character customization saved for $name ($charClass - $charTrait). Arrived on Starter Isle!", 0xFFFFEE33)
         if (!isTutorialCompleted && currentTutorialStep == 0) {
           handlePerformTutorialStep(0)
         }
@@ -4392,6 +4581,48 @@ fun WorldScreen(
       onDismiss = { activeNpcDialog = null }
     )
   }
+
+  // --- MMO Shared World Multiplayer Dialogs ---
+  if (isWorldSwitcherOpen) {
+    com.example.multiplayer.ui.WorldSwitcherDialog(
+      onDismiss = { isWorldSwitcherOpen = false }
+    )
+  }
+
+  inspectingPlayer?.let { p ->
+    com.example.multiplayer.ui.PlayerInspectDialog(
+      player = p,
+      onTrade = { target ->
+        inspectingPlayer = null
+        tradingPlayer = target
+      },
+      onFollow = { target ->
+        inspectingPlayer = null
+        addLog("Following ${target.name}...", 0xFF00E5FF)
+      },
+      onWhisper = { target ->
+        inspectingPlayer = null
+        addLog("Started direct whisper with ${target.name}. Type /p ${target.name} [message]", 0xFF00FFFF)
+      },
+      onDuel = { target ->
+        inspectingPlayer = null
+        addLog("Sent duel challenge to ${target.name}!", 0xFFFF5252)
+      },
+      onDismiss = { inspectingPlayer = null }
+    )
+  }
+
+  tradingPlayer?.let { p ->
+    com.example.multiplayer.ui.PlayerTradeDialog(
+      otherPlayer = p,
+      inventoryItems = inventory,
+      onCompleteTrade = { _, _ ->
+        addLog("🤝 Trade with ${p.name} completed successfully!", 0xFF00E676)
+        com.example.util.SoundManager.playSound(com.example.util.SoundManager.SoundEffect.LEVEL_UP)
+      },
+      onDismiss = { tradingPlayer = null }
+    )
+  }
 }
 }
 
@@ -4659,7 +4890,7 @@ fun GameSmeltingDialog(
     Triple("Gold Bar", "1 Gold Ore", Pair(23L, "🪙")),
     Triple("Mithril Bar", "1 Mithril + 4 Coal", Pair(30L, "🔷")),
     Triple("Adamantite Bar", "1 Adamant + 6 Coal", Pair(38L, "🟩")),
-    Triple("Runite Bar", "1 Runite + 8 Coal", Pair(50L, "🟦")),
+    Triple("Manite Bar", "1 Manite + 8 Coal", Pair(50L, "🌸")),
     Triple("Cooked Shark", "1 Raw Shark (Cooking)", Pair(210L, "🦈"))
   )
 
@@ -4670,7 +4901,7 @@ fun GameSmeltingDialog(
       modifier = modifier
         .width(340.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(Color(0xFF131B26))
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(12.dp)
     ) {
@@ -4778,11 +5009,11 @@ fun GameAnvilSmithingDialog(
   modifier: Modifier = Modifier
 ) {
   val smithingItems = listOf(
-    Triple("Rune Dagger", "1 Rune Bar • Req 85 Smithing", Pair(75L, "🗡️")),
-    Triple("Rune Scimitar", "2 Rune Bars • Req 90 Smithing", Pair(150L, "⚔️")),
-    Triple("Rune Warhammer", "3 Rune Bars • Req 89 Smithing", Pair(225L, "🔨")),
-    Triple("Rune Platelegs", "3 Rune Bars • Req 99 Smithing", Pair(225L, "👖")),
-    Triple("Rune Platebody", "5 Rune Bars • Req 99 Smithing", Pair(375L, "🛡️")),
+    Triple("Manite Dagger", "1 Manite Bar • Req 85 Smithing", Pair(75L, "🗡️")),
+    Triple("Manite Scimitar", "2 Manite Bars • Req 90 Smithing", Pair(150L, "⚔️")),
+    Triple("Manite Warhammer", "3 Manite Bars • Req 89 Smithing", Pair(225L, "🔨")),
+    Triple("Manite Platelegs", "3 Manite Bars • Req 99 Smithing", Pair(225L, "👖")),
+    Triple("Manite Platebody", "5 Manite Bars • Req 99 Smithing", Pair(375L, "🛡️")),
     Triple("Godsword Blade", "3 Godsword Shards (Smelt Blade)", Pair(500L, "✨"))
   )
 
@@ -4793,7 +5024,7 @@ fun GameAnvilSmithingDialog(
       modifier = modifier
         .width(340.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(Color(0xFF131B26))
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(12.dp)
     ) {

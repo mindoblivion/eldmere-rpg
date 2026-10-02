@@ -5,7 +5,7 @@ enum class ItemTier(val label: String, val colorHex: Long) {
   UNCOMMON("Uncommon", 0xFF4CAF50),
   RARE("Rare", 0xFF2196F3),
   LEGENDARY("Legendary", 0xFFFF9800),
-  MYTHIC("Mythic (Impact Custom)", 0xFFE040FB),
+  MYTHIC("Mythic (Eldorath Custom)", 0xFFE040FB),
 }
 
 enum class EquipmentSlot {

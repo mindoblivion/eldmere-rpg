@@ -18,6 +18,7 @@ object ZoneConfig {
   val GRIMJAW_LAIR: ZoneDefinition = createGrimjawsLairZone()
 
   val ZONES: Map<String, ZoneDefinition> = mapOf(
+    "starter_isle" to TUTORIAL_ISLAND,
     "tutorial_island" to TUTORIAL_ISLAND,
     "brindle_mainland" to BRINDLE_MAINLAND,
     "brindle_town" to BRINDLE_MAINLAND,
@@ -75,11 +76,51 @@ object ZoneConfig {
       ZoneEntitySpawn(
         id = "tut_guide",
         entityType = "npc_guide",
-        name = "Lumbridge Guide",
+        name = "Starter Isle Guide",
         emoji = "🧙",
         tileX = 9,
         tileY = 12,
-        examineText = "The Lumbridge Guide teaches newcomers how to play ${GameConstants.GAME_NAME}.",
+        examineText = "The Starter Isle Guide teaches newcomers how to play ${GameConstants.GAME_NAME}.",
+        isNpc = true
+      ),
+      ZoneEntitySpawn(
+        id = "tut_survival_expert",
+        entityType = "npc_guide",
+        name = "Survival Expert",
+        emoji = "🧔",
+        tileX = 12,
+        tileY = 12,
+        examineText = "Teaches Woodcutting & Firemaking skills.",
+        isNpc = true
+      ),
+      ZoneEntitySpawn(
+        id = "tut_chef",
+        entityType = "npc_guide",
+        name = "Master Chef",
+        emoji = "👨‍🍳",
+        tileX = 14,
+        tileY = 11,
+        examineText = "Teaches Fishing & Cooking skills.",
+        isNpc = true
+      ),
+      ZoneEntitySpawn(
+        id = "tut_smithing_instructor",
+        entityType = "npc_guide",
+        name = "Mining & Smithing Instructor",
+        emoji = "⛏️",
+        tileX = 5,
+        tileY = 11,
+        examineText = "Teaches Mining ores and Smithing weapons.",
+        isNpc = true
+      ),
+      ZoneEntitySpawn(
+        id = "tut_combat_instructor",
+        entityType = "npc_guide",
+        name = "Combat Instructor",
+        emoji = "⚔️",
+        tileX = 6,
+        tileY = 8,
+        examineText = "Teaches basic melee, ranged, and magic combat mechanics.",
         isNpc = true
       ),
       ZoneEntitySpawn(

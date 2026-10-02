@@ -151,8 +151,8 @@ fun QuestTab(
           .height(24.dp)
           .clip(RoundedCornerShape(3.dp))
           .background(
-            if (activeSubTab == 0) Brush.verticalGradient(listOf(Color(0xFF5C4725), Color(0xFF382A15)))
-            else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF14100C)))
+            if (activeSubTab == 0) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+            else Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28)))
           )
           .border(1.dp, if (activeSubTab == 0) GameGold else GameBorderStone, RoundedCornerShape(3.dp))
           .clickable { activeSubTab = 0 },
@@ -174,8 +174,8 @@ fun QuestTab(
           .height(24.dp)
           .clip(RoundedCornerShape(3.dp))
           .background(
-            if (activeSubTab == 1) Brush.verticalGradient(listOf(Color(0xFF5C4725), Color(0xFF382A15)))
-            else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF14100C)))
+            if (activeSubTab == 1) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+            else Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28)))
           )
           .border(1.dp, if (activeSubTab == 1) GameGold else GameBorderStone, RoundedCornerShape(3.dp))
           .clickable { activeSubTab = 1 },
@@ -196,8 +196,8 @@ fun QuestTab(
           .height(24.dp)
           .clip(RoundedCornerShape(3.dp))
           .background(
-            if (activeSubTab == 2) Brush.verticalGradient(listOf(Color(0xFF5C4725), Color(0xFF382A15)))
-            else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF14100C)))
+            if (activeSubTab == 2) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+            else Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28)))
           )
           .border(1.dp, if (activeSubTab == 2) GameGold else GameBorderStone, RoundedCornerShape(3.dp))
           .clickable { activeSubTab = 2 },
@@ -539,7 +539,7 @@ fun QuestTab(
           val allBosses = listOf(
             Pair("Grimjaw, the Goblin Warlord", "boss_grimjaw"),
             Pair("Goblin Chief", "goblin_chief"),
-            Pair("Varrock Guard", "varrock_guard"),
+            Pair("Valtoria Guard", "varrock_guard"),
             Pair("Kalphite Queen", "kalphite_queen"),
             Pair("Skeletal Wyvern", "wyvern_boss"),
             Pair("Vanguard Pure (PKer)", "pker_bot"),

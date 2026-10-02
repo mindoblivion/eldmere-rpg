@@ -46,7 +46,7 @@ abstract class AppDatabase : RoomDatabase() {
         val instance = Room.databaseBuilder(
           context.applicationContext,
           AppDatabase::class.java,
-          "impactps_database"
+          "eldorath_database"
         )
           .fallbackToDestructiveMigration()
           .build()

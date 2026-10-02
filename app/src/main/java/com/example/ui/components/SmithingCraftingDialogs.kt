@@ -59,6 +59,7 @@ import com.example.data.model.SmithingCategory
 import com.example.data.model.SmithingConfig
 import com.example.ui.theme.DefaultGameTextStyle
 import com.example.ui.theme.GameBorderGold
+import com.example.ui.theme.GameMediumStone
 import com.example.ui.theme.GameCyan
 import com.example.ui.theme.GameFontFamily
 import com.example.ui.theme.GameGold
@@ -83,7 +84,7 @@ fun QuantityCustomInputDialog(
       modifier = Modifier
         .width(260.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(GameMediumStone)
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(14.dp)
     ) {
@@ -174,7 +175,7 @@ fun SmeltingMenuDialog(
       modifier = modifier
         .width(340.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(GameMediumStone)
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(12.dp)
     ) {
@@ -410,7 +411,7 @@ fun AnvilSmithingMenuDialog(
       modifier = modifier
         .width(350.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(GameMediumStone)
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(12.dp)
     ) {
@@ -690,7 +691,7 @@ fun FletchingMenuDialog(
       modifier = modifier
         .width(330.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(GameMediumStone)
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(12.dp)
     ) {
@@ -871,7 +872,7 @@ fun LeatherCraftingMenuDialog(
       modifier = modifier
         .width(340.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(GameMediumStone)
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(12.dp)
     ) {
@@ -1049,7 +1050,7 @@ fun SpinningWheelMenuDialog(
       modifier = modifier
         .width(320.dp)
         .clip(RoundedCornerShape(8.dp))
-        .background(Color(0xFF261D13))
+        .background(GameMediumStone)
         .border(2.dp, GameBorderGold, RoundedCornerShape(8.dp))
         .padding(12.dp)
     ) {

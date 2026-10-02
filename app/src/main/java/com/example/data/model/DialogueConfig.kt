@@ -10,7 +10,7 @@ object DialogueConfig {
       nodes = mapOf(
         "guide_start" to DialogueNode(
           id = "guide_start",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "Greetings, adventurer! Welcome to ${GameConstants.GAME_NAME} in the realm of ${GameConstants.WORLD_NAME}. I am here to guide your journey.",
           options = listOf(
@@ -22,7 +22,7 @@ object DialogueConfig {
         ),
         "guide_customization" to DialogueNode(
           id = "guide_customization",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "Opening the Character Design interface now. Choose your preferred look and account mode!",
           action = DialogueAction.OpenCharacterCustomization,
@@ -30,7 +30,7 @@ object DialogueConfig {
         ),
         "guide_after_customization" to DialogueNode(
           id = "guide_after_customization",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "You look splendid! Now continue through your survival and combat training.",
           options = listOf(
@@ -40,7 +40,7 @@ object DialogueConfig {
         ),
         "guide_next_step" to DialogueNode(
           id = "guide_next_step",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "Follow the hints in the top guide box. Practice Woodcutting, Fishing, Cooking, Mining, Combat, Banking, and Prayer!",
           options = listOf(
@@ -50,7 +50,7 @@ object DialogueConfig {
         ),
         "guide_give_tools" to DialogueNode(
           id = "guide_give_tools",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "Here is a fresh set of basic tools: an axe, tinderbox, net, pickaxe, and dagger.",
           action = DialogueAction.GiveItem("bronze_axe", 1L),
@@ -60,7 +60,7 @@ object DialogueConfig {
         ),
         "guide_lore" to DialogueNode(
           id = "guide_lore",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "${GameConstants.WORLD_NAME} is a vast world filled with daring quests, dangerous dungeons, flourishing towns like Brindle, and ancient wilderness riches.",
           options = listOf(
@@ -70,7 +70,7 @@ object DialogueConfig {
         ),
         "guide_leave_check" to DialogueNode(
           id = "guide_leave_check",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "Are you ready to depart Starter Isle and begin your adventure in the mainland town of Brindle?",
           options = listOf(
@@ -80,7 +80,7 @@ object DialogueConfig {
         ),
         "guide_leave_confirm" to DialogueNode(
           id = "guide_leave_confirm",
-          speaker = "Lumbridge Guide",
+          speaker = "Starter Isle Guide",
           speakerEmoji = "🧙",
           text = "Safe travels in ${GameConstants.WORLD_NAME}, brave adventurer! Welcome to Brindle!",
           action = DialogueAction.CompleteTutorial("brindle_mainland", 20, 20)
@@ -217,9 +217,9 @@ object DialogueConfig {
           id = "zephyr_start",
           speaker = "Wizard Zephyr",
           speakerEmoji = "🧙‍♂️",
-          text = "Greetings! I am Wizard Zephyr, master of elemental runes and arcane staves. How may I assist your magical pursuits?",
+          text = "Greetings! I am Wizard Zephyr, master of elemental manas and arcane staves. How may I assist your magical pursuits?",
           options = listOf(
-            DialogueOption("Show me your runes and staves.", "zephyr_open_shop"),
+            DialogueOption("Show me your manas and staves.", "zephyr_open_shop"),
             DialogueOption("Tell me about magic spells.", "zephyr_magic_info"),
             DialogueOption("Goodbye.", null)
           )
@@ -228,16 +228,16 @@ object DialogueConfig {
           id = "zephyr_open_shop",
           speaker = "Wizard Zephyr",
           speakerEmoji = "🧙‍♂️",
-          text = "Browse my collection of elemental runes and basic staves.",
-          action = DialogueAction.OpenShop("brindle_rune_shop")
+          text = "Browse my collection of elemental manas and basic staves.",
+          action = DialogueAction.OpenShop("brindle_mana_shop")
         ),
         "zephyr_magic_info" to DialogueNode(
           id = "zephyr_magic_info",
           speaker = "Wizard Zephyr",
           speakerEmoji = "🧙‍♂️",
-          text = "Open your Spellbook tab on the HUD! Equip a staff for elemental rune savings or set spells to autocast.",
+          text = "Open your Spellbook tab on the HUD! Equip a staff for elemental mana savings or set spells to autocast.",
           options = listOf(
-            DialogueOption("Show me the rune shop.", "zephyr_open_shop"),
+            DialogueOption("Show me the mana shop.", "zephyr_open_shop"),
             DialogueOption("Thanks for the guidance!", null)
           )
         )
@@ -320,7 +320,7 @@ object DialogueConfig {
           id = "sailor_wildy",
           speaker = "Old Sailor",
           speakerEmoji = "⚓",
-          text = "The Wilderness north of Edgeville is no place for landlubbers! Never bring more than 3 items ye aren't willing to lose to PKers.",
+          text = "The Wilderness north of Ravenspire is no place for landlubbers! Never bring more than 3 items ye aren't willing to lose to PKers.",
           options = listOf(
             DialogueOption("I'll keep that in mind.", null)
           )

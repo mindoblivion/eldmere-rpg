@@ -14,6 +14,137 @@ object GameCatalog {
       isStackable = true,
       iconEmoji = "🪙"
     ),
+    // Runes for Magic Casting
+    ItemDefinition(
+      id = "air_rune",
+      name = "Air rune",
+      examine = "One of the 4 basic elemental Runes.",
+      tier = ItemTier.COMMON,
+      baseValue = 4L,
+      value = 4L,
+      isStackable = true,
+      iconEmoji = "💨"
+    ),
+    ItemDefinition(
+      id = "mind_rune",
+      name = "Mind rune",
+      examine = "Used for basic combat magic.",
+      tier = ItemTier.COMMON,
+      baseValue = 3L,
+      value = 3L,
+      isStackable = true,
+      iconEmoji = "🧠"
+    ),
+    ItemDefinition(
+      id = "water_rune",
+      name = "Water rune",
+      examine = "One of the 4 basic elemental Runes.",
+      tier = ItemTier.COMMON,
+      baseValue = 4L,
+      value = 4L,
+      isStackable = true,
+      iconEmoji = "💧"
+    ),
+    ItemDefinition(
+      id = "earth_rune",
+      name = "Earth rune",
+      examine = "One of the 4 basic elemental Runes.",
+      tier = ItemTier.COMMON,
+      baseValue = 4L,
+      value = 4L,
+      isStackable = true,
+      iconEmoji = "🪨"
+    ),
+    ItemDefinition(
+      id = "fire_rune",
+      name = "Fire rune",
+      examine = "One of the 4 basic elemental Runes.",
+      tier = ItemTier.COMMON,
+      baseValue = 4L,
+      value = 4L,
+      isStackable = true,
+      iconEmoji = "🔥"
+    ),
+    ItemDefinition(
+      id = "chaos_rune",
+      name = "Chaos rune",
+      examine = "Used for medium-level combat magic.",
+      tier = ItemTier.UNCOMMON,
+      baseValue = 100L,
+      value = 100L,
+      isStackable = true,
+      iconEmoji = "🌀"
+    ),
+    ItemDefinition(
+      id = "death_rune",
+      name = "Death rune",
+      examine = "Used for high-level combat magic.",
+      tier = ItemTier.RARE,
+      baseValue = 220L,
+      value = 220L,
+      isStackable = true,
+      iconEmoji = "💀"
+    ),
+    ItemDefinition(
+      id = "blood_rune",
+      name = "Blood rune",
+      examine = "Used for powerful ancient combat magic.",
+      tier = ItemTier.RARE,
+      baseValue = 350L,
+      value = 350L,
+      isStackable = true,
+      iconEmoji = "🩸"
+    ),
+    ItemDefinition(
+      id = "nature_rune",
+      name = "Nature rune",
+      examine = "Used for alchemy and transmutation magic.",
+      tier = ItemTier.UNCOMMON,
+      baseValue = 180L,
+      value = 180L,
+      isStackable = true,
+      iconEmoji = "🌿"
+    ),
+    ItemDefinition(
+      id = "law_rune",
+      name = "Law rune",
+      examine = "Used for teleportation magic.",
+      tier = ItemTier.UNCOMMON,
+      baseValue = 200L,
+      value = 200L,
+      isStackable = true,
+      iconEmoji = "⚖️"
+    ),
+    ItemDefinition(
+      id = "cosmic_rune",
+      name = "Cosmic rune",
+      examine = "Used for enchanting jewelry.",
+      tier = ItemTier.UNCOMMON,
+      baseValue = 120L,
+      value = 120L,
+      isStackable = true,
+      iconEmoji = "✨"
+    ),
+    ItemDefinition(
+      id = "soul_rune",
+      name = "Soul rune",
+      examine = "Used for high-level necromancy and curses.",
+      tier = ItemTier.RARE,
+      baseValue = 300L,
+      value = 300L,
+      isStackable = true,
+      iconEmoji = "👻"
+    ),
+    ItemDefinition(
+      id = "wrath_rune",
+      name = "Wrath rune",
+      examine = "Used for the most devastating combat spells.",
+      tier = ItemTier.LEGENDARY,
+      baseValue = 400L,
+      value = 400L,
+      isStackable = true,
+      iconEmoji = "⚡"
+    ),
     ItemDefinition(
       id = "feathers",
       name = "Feather",
@@ -499,9 +630,19 @@ object GameCatalog {
       iconEmoji = "🪙"
     ),
     ItemDefinition(
-      id = "impact_mystery_box",
-      name = "Impact Mystery Box",
-      examine = "A custom RSPS mystery box! What secrets lie inside?",
+      id = "eldorath_mystery_box",
+      name = "Eldorath Mystery Box",
+      examine = "A custom mythic mystery box! What secrets lie inside?",
+      tier = ItemTier.LEGENDARY,
+      baseValue = 25_000_000L,
+      isMysteryBox = true,
+      iconEmoji = "🎁"
+    ),
+    // Backward compatibility alias
+    ItemDefinition(
+      id = "mystic_mystery_box",
+      name = "Eldorath Mystery Box",
+      examine = "A custom mythic mystery box! What secrets lie inside?",
       tier = ItemTier.LEGENDARY,
       baseValue = 25_000_000L,
       isMysteryBox = true,
@@ -537,8 +678,24 @@ object GameCatalog {
 
     // Custom & High-Tier Weapons
     ItemDefinition(
-      id = "twisted_bow_impact",
-      name = "Custom Twisted Bow (Impact)",
+      id = "twisted_bow_eldorath",
+      name = "Eldorath Bow of Power",
+      examine = "A mystical recurve bow infused with celestial energy. Amplifies power against high-magic foes.",
+      tier = ItemTier.MYTHIC,
+      baseValue = 1_450_000_000L,
+      slot = EquipmentSlot.WEAPON,
+      attackRanged = 150,
+      rangedStrengthBonus = 85,
+      attackSpeedTicks = 5,
+      specialAttackCost = 50,
+      specialAttackName = "Celestial Pierce",
+      specialAttackDescription = "Fires an arrow that penetrates magic shields dealing up to 250% damage.",
+      iconEmoji = "🏹"
+    ),
+    // Backward compatibility alias
+    ItemDefinition(
+      id = "twisted_bow_mystic",
+      name = "Eldorath Bow of Power",
       examine = "A mystical recurve bow infused with celestial energy. Amplifies power against high-magic foes.",
       tier = ItemTier.MYTHIC,
       baseValue = 1_450_000_000L,
@@ -877,7 +1034,7 @@ object GameCatalog {
       iconEmoji = "🗝️"
     ),
 
-    // Impact.gg Signature Weapons & Armor
+    // Eldorath Signature Weapons & Armor
     ItemDefinition(
       id = "doom_flame_scythe",
       name = "Doom Flame Scythe",
@@ -1094,17 +1251,43 @@ object GameCatalog {
     ItemDefinition("bronze_axe", "Bronze axe", "A basic woodcutting axe.", ItemTier.COMMON, 100L, slot = EquipmentSlot.WEAPON, attackBonus = 3, strengthBonus = 3, levelRequirement = 1, iconEmoji = "🪓"),
     ItemDefinition("iron_axe", "Iron axe", "An iron woodcutting axe. Shortens chop ticks by 1.", ItemTier.COMMON, 500L, slot = EquipmentSlot.WEAPON, attackBonus = 5, strengthBonus = 4, levelRequirement = 1, iconEmoji = "🪓"),
     ItemDefinition("steel_axe", "Steel axe", "A steel woodcutting axe.", ItemTier.COMMON, 1200L, slot = EquipmentSlot.WEAPON, attackBonus = 9, strengthBonus = 7, levelRequirement = 5, skillRequirement = "Attack", iconEmoji = "🪓"),
+    ItemDefinition("mithril_axe", "Mithril axe", "A fine woodcutting axe crafted from mithril.", ItemTier.UNCOMMON, 3200L, slot = EquipmentSlot.WEAPON, attackBonus = 18, strengthBonus = 16, levelRequirement = 20, skillRequirement = "Attack", iconEmoji = "🪓"),
+    ItemDefinition("adamant_axe", "Adamant axe", "A heavy woodcutting axe forged from adamantite.", ItemTier.RARE, 8000L, slot = EquipmentSlot.WEAPON, attackBonus = 28, strengthBonus = 26, levelRequirement = 30, skillRequirement = "Attack", iconEmoji = "🪓"),
+    ItemDefinition("manite_axe", "Manite axe", "A legendary woodcutting axe forged from radiant pink manite. Substantially shortens chop ticks!", ItemTier.LEGENDARY, 16000L, slot = EquipmentSlot.WEAPON, attackBonus = 42, strengthBonus = 40, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "🪓"),
+    ItemDefinition("runite_axe", "Manite axe", "A legendary woodcutting axe forged from radiant pink manite.", ItemTier.LEGENDARY, 16000L, slot = EquipmentSlot.WEAPON, attackBonus = 42, strengthBonus = 40, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "🪓"),
+    ItemDefinition("rune_axe", "Manite axe", "A legendary woodcutting axe forged from radiant pink manite.", ItemTier.LEGENDARY, 16000L, slot = EquipmentSlot.WEAPON, attackBonus = 42, strengthBonus = 40, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "🪓"),
     ItemDefinition("bronze_pickaxe", "Bronze pickaxe", "A basic mining pickaxe.", ItemTier.COMMON, 100L, slot = EquipmentSlot.WEAPON, attackBonus = 2, strengthBonus = 2, levelRequirement = 1, iconEmoji = "⛏️"),
     ItemDefinition("iron_pickaxe", "Iron pickaxe", "An iron mining pickaxe. Shortens mining ticks by 1.", ItemTier.COMMON, 500L, slot = EquipmentSlot.WEAPON, attackBonus = 4, strengthBonus = 3, levelRequirement = 1, iconEmoji = "⛏️"),
     ItemDefinition("steel_pickaxe", "Steel pickaxe", "A steel mining pickaxe.", ItemTier.COMMON, 1200L, slot = EquipmentSlot.WEAPON, attackBonus = 8, strengthBonus = 6, levelRequirement = 5, skillRequirement = "Attack", iconEmoji = "⛏️"),
+    ItemDefinition("mithril_pickaxe", "Mithril pickaxe", "A shining blue mining pickaxe.", ItemTier.UNCOMMON, 3200L, slot = EquipmentSlot.WEAPON, attackBonus = 16, strengthBonus = 14, levelRequirement = 20, skillRequirement = "Attack", iconEmoji = "⛏️"),
+    ItemDefinition("adamant_pickaxe", "Adamant pickaxe", "A heavy green adamant mining pickaxe.", ItemTier.RARE, 8000L, slot = EquipmentSlot.WEAPON, attackBonus = 26, strengthBonus = 24, levelRequirement = 30, skillRequirement = "Attack", iconEmoji = "⛏️"),
+    ItemDefinition("manite_pickaxe", "Manite pickaxe", "A supreme mining pickaxe forged from sharp pink manite. Substantially shortens mining ticks!", ItemTier.LEGENDARY, 16000L, slot = EquipmentSlot.WEAPON, attackBonus = 40, strengthBonus = 38, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "⛏️"),
+    ItemDefinition("runite_pickaxe", "Manite pickaxe", "A supreme mining pickaxe forged from sharp pink manite.", ItemTier.LEGENDARY, 16000L, slot = EquipmentSlot.WEAPON, attackBonus = 40, strengthBonus = 38, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "⛏️"),
+    ItemDefinition("rune_pickaxe", "Manite pickaxe", "A supreme mining pickaxe forged from sharp pink manite.", ItemTier.LEGENDARY, 16000L, slot = EquipmentSlot.WEAPON, attackBonus = 40, strengthBonus = 38, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "⛏️"),
     ItemDefinition("iron_dagger", "Iron dagger", "A short iron dagger.", ItemTier.COMMON, 35L, slot = EquipmentSlot.WEAPON, attackBonus = 7, attackStab = 7, attackSlash = 3, strengthBonus = 5, attackSpeedTicks = 4, levelRequirement = 1, skillRequirement = "Attack", iconEmoji = "🗡️"),
     ItemDefinition("steel_dagger", "Steel dagger", "A short steel dagger.", ItemTier.COMMON, 125L, slot = EquipmentSlot.WEAPON, attackBonus = 11, attackStab = 11, attackSlash = 5, strengthBonus = 8, attackSpeedTicks = 4, levelRequirement = 5, skillRequirement = "Attack", iconEmoji = "🗡️"),
+    ItemDefinition("manite_dagger", "Manite dagger", "A razor-sharp pink manite dagger.", ItemTier.LEGENDARY, 4800L, slot = EquipmentSlot.WEAPON, attackBonus = 25, attackStab = 25, attackSlash = 12, strengthBonus = 24, attackSpeedTicks = 4, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "🗡️"),
+    ItemDefinition("rune_dagger", "Manite dagger", "A razor-sharp pink manite dagger.", ItemTier.LEGENDARY, 4800L, slot = EquipmentSlot.WEAPON, attackBonus = 25, attackStab = 25, attackSlash = 12, strengthBonus = 24, attackSpeedTicks = 4, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "🗡️"),
     ItemDefinition("iron_sword", "Iron sword", "A razor sharp iron sword.", ItemTier.COMMON, 70L, slot = EquipmentSlot.WEAPON, attackBonus = 9, attackStab = 8, attackSlash = 9, strengthBonus = 8, attackSpeedTicks = 4, levelRequirement = 1, skillRequirement = "Attack", iconEmoji = "🗡️"),
     ItemDefinition("steel_sword", "Steel sword", "A razor sharp steel sword.", ItemTier.COMMON, 250L, slot = EquipmentSlot.WEAPON, attackBonus = 14, attackStab = 13, attackSlash = 14, strengthBonus = 12, attackSpeedTicks = 4, levelRequirement = 5, skillRequirement = "Attack", iconEmoji = "⚔️"),
+    ItemDefinition("manite_sword", "Manite sword", "A razor sharp sword forged from radiant pink manite.", ItemTier.LEGENDARY, 18000L, slot = EquipmentSlot.WEAPON, attackBonus = 39, attackStab = 38, attackSlash = 39, strengthBonus = 39, attackSpeedTicks = 4, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "⚔️"),
+    ItemDefinition("rune_sword", "Manite sword", "A razor sharp sword forged from radiant pink manite.", ItemTier.LEGENDARY, 18000L, slot = EquipmentSlot.WEAPON, attackBonus = 39, attackStab = 38, attackSlash = 39, strengthBonus = 39, attackSpeedTicks = 4, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "⚔️"),
+    ItemDefinition("manite_scimitar", "Manite scimitar", "A vicious curved sword forged from radiant pink manite.", ItemTier.LEGENDARY, 25000L, slot = EquipmentSlot.WEAPON, attackBonus = 45, attackSlash = 45, attackStab = 7, strengthBonus = 44, attackSpeedTicks = 4, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "⚔️"),
+    ItemDefinition("rune_scimitar", "Manite scimitar", "A vicious curved sword forged from radiant pink manite.", ItemTier.LEGENDARY, 25000L, slot = EquipmentSlot.WEAPON, attackBonus = 45, attackSlash = 45, attackStab = 7, strengthBonus = 44, attackSpeedTicks = 4, levelRequirement = 40, skillRequirement = "Attack", iconEmoji = "⚔️"),
+    ItemDefinition("manite_warhammer", "Manite warhammer", "A crushing warhammer forged from heavy pink manite.", ItemTier.LEGENDARY, 24000L, slot = EquipmentSlot.WEAPON, attackBonus = 48, attackCrush = 48, strengthBonus = 49, attackSpeedTicks = 6, levelRequirement = 40, skillRequirement = "Strength", iconEmoji = "🔨"),
+    ItemDefinition("rune_warhammer", "Manite warhammer", "A crushing warhammer forged from heavy pink manite.", ItemTier.LEGENDARY, 24000L, slot = EquipmentSlot.WEAPON, attackBonus = 48, attackCrush = 48, strengthBonus = 49, attackSpeedTicks = 6, levelRequirement = 40, skillRequirement = "Strength", iconEmoji = "🔨"),
     ItemDefinition("steel_full_helm", "Steel full helm", "A full steel helmet.", ItemTier.COMMON, 480L, slot = EquipmentSlot.HEAD, defenceBonus = 11, defenceMelee = 11, levelRequirement = 5, skillRequirement = "Defence", iconEmoji = "🪖"),
+    ItemDefinition("manite_full_helm", "Manite full helm", "A full helmet forged from tempered pink manite.", ItemTier.LEGENDARY, 21000L, slot = EquipmentSlot.HEAD, defenceBonus = 30, defenceMelee = 30, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "🪖"),
+    ItemDefinition("rune_full_helm", "Manite full helm", "A full helmet forged from tempered pink manite.", ItemTier.LEGENDARY, 21000L, slot = EquipmentSlot.HEAD, defenceBonus = 30, defenceMelee = 30, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "🪖"),
     ItemDefinition("steel_kiteshield", "Steel kiteshield", "A large steel shield.", ItemTier.COMMON, 650L, slot = EquipmentSlot.SHIELD, defenceBonus = 15, defenceMelee = 15, levelRequirement = 5, skillRequirement = "Defence", iconEmoji = "🛡️"),
+    ItemDefinition("manite_kiteshield", "Manite kiteshield", "A large sturdy kiteshield glowing with pink manite luster.", ItemTier.LEGENDARY, 32000L, slot = EquipmentSlot.SHIELD, defenceBonus = 44, defenceMelee = 44, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "🛡️"),
+    ItemDefinition("rune_kiteshield", "Manite kiteshield", "A large sturdy kiteshield glowing with pink manite luster.", ItemTier.LEGENDARY, 32000L, slot = EquipmentSlot.SHIELD, defenceBonus = 44, defenceMelee = 44, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "🛡️"),
     ItemDefinition("steel_platelegs", "Steel platelegs", "These look pretty protective.", ItemTier.COMMON, 800L, slot = EquipmentSlot.LEGS, defenceBonus = 18, defenceMelee = 18, levelRequirement = 5, skillRequirement = "Defence", iconEmoji = "👖"),
+    ItemDefinition("manite_platelegs", "Manite platelegs", "Heavy protective platelegs forged from pink manite.", ItemTier.LEGENDARY, 42000L, slot = EquipmentSlot.LEGS, defenceBonus = 51, defenceMelee = 51, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "👖"),
+    ItemDefinition("rune_platelegs", "Manite platelegs", "Heavy protective platelegs forged from pink manite.", ItemTier.LEGENDARY, 42000L, slot = EquipmentSlot.LEGS, defenceBonus = 51, defenceMelee = 51, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "👖"),
     ItemDefinition("steel_platebody", "Steel platebody", "Provides excellent protection.", ItemTier.COMMON, 1400L, slot = EquipmentSlot.BODY, defenceBonus = 32, defenceMelee = 32, levelRequirement = 5, skillRequirement = "Defence", iconEmoji = "🛡️"),
+    ItemDefinition("manite_platebody", "Manite platebody", "Provides supreme protection forged from pink manite.", ItemTier.LEGENDARY, 65000L, slot = EquipmentSlot.BODY, defenceBonus = 82, defenceMelee = 82, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "🛡️"),
+    ItemDefinition("rune_platebody", "Manite platebody", "Provides supreme protection forged from pink manite.", ItemTier.LEGENDARY, 65000L, slot = EquipmentSlot.BODY, defenceBonus = 82, defenceMelee = 82, levelRequirement = 40, skillRequirement = "Defence", iconEmoji = "🛡️"),
     ItemDefinition("small_fishing_net", "Small Fishing Net", "A small net used for catching raw shrimps and anchovies.", ItemTier.COMMON, 100L, iconEmoji = "🕸️"),
     ItemDefinition("fly_fishing_rod", "Fly Fishing Rod", "A fishing rod used with feathers for fly fishing.", ItemTier.COMMON, 500L, iconEmoji = "🎣"),
     ItemDefinition("feathers", "Feathers", "Stackable feathers used as bait for fly fishing and fletching arrows.", ItemTier.COMMON, 5L, isStackable = true, iconEmoji = "🪶"),
@@ -1134,6 +1317,8 @@ object GameCatalog {
     ItemDefinition("bronze_arrowtips", "Bronze arrowtips", "Arrowtips forged from bronze.", ItemTier.COMMON, 1L, isStackable = true, iconEmoji = "🔺"),
     ItemDefinition("iron_arrowtips", "Iron arrowtips", "Arrowtips forged from iron.", ItemTier.COMMON, 3L, isStackable = true, iconEmoji = "🔺"),
     ItemDefinition("steel_arrowtips", "Steel arrowtips", "Arrowtips forged from steel.", ItemTier.COMMON, 6L, isStackable = true, iconEmoji = "🔺"),
+    ItemDefinition("manite_arrowtips", "Manite arrowtips", "Arrowtips forged from glowing pink manite.", ItemTier.LEGENDARY, 18L, isStackable = true, iconEmoji = "🔺"),
+    ItemDefinition("rune_arrowtips", "Manite arrowtips", "Arrowtips forged from glowing pink manite.", ItemTier.LEGENDARY, 18L, isStackable = true, iconEmoji = "🔺"),
     ItemDefinition("shortbow_u", "Shortbow (u)", "An unstrung shortbow.", ItemTier.COMMON, 25L, iconEmoji = "🪵"),
     ItemDefinition("longbow_u", "Longbow (u)", "An unstrung longbow.", ItemTier.COMMON, 45L, iconEmoji = "🪵"),
     ItemDefinition("oak_shortbow_u", "Oak shortbow (u)", "An unstrung oak shortbow.", ItemTier.COMMON, 80L, iconEmoji = "🪵"),
@@ -1145,21 +1330,23 @@ object GameCatalog {
     ItemDefinition("bronze_arrow", "Bronze arrow", "Arrows with bronze tips.", ItemTier.COMMON, 3L, isStackable = true, slot = EquipmentSlot.AMMO, rangedStrengthBonus = 7, levelRequirement = 1, iconEmoji = "🎯"),
     ItemDefinition("iron_arrow", "Iron arrow", "Arrows with iron tips.", ItemTier.COMMON, 8L, isStackable = true, slot = EquipmentSlot.AMMO, rangedStrengthBonus = 10, levelRequirement = 1, iconEmoji = "🎯"),
     ItemDefinition("steel_arrow", "Steel arrow", "Arrows with steel tips.", ItemTier.COMMON, 18L, isStackable = true, slot = EquipmentSlot.AMMO, rangedStrengthBonus = 16, levelRequirement = 5, iconEmoji = "🎯"),
-    // Runes
-    ItemDefinition("air_rune", "Air rune", "One of the four basic elemental runes.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "💨"),
-    ItemDefinition("water_rune", "Water rune", "One of the four basic elemental runes.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "💧"),
-    ItemDefinition("earth_rune", "Earth rune", "One of the four basic elemental runes.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "🪨"),
-    ItemDefinition("fire_rune", "Fire rune", "One of the four basic elemental runes.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "🔥"),
-    ItemDefinition("mind_rune", "Mind rune", "Used for basic strike spells.", ItemTier.COMMON, 3L, isStackable = true, iconEmoji = "🧠"),
-    ItemDefinition("chaos_rune", "Chaos rune", "Used for combat bolt spells.", ItemTier.COMMON, 90L, isStackable = true, iconEmoji = "🌀"),
-    ItemDefinition("nature_rune", "Nature rune", "Used for transmutation and alchemy.", ItemTier.COMMON, 180L, isStackable = true, iconEmoji = "🍃"),
-    ItemDefinition("law_rune", "Law rune", "Used for teleportation spells.", ItemTier.COMMON, 240L, isStackable = true, iconEmoji = "⚖️"),
+    ItemDefinition("manite_arrow", "Manite arrow", "Deadly arrows tipped with radiant pink manite.", ItemTier.LEGENDARY, 45L, isStackable = true, slot = EquipmentSlot.AMMO, rangedStrengthBonus = 49, levelRequirement = 40, iconEmoji = "🎯"),
+    ItemDefinition("rune_arrow", "Manite arrow", "Deadly arrows tipped with radiant pink manite.", ItemTier.LEGENDARY, 45L, isStackable = true, slot = EquipmentSlot.AMMO, rangedStrengthBonus = 49, levelRequirement = 40, iconEmoji = "🎯"),
+    // Manas
+    ItemDefinition("air_mana", "Air mana", "One of the four basic elemental manas.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "💨"),
+    ItemDefinition("water_mana", "Water mana", "One of the four basic elemental manas.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "💧"),
+    ItemDefinition("earth_mana", "Earth mana", "One of the four basic elemental manas.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "🪨"),
+    ItemDefinition("fire_mana", "Fire mana", "One of the four basic elemental manas.", ItemTier.COMMON, 4L, isStackable = true, iconEmoji = "🔥"),
+    ItemDefinition("mind_mana", "Mind mana", "Used for basic strike spells.", ItemTier.COMMON, 3L, isStackable = true, iconEmoji = "🧠"),
+    ItemDefinition("chaos_mana", "Chaos mana", "Used for combat bolt spells.", ItemTier.COMMON, 90L, isStackable = true, iconEmoji = "🌀"),
+    ItemDefinition("nature_mana", "Nature mana", "Used for transmutation and alchemy.", ItemTier.COMMON, 180L, isStackable = true, iconEmoji = "🍃"),
+    ItemDefinition("law_mana", "Law mana", "Used for teleportation spells.", ItemTier.COMMON, 240L, isStackable = true, iconEmoji = "⚖️"),
     // Staves
     ItemDefinition("staff_basic", "Staff", "A basic wooden staff.", ItemTier.COMMON, 15L, slot = EquipmentSlot.WEAPON, attackMagic = 4, attackSpeedTicks = 5, iconEmoji = "🦯"),
-    ItemDefinition("staff_of_air", "Staff of air", "An elemental staff providing unlimited air runes.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "💨"),
-    ItemDefinition("staff_of_water", "Staff of water", "An elemental staff providing unlimited water runes.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "💧"),
-    ItemDefinition("staff_of_earth", "Staff of earth", "An elemental staff providing unlimited earth runes.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "🪨"),
-    ItemDefinition("staff_of_fire", "Staff of fire", "An elemental staff providing unlimited fire runes.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "🔥"),
+    ItemDefinition("staff_of_air", "Staff of air", "An elemental staff providing unlimited air mana.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "💨"),
+    ItemDefinition("staff_of_water", "Staff of water", "An elemental staff providing unlimited water mana.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "💧"),
+    ItemDefinition("staff_of_earth", "Staff of earth", "An elemental staff providing unlimited earth mana.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "🪨"),
+    ItemDefinition("staff_of_fire", "Staff of fire", "An elemental staff providing unlimited fire mana.", ItemTier.COMMON, 150L, slot = EquipmentSlot.WEAPON, attackMagic = 10, attackSpeedTicks = 5, iconEmoji = "🔥"),
     // Wizard Gear
     ItemDefinition("wizard_hat", "Wizard hat", "A pointy blue wizard hat.", ItemTier.COMMON, 15L, slot = EquipmentSlot.HEAD, attackMagic = 2, defenceMagic = 2, iconEmoji = "🧙"),
     ItemDefinition("wizard_robe_top", "Wizard robe top", "A blue wizard robe top.", ItemTier.COMMON, 50L, slot = EquipmentSlot.BODY, attackMagic = 6, defenceMagic = 6, iconEmoji = "🧥"),
@@ -1217,7 +1404,7 @@ object GameCatalog {
     ItemDefinition("dragon_scimitar", "Dragon scimitar", "A curved dragon sword crafted in Ape Atoll.", ItemTier.RARE, 100000L, slot = EquipmentSlot.WEAPON, attackSlash = 67, attackStab = 8, strengthBonus = 66, attackSpeedTicks = 4, levelRequirement = 60, skillRequirement = "Attack", specialAttackCost = 55, specialAttackName = "Sever", specialAttackDescription = "Delivers a heavy slash with +25% accuracy that disables enemy protection prayers.", iconEmoji = "⚔️"),
     ItemDefinition("granite_maul", "Granite maul", "A heavy granite hammer capable of instant strike strikes.", ItemTier.RARE, 85000L, slot = EquipmentSlot.WEAPON, attackCrush = 81, strengthBonus = 85, attackSpeedTicks = 7, levelRequirement = 50, skillRequirement = "Strength", specialAttackCost = 50, specialAttackName = "Quick Hit", specialAttackDescription = "Instantly strikes your opponent without attack delay.", iconEmoji = "🔨"),
     // Multi-Region Skilling: Woodcutting Logs
-    ItemDefinition("maple_logs", "Maple Logs", "Logs cut from a maple tree in Seers' Village.", ItemTier.COMMON, 120L, iconEmoji = "🪵"),
+    ItemDefinition("maple_logs", "Maple Logs", "Logs cut from a maple tree in Stargazer Glade.", ItemTier.COMMON, 120L, iconEmoji = "🪵"),
     ItemDefinition("yew_logs", "Yew Logs", "Durable logs cut from a mature yew tree.", ItemTier.UNCOMMON, 320L, iconEmoji = "🪵"),
     ItemDefinition("magic_logs", "Magic Logs", "Mystical glowing logs cut from an ancient magic tree.", ItemTier.RARE, 950L, iconEmoji = "✨"),
     // Multi-Region Skilling: Ores & Minerals
@@ -1226,27 +1413,29 @@ object GameCatalog {
     ItemDefinition("gold_ore", "Gold Ore", "A glittering chunk of golden ore.", ItemTier.COMMON, 150L, iconEmoji = "🪙"),
     ItemDefinition("mithril_ore", "Mithril Ore", "A chunk of valuable blue mithril ore.", ItemTier.UNCOMMON, 240L, iconEmoji = "🔷"),
     ItemDefinition("adamantite_ore", "Adamantite Ore", "A hard chunk of greenish adamantite ore.", ItemTier.RARE, 600L, iconEmoji = "🟩"),
-    ItemDefinition("runite_ore", "Runite Ore", "An extremely rare chunk of azure runite ore.", ItemTier.LEGENDARY, 2400L, iconEmoji = "💎"),
+    ItemDefinition("manite_ore", "Manite Ore", "An extremely rare chunk of shimmering pink manite ore.", ItemTier.LEGENDARY, 2400L, iconEmoji = "💎"),
+    ItemDefinition("runite_ore", "Manite Ore", "An extremely rare chunk of shimmering pink manite ore.", ItemTier.LEGENDARY, 2400L, iconEmoji = "💎"),
     // Smelted Bars
     ItemDefinition("silver_bar", "Silver Bar", "A bar of refined silver.", ItemTier.COMMON, 120L, iconEmoji = "⚪"),
     ItemDefinition("gold_bar", "Gold Bar", "A heavy bar of smelted pure gold.", ItemTier.COMMON, 220L, iconEmoji = "🪙"),
     ItemDefinition("mithril_bar", "Mithril Bar", "A bar of smelted mithril metal.", ItemTier.UNCOMMON, 450L, iconEmoji = "🔷"),
     ItemDefinition("adamantite_bar", "Adamantite Bar", "A bar of tempered adamantite metal.", ItemTier.RARE, 1100L, iconEmoji = "🟩"),
-    ItemDefinition("runite_bar", "Runite Bar", "A legendary bar of smelted runite.", ItemTier.LEGENDARY, 4200L, iconEmoji = "💎"),
+    ItemDefinition("manite_bar", "Manite Bar", "A legendary bar of smelted pink manite glowing with soft rose-pink light.", ItemTier.LEGENDARY, 4200L, iconEmoji = "🌸"),
+    ItemDefinition("runite_bar", "Manite Bar", "A legendary bar of smelted pink manite glowing with soft rose-pink light.", ItemTier.LEGENDARY, 4200L, iconEmoji = "🌸"),
     // Multi-Region Skilling: Coastal & Ocean Catch
     ItemDefinition("raw_tuna", "Raw Tuna", "A raw ocean tuna.", ItemTier.COMMON, 60L, iconEmoji = "🐟"),
     ItemDefinition("tuna", "Tuna", "A cooked tuna. Restores 10 Hitpoints.", ItemTier.COMMON, 95L, iconEmoji = "🐟"),
-    ItemDefinition("raw_lobster", "Raw Lobster", "A raw sea lobster caught in Catherby or Musa Point.", ItemTier.COMMON, 120L, iconEmoji = "🦞"),
+    ItemDefinition("raw_lobster", "Raw Lobster", "A raw sea lobster caught in Mistport or Zandur Point.", ItemTier.COMMON, 120L, iconEmoji = "🦞"),
     ItemDefinition("lobster", "Lobster", "A delicious cooked lobster. Restores 12 Hitpoints.", ItemTier.COMMON, 180L, iconEmoji = "🦞"),
     ItemDefinition("raw_swordfish", "Raw Swordfish", "A prized raw swordfish.", ItemTier.UNCOMMON, 220L, iconEmoji = "🗡️"),
     ItemDefinition("swordfish", "Swordfish", "A succulent cooked swordfish. Restores 14 Hitpoints.", ItemTier.UNCOMMON, 320L, iconEmoji = "🐟"),
     ItemDefinition("raw_shark", "Raw Shark", "A fierce raw deep-sea shark.", ItemTier.RARE, 450L, iconEmoji = "🦈"),
     ItemDefinition("shark", "Shark", "A hearty cooked shark steak. Restores 20 Hitpoints.", ItemTier.RARE, 750L, iconEmoji = "🦈"),
-    ItemDefinition("raw_karambwan", "Raw Karambwan", "An exotic tropical octopus fish from Karamja.", ItemTier.UNCOMMON, 250L, iconEmoji = "🐙"),
+    ItemDefinition("raw_karambwan", "Raw Karambwan", "An exotic tropical octopus fish from Isle of Zandur.", ItemTier.UNCOMMON, 250L, iconEmoji = "🐙"),
     ItemDefinition("cooked_karambwan", "Cooked Karambwan", "Can be combo-eaten in 1 game tick! Restores 18 Hitpoints.", ItemTier.UNCOMMON, 420L, iconEmoji = "🐙"),
     // Multi-Region Skilling: Thieving & Plantation Goods
-    ItemDefinition("banana", "Banana", "A sweet tropical fruit picked from Karamja plantation.", ItemTier.COMMON, 15L, iconEmoji = "🍌"),
-    ItemDefinition("silk", "Silk", "Fine Ardougne woven silk stolen from the silk stall.", ItemTier.COMMON, 60L, iconEmoji = "🧣"),
+    ItemDefinition("banana", "Banana", "A sweet tropical fruit picked from Zandur plantation.", ItemTier.COMMON, 15L, iconEmoji = "🍌"),
+    ItemDefinition("silk", "Silk", "Fine Silverglade woven silk stolen from the silk stall.", ItemTier.COMMON, 60L, iconEmoji = "🧣"),
     ItemDefinition("cake", "Cake", "A delicious baked cake with 3 slices. Restores 4 HP per slice.", ItemTier.COMMON, 50L, iconEmoji = "🍰"),
     ItemDefinition("chocolate_slice", "Chocolate Slice", "A rich slice of chocolate cake.", ItemTier.COMMON, 35L, iconEmoji = "🍫"),
     // Slayer & Boss Items
@@ -1368,7 +1557,7 @@ object GameCatalog {
       attackSpeedTicks = 5,
       maxHit = 62,
       attackStyle = "Cosmic Magic",
-      description = "Impact.gg signature world boss dwelling in the abyssal rift. Spits void fire and summons cosmic meteors.",
+      description = "Ancient world boss dwelling in the abyssal rift. Spits void fire and summons cosmic meteors.",
       bannerEmoji = "🐲",
       phases = listOf(
         BossPhase("Surface Phase", 1.0f, "Cosmic Breath: Releases a wave of purple plasma across the arena.", "Magic", "Protect from Magic"),
@@ -1379,7 +1568,7 @@ object GameCatalog {
         DropItem("void_scythe", 1, 1, 75, isRareBroadcast = true),
         DropItem("dark_relic", 1, 1, 20, isRareBroadcast = true),
         DropItem("casket_50m", 1, 2, 35, isRareBroadcast = true),
-        DropItem("impact_mystery_box", 1, 2, 25, isRareBroadcast = true),
+        DropItem("eldorath_mystery_box", 1, 2, 25, isRareBroadcast = true),
         DropItem("blood_money", 75, 250, 1),
         DropItem("coins", 10_000_000, 35_000_000, 1)
       ),
@@ -1404,7 +1593,7 @@ object GameCatalog {
       dropTable = listOf(
         DropItem("divine_spirit_shield", 1, 1, 128, isRareBroadcast = true),
         DropItem("elysian_spirit_shield", 1, 1, 128, isRareBroadcast = true),
-        DropItem("impact_mystery_box", 1, 1, 30, isRareBroadcast = true),
+        DropItem("eldorath_mystery_box", 1, 1, 30, isRareBroadcast = true),
         DropItem("blood_money", 40, 150, 1),
         DropItem("coins", 4_000_000, 18_000_000, 1)
       ),
@@ -1420,14 +1609,14 @@ object GameCatalog {
       attackSpeedTicks = 4,
       maxHit = 52,
       attackStyle = "Fire & Alchemy",
-      description = "A crazed impact master alchemist who transmutes the arena into molten gold and volatile flasks.",
+      description = "A crazed master alchemist who transmutes the arena into molten gold and volatile flasks.",
       bannerEmoji = "🧙‍♂️",
       phases = listOf(
         BossPhase("Molten Transmutation", 1.0f, "Hurls burning gold flasks that ignite tiles in flame.", "Magic", "Protect from Magic"),
         BossPhase("Overcharged Shield", 0.4f, "Activates an alchemical barrier reflecting 20% of received damage.", "Hybrid", "Use Special Attacks")
       ),
       dropTable = listOf(
-        DropItem("twisted_bow_impact", 1, 1, 85, isRareBroadcast = true),
+        DropItem("twisted_bow_eldorath", 1, 1, 85, isRareBroadcast = true),
         DropItem("infernal_max_cape", 1, 1, 55, isRareBroadcast = true),
         DropItem("ultra_mystery_box", 1, 1, 45, isRareBroadcast = true),
         DropItem("blood_money", 50, 180, 1),
@@ -1455,7 +1644,7 @@ object GameCatalog {
       dropTable = listOf(
         DropItem("scythe_of_vitur_overcharged", 1, 1, 70, isRareBroadcast = true),
         DropItem("dragon_claws_or", 1, 1, 50, isRareBroadcast = true),
-        DropItem("impact_mystery_box", 1, 1, 20, isRareBroadcast = true),
+        DropItem("eldorath_mystery_box", 1, 1, 20, isRareBroadcast = true),
         DropItem("coins", 3_000_000, 12_000_000, 1)
       ),
       bloodMoneyReward = 110,
@@ -1486,7 +1675,7 @@ object GameCatalog {
       slayerXpReward = 6_000
     ),
 
-    // Impact.gg Signature Flagship Bosses
+    // Eldorath Signature Flagship Bosses
     BossDefinition(
       id = "doom",
       name = "Doom: The Harbinger",
@@ -1495,7 +1684,7 @@ object GameCatalog {
       attackSpeedTicks = 4,
       maxHit = 64,
       attackStyle = "Apocalyptic Hellfire",
-      description = "The supreme flagship endgame raid boss of Impact.gg. Rains meteors and erupts magma volcanos.",
+      description = "The supreme flagship endgame raid boss of Eldorath. Rains meteors and erupts magma volcanos.",
       bannerEmoji = "🌋",
       phases = listOf(
         BossPhase("Hellfire Eruption", 1.0f, "Calls forth falling magma meteors. Flick Protect from Magic!", "Magic", "Protect from Magic"),
@@ -1530,7 +1719,7 @@ object GameCatalog {
       dropTable = listOf(
         DropItem("yama_soul_dagger", 1, 1, 80, isRareBroadcast = true),
         DropItem("ancestral_robe_top", 1, 1, 60, isRareBroadcast = true),
-        DropItem("impact_mystery_box", 1, 1, 25, isRareBroadcast = true),
+        DropItem("eldorath_mystery_box", 1, 1, 25, isRareBroadcast = true),
         DropItem("blood_money", 60, 200, 1),
         DropItem("coins", 6_000_000, 20_000_000, 1)
       ),
@@ -1605,7 +1794,7 @@ object GameCatalog {
         BossPhase("Olm Enrage", 0.25f, "Both claws destroyed; Olm's head sweeps continuous crystal flame.", "Melee", "Protect from Melee")
       ),
       dropTable = listOf(
-        DropItem("twisted_bow_impact", 1, 1, 70, isRareBroadcast = true),
+        DropItem("twisted_bow_eldorath", 1, 1, 70, isRareBroadcast = true),
         DropItem("ancestral_robe_top", 1, 1, 50, isRareBroadcast = true),
         DropItem("ancestral_robe_bottom", 1, 1, 50, isRareBroadcast = true),
         DropItem("blood_money", 70, 220, 1),
@@ -1720,17 +1909,17 @@ object GameConfig {
   
   val NPCS = mapOf(
     "npc_banker" to NpcConfig("npc_banker", "Banker", "🧑‍💼", "A Banker ready to look after your gold.", 0, 100),
-    "npc_banker_catherby" to NpcConfig("npc_banker_catherby", "Catherby Banker", "🧑‍💼", "A friendly seaside banker guarding the Catherby vault.", 0, 100),
-    "npc_banker_draynor" to NpcConfig("npc_banker_draynor", "Willowdale Banker", "🧑‍💼", "A vigilant banker guarding the Willowdale vault.", 0, 100),
-    "npc_banker_karamja" to NpcConfig("npc_banker_karamja", "Palm Island Banker", "🧑‍💼", "Manages the tropical Musa Point vault.", 0, 100),
-    "npc_banker_ardougne" to NpcConfig("npc_banker_ardougne", "Westport Banker", "🧑‍💼", "Guards the wealthy Royal Bank of East Westport.", 0, 100),
+    "npc_banker_catherby" to NpcConfig("npc_banker_catherby", "Mistport Banker", "🧑‍💼", "A friendly seaside banker guarding the Mistport vault.", 0, 100),
+    "npc_banker_draynor" to NpcConfig("npc_banker_draynor", "Blackmoss Banker", "🧑‍💼", "A vigilant banker guarding the Blackmoss vault.", 0, 100),
+    "npc_banker_karamja" to NpcConfig("npc_banker_karamja", "Zandur Island Banker", "🧑‍💼", "Manages the tropical Zandur Point vault.", 0, 100),
+    "npc_banker_ardougne" to NpcConfig("npc_banker_ardougne", "Silverglade Banker", "🧑‍💼", "Guards the wealthy Royal Bank of Silverglade.", 0, 100),
     "npc_master_farmer" to NpcConfig("npc_master_farmer", "Master Farmer", "👨‍🌾", "A knowledgeable farmer carrying various herb and allotment seeds.", 0, 100),
-    "npc_knight_ardougne" to NpcConfig("npc_knight_ardougne", "Knight of Westport", "⚔️", "A chivalrous knight patrolling the marketplace.", 46, 60),
-    "npc_customs_officer" to NpcConfig("npc_customs_officer", "Customs Officer", "👮", "Checks ships traveling between Port Sarim and Musa Point.", 0, 100),
-    "npc_duradel" to NpcConfig("npc_duradel", "Duradel (Slayer Master)", "💀", "The most dangerous Slayer master in Eldara.", 0, 100),
+    "npc_knight_ardougne" to NpcConfig("npc_knight_ardougne", "Knight of Silverglade", "⚔️", "A chivalrous knight patrolling the marketplace.", 46, 60),
+    "npc_customs_officer" to NpcConfig("npc_customs_officer", "Customs Officer", "👮", "Checks ships traveling between Port Solaria and Zandur Point.", 0, 100),
+    "npc_duradel" to NpcConfig("npc_duradel", "Duradel (Slayer Master)", "💀", "The most dangerous Slayer master in Eldorath.", 0, 100),
     "npc_wise_old_man" to NpcConfig("npc_wise_old_man", "Eldritch Sage", "🧙", "A legendary adventurer who seems to know a lot.", 0, 100),
     "npc_town_crier" to NpcConfig("npc_town_crier", "Herald", "📢", "He shouts out news and updates to all citizens.", 0, 100),
-    "npc_guide" to NpcConfig("npc_guide", "Oakvale Guide", "🧙", "Provides helpful guidelines and directions for newcomers.", 0, 100),
+    "npc_guide" to NpcConfig("npc_guide", "Aethelgard Guide", "🧙", "Provides helpful guidelines and directions for newcomers.", 0, 100),
     "npc_shop_aubury" to NpcConfig("npc_shop_aubury", "Arcane Merchant", "🧙", "Sells magical runes and can teleport you to the Rune Essence Mine.", 0, 100),
     "npc_sir_tiffy" to NpcConfig("npc_sir_tiffy", "Knight Commander Tiffy", "👴", "A sprightly old knight resting on a park bench.", 0, 100),
     "npc_shop_shantay" to NpcConfig("npc_shop_shantay", "Shantay", "👳", "Controls the pass to the dangerous desert region.", 0, 100),
@@ -1753,15 +1942,16 @@ object GameConfig {
     "yew_tree" to ObjectConfig("yew_tree", "Yew Tree", "🌳", "A majestic yew tree rich in durable yew logs.", 175L, "Woodcutting"),
     "maple_tree" to ObjectConfig("maple_tree", "Maple Tree", "🍁", "A tall autumnal maple tree.", 100L, "Woodcutting"),
     "magic_tree" to ObjectConfig("magic_tree", "Magic Tree", "✨", "A mystical magic tree with iridescent leaves.", 250L, "Woodcutting"),
-    "runite_rock" to ObjectConfig("runite_rock", "Runite Rock", "🪨", "A sparkling rock vein containing highly prized runite ore.", 125L, "Mining"),
+    "manite_rock" to ObjectConfig("manite_rock", "Manite Rock", "🌸", "A sparkling rock vein containing highly prized pink manite ore.", 125L, "Mining"),
+    "runite_rock" to ObjectConfig("manite_rock", "Manite Rock", "🌸", "A sparkling rock vein containing highly prized pink manite ore.", 125L, "Mining"),
     "adamantite_rock" to ObjectConfig("adamantite_rock", "Adamantite Rock", "🪨", "A hard greenish rock vein rich in adamantite ore.", 95L, "Mining"),
     "mithril_rock" to ObjectConfig("mithril_rock", "Mithril Rock", "🪨", "A shining blue rock vein containing mithril ore.", 80L, "Mining"),
     "gold_rock" to ObjectConfig("gold_rock", "Gold Rock", "🪨", "A glistening vein of pure gold ore.", 65L, "Mining"),
     "gem_rock" to ObjectConfig("gem_rock", "Gem Rock", "💎", "A rare rock vein containing uncut precious gems.", 65L, "Mining"),
     "baker_stall" to ObjectConfig("baker_stall", "Baker's Stall", "🥖", "Freshly baked bread, cakes, and pastries ready for thieving."),
-    "silk_stall" to ObjectConfig("silk_stall", "Silk Stall", "🧣", "Luxurious silk bolts from the Ardougne weavers."),
+    "silk_stall" to ObjectConfig("silk_stall", "Silk Stall", "🧣", "Luxurious silk bolts from the Silverglade weavers."),
     "silver_stall" to ObjectConfig("silver_stall", "Silver Stall", "🪙", "Valuable silver crafts on display."),
-    "seed_stall" to ObjectConfig("seed_stall", "Seed Stall", "🌱", "Draynor market stall selling valuable farming seeds.")
+    "seed_stall" to ObjectConfig("seed_stall", "Seed Stall", "🌱", "Blackmoss market stall selling valuable farming seeds.")
   )
 
   val RESOURCES = mapOf(
@@ -2064,12 +2254,26 @@ object GameConfig {
       respawnTicks = 150,
       actionName = "Mine"
     ),
-    "runite_rock" to ResourceNodeDefinition(
-      id = "runite_rock",
+    "manite_rock" to ResourceNodeDefinition(
+      id = "manite_rock",
       skillName = "Mining",
       requiredLevel = 85,
       xpAwarded = 125f,
-      rewardedItem = "runite_ore",
+      rewardedItem = "manite_ore",
+      lowChance = 0.04f,
+      highChance = 0.18f,
+      baseIntervalTicks = 3,
+      toolRequiredPrefix = "pickaxe",
+      depletionChance = 1.0f,
+      respawnTicks = 300,
+      actionName = "Mine"
+    ),
+    "runite_rock" to ResourceNodeDefinition(
+      id = "manite_rock",
+      skillName = "Mining",
+      requiredLevel = 85,
+      xpAwarded = 125f,
+      rewardedItem = "manite_ore",
       lowChance = 0.04f,
       highChance = 0.18f,
       baseIntervalTicks = 3,

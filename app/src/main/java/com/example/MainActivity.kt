@@ -17,8 +17,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.example.ui.components.CharacterCreationDialog
+import com.example.ui.components.ItemsDatabaseDialog
 import com.example.ui.components.SettingsModal
 import com.example.ui.components.StartupScreen
+import com.example.ui.components.WebBrowserGameFrame
 import com.example.ui.screens.WorldScreen
 import com.example.ui.theme.MyApplicationTheme
 import com.example.ui.theme.GameDarkStone
@@ -78,68 +81,106 @@ fun RealmQuestApp(viewModel: GameViewModel) {
   val levelUpEvent by viewModel.levelUpEvents.collectAsState()
   val sessionTotalXp by viewModel.sessionTotalXp.collectAsState()
   val lastTrainedSkill by viewModel.lastTrainedSkill.collectAsState()
+  val allItemsDatabase by viewModel.allItemsDatabase.collectAsState()
 
   var isAtStartupScreen by remember { mutableStateOf(true) }
   var isStartupSettingsOpen by remember { mutableStateOf(false) }
+  var isStartupCustomizationOpen by remember { mutableStateOf(false) }
+  var isItemsDatabaseOpen by remember { mutableStateOf(false) }
 
-  Box(
-    modifier = Modifier
-      .fillMaxSize()
-      .background(GameDarkStone)
-      .statusBarsPadding()
-      .navigationBarsPadding()
+  WebBrowserGameFrame(
+    worldNumber = 302,
+    playerCount = 1420,
+    onOpenSettingsModal = { isStartupSettingsOpen = true },
+    onOpenItemsDatabase = { isItemsDatabaseOpen = true }
   ) {
-    if (isAtStartupScreen) {
-      StartupScreen(
-        onEnterWorld = { isAtStartupScreen = false },
-        onOpenSettings = { isStartupSettingsOpen = true }
-      )
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(GameDarkStone)
+        .statusBarsPadding()
+        .navigationBarsPadding()
+    ) {
+      if (isAtStartupScreen) {
+        StartupScreen(
+          onEnterWorld = { isAtStartupScreen = false },
+          onOpenSettings = { isStartupSettingsOpen = true }
+        )
 
-      if (isStartupSettingsOpen) {
-        SettingsModal(
-          playerName = player?.playerName ?: "Adventurer",
-          accountType = player?.accountType ?: "Main",
-          onOpenCharacterCustomization = {},
-          onDismiss = { isStartupSettingsOpen = false }
+        if (isStartupSettingsOpen) {
+          SettingsModal(
+            playerName = player?.playerName ?: "Adventurer",
+            accountType = player?.accountType ?: "Main",
+            onOpenCharacterCustomization = {
+              isStartupSettingsOpen = false
+              isStartupCustomizationOpen = true
+            },
+            onOpenItemsDatabase = {
+              isStartupSettingsOpen = false
+              isItemsDatabaseOpen = true
+            },
+            onDismiss = { isStartupSettingsOpen = false }
+          )
+        }
+
+        if (isStartupCustomizationOpen) {
+          CharacterCreationDialog(
+            initialName = player?.playerName ?: "Adventurer",
+            onConfirmCustomization = { name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType, charClass, charTrait ->
+              viewModel.saveCharacterCustomization(name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType, charClass, charTrait)
+              isStartupCustomizationOpen = false
+            },
+            onDismiss = { isStartupCustomizationOpen = false }
+          )
+        }
+      } else {
+        WorldScreen(
+          player = player,
+          inventory = inventory,
+          equippedItems = equippedItems,
+          skills = skills,
+          xpDropEvents = xpDropEvents,
+          levelUpEvent = levelUpEvent,
+          sessionTotalXp = sessionTotalXp,
+          sessionStartTimeMillis = viewModel.sessionStartTimeMillis,
+          lastTrainedSkill = lastTrainedSkill,
+          onClearXpDrop = { id -> viewModel.clearXpDrop(id) },
+          onClearLevelUp = { viewModel.clearLevelUpEvent() },
+          onAddXp = { skill, xp -> viewModel.addXp(skill, xp) },
+          onSetSkillLevel = { skill, lvl -> viewModel.setSkillLevel(skill, lvl) },
+          onRewardItem = { itemId, qty -> viewModel.rewardItem(itemId, qty) },
+          onTakeItem = { itemId, qty -> viewModel.takeItem(itemId, qty) },
+          onConsumeItem = { slotIndex -> viewModel.consumeItem(slotIndex) },
+          onDropItem = { slotIndex -> viewModel.dropItem(slotIndex) },
+          onUpdateVitals = { hp, prayer, spec -> viewModel.updateVitals(hp, prayer, spec) },
+          onBroadcast = { msg -> viewModel.broadcastAnnouncement(msg) },
+          onSaveCustomization = { name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType, charClass, charTrait ->
+            viewModel.saveCharacterCustomization(name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType, charClass, charTrait)
+          },
+          onUpdateTutorialStep = { step, isCompleted ->
+            viewModel.updateTutorialStep(step, isCompleted)
+          },
+          onBuyShopItem = { itemId, costGp, amount ->
+            viewModel.buyShopItem(itemId, costGp, amount)
+          },
+          onSellShopItem = { itemId, rewardGp, amount ->
+            viewModel.sellShopItem(itemId, rewardGp, amount)
+          },
+          onEquipItem = { slotIndex -> viewModel.equipItem(slotIndex) },
+          onUnequipItem = { slotName -> viewModel.unequipItem(slotName) },
+          onLogout = { isAtStartupScreen = true }
         )
       }
-    } else {
-      WorldScreen(
-        player = player,
-        inventory = inventory,
-        equippedItems = equippedItems,
-        skills = skills,
-        xpDropEvents = xpDropEvents,
-        levelUpEvent = levelUpEvent,
-        sessionTotalXp = sessionTotalXp,
-        sessionStartTimeMillis = viewModel.sessionStartTimeMillis,
-        lastTrainedSkill = lastTrainedSkill,
-        onClearXpDrop = { id -> viewModel.clearXpDrop(id) },
-        onClearLevelUp = { viewModel.clearLevelUpEvent() },
-        onAddXp = { skill, xp -> viewModel.addXp(skill, xp) },
-        onSetSkillLevel = { skill, lvl -> viewModel.setSkillLevel(skill, lvl) },
-        onRewardItem = { itemId, qty -> viewModel.rewardItem(itemId, qty) },
-        onTakeItem = { itemId, qty -> viewModel.takeItem(itemId, qty) },
-        onConsumeItem = { slotIndex -> viewModel.consumeItem(slotIndex) },
-        onDropItem = { slotIndex -> viewModel.dropItem(slotIndex) },
-        onUpdateVitals = { hp, prayer, spec -> viewModel.updateVitals(hp, prayer, spec) },
-        onBroadcast = { msg -> viewModel.broadcastAnnouncement(msg) },
-        onSaveCustomization = { name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType ->
-          viewModel.saveCharacterCustomization(name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType)
-        },
-        onUpdateTutorialStep = { step, isCompleted ->
-          viewModel.updateTutorialStep(step, isCompleted)
-        },
-        onBuyShopItem = { itemId, costGp, amount ->
-          viewModel.buyShopItem(itemId, costGp, amount)
-        },
-        onSellShopItem = { itemId, rewardGp, amount ->
-          viewModel.sellShopItem(itemId, rewardGp, amount)
-        },
-        onEquipItem = { slotIndex -> viewModel.equipItem(slotIndex) },
-        onUnequipItem = { slotName -> viewModel.unequipItem(slotName) },
-        onLogout = { isAtStartupScreen = true }
-      )
+
+      if (isItemsDatabaseOpen) {
+        ItemsDatabaseDialog(
+          items = allItemsDatabase,
+          onSpawnItem = { itemId, qty ->
+            viewModel.rewardItem(itemId, qty)
+          },
+          onDismiss = { isItemsDatabaseOpen = false }
+        )
+      }
     }
   }
 }

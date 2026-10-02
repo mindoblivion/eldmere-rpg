@@ -117,7 +117,7 @@ fun GrandExchangeDialog(
 
   val popularItems = listOf(
     "cooked_shark", "anglerfish", "super_combat_potion", "saradomin_brew",
-    "prayer_potion", "dragon_claws_or", "twisted_bow_impact", "scythe_of_vitur_overcharged",
+    "prayer_potion", "dragon_claws_or", "twisted_bow_eldorath", "scythe_of_vitur_overcharged",
     "vanguard_full_helm", "vanguard_platebody", "vanguard_platelegs", "elysian_spirit_shield",
     "dragon_arrows", "armadyl_godsword"
   )

@@ -11,7 +11,7 @@ class ExampleUnitTest {
   }
 
   @Test
-  fun testImpactGgBossesAndItemsExist() {
+  fun testEldorathBossesAndItemsExist() {
     val doomBoss = GameCatalog.getBoss("doom")
     assertNotNull("Doom boss should exist", doomBoss)
     assertTrue("Doom name should contain Doom", doomBoss!!.name.contains("Doom"))
@@ -197,5 +197,31 @@ class ExampleUnitTest {
     assertEquals(3, schemaVersion)
     assertEquals(false, savedDataMap["isTutorialCompleted"])
     assertEquals(0, savedDataMap["slayerPoints"])
+  }
+
+  @Test
+  fun testItemsDatabasePopulationAndIntegrity() {
+    val items = GameCatalog.ITEMS
+    assertTrue("Items database should have over 200 items", items.size >= 200)
+
+    items.values.forEach { item ->
+      assertNotNull("Item ID cannot be null", item.id)
+      assertTrue("Item ID cannot be empty", item.id.isNotBlank())
+      assertNotNull("Item name cannot be null", item.name)
+      assertTrue("Item name cannot be empty for ${item.id}", item.name.isNotBlank())
+      assertNotNull("Item examine cannot be null", item.examine)
+      assertTrue("Item examine cannot be empty for ${item.id}", item.examine.isNotBlank())
+      assertTrue("Item base value must be positive for ${item.id}", item.baseValue >= 0)
+    }
+
+    // Verify key item categories exist in the database
+    assertNotNull("Coins should exist", items["coins"])
+    assertNotNull("Air Rune should exist", items["air_rune"])
+    assertNotNull("Cooked Shark should exist", items["cooked_shark"])
+    assertNotNull("Dragon Dagger p++ should exist", items["dragon_dagger_p"])
+    assertNotNull("Armadyl Godsword should exist", items["armadyl_godsword"])
+    assertNotNull("Eldorath Bow of Power should exist", items["twisted_bow_eldorath"])
+    assertNotNull("Infernal Max Cape should exist", items["infernal_max_cape"])
+    assertNotNull("Eldorath Mystery Box should exist", items["eldorath_mystery_box"])
   }
 }

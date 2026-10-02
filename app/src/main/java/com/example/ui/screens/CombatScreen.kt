@@ -233,7 +233,7 @@ fun CombatScreen(
           damageMultiplier = 1.25
           addLog("⚡ [SPEC] Disrupt! Pure lightning magic burst!", 0xFF00E5FF)
         }
-        "twisted_bow_impact" -> {
+        "twisted_bow_eldorath", "twisted_bow_mystic" -> {
           damageMultiplier = 1.75
           addLog("🏹 [SPEC] Celestial Pierce! Piercing magic armor!", 0xFFFFD700)
         }
@@ -478,6 +478,8 @@ fun CombatScreen(
             currentBoss.id in listOf("yama", "araxxor", "verzik_vitur", "great_olm") -> WorldTheme.DOOM_LAIR
             else -> WorldTheme.EDGEVILLE_WILDERNESS
           },
+          characterClass = player?.characterClass ?: "Warrior",
+          characterGender = player?.gender ?: "Male",
           weaponType = if (weapon.id.contains("bow")) "bow" else if (weapon.id.contains("godsword")) "godsword" else "scythe",
           activePrayer = activePrayer,
           isSkulled = false,

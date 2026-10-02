@@ -35,6 +35,8 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -85,6 +87,7 @@ fun SettingsModal(
   playerName: String = "Adventurer",
   accountType: String = "Main",
   onOpenCharacterCustomization: () -> Unit,
+  onOpenItemsDatabase: (() -> Unit)? = null,
   onLogout: (() -> Unit)? = null,
   onDismiss: () -> Unit
 ) {
@@ -132,6 +135,7 @@ fun SettingsModal(
   var newCharacterNameInput by remember { mutableStateOf(playerName) }
   var showDeleteSaveConfirm by remember { mutableStateOf(false) }
   var showTestingAgentOverlay by remember { mutableStateOf(false) }
+  var showGlbDevInspector by remember { mutableStateOf(false) }
 
   // Plugin Plugin Toggles (persisted)
   var isTrueTileEnabled by remember { mutableStateOf(sharedPrefs.getBoolean("rl_true_tile", true)) }
@@ -209,7 +213,7 @@ fun SettingsModal(
               .fillMaxWidth()
               .background(
                 Brush.verticalGradient(
-                  listOf(Color(0xFF3E3123), Color(0xFF261D13))
+                  listOf(Color(0xFF1E2B3C), Color(0xFF131C28))
                 ),
                 shape = RoundedCornerShape(4.dp)
               )
@@ -229,7 +233,7 @@ fun SettingsModal(
                 modifier = Modifier.size(20.dp)
               )
               Text(
-                text = "PLUGIN & DISPLAY SETTINGS",
+                text = "GRAPHICS & GAME SETTINGS",
                 color = GameYellow,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
@@ -264,6 +268,7 @@ fun SettingsModal(
               Triple("AUDIO", "🔊 Audio", Icons.Default.VolumeUp),
               Triple("DISPLAY", "🖥️ Display", Icons.Default.Videocam),
               Triple("GAMEPLAY", "⚔️ Gameplay", Icons.Default.Settings),
+              Triple("DATABASE", "📜 Items DB", Icons.Default.Settings),
               Triple("TESTING", "🤖 QA Bots", Icons.Default.Settings),
               Triple("ACCESSIBILITY", "♿ Access", Icons.Default.Person),
               Triple("ACCOUNT", "👤 Account", Icons.Default.Person),
@@ -277,9 +282,9 @@ fun SettingsModal(
                   .clip(RoundedCornerShape(4.dp))
                   .background(
                     if (isSelected) Brush.verticalGradient(
-                      listOf(Color(0xFF5C4725), Color(0xFF382A15))
+                      listOf(Color(0xFF0D47A1), Color(0xFF1565C0))
                     ) else Brush.verticalGradient(
-                      listOf(Color(0xFF231E18), Color(0xFF14100C))
+                      listOf(Color(0xFF1A2636), Color(0xFF101924))
                     )
                   )
                   .border(
@@ -431,6 +436,15 @@ fun SettingsModal(
                       sharedPrefs.edit().putBoolean("setting_show_fps", showFpsCounter).apply()
                     }
                   )
+
+                  Spacer(modifier = Modifier.height(12.dp))
+                  Button(
+                    onClick = { showGlbDevInspector = true },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1E3A8A))
+                  ) {
+                    Text(text = "🛠️ Open GLB Shader & Material Dev Panel", color = Color.White, fontSize = 12.sp, fontFamily = GameFontFamily)
+                  }
                 }
 
                 "GAMEPLAY" -> {
@@ -516,6 +530,45 @@ fun SettingsModal(
                   )
                 }
 
+                "DATABASE" -> {
+                  Text(
+                    text = "📜 IN-GAME ITEMS DATABASE COMPENDIUM",
+                    color = GameGold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = GameFontFamily
+                  )
+
+                  Text(
+                    text = "The items database contains every weapon, piece of armor, potion, food, rune, resource, and mythic drop in the game, fully synchronized with Room persistence.",
+                    color = GameTextParchment,
+                    fontSize = 10.5.sp,
+                    fontFamily = GameFontFamily
+                  )
+
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .clip(RoundedCornerShape(4.dp))
+                      .background(Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0))))
+                      .border(1.dp, GameBorderGold, RoundedCornerShape(4.dp))
+                      .clickable {
+                        onDismiss()
+                        onOpenItemsDatabase?.invoke()
+                      }
+                      .padding(vertical = 12.dp),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = "🔍 OPEN FULL ITEMS DATABASE & INSPECTOR",
+                      color = GameYellow,
+                      fontSize = 12.sp,
+                      fontWeight = FontWeight.Bold,
+                      fontFamily = GameFontFamily
+                    )
+                  }
+                }
+
                 "TESTING" -> {
                   Text(
                     text = "🤖 QA TESTING BOTS & AUTOMATED DIAGNOSTICS",
@@ -596,7 +649,7 @@ fun SettingsModal(
                   Box(
                     modifier = Modifier
                       .fillMaxWidth()
-                      .background(Color(0xFF1B1612), RoundedCornerShape(4.dp))
+                      .background(Color(0xFF0F1722), RoundedCornerShape(4.dp))
                       .border(1.dp, GameBorderGold, RoundedCornerShape(4.dp))
                       .padding(12.dp)
                   ) {
@@ -635,7 +688,7 @@ fun SettingsModal(
                       .fillMaxWidth()
                       .height(40.dp)
                       .clip(RoundedCornerShape(4.dp))
-                      .background(Brush.verticalGradient(listOf(Color(0xFF5C4725), Color(0xFF382A15))))
+                      .background(Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0))))
                       .border(1.dp, GameBorderGold, RoundedCornerShape(4.dp))
                       .clickable {
                         val trimmed = newCharacterNameInput.trim()
@@ -646,6 +699,40 @@ fun SettingsModal(
                     contentAlignment = Alignment.Center
                   ) {
                     Text("SAVE RENAME", color = GameYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = GameFontFamily)
+                  }
+
+                  // Customize Character Button
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .height(40.dp)
+                      .clip(RoundedCornerShape(4.dp))
+                      .background(Brush.verticalGradient(listOf(Color(0xFF1A2636), Color(0xFF101924))))
+                      .border(1.dp, GameGold, RoundedCornerShape(4.dp))
+                      .clickable {
+                        onDismiss()
+                        onOpenCharacterCustomization()
+                      },
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text("🎨 CUSTOMIZE CHARACTER APPEARANCE", color = GameYellow, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = GameFontFamily)
+                  }
+
+                  // Open Items Database Button
+                  Box(
+                    modifier = Modifier
+                      .fillMaxWidth()
+                      .height(40.dp)
+                      .clip(RoundedCornerShape(4.dp))
+                      .background(Brush.verticalGradient(listOf(Color(0xFF1E2D3B), Color(0xFF131D26))))
+                      .border(1.dp, GameCyan, RoundedCornerShape(4.dp))
+                      .clickable {
+                        onDismiss()
+                        onOpenItemsDatabase?.invoke()
+                      },
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text("📜 BROWSE ALL IN-GAME ITEMS DATABASE", color = GameCyan, fontSize = 12.sp, fontWeight = FontWeight.Bold, fontFamily = GameFontFamily)
                   }
 
                   // Reset Tutorial Button
@@ -731,7 +818,7 @@ fun SettingsModal(
                   Box(
                     modifier = Modifier
                       .fillMaxWidth()
-                      .background(Color(0xFF13100D), RoundedCornerShape(4.dp))
+                      .background(Color(0xFF0C1118), RoundedCornerShape(4.dp))
                       .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
                       .padding(10.dp)
                   ) {
@@ -767,7 +854,7 @@ fun SettingsModal(
         modifier = Modifier
           .fillMaxWidth(0.92f)
           .clip(RoundedCornerShape(6.dp))
-          .background(Color(0xFF231C16))
+          .background(Color(0xFF141C28))
           .border(2.dp, GameBorderGold, RoundedCornerShape(6.dp))
           .padding(16.dp)
       ) {
@@ -801,8 +888,8 @@ fun SettingsModal(
               unfocusedTextColor = GameTextParchment,
               focusedBorderColor = GameGold,
               unfocusedBorderColor = GameBorderStone,
-              focusedContainerColor = Color(0xFF14100C),
-              unfocusedContainerColor = Color(0xFF14100C)
+              focusedContainerColor = Color(0xFF0C1118),
+              unfocusedContainerColor = Color(0xFF0C1118)
             )
           )
 
@@ -815,7 +902,7 @@ fun SettingsModal(
                 .weight(1f)
                 .height(38.dp)
                 .clip(RoundedCornerShape(4.dp))
-                .background(Color(0xFF382C1E))
+                .background(Color(0xFF1C2B3E))
                 .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
                 .clickable { linkingTargetAccount = null },
               contentAlignment = Alignment.Center
@@ -854,6 +941,12 @@ fun SettingsModal(
       onDismiss = { showTestingAgentOverlay = false }
     )
   }
+
+  if (showGlbDevInspector) {
+    GlbDevInspectorDialog(
+      onDismiss = { showGlbDevInspector = false }
+    )
+  }
 }
 
 @Composable
@@ -865,7 +958,7 @@ private fun SettingRow(
   Box(
     modifier = Modifier
       .fillMaxWidth()
-      .background(Color(0xFF1B1612), RoundedCornerShape(4.dp))
+      .background(Color(0xFF0F1722), RoundedCornerShape(4.dp))
       .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
       .clickable(onClick = onClick)
       .padding(10.dp)
@@ -902,7 +995,7 @@ private fun SettingToggleRow(
   Box(
     modifier = Modifier
       .fillMaxWidth()
-      .background(Color(0xFF1B1612), RoundedCornerShape(4.dp))
+      .background(Color(0xFF0F1722), RoundedCornerShape(4.dp))
       .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
       .clickable(onClick = onToggle)
       .padding(10.dp)
@@ -931,7 +1024,7 @@ private fun SettingToggleRow(
       Box(
         modifier = Modifier
           .clip(RoundedCornerShape(3.dp))
-          .background(if (isChecked) Color(0xFF2E7D32) else Color(0xFF382A15))
+          .background(if (isChecked) Color(0xFF2E7D32) else Color(0xFF1C2B3E))
           .border(1.dp, if (isChecked) GameGreen else GameBorderStone, RoundedCornerShape(3.dp))
           .padding(horizontal = 8.dp, vertical = 4.dp)
       ) {
@@ -956,7 +1049,7 @@ private fun AudioSliderControl(
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .background(Color(0xFF1B1612), RoundedCornerShape(4.dp))
+      .background(Color(0xFF0F1722), RoundedCornerShape(4.dp))
       .border(1.dp, GameBorderStone, RoundedCornerShape(4.dp))
       .padding(10.dp)
   ) {
@@ -985,7 +1078,7 @@ private fun AudioSliderControl(
       colors = SliderDefaults.colors(
         thumbColor = GameGold,
         activeTrackColor = GameGold,
-        inactiveTrackColor = Color(0xFF3E3125)
+        inactiveTrackColor = Color(0xFF1C2B3E)
       )
     )
   }

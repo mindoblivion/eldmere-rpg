@@ -7,6 +7,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.CollectionLogEntity
 import com.example.data.local.EquippedItemEntity
 import com.example.data.local.InventoryItemEntity
+import com.example.data.local.ItemCatalogEntity
 import com.example.data.local.PlayerProfileEntity
 import com.example.data.local.ServerSettingsEntity
 import com.example.data.local.SkillEntity
@@ -45,6 +46,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
   val collectionLog: StateFlow<List<CollectionLogEntity>> = gameRepository.collectionLog
     .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
+  val allItemsDatabase: StateFlow<List<ItemCatalogEntity>> = gameRepository.allItems
+    .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
   val marketItems: StateFlow<List<MarketItem>> = economyRepository.marketItems
   val playerOrders: StateFlow<List<PlayerOrder>> = economyRepository.playerOrders
   val marketNews: StateFlow<List<MarketNews>> = economyRepository.marketNews
@@ -76,7 +80,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         // Open Mystery Box
         gameRepository.removeItemFromInventory(slotIndex, 1L)
         val possibleLoot = listOf(
-          Pair("twisted_bow_impact", 1L),
+          Pair("twisted_bow_eldorath", 1L),
           Pair("void_scythe", 1L),
           Pair("vanguard_platebody", 1L),
           Pair("ancient_godsword", 1L),
@@ -276,13 +280,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
     hairColor: String,
     topColor: String,
     legsColor: String,
-    accountType: String
+    accountType: String,
+    characterClass: String = "Warrior",
+    characterTrait: String = "Vanguard's Might"
   ) {
     viewModelScope.launch {
       gameRepository.saveCharacterCustomization(
-        name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType
+        name, gender, skinColor, hairStyle, hairColor, topColor, legsColor, accountType, characterClass, characterTrait
       )
-      broadcastAnnouncement("👤 Character profile saved for $name ($accountType Account). Welcome to ${com.example.data.model.GameConstants.WORLD_NAME}!")
+      broadcastAnnouncement("👤 Character profile saved: $name the $characterClass ($characterTrait). Welcome to ${com.example.data.model.GameConstants.WORLD_NAME}!")
     }
   }
 

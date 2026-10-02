@@ -115,7 +115,7 @@ fun WorldSwitcherDialog(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
           ) {
             Text(
-              text = "🌐 RuneScape World Select",
+              text = "🌐 Eldorath World Select",
               color = GameGold,
               fontSize = 12.sp,
               fontWeight = FontWeight.Bold,

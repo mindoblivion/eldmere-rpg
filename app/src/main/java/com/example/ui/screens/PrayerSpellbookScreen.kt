@@ -141,7 +141,7 @@ fun PrayerSpellbookScreen(
 
   val isStaffEquipped = equippedWeaponId != null && (equippedWeaponId.startsWith("staff") || equippedWeaponId.contains("staff"))
 
-  val invRunePairs = remember(inventory) {
+  val invManaPairs = remember(inventory) {
     inventory.map { it.itemId to it.amount }
   }
 
@@ -369,8 +369,8 @@ fun PrayerSpellbookScreen(
       ) {
         items(spellList) { spell ->
           val hasLevel = magicLevel >= spell.levelReq
-          val hasRunes = MagicRangedConfig.hasRunesForSpell(spell, invRunePairs, equippedWeaponId)
-          val canCast = hasLevel && hasRunes
+          val hasManas = MagicRangedConfig.hasManasForSpell(spell, invManaPairs, equippedWeaponId)
+          val canCast = hasLevel && hasManas
           val isSelected = selectedSpellId == spell.id
 
           Box(
@@ -398,11 +398,11 @@ fun PrayerSpellbookScreen(
                   onBroadcast("You need a Magic level of ${spell.levelReq} to cast ${spell.name}.")
                   return@clickable
                 }
-                if (!hasRunes) {
-                  val runeText = spell.runesRequired.entries.joinToString(", ") { (rId, count) ->
-                    "$count ${GameCatalog.getItem(rId).name}"
+                if (!hasManas) {
+                  val manaText = spell.manasRequired.entries.joinToString(", ") { (mId, count) ->
+                    "$count ${GameCatalog.getItem(mId).name}"
                   }
-                  onBroadcast("You do not have enough runes to cast ${spell.name}. Required: $runeText.")
+                  onBroadcast("You do not have enough manas to cast ${spell.name}. Required: $manaText.")
                   return@clickable
                 }
 
@@ -454,24 +454,24 @@ fun PrayerSpellbookScreen(
 
               Spacer(modifier = Modifier.height(4.dp))
 
-              val runesText = spell.runesRequired.entries.joinToString(" ") { (rId, req) ->
-                val available = invRunePairs.find { it.first == rId }?.second ?: 0L
-                val runeEmoji = when (rId) {
-                  "air_rune" -> "💨"
-                  "water_rune" -> "💧"
-                  "earth_rune" -> "🪨"
-                  "fire_rune" -> "🔥"
-                  "mind_rune" -> "🧠"
-                  "nature_rune" -> "🍃"
-                  "law_rune" -> "⚖️"
+              val manasText = spell.manasRequired.entries.joinToString(" ") { (mId, req) ->
+                val available = invManaPairs.find { it.first == mId }?.second ?: 0L
+                val manaEmoji = when (mId) {
+                  "air_mana" -> "💨"
+                  "water_mana" -> "💧"
+                  "earth_mana" -> "🪨"
+                  "fire_mana" -> "🔥"
+                  "mind_mana" -> "🧠"
+                  "nature_mana" -> "🍃"
+                  "law_mana" -> "⚖️"
                   else -> "🔮"
                 }
-                "$runeEmoji$req"
+                "$manaEmoji$req"
               }
 
               Text(
-                text = "Runes: $runesText",
-                color = if (!hasRunes) Color(0xFFFF8A80) else GameGreen,
+                text = "Mana: $manasText",
+                color = if (!hasManas) Color(0xFFFF8A80) else GameGreen,
                 fontSize = 8.sp,
                 fontFamily = GameFontFamily
               )

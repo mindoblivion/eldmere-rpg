@@ -7,7 +7,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 
-private val ImpactPsColorScheme = darkColorScheme(
+private val EldorathColorScheme = darkColorScheme(
   primary = GameGold,
   onPrimary = Color.Black,
   primaryContainer = GameLightStone,
@@ -37,7 +37,7 @@ fun MyApplicationTheme(
   content: @Composable () -> Unit,
 ) {
   MaterialTheme(
-    colorScheme = ImpactPsColorScheme,
+    colorScheme = EldorathColorScheme,
     typography = Typography
   ) {
     androidx.compose.runtime.CompositionLocalProvider(

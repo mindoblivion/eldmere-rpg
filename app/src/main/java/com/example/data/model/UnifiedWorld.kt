@@ -50,18 +50,18 @@ object UnifiedWorld {
   )
 
   val CITIES = listOf(
-    WorldCity("wilderness", "The Outlands", "Level 1-10 High Risk PvP", 48, 5, 25, 75, 0, 9, "Wilderness"),
-    WorldCity("edgeville", "Border Town", "Border Town & Outlands Gate", 45, 14, 35, 52, 10, 18, "Forever"),
+    WorldCity("wilderness", "The Abyssal Barrens", "Level 1-10 High Risk PvP", 48, 5, 25, 75, 0, 9, "Wilderness"),
+    WorldCity("edgeville", "Ravenspire Outpost", "Border Town & Outlands Gate", 45, 14, 35, 52, 10, 18, "Forever"),
     WorldCity("grand_exchange", "Grand Market", "Central Trading Hub", 50, 22, 44, 56, 19, 27, "Trade Parade"),
-    WorldCity("varrock", "Ironspire", "Capital City of Eldara", 55, 34, 46, 68, 28, 48, "Medieval"),
-    WorldCity("falador", "Whitefall", "White Knights' Mountain Fortress", 28, 42, 20, 36, 34, 50, "Fanfare"),
-    WorldCity("catherby", "Catherby & Seers", "Coastal Harbor & Flax Fields", 14, 40, 6, 20, 32, 48, "Sea Shanty"),
-    WorldCity("ardougne", "Silvergard", "Kingdom of Silvergard", 14, 55, 2, 18, 49, 70, "Kingdom"),
-    WorldCity("draynor", "Shadowvale", "Willow Pond & Market Stalls", 40, 58, 32, 47, 52, 68, "Spooky"),
-    WorldCity("lumbridge", "Oakhaven", "Kingdom's Historic Heartland", 55, 58, 48, 68, 49, 78, "Harmony"),
-    WorldCity("al_kharid", "Duneshire", "Desert Trading Empire", 76, 58, 69, 99, 45, 85, "Arabian"),
-    WorldCity("port_sarim", "Port Sarim", "Royal Docks & Sailing Port", 35, 72, 28, 42, 69, 83, "Sea Shanty"),
-    WorldCity("karamja", "Sunken Isle & Musa Point", "Tropical Island & Volcano", 35, 90, 22, 46, 84, 99, "Jungle")
+    WorldCity("varrock", "Valtoria", "Capital City of Eldorath", 55, 34, 46, 68, 28, 48, "Medieval"),
+    WorldCity("falador", "Sunwatch Citadel", "White Knights' Mountain Fortress", 28, 42, 20, 36, 34, 50, "Fanfare"),
+    WorldCity("catherby", "Mistport Shores", "Coastal Harbor & Flax Fields", 14, 40, 6, 20, 32, 48, "Sea Shanty"),
+    WorldCity("ardougne", "Silverglade", "Kingdom of Silverglade", 14, 55, 2, 18, 49, 70, "Kingdom"),
+    WorldCity("draynor", "Blackmoss Glen", "Willow Pond & Market Stalls", 40, 58, 32, 47, 52, 68, "Spooky"),
+    WorldCity("lumbridge", "Aethelgard", "Kingdom's Historic Heartland", 55, 58, 48, 68, 49, 78, "Harmony"),
+    WorldCity("al_kharid", "Qasir Oasis", "Desert Trading Empire", 76, 58, 69, 99, 45, 85, "Arabian"),
+    WorldCity("port_sarim", "Port Solaria", "Royal Docks & Sailing Port", 35, 72, 28, 42, 69, 83, "Sea Shanty"),
+    WorldCity("karamja", "Isle of Zandur", "Tropical Island & Volcano", 35, 90, 22, 46, 84, 99, "Jungle")
   )
 
   /**
@@ -69,7 +69,7 @@ object UnifiedWorld {
    */
   fun getCurrentCity(x: Int, y: Int): WorldCity {
     return CITIES.find { x in it.minX..it.maxX && y in it.minY..it.maxY }
-      ?: WorldCity("wilderness_mainland", "Eldara Mainland", "The Great Realm", x, y, 0, 100, 0, 100, "Harmony")
+      ?: WorldCity("wilderness_mainland", "Eldorath Mainland", "The Great Realm", x, y, 0, 100, 0, 100, "Harmony")
   }
 
   /**
@@ -99,95 +99,95 @@ object UnifiedWorld {
 
     // 4. River Lum running north-south (x in 65..67, y in 36..78)
     if (x in 65..67 && y in 36..78) {
-      if (y in 57..59) return TileBiome.BRIDGE // Historic Lumbridge East Bridge
+      if (y in 57..59) return TileBiome.BRIDGE // Historic Aethelgard East Bridge
       return TileBiome.WATER
     }
 
-    // 5. Ardougne Canal (x in 9..10, y in 50..68)
+    // 5. Silverglade Canal (x in 9..10, y in 50..68)
     if (x in 9..10 && y in 50..68) {
-      if (y in 57..59) return TileBiome.BRIDGE // Ardougne stone bridge
+      if (y in 57..59) return TileBiome.BRIDGE // Silverglade stone bridge
       return TileBiome.WATER
     }
 
-    // 6. Draynor Willow Pond (x in 43..46, y in 55..58)
+    // 6. Blackmoss Willow Pond (x in 43..46, y in 55..58)
     if (x in 43..46 && y in 55..58) {
       return TileBiome.WATER
     }
 
-    // 7. Southern Sea / Port Sarim & Musa Point Straits (y in 76..85 && x in 26..44)
+    // 7. Southern Sea / Port Solaria & Zandur Straits (y in 76..85 && x in 26..44)
     if (y in 77..84 && x in 25..46) {
       if ((x in 34..36 && y in 76..78) || (x in 34..36 && y in 83..85)) return TileBiome.BRIDGE // Docks
       return TileBiome.OCEAN_WATER
     }
 
-    // 8. Catherby Coastal Ocean (y >= 44 && x in 6..20)
+    // 8. Mistport Coastal Ocean (y >= 44 && x in 6..20)
     if (y >= 44 && x in 6..20) {
-      if (x in 14..16 && y in 44..46) return TileBiome.BRIDGE // Catherby Fishing Pier
+      if (x in 14..16 && y in 44..46) return TileBiome.BRIDGE // Mistport Fishing Pier
       if (y in 43..44) return TileBiome.BEACH_SAND
       return TileBiome.OCEAN_WATER
     }
 
-    // 9. White Wolf Mountain Pass (x in 17..23, y in 36..46)
+    // 9. Northern Mountain Pass (x in 17..23, y in 36..46)
     if (x in 17..23 && y in 36..46) {
       if (y in 39..41) return TileBiome.ROAD_COBBLE // Mountain pass road
       return TileBiome.MOUNTAIN_ROCK
     }
 
     // 10. City Interiors / Buildings / Banks
-    // Edgeville Bank
+    // Ravenspire Bank
     if (x in 43..47 && y in 13..16) return TileBiome.WOOD_FLOOR
-    // Varrock West Bank
+    // Valtoria West Bank
     if (x in 50..53 && y in 32..36) return TileBiome.WOOD_FLOOR
-    // Falador Castle
+    // Sunwatch Castle
     if (x in 24..30 && y in 39..45) return TileBiome.MARBLE_FLOOR
-    // Falador Bank
+    // Sunwatch Bank
     if (x in 30..34 && y in 40..43) return TileBiome.WOOD_FLOOR
-    // Lumbridge Castle courtyard
+    // Aethelgard Castle courtyard
     if (x in 52..57 && y in 55..61) return TileBiome.STONE_FLOOR
-    // Al Kharid Palace
+    // Qasir Palace
     if (x in 78..85 && y in 56..64) return TileBiome.STONE_FLOOR
-    // Al Kharid Bank
+    // Qasir Bank
     if (x in 74..78 && y in 56..59) return TileBiome.WOOD_FLOOR
-    // Draynor Bank
+    // Blackmoss Bank
     if (x in 38..41 && y in 55..58) return TileBiome.WOOD_FLOOR
-    // Catherby Bank
+    // Mistport Bank
     if (x in 12..16 && y in 38..41) return TileBiome.WOOD_FLOOR
-    // Ardougne Royal Bank
+    // Silverglade Royal Bank
     if (x in 12..16 && y in 53..57) return TileBiome.MARBLE_FLOOR
 
     // 11. Skilling Fields & Specialty Soils
-    // Seers Flax Field
+    // Stargazer Flax Field
     if (x in 15..17 && y in 35..37) return TileBiome.FLAX_FIELD
-    // Lumbridge Swamp
+    // Aethelgard Swamp
     if (x in 50..64 && y in 68..78) return TileBiome.SWAMP
-    // Al Kharid Desert
+    // Qasir Desert
     if (x in 69..99 && y in 45..85) return TileBiome.SAND_DESERT
-    // Draynor Autumnal Loam
+    // Blackmoss Autumnal Loam
     if (x in 34..46 && y in 52..66) return TileBiome.DIRT
-    // Port Sarim Beach
+    // Port Solaria Beach
     if (x in 30..40 && y in 70..77) return TileBiome.BEACH_SAND
-    // Karamja Jungle
+    // Zandur Jungle
     if (x in 22..46 && y in 85..99) {
       if (x in 33..37 && y in 86..89) return TileBiome.BEACH_SAND
       return TileBiome.JUNGLE_TURF
     }
 
-    // 12. Interconnecting Cobblestone Roads (The Great Highway of Eldara)
-    // Lumbridge to Varrock (North-South Road)
+    // 12. Interconnecting Cobblestone Roads (The Great Highway of Eldorath)
+    // Aethelgard to Valtoria (North-South Road)
     if (x == 55 && y in 34..58) return TileBiome.ROAD_COBBLE
-    // Varrock to Grand Market & Edgeville
+    // Valtoria to Grand Market & Ravenspire
     if (x in 49..51 && y in 14..34) return TileBiome.ROAD_COBBLE
-    // Lumbridge to Draynor (East-West Road)
+    // Aethelgard to Blackmoss (East-West Road)
     if (y == 58 && x in 40..55) return TileBiome.ROAD_COBBLE
-    // Draynor to Port Sarim Road
+    // Blackmoss to Port Solaria Road
     if (x in 37..38 && y in 58..72) return TileBiome.ROAD_COBBLE
-    // Draynor to Falador Road
+    // Blackmoss to Sunwatch Road
     if ((x in 30..40 && y == 50) || (x == 30 && y in 42..50)) return TileBiome.ROAD_COBBLE
-    // Falador to Catherby (over mountain pass)
+    // Sunwatch to Mistport (over mountain pass)
     if (y == 40 && x in 14..30) return TileBiome.ROAD_COBBLE
-    // Catherby to Ardougne Road
+    // Mistport to Silverglade Road
     if ((x in 12..14 && y in 41..55) || (y == 55 && x in 12..16)) return TileBiome.ROAD_COBBLE
-    // Lumbridge to Al Kharid Road
+    // Aethelgard to Qasir Road
     if (y == 58 && x in 55..76) return TileBiome.ROAD_COBBLE
 
     // Default lush green meadows of the mainland
@@ -201,11 +201,11 @@ object UnifiedWorld {
     return when {
       // White Wolf Mountain peak
       x in 17..23 && y in 36..46 -> if (y in 39..41) 4f else 14f
-      // Lumbridge Castle watchtowers
+      // Aethelgard Castle watchtowers
       x in 52..57 && y in 55..61 -> 5f
-      // Falador Castle battlements
+      // Sunwatch Castle battlements
       x in 24..30 && y in 39..45 -> 6f
-      // Al Kharid sand dunes
+      // Qasir sand dunes
       x in 70..95 && y in 45..85 && (x + y) % 5 == 0 -> 3.5f
       // Wilderness crags
       y < 10 -> 2f
@@ -282,7 +282,7 @@ object UnifiedWorld {
     list.add(WorldEntity("edge_yew", "Border Town Yew", tileX = 49, tileY = 13, type = "yew_tree", emoji = "🌳"))
     // Outlands Deep Zone
     list.add(WorldEntity("wildy_pker", "Vanguard Warrior (PKer)", tileX = 48, tileY = 5, type = "boss", emoji = "💀", combatLevel = 118, currentHp = 120, maxHp = 120))
-    list.add(WorldEntity("wildy_runite", "Runite Rock", tileX = 52, tileY = 4, type = "runite_rock", emoji = "💎"))
+    list.add(WorldEntity("wildy_runite", "Manite Rock", tileX = 52, tileY = 4, type = "manite_rock", emoji = "🌸"))
     list.add(WorldEntity("doom_boss", "Doom (Infernal Master)", tileX = 60, tileY = 3, type = "boss", emoji = "👹", combatLevel = 850, currentHp = 2000, maxHp = 2000))
     list.add(WorldEntity("doom_altar", "Infernal Altar", tileX = 62, tileY = 5, type = "altar", emoji = "🔥"))
 
@@ -331,8 +331,8 @@ object UnifiedWorld {
     list.add(WorldEntity("alkh_iron", "Iron Rock", tileX = 81, tileY = 65, type = "iron_rock", emoji = "🪨"))
     list.add(WorldEntity("alkh_kq", "Kalphite Queen", tileX = 80, tileY = 78, type = "boss", emoji = "🦂", combatLevel = 333, currentHp = 500, maxHp = 500))
 
-    // --- CATHERBY & SEERS (Center: 14, 40) ---
-    list.add(WorldEntity("cath_banker", "Catherby Banker", tileX = 14, tileY = 39, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0))
+    // --- MISTPORT & STARGAZER (Center: 14, 40) ---
+    list.add(WorldEntity("cath_banker", "Mistport Banker", tileX = 14, tileY = 39, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0))
     list.add(WorldEntity("cath_booth_1", "Bank Booth", tileX = 13, tileY = 40, type = "bank_booth"))
     list.add(WorldEntity("cath_booth_2", "Bank Booth", tileX = 15, tileY = 40, type = "bank_booth"))
     list.add(WorldEntity("cath_range", "Seaside Range", tileX = 12, tileY = 41, type = "cooking_range", emoji = "🍳"))
@@ -343,19 +343,19 @@ object UnifiedWorld {
     list.add(WorldEntity("cath_flax", "Flax Field", tileX = 16, tileY = 36, type = "flax_plant", emoji = "🌾"))
     list.add(WorldEntity("cath_wheel", "Spinning Wheel", tileX = 17, tileY = 37, type = "spinning_wheel", emoji = "🧶"))
 
-    // --- EAST ARDOUGNE (Center: 14, 55) ---
-    list.add(WorldEntity("ard_banker", "Ardougne Banker", tileX = 14, tileY = 54, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0))
+    // --- SILVERGLADE CAPITAL (Center: 14, 55) ---
+    list.add(WorldEntity("ard_banker", "Silverglade Banker", tileX = 14, tileY = 54, type = "npc_banker", emoji = "🧑‍💼", combatLevel = 0))
     list.add(WorldEntity("ard_booth_1", "Bank Booth", tileX = 13, tileY = 55, type = "bank_booth"))
     list.add(WorldEntity("ard_booth_2", "Bank Booth", tileX = 15, tileY = 55, type = "bank_booth"))
     list.add(WorldEntity("ard_baker_stall", "Baker's Stall", tileX = 12, tileY = 59, type = "baker_stall", emoji = "🥖"))
     list.add(WorldEntity("ard_silk_stall", "Silk Stall", tileX = 14, tileY = 59, type = "silk_stall", emoji = "🧣"))
     list.add(WorldEntity("ard_silver_stall", "Silver Stall", tileX = 15, tileY = 60, type = "silver_stall", emoji = "🪙"))
     list.add(WorldEntity("ard_gem_stall", "Gem Stall", tileX = 13, tileY = 62, type = "gem_stall", emoji = "💎"))
-    list.add(WorldEntity("ard_knight", "Knight of Ardougne", tileX = 13, tileY = 60, type = "npc_knight_ardougne", emoji = "⚔️", combatLevel = 46))
+    list.add(WorldEntity("ard_knight", "Knight of Silverglade", tileX = 13, tileY = 60, type = "npc_knight_ardougne", emoji = "⚔️", combatLevel = 46))
     list.add(WorldEntity("ard_altar", "Monastery Altar", tileX = 6, tileY = 56, type = "church_altar", emoji = "✨"))
     list.add(WorldEntity("ard_magic_tree", "Magic Tree", tileX = 6, tileY = 64, type = "magic_tree", emoji = "✨"))
 
-    // --- KARAMJA ISLAND (Center: 35, 90) ---
+    // --- ISLE OF ZANDUR (Center: 35, 90) ---
     list.add(WorldEntity("kar_customs", "Customs Officer", tileX = 35, tileY = 87, type = "npc_customs_officer", emoji = "👮", combatLevel = 0))
     list.add(WorldEntity("kar_bank_chest", "Jungle Bank Chest", tileX = 35, tileY = 91, type = "bank_chest", emoji = "🏦"))
     list.add(WorldEntity("kar_banana_1", "Banana Tree", tileX = 30, tileY = 92, type = "tree", emoji = "🍌"))
@@ -375,7 +375,7 @@ object UnifiedWorld {
   fun getBlockedTiles(): Set<GridTile> {
     val set = mutableSetOf<GridTile>()
 
-    // Ocean water surrounding Karamja and Catherby
+    // Ocean water surrounding Isle of Zandur and Mistport
     for (x in 0 until WIDTH) {
       for (y in 0 until HEIGHT) {
         val biome = getTileBiome(x, y)
@@ -390,7 +390,7 @@ object UnifiedWorld {
 
     // Entities that block movement (trees, rocks, bank booths, furnaces, altars, fountains)
     getAllEntities().forEach { entity ->
-      if (entity.type in listOf("yew_tree", "tree", "oak_tree", "maple_tree", "magic_tree", "runite_rock", "copper_rock", "tin_rock", "iron_rock", "coal_rock", "mithril_rock", "adamantite_rock", "gold_rock", "silver_rock", "clay_rock", "gem_rock", "bank_booth", "bank_chest", "furnace", "anvil", "water_fountain", "fountain", "church_altar", "altar", "cooking_range", "spinning_wheel", "seed_stall", "baker_stall", "silk_stall", "silver_stall", "gem_stall")) {
+      if (entity.type in listOf("yew_tree", "tree", "oak_tree", "maple_tree", "magic_tree", "manite_rock", "runite_rock", "copper_rock", "tin_rock", "iron_rock", "coal_rock", "mithril_rock", "adamantite_rock", "gold_rock", "silver_rock", "clay_rock", "gem_rock", "bank_booth", "bank_chest", "furnace", "anvil", "water_fountain", "fountain", "church_altar", "altar", "cooking_range", "spinning_wheel", "seed_stall", "baker_stall", "silk_stall", "silver_stall", "gem_stall")) {
         for (bx in 0 until entity.size) {
           for (by in 0 until entity.size) {
             set.add(GridTile(entity.tileX + bx, entity.tileY + by))

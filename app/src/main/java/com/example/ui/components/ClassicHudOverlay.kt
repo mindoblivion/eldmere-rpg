@@ -57,6 +57,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ElectricBolt
@@ -373,28 +374,6 @@ fun ClassicHudOverlay(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
       ) {
-        // World Switcher Pill Button
-        Row(
-          modifier = Modifier
-            .clip(RoundedCornerShape(3.dp))
-            .background(Color(0xFF382C1E))
-            .border(0.8.dp, GameGold, RoundedCornerShape(3.dp))
-            .clickable { onOpenWorldSwitcher() }
-            .padding(horizontal = 4.dp, vertical = 1.5.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-          Text(text = "🌐", fontSize = 9.sp)
-          Text(
-            text = "World $currentWorldNumber",
-            color = GameYellow,
-            fontSize = 8.5.sp,
-            fontWeight = FontWeight.Bold,
-            fontFamily = GameFontFamily,
-            style = DefaultGameTextStyle
-          )
-        }
-
         // Ping & FPS
         Text(
           text = "24ms • 50 FPS",
@@ -646,15 +625,15 @@ fun ClassicHudOverlay(
       modifier = Modifier
         .align(if (isRightTab) Alignment.BottomEnd else Alignment.BottomStart)
         .padding(
-          start = if (isRightTab) 0.dp else 44.dp,
-          end = if (isRightTab) 44.dp else 0.dp,
-          bottom = 4.dp
+          start = if (isRightTab) 0.dp else 0.dp,
+          end = if (isRightTab) 0.dp else 0.dp,
+          bottom = 0.dp
         )
     ) {
       Box(
         modifier = Modifier
-          .width(228.dp)
-          .height(295.dp)
+          .width(175.dp)
+          .height(235.dp)
           .clip(RoundedCornerShape(6.dp))
           .background(Color(0xEB1A1510))
           .border(1.5.dp, GameBorderGold, RoundedCornerShape(6.dp))
@@ -790,8 +769,8 @@ fun ClassicHudOverlay(
         onBroadcastMessage = onBroadcastChatMessage,
         modifier = Modifier
           .align(Alignment.BottomStart)
-          .padding(bottom = 4.dp, start = 44.dp)
-          .fillMaxWidth(if (activeSideTab != null) 0.42f else 0.55f)
+          .padding(bottom = 0.dp, start = 0.dp)
+          .fillMaxWidth(if (activeSideTab != null) 0.56f else 0.74f)
       )
     }
 
@@ -940,251 +919,22 @@ fun GameClassicMinimapOnlyWidget(
   playerTileX: Int = 20,
   playerTileY: Int = 20,
   onResetCompass: () -> Unit,
+  onRotateCamera: (Float) -> Unit = {},
   onOpenWorldMap: () -> Unit,
   modifier: Modifier = Modifier
 ) {
-  val spatialData = remember(currentZoneId, playerTileX, playerTileY) {
-    WorldDataIndex.queryEntitiesInRadius(
-      zoneId = currentZoneId,
-      centerX = playerTileX,
-      centerY = playerTileY,
-      radius = 12
-    )
-  }
-
-  Column(
+  CircularMinimapOverlay(
     modifier = modifier,
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(4.dp)
-  ) {
-      // 1. Circular Minimap Widget (with rotating compass at top)
-      Box(
-        modifier = Modifier
-          .size(118.dp)
-          .testTag("game_classic_minimap_box"),
-        contentAlignment = Alignment.Center
-      ) {
-        // Minimap Radar Canvas
-        Canvas(modifier = Modifier.fillMaxSize()) {
-          val center = Offset(size.width / 2f, size.height / 2f)
-          val outerRadius = size.width / 2f
-          val innerRadius = outerRadius - 4f
-
-          // Outer Dark Stone Bezel
-          drawCircle(
-            brush = Brush.radialGradient(
-              colors = listOf(Color(0xFF4A3E31), Color(0xFF221C16), Color(0xFF0F0D0A)),
-              center = center,
-              radius = outerRadius
-            ),
-            radius = outerRadius
-          )
-
-          // Gold / Bronze Rim
-          drawCircle(
-            color = Color(0xFF8B6F3E),
-            radius = innerRadius + 1f,
-            style = Stroke(width = 2.5f)
-          )
-
-          // Rotate the inner radar terrain and spatial blips relative to camera orientation (compassAngle)
-          withTransform({
-            rotate(degrees = compassAngle, pivot = center)
-          }) {
-            // Radar Terrain Surface
-            drawCircle(
-              brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF2A381F), Color(0xFF162411), Color(0xFF0F170C)),
-                center = center,
-                radius = innerRadius
-              ),
-              radius = innerRadius
-            )
-
-            // Subtle Hazard / Wilderness Tile Tint (~25-30% opacity soft red gradient fading at boundary)
-            if (wildernessLevel > 0) {
-              val wildyTopY = center.y - innerRadius
-              val wildyBoundaryY = center.y - innerRadius * 0.18f
-              drawCircle(
-                brush = Brush.verticalGradient(
-                  0.0f to Color(0x48FF2A2A), // ~28% soft red at northern wilderness depth
-                  0.55f to Color(0x30FF2A2A), // ~19% soft red
-                  0.85f to Color(0x12FF2A2A), // ~7% subtle fade
-                  1.0f to Color.Transparent,  // 0% transparent at boundary
-                  startY = wildyTopY,
-                  endY = wildyBoundaryY
-                ),
-                radius = innerRadius,
-                center = center
-              )
-              // Soft Wilderness Ditch demarcation indicator
-              val ditchY = center.y - innerRadius * 0.28f
-              val chordHalfWidth = kotlin.math.sqrt(innerRadius * innerRadius - (innerRadius * 0.28f) * (innerRadius * 0.28f))
-              drawLine(
-                brush = Brush.horizontalGradient(
-                  listOf(Color.Transparent, Color(0x33FF4444), Color(0x55FF4444), Color(0x33FF4444), Color.Transparent),
-                  startX = center.x - chordHalfWidth,
-                  endX = center.x + chordHalfWidth
-                ),
-                start = Offset(center.x - chordHalfWidth, ditchY),
-                end = Offset(center.x + chordHalfWidth, ditchY),
-                strokeWidth = 1f
-              )
-            }
-
-            // Subtle Radar Crosshairs
-            drawLine(
-              color = Color(0x1FFFFFFF),
-              start = Offset(center.x, 8f),
-              end = Offset(center.x, size.height - 8f),
-              strokeWidth = 1f
-            )
-            drawLine(
-              color = Color(0x1FFFFFFF),
-              start = Offset(8f, center.y),
-              end = Offset(size.width - 8f, center.y),
-              strokeWidth = 1f
-            )
-
-            // 2. Localized NPCs & Enemy Mobs (Yellow Dots) from WorldDataIndex
-            spatialData.npcs.forEach { npc ->
-              val dx = (npc.tileX - playerTileX) * 3.2f
-              val dy = -(npc.tileY - playerTileY) * 3.2f
-              if (dx * dx + dy * dy <= (innerRadius - 4f) * (innerRadius - 4f)) {
-                val pos = Offset(center.x + dx, center.y + dy)
-                drawCircle(color = Color(0xFFFFEE00), radius = 2.5f, center = pos)
-                drawCircle(color = Color(0xFF333300), radius = 2.5f, center = pos, style = Stroke(0.5f))
-              }
-            }
-
-            // 3. Localized Interactable Objects & Bank Chests (Cyan / Gold Dots) from WorldDataIndex
-            spatialData.interactableObjects.forEach { obj ->
-              val dx = (obj.tileX - playerTileX) * 3.2f
-              val dy = -(obj.tileY - playerTileY) * 3.2f
-              if (dx * dx + dy * dy <= (innerRadius - 4f) * (innerRadius - 4f)) {
-                val pos = Offset(center.x + dx, center.y + dy)
-                val dotColor = if (obj.entityType.contains("bank")) Color(0xFFFFD700) else Color(0xFF00E5FF)
-                drawCircle(color = dotColor, radius = 2.2f, center = pos)
-              }
-            }
-
-            // 4. Localized Resource Nodes (Trees / Rocks) (Green / Brown Dots) from WorldDataIndex
-            spatialData.resources.forEach { res ->
-              val dx = (res.tileX - playerTileX) * 3.2f
-              val dy = -(res.tileY - playerTileY) * 3.2f
-              if (dx * dx + dy * dy <= (innerRadius - 4f) * (innerRadius - 4f)) {
-                val pos = Offset(center.x + dx, center.y + dy)
-                val dotColor = if (res.entityType.contains("tree")) Color(0xFF2E7D32) else Color(0xFF8D6E63)
-                drawCircle(color = dotColor, radius = 2.0f, center = pos)
-              }
-            }
-          }
-
-          // 1. Local Player (Center White Dot with dark border) - kept centered
-          drawCircle(
-            color = Color.White,
-            radius = 3.5f,
-            center = center
-          )
-          drawCircle(
-            color = Color.Black,
-            radius = 3.5f,
-            center = center,
-            style = Stroke(width = 0.8f)
-          )
-        }
-
-        // Rotating Compass Arrow at the Top of the minimap
-        Box(
-          modifier = Modifier
-            .size(26.dp)
-            .align(Alignment.TopCenter)
-            .offset(y = (-4).dp)
-            .clip(CircleShape)
-            .background(Color(0xFF1B1713))
-            .border(1.2.dp, GameBorderGold, CircleShape)
-            .clickable { onResetCompass() }
-            .testTag("game_minimap_compass"),
-          contentAlignment = Alignment.Center
-        ) {
-          Canvas(
-            modifier = Modifier
-              .size(18.dp)
-              .rotate(compassAngle)
-          ) {
-            val cx = size.width / 2f
-            val cy = size.height / 2f
-
-            // Dual-tone diamond needle (Red North / Silver South)
-            val northPath = Path().apply {
-              moveTo(cx, 1f)
-              lineTo(cx + 4f, cy)
-              lineTo(cx - 4f, cy)
-              close()
-            }
-            drawPath(northPath, color = Color(0xFFFF2222))
-
-            val southPath = Path().apply {
-              moveTo(cx, size.height - 1f)
-              lineTo(cx + 4f, cy)
-              lineTo(cx - 4f, cy)
-              close()
-            }
-            drawPath(southPath, color = Color(0xFFC0C0C0))
-
-            // Center Brass Pivot Dot
-            drawCircle(color = Color(0xFFFFD700), radius = 2f, center = Offset(cx, cy))
-          }
-        }
-      }
-
-      // 2. Square 'World Map' Button & Danger Zone Indicator below the minimap circle
-      Row(
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically
-      ) {
-        // Small Square World Map Button
-        Box(
-          modifier = Modifier
-            .size(26.dp)
-            .clip(RoundedCornerShape(4.dp))
-            .background(Color(0xFF221C16))
-            .border(1.2.dp, GameBorderGold, RoundedCornerShape(4.dp))
-            .clickable { onOpenWorldMap() }
-            .testTag("game_square_world_map_button"),
-          contentAlignment = Alignment.Center
-        ) {
-          Icon(
-            imageVector = Icons.Default.Map,
-            contentDescription = "Open World Map",
-            tint = GameGold,
-            modifier = Modifier.size(15.dp)
-          )
-        }
-
-        // Authentic Classic Wilderness Level Indicator (shows clean single label e.g. "Lvl 47")
-        if (wildernessLevel > 0) {
-          Box(
-            modifier = Modifier
-              .height(26.dp)
-              .clip(RoundedCornerShape(4.dp))
-              .background(Color(0xE62A0D0D))
-              .border(1.2.dp, Color(0xFFFF4444), RoundedCornerShape(4.dp))
-              .padding(horizontal = 6.dp),
-            contentAlignment = Alignment.Center
-          ) {
-            Text(
-              text = "Lvl $wildernessLevel",
-              color = Color(0xFFFFD700),
-              fontSize = 10.sp,
-              fontWeight = FontWeight.Bold,
-              fontFamily = GameFontFamily,
-              style = DefaultGameTextStyle
-            )
-          }
-        }
-      }
-    }
+    minimapSize = 120.dp,
+    playerTileX = playerTileX,
+    playerTileY = playerTileY,
+    cameraYawRad = Math.toRadians((-compassAngle).toDouble()).toFloat(),
+    wildernessLevel = wildernessLevel,
+    currentZoneId = currentZoneId,
+    onResetCompassToNorth = onResetCompass,
+    onRotateCamera = onRotateCamera,
+    onOpenWorldMap = onOpenWorldMap
+  )
 }
 
 enum class GameOrbType(
@@ -1374,7 +1124,7 @@ fun GameClassicCollapsibleChatbox(
 ) {
   var chatFilter by remember { mutableStateOf("All") }
   var inputText by remember { mutableStateOf("") }
-  val filters = listOf("All", "Game", "Public", "Private", "Clan", "Trade")
+  val filters = listOf("All", "Game", "Public", "Private", "Clan", "Trade", "Combat", "Loot")
 
   val chatMessages = remember {
     mutableStateListOf(
@@ -1382,9 +1132,11 @@ fun GameClassicCollapsibleChatbox(
       Triple("Your total level is 28.", Color.White, "Game"),
       Triple("Get ready to explore the realm!", Color.White, "Game"),
       Triple("Dev Ash: Welcome to Eldorath Legends!", GameYellow, "Public"),
-      Triple("[Clan] [Woox]: Raids 3 Mass starting at 8 PM UTC in W365", GameCyan, "Clan"),
-      Triple("[Trade] [MerchKing]: Buying all raw sharks 1.2k ea! W302 Varrock", GameGreen, "Trade"),
-      Triple("[Private] [Zezima]: Nice 99 Slayer cape!", Color(0xFF00FFFF), "Private")
+      Triple("[Clan] [Woox]: Raids 3 Mass starting at 8 PM UTC in W365", Color(0xFF80D8FF), "Clan"),
+      Triple("[Trade] [MerchKing]: Buying all raw sharks 1.2k ea! W302 Valtoria", GameGreen, "Trade"),
+      Triple("[Private] [Zezima]: Nice 99 Slayer cape!", Color(0xFF00FFFF), "Private"),
+      Triple("[Combat] Slew Giant Rat! (+20 XP)", Color(0xFFFF5252), "Combat"),
+      Triple("[Loot] Rare drop: Rune scimitar (15,360 GP) ✨", GameGold, "Loot")
     )
   }
 
@@ -1441,13 +1193,13 @@ fun GameClassicCollapsibleChatbox(
         }
       }
 
-      // Scrollable Message Window (Yellow, Cyan, Green and White Text)
+      // Scrollable Message Window (Yellow, Cyan, Green, Red, Gold and White Text)
       val filteredMessages = if (chatFilter == "All") chatMessages else chatMessages.filter { it.third == chatFilter }
       LazyColumn(
         state = listState,
         modifier = Modifier
           .fillMaxWidth()
-          .height(if (isExpanded) 120.dp else 46.dp)
+          .height(if (isExpanded) 195.dp else 84.dp)
           .padding(horizontal = 4.dp, vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
       ) {
@@ -1455,14 +1207,14 @@ fun GameClassicCollapsibleChatbox(
           Text(
             text = msg,
             color = color,
-            fontSize = 10.sp,
+            fontSize = 11.5.sp,
             fontFamily = GameFontFamily,
             style = DefaultGameTextStyle
           )
         }
       }
 
-      // Authentic Classic Chat Tab Stone Strip (All, Game, Public, Private, Clan, Trade)
+      // Authentic Classic Chat Tab Stone Strip (All, Game, Public, Private, Clan, Trade, Combat, Loot)
       Row(
         modifier = Modifier
           .fillMaxWidth()
@@ -1475,13 +1227,24 @@ fun GameClassicCollapsibleChatbox(
       ) {
         filters.forEach { f ->
           val isSel = chatFilter == f
+          val tabColor = when (f) {
+            "Game" -> GameCyan
+            "Public" -> GameYellow
+            "Private" -> Color(0xFF00FFFF)
+            "Clan" -> Color(0xFF80D8FF)
+            "Trade" -> GameGreen
+            "Combat" -> Color(0xFFFF5252)
+            "Loot" -> GameGold
+            else -> Color(0xFFFFFFFF)
+          }
+
           Box(
             modifier = Modifier
               .clip(RoundedCornerShape(2.dp))
               .background(if (isSel) Color(0xFF4A3A22) else Color.Transparent)
               .border(
                 width = if (isSel) 1.dp else 0.5.dp,
-                color = if (isSel) GameBorderGold else Color.Transparent,
+                color = if (isSel) GameBorderGold else tabColor.copy(alpha = 0.3f),
                 shape = RoundedCornerShape(2.dp)
               )
               .clickable { chatFilter = f }
@@ -1491,9 +1254,9 @@ fun GameClassicCollapsibleChatbox(
           ) {
             Text(
               text = f,
-              color = if (isSel) GameYellow else Color(0xFFB0A595),
+              color = if (isSel) GameYellow else tabColor,
               fontSize = 8.5.sp,
-              fontWeight = FontWeight.Bold,
+              fontWeight = if (isSel) FontWeight.Bold else FontWeight.Normal,
               fontFamily = GameFontFamily,
               maxLines = 1,
               softWrap = false,
@@ -1516,17 +1279,19 @@ fun GameClassicCollapsibleChatbox(
       ) {
         Text(
           text = when (chatFilter) {
-            "Clan" -> "Clan Chat: "
-            "Trade" -> "Trade Chat: "
-            "Private" -> "Private Msg: "
-            "Game" -> "Command :: "
-            else -> "Press enter to chat..."
+            "Clan" -> "Clan: "
+            "Trade" -> "Trade: "
+            "Private" -> "PM: "
+            "Game" -> ":: "
+            "Combat" -> "Combat: "
+            "Loot" -> "Loot: "
+            else -> "Chat: "
           },
           color = Color(0xFF8C8070),
           fontSize = 9.sp,
           fontFamily = GameFontFamily,
           style = DefaultGameTextStyle,
-          modifier = Modifier.weight(1.2f)
+          modifier = Modifier.weight(1f)
         )
 
         BasicTextField(
@@ -1547,11 +1312,11 @@ fun GameClassicCollapsibleChatbox(
                 if (clean.startsWith("::")) {
                   val cmd = clean.substring(2)
                   onExecuteCommand(cmd)
-                  chatMessages.add(Triple("Executed: ::$cmd", Color.White, "Game"))
+                  chatMessages.add(Triple("Executed: ::$cmd", GameCyan, "Game"))
                 } else {
                   when (chatFilter) {
                     "Clan" -> {
-                      chatMessages.add(Triple("[Clan] [You]: $clean", GameCyan, "Clan"))
+                      chatMessages.add(Triple("[Clan] [You]: $clean", Color(0xFF80D8FF), "Clan"))
                       onBroadcastMessage("[Clan] $clean")
                     }
                     "Trade" -> {
@@ -1585,11 +1350,11 @@ fun GameClassicCollapsibleChatbox(
               if (clean.startsWith("::")) {
                 val cmd = clean.substring(2)
                 onExecuteCommand(cmd)
-                chatMessages.add(Triple("Executed: ::$cmd", Color.White, "Game"))
+                chatMessages.add(Triple("Executed: ::$cmd", GameCyan, "Game"))
               } else {
                 when (chatFilter) {
                   "Clan" -> {
-                    chatMessages.add(Triple("[Clan] [You]: $clean", GameCyan, "Clan"))
+                    chatMessages.add(Triple("[Clan] [You]: $clean", Color(0xFF80D8FF), "Clan"))
                     onBroadcastMessage("[Clan] $clean")
                   }
                   "Trade" -> {
@@ -1612,7 +1377,7 @@ fun GameClassicCollapsibleChatbox(
           modifier = Modifier.size(18.dp)
         ) {
           Icon(
-            imageVector = Icons.Default.Send,
+            imageVector = Icons.AutoMirrored.Filled.Send,
             contentDescription = "Send Chat",
             tint = GameYellow,
             modifier = Modifier.size(12.dp)
@@ -1685,8 +1450,8 @@ fun GameMobileStoneButton(
 ) {
   Box(
     modifier = modifier
-      .width(38.dp)
-      .height(34.dp)
+      .width(42.dp)
+      .height(38.dp)
       .clip(RoundedCornerShape(4.dp))
       .background(
         if (isSelected) Color(0xFF5A4833) else Color(0xFF28211A)
@@ -1739,7 +1504,7 @@ fun GameMobileStoneButton(
 }
 
 /**
- * Authentic RuneScape Side Icon Stone Bar running horizontally at the bottom.
+ * Authentic Eldorath Side Icon Stone Bar running horizontally at the bottom.
  */
 @Composable
 fun GameMobileStoneTabStrip(
@@ -2250,10 +2015,10 @@ fun GameHudClassicSpellbookTab(
       Triple("High Alchemy", "✨", "utility"),
       Triple("Superheat", "🔥", "utility"),
       Triple("Bones to Peaches", "🍑", "utility"),
-      Triple("Lumbridge Tele", "🏰", "lumbridge"),
-      Triple("Varrock Tele", "🏛️", "varrock"),
-      Triple("Falador Tele", "🛡️", "falador"),
-      Triple("Camelot Tele", "⚔️", "camelot"),
+      Triple("Aethelgard Tele", "🏰", "aethelgard"),
+      Triple("Valtoria Tele", "🏛️", "valtoria"),
+      Triple("Sunwatch Tele", "🛡️", "sunwatch"),
+      Triple("Highcrag Tele", "⚔️", "highcrag"),
       Triple("Wind Wave", "💨", "combat"),
       Triple("Fire Surge", "🔥", "combat")
     )
@@ -2929,7 +2694,7 @@ fun GameHudClassicSettingsTab(
         contentAlignment = Alignment.Center
       ) {
         Text(
-          text = "⚙️ OPEN ALL PLUGIN & DISPLAY SETTINGS",
+          text = "⚙️ OPEN ALL GRAPHICS & GAME SETTINGS",
           color = GameYellow,
           fontSize = 8.5.sp,
           fontWeight = FontWeight.Bold,
@@ -3042,7 +2807,7 @@ fun GameHudClassicSettingsTab(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Text(text = "📍 Plugin True Tile", color = GameTextParchment, fontSize = 9.sp, fontFamily = GameFontFamily, style = DefaultGameTextStyle)
+          Text(text = "📍 Smart True Tile Highlight", color = GameTextParchment, fontSize = 9.5.sp, fontFamily = GameFontFamily, style = DefaultGameTextStyle)
           Text(
             text = if (isTrueTileEnabled) "ENABLED" else "DISABLED",
             color = if (isTrueTileEnabled) GameCyan else GameTextMuted,
@@ -3092,7 +2857,7 @@ fun GameHudClassicSettingsTab(
           horizontalArrangement = Arrangement.SpaceBetween,
           verticalAlignment = Alignment.CenterVertically
         ) {
-          Text(text = "👥 Entity Hider Plugin", color = GameTextParchment, fontSize = 9.sp, fontFamily = GameFontFamily, style = DefaultGameTextStyle)
+          Text(text = "👥 Entity Hider System", color = GameTextParchment, fontSize = 9.5.sp, fontFamily = GameFontFamily, style = DefaultGameTextStyle)
           Text(
             text = if (isEntityHiderEnabled) "ACTIVE" else "OFF",
             color = if (isEntityHiderEnabled) GameOrange else GameTextMuted,
@@ -3106,7 +2871,7 @@ fun GameHudClassicSettingsTab(
     }
 
     Text(
-      text = "Realm Quest Mobile Client v223.1",
+      text = "Dungeon Quest Mobile Client v223.1",
       color = GameTextMuted,
       fontSize = 8.sp,
       fontFamily = GameFontFamily,
@@ -3250,8 +3015,8 @@ fun GameHudClassicMusicTab(
     Spacer(modifier = Modifier.height(4.dp))
 
     val tracks = listOf(
-      "Harmony", "Sea Shanty 2", "Autumn Voyage", "Flute Salad",
-      "Newbie Melody", "Book of Spells", "Scape Main", "Barbarianism", "Al Kharid"
+      "Harmony", "Sea Breeze Melodies", "Autumn Voyage", "Flute Salad",
+      "Newbie Melody", "Book of Spells", "Eldorath Main", "Barbarian Rhythm", "Qasir Sands"
     )
 
     LazyColumn(
@@ -3479,8 +3244,8 @@ fun GameHudClassicAccountManagementTab(
           modifier = Modifier.weight(1f),
           verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-          item { AccountInfoRow(label = "Display Name", value = "ImpactLegend", valueColor = GameYellow) }
-          item { AccountInfoRow(label = "Account Type", value = "Impact Account 🛡️", valueColor = GameCyan) }
+          item { AccountInfoRow(label = "Display Name", value = "EldorathLegend", valueColor = GameYellow) }
+          item { AccountInfoRow(label = "Account Type", value = "Eldorath Elite Account 🛡️", valueColor = GameCyan) }
           item { AccountInfoRow(label = "Combat Level", value = "$combatLevel", valueColor = GameGold) }
           item { AccountInfoRow(label = "Total Level", value = "$totalLevel", valueColor = GameGreen) }
           item { AccountInfoRow(label = "Authenticator", value = "Enabled ✅", valueColor = GameGreen) }

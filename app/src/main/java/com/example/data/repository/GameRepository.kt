@@ -123,9 +123,9 @@ class GameRepository(private val db: AppDatabase) {
       db.npcCatalogDao().insertAllNpcs(npcs)
     }
 
-    val existingItems = db.itemCatalogDao().getAllItems().firstOrNull()
-    if (existingItems.isNullOrEmpty()) {
-      val catalogItems = GameCatalog.ITEMS.values.take(100).map { def ->
+    val existingItemCount = db.itemCatalogDao().getItemCount()
+    if (existingItemCount < GameCatalog.ITEMS.size) {
+      val catalogItems = GameCatalog.ITEMS.values.map { def ->
         ItemCatalogEntity(
           id = def.id,
           name = def.name,
@@ -137,7 +137,32 @@ class GameRepository(private val db: AppDatabase) {
           attackBonus = def.attackBonus + def.attackSlash + def.attackStab,
           defenceBonus = def.defenceBonus + def.defenceMelee,
           strengthBonus = def.strengthBonus,
-          iconEmoji = def.iconEmoji
+          iconEmoji = def.iconEmoji,
+          isConsumable = def.isConsumable,
+          healAmount = def.healAmount,
+          prayerRestore = def.prayerRestore,
+          boostStat = def.boostStat,
+          isMysteryBox = def.isMysteryBox,
+          isStackable = def.isStackable,
+          prayerXp = def.prayerXp,
+          levelRequirement = def.levelRequirement,
+          skillRequirement = def.skillRequirement,
+          attackSlash = def.attackSlash,
+          attackCrush = def.attackCrush,
+          attackStab = def.attackStab,
+          attackRanged = def.attackRanged,
+          attackMagic = def.attackMagic,
+          defenceMelee = def.defenceMelee,
+          defenceRanged = def.defenceRanged,
+          defenceMagic = def.defenceMagic,
+          rangedStrengthBonus = def.rangedStrengthBonus,
+          magicDamageBonusPercent = def.magicDamageBonusPercent,
+          prayerBonus = def.prayerBonus,
+          attackSpeedTicks = def.attackSpeedTicks,
+          specialAttackCost = def.specialAttackCost,
+          specialAttackName = def.specialAttackName,
+          specialAttackDescription = def.specialAttackDescription,
+          taskBonus = def.taskBonus
         )
       }
       db.itemCatalogDao().insertAllItems(catalogItems)
@@ -147,6 +172,12 @@ class GameRepository(private val db: AppDatabase) {
   val allNpcs: Flow<List<NpcCatalogEntity>> = db.npcCatalogDao().getAllNpcs()
   val allItems: Flow<List<ItemCatalogEntity>> = db.itemCatalogDao().getAllItems()
   val killCounts: Flow<List<KillCountEntity>> = db.killCountDao().getAllKillCounts()
+
+  fun searchItems(query: String): Flow<List<ItemCatalogEntity>> = db.itemCatalogDao().searchItems(query)
+  fun getItemsBySlot(slotName: String): Flow<List<ItemCatalogEntity>> = db.itemCatalogDao().getItemsBySlot(slotName)
+  fun getItemsByTier(tierName: String): Flow<List<ItemCatalogEntity>> = db.itemCatalogDao().getItemsByTier(tierName)
+  suspend fun getItemCount(): Int = db.itemCatalogDao().getItemCount()
+  suspend fun getItemById(id: String): ItemCatalogEntity? = db.itemCatalogDao().getItemById(id)
 
   fun getNpcSpawnsForZone(zoneId: String): Flow<List<NpcSpawnEntity>> = db.npcSpawnsDao().getNpcSpawnsForZone(zoneId)
   fun getObjectStatesForZone(zoneId: String): Flow<List<WorldObjectStateEntity>> = db.worldObjectStatesDao().getObjectStatesForZone(zoneId)
@@ -467,7 +498,7 @@ class GameRepository(private val db: AppDatabase) {
         db.equipmentDao().equipItem(EquippedItemEntity("RING", "berserker_ring_i"))
 
         val inv = listOf(
-          InventoryItemEntity(0, "twisted_bow_impact", 1),
+          InventoryItemEntity(0, "twisted_bow_eldorath", 1),
           InventoryItemEntity(1, "dragon_arrows", 2500),
           InventoryItemEntity(2, "tumeken_shadow", 1),
           InventoryItemEntity(3, "dragon_claws_or", 1),
@@ -534,7 +565,9 @@ class GameRepository(private val db: AppDatabase) {
     hairColor: String,
     topColor: String,
     legsColor: String,
-    accountType: String
+    accountType: String,
+    characterClass: String = "Warrior",
+    characterTrait: String = "Vanguard's Might"
   ) {
     val current = db.playerDao().getPlayerProfile().firstOrNull() ?: PlayerProfileEntity()
     db.playerDao().updatePlayerProfile(
@@ -546,7 +579,9 @@ class GameRepository(private val db: AppDatabase) {
         hairColor = hairColor,
         topColor = topColor,
         legsColor = legsColor,
-        accountType = accountType
+        accountType = accountType,
+        characterClass = characterClass,
+        characterTrait = characterTrait
       )
     )
   }

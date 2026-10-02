@@ -86,19 +86,19 @@ object ShopCatalog {
         )
       ),
 
-      // 3. Brindle Rune Shop (Wizard Zephyr)
-      "brindle_rune_shop" to ShopDefinition(
-        id = "brindle_rune_shop",
-        name = "Zephyr's Arcane Runes",
+      // 3. Brindle Mana Shop (Wizard Zephyr)
+      "brindle_mana_shop" to ShopDefinition(
+        id = "brindle_mana_shop",
+        name = "Zephyr's Arcane Manas",
         ownerNpcName = "Wizard Zephyr",
         townName = "Brindle",
         iconEmoji = "🧙‍♂️",
         stock = mutableListOf(
-          ShopStockItem("air_rune", 1000, 1000, 20),
-          ShopStockItem("water_rune", 1000, 1000, 20),
-          ShopStockItem("earth_rune", 1000, 1000, 20),
-          ShopStockItem("fire_rune", 1000, 1000, 20),
-          ShopStockItem("mind_rune", 1000, 1000, 20),
+          ShopStockItem("air_mana", 1000, 1000, 20),
+          ShopStockItem("water_mana", 1000, 1000, 20),
+          ShopStockItem("earth_mana", 1000, 1000, 20),
+          ShopStockItem("fire_mana", 1000, 1000, 20),
+          ShopStockItem("mind_mana", 1000, 1000, 20),
           ShopStockItem("staff_basic", 10, 10, 50)
         )
       ),
@@ -125,20 +125,20 @@ object ShopCatalog {
         )
       ),
 
-      // 3. Aubury's Rune Magic Shop
+      // 3. Elrik's Arcane Manas (Valtoria Grand Plaza)
       "aubury_magic_shop" to ShopDefinition(
         id = "aubury_magic_shop",
-        name = "Aubury's Rune Shop",
-        ownerNpcName = "Aubury",
-        townName = "Brindle / Varrock",
+        name = "Elrik's Arcane Manas",
+        ownerNpcName = "Archmage Elrik",
+        townName = "Valtoria Grand Plaza",
         iconEmoji = "🧙",
         stock = mutableListOf(
-          ShopStockItem("air_rune", 1000, 1000, 20),
-          ShopStockItem("mind_rune", 1000, 1000, 20),
-          ShopStockItem("water_rune", 1000, 1000, 20),
-          ShopStockItem("earth_rune", 1000, 1000, 20),
-          ShopStockItem("fire_rune", 1000, 1000, 20),
-          ShopStockItem("death_rune", 200, 200, 50)
+          ShopStockItem("air_mana", 1000, 1000, 20),
+          ShopStockItem("mind_mana", 1000, 1000, 20),
+          ShopStockItem("water_mana", 1000, 1000, 20),
+          ShopStockItem("earth_mana", 1000, 1000, 20),
+          ShopStockItem("fire_mana", 1000, 1000, 20),
+          ShopStockItem("death_mana", 200, 200, 50)
         )
       )
     )

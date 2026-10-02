@@ -191,8 +191,8 @@ fun SlayerShopDialog(
                 .height(30.dp)
                 .clip(RoundedCornerShape(4.dp))
                 .background(
-                  if (activeTab == 0) Brush.verticalGradient(listOf(Color(0xFF5C4725), Color(0xFF382A15)))
-                  else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF14100C)))
+                  if (activeTab == 0) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+                  else Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28)))
                 )
                 .border(1.dp, if (activeTab == 0) GameGold else GameBorderStone, RoundedCornerShape(4.dp))
                 .clickable { activeTab = 0 },
@@ -213,8 +213,8 @@ fun SlayerShopDialog(
                 .height(30.dp)
                 .clip(RoundedCornerShape(4.dp))
                 .background(
-                  if (activeTab == 1) Brush.verticalGradient(listOf(Color(0xFF5C4725), Color(0xFF382A15)))
-                  else Brush.verticalGradient(listOf(Color(0xFF231E18), Color(0xFF14100C)))
+                  if (activeTab == 1) Brush.verticalGradient(listOf(Color(0xFF0D47A1), Color(0xFF1565C0)))
+                  else Brush.verticalGradient(listOf(Color(0xFF1E2B3C), Color(0xFF131C28)))
                 )
                 .border(1.dp, if (activeTab == 1) GameGold else GameBorderStone, RoundedCornerShape(4.dp))
                 .clickable { activeTab = 1 },

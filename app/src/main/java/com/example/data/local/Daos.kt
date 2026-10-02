@@ -102,11 +102,32 @@ interface NpcCatalogDao {
 
 @Dao
 interface ItemCatalogDao {
-  @Query("SELECT * FROM item_catalog")
+  @Query("SELECT * FROM item_catalog ORDER BY name ASC")
   fun getAllItems(): Flow<List<ItemCatalogEntity>>
+
+  @Query("SELECT * FROM item_catalog WHERE id = :id LIMIT 1")
+  suspend fun getItemById(id: String): ItemCatalogEntity?
+
+  @Query("SELECT COUNT(*) FROM item_catalog")
+  suspend fun getItemCount(): Int
+
+  @Query("SELECT * FROM item_catalog WHERE slotName = :slotName ORDER BY name ASC")
+  fun getItemsBySlot(slotName: String): Flow<List<ItemCatalogEntity>>
+
+  @Query("SELECT * FROM item_catalog WHERE tierName = :tierName ORDER BY baseValue DESC")
+  fun getItemsByTier(tierName: String): Flow<List<ItemCatalogEntity>>
+
+  @Query("SELECT * FROM item_catalog WHERE name LIKE '%' || :query || '%' OR examine LIKE '%' || :query || '%' OR id LIKE '%' || :query || '%' ORDER BY name ASC")
+  fun searchItems(query: String): Flow<List<ItemCatalogEntity>>
 
   @Insert(onConflict = OnConflictStrategy.REPLACE)
   suspend fun insertAllItems(items: List<ItemCatalogEntity>)
+
+  @Insert(onConflict = OnConflictStrategy.REPLACE)
+  suspend fun insertItem(item: ItemCatalogEntity)
+
+  @Query("DELETE FROM item_catalog WHERE id = :id")
+  suspend fun deleteItem(id: String)
 }
 
 @Dao

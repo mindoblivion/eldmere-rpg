@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Eldorath Legends"
+rootProject.name = "Dungeon Quest"
 
 include(":app")

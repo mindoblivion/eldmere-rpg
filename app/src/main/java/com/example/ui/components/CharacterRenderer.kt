@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
 import com.example.data.model.OverheadPrayer
 import kotlin.math.cos
 import kotlin.math.sin
@@ -81,7 +82,8 @@ object CharacterRenderer {
     customLegsColor: Color? = null,
     customHairStyle: Int = 1,
     customBeardStyle: Int = 1,
-    customGender: String = "Male"
+    customGender: String = "Male",
+    glbMesh: GlbModelMesh? = null
   ) {
     scope.run {
       val s = scale
@@ -125,10 +127,40 @@ object CharacterRenderer {
       // LAYER 0: Ground Shadow (Classic Oval)
       drawGroundShadowLayer(this, base, s)
 
-      // When facing forwards, Cape is BEHIND body
-      if (!isFacingAway) {
-        drawCapeLayer(this, base, capeItemId, walkCycle, s)
+      // DEBUG OVERLAY: 3D Bounding Box
+      if (GlbDevShaderOverrides.showBoundingBoxOverlay) {
+        val boxLeft = base.x - 24f * s
+        val boxRight = base.x + 24f * s
+        val boxTop = base.y - 72f * s
+        val boxBottom = base.y + 12f * s
+        drawRect(
+          color = Color(0xFFFFD700), // Gold Bounding Box
+          topLeft = Offset(boxLeft, boxTop),
+          size = androidx.compose.ui.geometry.Size(boxRight - boxLeft, boxBottom - boxTop),
+          style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5f * s)
+        )
       }
+
+      if (glbMesh != null) {
+        // Render 3D GLB Class Mesh Model aligned with ground contact and character scale
+        glbMesh.render(
+          scope = this,
+          center = Offset(base.x, base.y + 12f * s),
+          scale = s * 0.70f * GlbDevShaderOverrides.modelScale,
+          facingYawRad = normAngle,
+          pitchRad = 0.15f,
+          walkCycle = walkCycle,
+          attackProgress = attackProgress,
+          activeEmote = activeEmote
+        )
+      } else {
+        // Fallback wireframe mesh indicator when glbMesh is null
+        drawWireframeFallbackMesh(this, Offset(base.x, base.y - 6f * s), s, walkCycle)
+
+        // When facing forwards, Cape is BEHIND body
+        if (!isFacingAway) {
+          drawCapeLayer(this, base, capeItemId, walkCycle, s)
+        }
 
       // LAYER 2: Base Body Layer (Naked human mesh with custom skin, hair, beard)
       drawBaseBodyLayer(
@@ -245,6 +277,11 @@ object CharacterRenderer {
         drawCircle(color = Color(0xFFFF4081), radius = 2f * s, center = Offset(weaponHand.x + 4f * s, weaponHand.y - 8f * s))
         drawCircle(color = Color(0xFF00E5FF), radius = 2f * s, center = Offset(shieldHand.x - 4f * s, shieldHand.y - 8f * s))
       }
+
+      }
+
+      val bowHeadY = if (isBowing) 6f * s else 0f
+      val headCenter = Offset(base.x, base.y - 22f * s + bowHeadY)
 
       // LAYER 10: Overhead Prayer, Wilderness Skull & Health Bar
       drawOverheadAndStatusLayer(
@@ -691,6 +728,13 @@ object CharacterRenderer {
           drawPath(rightLegPath, color = Color(0xFF212121))
           drawPath(rightLegPath, color = Color(0xFF424242), style = Stroke(1.2f * s))
         }
+        legsId.contains("manite", ignoreCase = true) || legsId.contains("runite", ignoreCase = true) || legsId.contains("rune", ignoreCase = true) -> {
+          // Manite Platelegs: Radiant pink armor
+          drawPath(leftLegPath, color = Color(0xFFFF4081))
+          drawPath(leftLegPath, color = Color(0xFFFF80AB), style = Stroke(1.2f * s))
+          drawPath(rightLegPath, color = Color(0xFFFF4081))
+          drawPath(rightLegPath, color = Color(0xFFFF80AB), style = Stroke(1.2f * s))
+        }
         else -> {
           // Steel/Iron platelegs
           drawPath(leftLegPath, color = Color(0xFF455A64))
@@ -875,6 +919,16 @@ object CharacterRenderer {
           drawPath(torsoPath, color = Color(0xFF263238), style = Stroke(1.5f * s))
           drawCircle(color = Color(0xFF00E5FF), radius = 3f * s, center = Offset(base.x, base.y - 5f * s))
         }
+        bodyId.contains("manite", ignoreCase = true) || bodyId.contains("runite", ignoreCase = true) || bodyId.contains("rune", ignoreCase = true) -> {
+          // Manite Platebody: Radiant pink plate with soft pink crest and pauldrons
+          drawPath(torsoPath, color = Color(0xFFFF4081))
+          drawPath(torsoPath, color = Color(0xFFFF80AB), style = Stroke(1.5f * s))
+          drawCircle(color = Color(0xFFFFD1DC), radius = 3.5f * s, center = Offset(base.x, base.y - 5f * s))
+          drawOval(color = Color(0xFFF50057), topLeft = Offset(base.x - 17f * s, base.y - 15f * s), size = Size(8f * s, 6f * s))
+          drawOval(color = Color(0xFFF50057), topLeft = Offset(base.x + 9f * s, base.y - 15f * s), size = Size(8f * s, 6f * s))
+          drawOval(color = Color(0xFFFFD1DC), topLeft = Offset(base.x - 17f * s, base.y - 15f * s), size = Size(8f * s, 6f * s), style = Stroke(1f * s))
+          drawOval(color = Color(0xFFFFD1DC), topLeft = Offset(base.x + 9f * s, base.y - 15f * s), size = Size(8f * s, 6f * s), style = Stroke(1f * s))
+        }
         else -> {
           // Steel / Iron Platebody
           drawPath(torsoPath, color = Color(0xFF455A64))
@@ -980,6 +1034,14 @@ object CharacterRenderer {
           // Neitiznot Faceguard: Winged warrior helm with gold trim
           drawPath(helmPath, color = Color(0xFF455A64))
           drawPath(helmPath, color = Color(0xFFFFD700), style = Stroke(1.5f * s))
+        }
+        headId.contains("manite", ignoreCase = true) || headId.contains("runite", ignoreCase = true) || headId.contains("rune", ignoreCase = true) -> {
+          // Manite Full Helm: Radiant tempered pink manite with glowing pink visor slit
+          drawPath(helmPath, color = Color(0xFFFF4081))
+          drawPath(helmPath, color = Color(0xFFFF80AB), style = Stroke(1.5f * s))
+          if (!isFacingAway) {
+            drawRect(color = Color(0xFFFFD1DC), topLeft = Offset(headCenter.x - 5f * s + visorShiftX, headCenter.y - 2f * s), size = Size(10f * s, 2.5f * s))
+          }
         }
         else -> {
           // Standard full helm
@@ -1232,11 +1294,14 @@ object CharacterRenderer {
         }
 
         wId.contains("scimitar") -> {
-          // Curved Scimitar (Bronze / Iron / Steel / Dragon)
+          // Curved Scimitar (Bronze / Iron / Steel / Mithril / Adamant / Manite / Dragon)
           val metalColor = when {
             wId.contains("bronze") -> Color(0xFF8C6239)
             wId.contains("iron") -> Color(0xFF6B7280)
             wId.contains("steel") -> Color(0xFF9CA3AF)
+            wId.contains("mithril") -> Color(0xFF3F51B5)
+            wId.contains("adamant") -> Color(0xFF2E7D32)
+            wId.contains("manite") || wId.contains("runite") || wId.contains("rune") -> Color(0xFFFF4081)
             wId.contains("dragon") -> DragonBright
             else -> Color(0xFFD1D5DB)
           }
@@ -1252,15 +1317,18 @@ object CharacterRenderer {
             close()
           }
           drawPath(scimPath, color = metalColor)
-          drawPath(scimPath, color = Color(0xFF1E1A16), style = Stroke(1f * s))
+          drawPath(scimPath, color = if (wId.contains("manite") || wId.contains("runite") || wId.contains("rune")) Color(0xFFFF80AB) else Color(0xFF1E1A16), style = Stroke(1f * s))
         }
 
         wId.contains("dagger") || wId.contains("dds") -> {
-          // Dagger (Bronze / Dragon p++)
+          // Dagger (Bronze / Iron / Steel / Manite / Dragon p++)
           val bladeColor = when {
             wId.contains("bronze") -> Color(0xFF8C6239)
             wId.contains("iron") -> Color(0xFF6B7280)
             wId.contains("steel") -> Color(0xFF9CA3AF)
+            wId.contains("mithril") -> Color(0xFF3F51B5)
+            wId.contains("adamant") -> Color(0xFF2E7D32)
+            wId.contains("manite") || wId.contains("runite") || wId.contains("rune") -> Color(0xFFFF4081)
             else -> DragonBright
           }
           val daggerEnd = Offset(
@@ -1274,7 +1342,7 @@ object CharacterRenderer {
         }
 
         wId.contains("axe") && !wId.contains("greataxe") -> {
-          // Woodcutting / Battleaxe
+          // Woodcutting / Battleaxe (Bronze / Iron / Steel / Mithril / Adamant / Manite / Dragon)
           val handleEnd = Offset(
             handPos.x + 18f * s + cos(swingAngle) * 10f * s,
             handPos.y - 18f * s - sin(swingAngle) * 10f * s
@@ -1286,7 +1354,9 @@ object CharacterRenderer {
             wId.contains("bronze") -> Color(0xFF8C6239)
             wId.contains("iron") -> Color(0xFF6B7280)
             wId.contains("steel") -> Color(0xFF9CA3AF)
-            wId.contains("rune") -> Color(0xFF00E5FF)
+            wId.contains("mithril") -> Color(0xFF3F51B5)
+            wId.contains("adamant") -> Color(0xFF2E7D32)
+            wId.contains("manite") || wId.contains("runite") || wId.contains("rune") -> Color(0xFFFF4081)
             wId.contains("dragon") -> DragonBright
             else -> Color(0xFF8C6239)
           }
@@ -1298,6 +1368,9 @@ object CharacterRenderer {
             close()
           }
           drawPath(bladePath, color = axeHeadColor)
+          if (wId.contains("manite") || wId.contains("runite") || wId.contains("rune")) {
+            drawPath(bladePath, color = Color(0xFFFFD1DC), style = Stroke(1f * s))
+          }
         }
 
         wId.contains("pickaxe") || wId.contains("pick") -> {
@@ -1311,7 +1384,9 @@ object CharacterRenderer {
             wId.contains("bronze") -> Color(0xFF8C6239)
             wId.contains("iron") -> Color(0xFF6B7280)
             wId.contains("steel") -> Color(0xFF9CA3AF)
-            wId.contains("rune") -> Color(0xFF00E5FF)
+            wId.contains("mithril") -> Color(0xFF3F51B5)
+            wId.contains("adamant") -> Color(0xFF2E7D32)
+            wId.contains("manite") || wId.contains("runite") || wId.contains("rune") -> Color(0xFFFF4081)
             wId.contains("dragon") -> DragonBright
             else -> Color(0xFF8C6239)
           }
@@ -1448,6 +1523,12 @@ object CharacterRenderer {
           drawPath(shieldPath, color = Color(0xFFFF5722), style = Stroke(2f * s))
           drawCircle(color = Color(0xFFFF9100), radius = 3.5f * s, center = shieldPos)
         }
+        sId.contains("manite") || sId.contains("runite") || sId.contains("rune") -> {
+          // Manite Kiteshield: Radiant pink shield with glowing pink boss and rim
+          drawPath(shieldPath, color = Color(0xFFFF4081))
+          drawPath(shieldPath, color = Color(0xFFFF80AB), style = Stroke(1.8f * s))
+          drawCircle(color = Color(0xFFFFD1DC), radius = 3f * s, center = shieldPos)
+        }
         else -> {
           // Standard Shield
           drawPath(shieldPath, color = Color(0xFF37474F))
@@ -1484,30 +1565,32 @@ object CharacterRenderer {
         drawSkull(this, skullCenter, s)
       }
 
-      // 3. Classic Health Bar (segment green / red)
-      val hpBarWidth = 32f * s
-      val hpBarHeight = 5f * s
-      val hpBarTopLeft = Offset(base.x - hpBarWidth / 2f, headCenter.y - (if (activePrayer != OverheadPrayer.NONE) 42f else 30f) * s)
+      // 3. Classic Health Bar (segment green / red) - Only visible when damaged
+      if (hpPercent < 0.999f) {
+        val hpBarWidth = 32f * s
+        val hpBarHeight = 5f * s
+        val hpBarTopLeft = Offset(base.x - hpBarWidth / 2f, headCenter.y - (if (activePrayer != OverheadPrayer.NONE) 42f else 30f) * s)
 
-      // Background red
-      drawRect(
-        color = HealthRed,
-        topLeft = hpBarTopLeft,
-        size = Size(hpBarWidth, hpBarHeight)
-      )
-      // Foreground green
-      drawRect(
-        color = HealthGreen,
-        topLeft = hpBarTopLeft,
-        size = Size(hpBarWidth * hpPercent.coerceIn(0f, 1f), hpBarHeight)
-      )
-      // Dark border
-      drawRect(
-        color = Color.Black,
-        topLeft = hpBarTopLeft,
-        size = Size(hpBarWidth, hpBarHeight),
-        style = Stroke(1f * s)
-      )
+        // Background red
+        drawRect(
+          color = HealthRed,
+          topLeft = hpBarTopLeft,
+          size = Size(hpBarWidth, hpBarHeight)
+        )
+        // Foreground green
+        drawRect(
+          color = HealthGreen,
+          topLeft = hpBarTopLeft,
+          size = Size(hpBarWidth * hpPercent.coerceIn(0f, 1f), hpBarHeight)
+        )
+        // Dark border
+        drawRect(
+          color = Color.Black,
+          topLeft = hpBarTopLeft,
+          size = Size(hpBarWidth, hpBarHeight),
+          style = Stroke(1f * s)
+        )
+      }
     }
   }
 
@@ -1911,68 +1994,826 @@ object CharacterRenderer {
   ) {
     scope.run {
       val s = scale
-      when (type) {
-        "yew_tree" -> {
-          // Tree trunk with root flaring and bark texture
+      val normType = type.lowercase()
+      when {
+        normType in listOf("fishing_spot", "fly_fishing_spot", "net_spot", "lobster_spot", "harpoon_spot") || normType.contains("fish") -> {
+          drawFishingSpot(this, center, s, normType)
+        }
+
+        normType in listOf("tree_stump", "stump") || normType.contains("stump") -> {
+          drawTreeStump(this, center, s)
+        }
+
+        normType in listOf("tree", "normal_tree", "oak_tree", "willow_tree", "maple_tree", "yew_tree", "magic_tree", "banana_tree", "dead_tree") || normType.contains("tree") -> {
+          if (normType == "spirit_tree") {
+            // Grand Tree / Spirit Tree with massive ancient face
+            drawCircle(color = Color(0xFF264015), radius = 34f * s, center = Offset(center.x, center.y - 38f * s))
+            drawCircle(color = Color(0xFF385E1E), radius = 26f * s, center = Offset(center.x - 10f * s, center.y - 44f * s))
+            drawCircle(color = Color(0xFF4C7D29), radius = 24f * s, center = Offset(center.x + 12f * s, center.y - 42f * s))
+
+            // Massive hollow trunk with bark ridges
+            drawRect(color = Color(0xFF3B2314), topLeft = Offset(center.x - 16f * s, center.y - 16f * s), size = Size(32f * s, 34f * s))
+            drawRect(color = Color(0xFF24140A), topLeft = Offset(center.x - 16f * s, center.y - 16f * s), size = Size(32f * s, 34f * s), style = Stroke(2f * s))
+
+            // Carved ancient wooden face
+            drawOval(color = Color(0xFF150A05), topLeft = Offset(center.x - 10f * s, center.y - 4f * s), size = Size(6f * s, 8f * s))
+            drawOval(color = Color(0xFF150A05), topLeft = Offset(center.x + 4f * s, center.y - 4f * s), size = Size(6f * s, 8f * s))
+            drawCircle(color = Color(0xFFFFEE33), radius = 1.5f * s, center = Offset(center.x - 7f * s, center.y))
+            drawCircle(color = Color(0xFFFFEE33), radius = 1.5f * s, center = Offset(center.x + 7f * s, center.y))
+            drawArc(color = Color(0xFF150A05), startAngle = 20f, sweepAngle = 140f, useCenter = false, topLeft = Offset(center.x - 8f * s, center.y + 4f * s), size = Size(16f * s, 8f * s), style = Stroke(2f * s, cap = StrokeCap.Round))
+          } else {
+            drawTree(this, center, s, normType)
+          }
+        }
+
+        normType in listOf("copper_rock", "tin_rock", "iron_rock", "coal_rock", "mithril_rock", "adamant_rock", "runite_rock", "empty_rock", "rock") || normType.contains("rock") || normType.contains("ore") -> {
+          drawMiningRock(this, center, s, normType)
+        }
+
+        normType == "bank_booth" -> {
+          // Classic Classic Wooden Bank Counter with Brass Vertical Bars Grille
+          drawRect(color = Color(0xFF4E342E), topLeft = Offset(center.x - 18f * s, center.y - 6f * s), size = Size(36f * s, 22f * s))
+          drawRect(color = Color(0xFF2E1C14), topLeft = Offset(center.x - 18f * s, center.y - 6f * s), size = Size(36f * s, 22f * s), style = Stroke(2f * s))
+          drawLine(color = Color(0xFFFFD700), start = Offset(center.x - 18f * s, center.y - 6f * s), end = Offset(center.x + 18f * s, center.y - 6f * s), strokeWidth = 2.5f * s)
+
+          for (i in -4..4) {
+            val barX = center.x + i * 4f * s
+            drawLine(color = Color(0xFFC5A059), start = Offset(barX, center.y - 6f * s), end = Offset(barX, center.y - 24f * s), strokeWidth = 1.8f * s)
+          }
+          drawLine(color = Color(0xFFFFD700), start = Offset(center.x - 18f * s, center.y - 24f * s), end = Offset(center.x + 18f * s, center.y - 24f * s), strokeWidth = 2.5f * s)
+        }
+
+        normType == "bank_chest" -> {
+          // Oak Bank Chest with Golden Lock
+          drawRect(
+            color = Color(0xFF4E342E),
+            topLeft = Offset(center.x - 14f * s, center.y - 10f * s),
+            size = Size(28f * s, 20f * s)
+          )
+          drawRect(
+            color = Color(0xFF271A16),
+            topLeft = Offset(center.x - 14f * s, center.y - 10f * s),
+            size = Size(28f * s, 20f * s),
+            style = Stroke(2f * s)
+          )
+          drawRect(
+            color = Color(0xFFFFD700),
+            topLeft = Offset(center.x - 3f * s, center.y - 2f * s),
+            size = Size(6f * s, 7f * s)
+          )
+        }
+
+        normType == "water_fountain" -> {
+          // Grand Market Multi-Tier Stone Fountain with spraying water
+          drawOval(color = Color(0xFF424242), topLeft = Offset(center.x - 22f * s, center.y - 4f * s), size = Size(44f * s, 20f * s))
+          drawOval(color = Color(0xFF0288D1), topLeft = Offset(center.x - 19f * s, center.y - 2f * s), size = Size(38f * s, 16f * s))
+          drawOval(color = Color(0xFF4FC3F7), topLeft = Offset(center.x - 15f * s, center.y + 1f * s), size = Size(30f * s, 10f * s))
+
+          drawRect(color = Color(0xFF616161), topLeft = Offset(center.x - 5f * s, center.y - 16f * s), size = Size(10f * s, 16f * s))
+          drawOval(color = Color(0xFF424242), topLeft = Offset(center.x - 12f * s, center.y - 20f * s), size = Size(24f * s, 8f * s))
+          drawOval(color = Color(0xFF4FC3F7), topLeft = Offset(center.x - 10f * s, center.y - 19f * s), size = Size(20f * s, 6f * s))
+
+          drawLine(color = Color(0xDDFFFFFF), start = Offset(center.x, center.y - 20f * s), end = Offset(center.x, center.y - 30f * s), strokeWidth = 2f * s)
+          drawLine(color = Color(0xBB81D4FA), start = Offset(center.x, center.y - 26f * s), end = Offset(center.x - 8f * s, center.y - 14f * s), strokeWidth = 1.5f * s)
+          drawLine(color = Color(0xBB81D4FA), start = Offset(center.x, center.y - 26f * s), end = Offset(center.x + 8f * s, center.y - 14f * s), strokeWidth = 1.5f * s)
+        }
+
+        normType in listOf("prayer_altar", "altar") -> {
+          // Chaos / Prayer Altar with red unholy flames
+          drawRect(color = Color(0xFF212121), topLeft = Offset(center.x - 18f * s, center.y - 8f * s), size = Size(36f * s, 18f * s))
+          drawRect(color = Color(0xFF000000), topLeft = Offset(center.x - 18f * s, center.y - 8f * s), size = Size(36f * s, 18f * s), style = Stroke(2f * s))
+          drawRect(color = Color(0xFFB71C1C), topLeft = Offset(center.x - 12f * s, center.y - 6f * s), size = Size(24f * s, 14f * s))
+          drawCircle(color = Color(0xFFFFD700), radius = 4f * s, center = Offset(center.x, center.y))
+          drawCircle(color = Color(0xFFFF1744), radius = 5f * s, center = Offset(center.x - 14f * s, center.y - 14f * s))
+          drawCircle(color = Color(0xFFFF9100), radius = 2.5f * s, center = Offset(center.x - 14f * s, center.y - 14f * s))
+          drawCircle(color = Color(0xFFFF1744), radius = 5f * s, center = Offset(center.x + 14f * s, center.y - 14f * s))
+          drawCircle(color = Color(0xFFFF9100), radius = 2.5f * s, center = Offset(center.x + 14f * s, center.y - 14f * s))
+        }
+
+        normType == "teleport_obelisk" -> {
+          // Ancient Wilderness Teleport Obelisk (Pillars + Swirling Purple Vortex)
+          drawCircle(color = Color(0xAA9C27B0), radius = 16f * s, center = center)
+          drawCircle(color = Color(0xEEBA68C8), radius = 8f * s, center = center)
+          val cornerOffsets = listOf(
+            Offset(center.x - 16f * s, center.y - 10f * s),
+            Offset(center.x + 16f * s, center.y - 10f * s),
+            Offset(center.x - 14f * s, center.y + 10f * s),
+            Offset(center.x + 14f * s, center.y + 10f * s)
+          )
+          for (c in cornerOffsets) {
+            drawRect(color = Color(0xFF424242), topLeft = Offset(c.x - 3f * s, c.y - 18f * s), size = Size(6f * s, 20f * s))
+            drawRect(color = Color(0xFF212121), topLeft = Offset(c.x - 3f * s, c.y - 18f * s), size = Size(6f * s, 20f * s), style = Stroke(1f * s))
+            drawCircle(color = Color(0xFFE040FB), radius = 2f * s, center = Offset(c.x, c.y - 20f * s))
+          }
+        }
+
+        normType == "furnace" -> {
+          // Clay brick furnace with glowing fire
+          drawRect(color = Color(0xFF5D4037), topLeft = Offset(center.x - 16f * s, center.y - 14f * s), size = Size(32f * s, 26f * s))
+          drawRect(color = Color(0xFF3E2723), topLeft = Offset(center.x - 16f * s, center.y - 14f * s), size = Size(32f * s, 26f * s), style = Stroke(2f * s))
+          drawArc(color = Color(0xFFFF5722), startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = Offset(center.x - 10f * s, center.y - 6f * s), size = Size(20f * s, 16f * s))
+          drawCircle(color = Color(0xFFFFEE33), radius = 5f * s, center = Offset(center.x, center.y + 1f * s))
+        }
+
+        normType == "anvil" -> {
+          // Blacksmith Iron Anvil on wooden stump
+          drawRect(color = Color(0xFF4E342E), topLeft = Offset(center.x - 8f * s, center.y - 2f * s), size = Size(16f * s, 12f * s))
+          val anvilPath = Path().apply {
+            moveTo(center.x - 12f * s, center.y - 6f * s)
+            lineTo(center.x + 12f * s, center.y - 6f * s)
+            lineTo(center.x + 8f * s, center.y - 1f * s)
+            lineTo(center.x - 8f * s, center.y - 1f * s)
+            close()
+          }
+          drawPath(anvilPath, color = Color(0xFF616161))
+          drawPath(anvilPath, color = Color(0xFF212121), style = Stroke(1.5f * s))
+        }
+
+        normType == "wooden_fence" -> {
+          // Outpost Wooden Fence Post & Rails
+          drawRect(color = Color(0xFF5D4037), topLeft = Offset(center.x - 3f * s, center.y - 14f * s), size = Size(6f * s, 22f * s))
+          drawRect(color = Color(0xFF3E2723), topLeft = Offset(center.x - 3f * s, center.y - 14f * s), size = Size(6f * s, 22f * s), style = Stroke(1f * s))
+          drawLine(color = Color(0xFF6D4C41), start = Offset(center.x - 16f * s, center.y - 8f * s), end = Offset(center.x + 16f * s, center.y - 8f * s), strokeWidth = 2.5f * s)
+          drawLine(color = Color(0xFF6D4C41), start = Offset(center.x - 16f * s, center.y + 2f * s), end = Offset(center.x + 16f * s, center.y + 2f * s), strokeWidth = 2.5f * s)
+        }
+
+        normType == "flowerbed" -> {
+          drawOval(color = Color(0xFF33691E), topLeft = Offset(center.x - 14f * s, center.y - 6f * s), size = Size(28f * s, 14f * s))
+          drawCircle(color = Color(0xFFFF1744), radius = 2.5f * s, center = Offset(center.x - 6f * s, center.y - 2f * s))
+          drawCircle(color = Color(0xFFFFEE33), radius = 2.5f * s, center = Offset(center.x + 4f * s, center.y - 1f * s))
+          drawCircle(color = Color(0xFFFF1744), radius = 2.5f * s, center = Offset(center.x, center.y + 2f * s))
+        }
+
+        normType == "bones" -> {
+          drawCircle(color = Color(0xFFEEEEEE), radius = 3.5f * s, center = Offset(center.x, center.y - 2f * s))
+          drawLine(color = Color(0xFFEEEEEE), start = Offset(center.x - 7f * s, center.y + 4f * s), end = Offset(center.x + 7f * s, center.y + 4f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
+        }
+
+        normType == "loot_coins" -> {
+          drawCircle(color = Color(0xFFFFD700), radius = 5f * s, center = Offset(center.x - 3f * s, center.y + 2f * s))
+          drawCircle(color = Color(0xFFFFEA00), radius = 4.5f * s, center = Offset(center.x + 3f * s, center.y))
+          drawCircle(color = Color(0xFFFFC107), radius = 4f * s, center = Offset(center.x, center.y - 3f * s))
+          drawLine(
+            brush = Brush.verticalGradient(
+              listOf(Color(0xAAFFD700), Color.Transparent),
+              startY = center.y,
+              endY = center.y - 35f * s
+            ),
+            start = center,
+            end = Offset(center.x, center.y - 35f * s),
+            strokeWidth = 3f * s
+          )
+        }
+
+        else -> {
+          // Generic natural feature fallback
+          drawRect(color = Color(0xFF5D4037), topLeft = Offset(center.x - 10f * s, center.y - 10f * s), size = Size(20f * s, 20f * s))
+        }
+      }
+    }
+  }
+
+  /**
+   * Draws dynamic fishing spots with real-time swirling water whirlpools, expanding ripple rings,
+   * and jumping silver/salmon fish leaping gracefully out of the water!
+   */
+  private fun drawFishingSpot(scope: DrawScope, center: Offset, s: Float, type: String) {
+    with(scope) {
+      val time = System.currentTimeMillis()
+      val seed = ((center.x * 37.1f + center.y * 19.3f).toLong()) and 0xFFFFL
+
+      // 1. Water Whirlpool / Swirling Ripples
+      val ring1 = ((time + seed) % 1800L) / 1800f
+      val ring2 = ((time + seed + 900L) % 1800L) / 1800f
+
+      // Water surface shadow/depth
+      drawOval(
+        color = Color(0x33004D40),
+        topLeft = Offset(center.x - 18f * s, center.y - 7f * s),
+        size = Size(36f * s, 14f * s)
+      )
+
+      // Cyan whirlpool core
+      drawOval(
+        brush = Brush.radialGradient(
+          colors = listOf(Color(0x8800E5FF), Color(0x440097A7), Color.Transparent),
+          center = center,
+          radius = 20f * s
+        ),
+        topLeft = Offset(center.x - 18f * s, center.y - 8f * s),
+        size = Size(36f * s, 16f * s)
+      )
+
+      // Animated Expanding Ripple Wave 1
+      val r1Width = 14f * s + ring1 * 18f * s
+      val r1Height = 6f * s + ring1 * 8f * s
+      val r1Alpha = ((1f - ring1) * 0.7f).coerceIn(0f, 1f)
+      drawOval(
+        color = Color(0xFF80DEEA).copy(alpha = r1Alpha),
+        topLeft = Offset(center.x - r1Width / 2f, center.y - r1Height / 2f),
+        size = Size(r1Width, r1Height),
+        style = Stroke(width = (1.5f - ring1 * 0.5f) * s)
+      )
+
+      // Animated Expanding Ripple Wave 2
+      val r2Width = 14f * s + ring2 * 18f * s
+      val r2Height = 6f * s + ring2 * 8f * s
+      val r2Alpha = ((1f - ring2) * 0.7f).coerceIn(0f, 1f)
+      drawOval(
+        color = Color(0xFFB2EBF2).copy(alpha = r2Alpha),
+        topLeft = Offset(center.x - r2Width / 2f, center.y - r2Height / 2f),
+        size = Size(r2Width, r2Height),
+        style = Stroke(width = (1.5f - ring2 * 0.5f) * s)
+      )
+
+      // Swirling water foam streaks
+      val swirlAngle = ((time + seed) * 0.002f) % (2f * Math.PI.toFloat())
+      val foam1X = center.x + cos(swirlAngle) * 8f * s
+      val foam1Y = center.y + sin(swirlAngle) * 3.5f * s
+      drawCircle(color = Color(0xCCFFFFFF), radius = 1.2f * s, center = Offset(foam1X, foam1Y))
+      val foam2X = center.x + cos(swirlAngle + Math.PI.toFloat()) * 6f * s
+      val foam2Y = center.y + sin(swirlAngle + Math.PI.toFloat()) * 2.5f * s
+      drawCircle(color = Color(0xAA80DEEA), radius = 1.0f * s, center = Offset(foam2X, foam2Y))
+
+      // 2. ACTUAL HOPPING FISH ANIMATION!
+      val hopPeriod = 2400L
+      val hopTime = (time + seed) % hopPeriod
+      val hopProgress = hopTime / hopPeriod.toFloat()
+
+      // Fish leaps during 0.18f .. 0.82f of the cycle
+      if (hopProgress in 0.18f..0.82f) {
+        val leapProg = (hopProgress - 0.18f) / 0.64f // 0.0 to 1.0
+        val maxJumpHeight = 24f * s
+        val jumpY = -sin(leapProg * Math.PI.toFloat()) * maxJumpHeight
+        val jumpX = (leapProg - 0.5f) * 22f * s
+        val fishPos = Offset(center.x + jumpX, center.y - 2f * s + jumpY)
+
+        val tiltDeg = (0.5f - leapProg) * 75f
+        val tiltRad = Math.toRadians(tiltDeg.toDouble()).toFloat()
+        val cosT = cos(tiltRad)
+        val sinT = sin(tiltRad)
+
+        val fishLen = 13f * s
+        val fishThick = 4.5f * s
+        val tailSwing = sin(leapProg * 35f) * 2.5f * s
+
+        fun rotatePt(localX: Float, localY: Float): Offset {
+          val rx = localX * cosT - localY * sinT
+          val ry = localX * sinT + localY * cosT
+          return Offset(fishPos.x + rx, fishPos.y + ry)
+        }
+
+        val nose = rotatePt(fishLen * 0.55f, 0f)
+        val dorsalTop = rotatePt(fishLen * 0.1f, -fishThick * 0.85f)
+        val tailBase = rotatePt(-fishLen * 0.45f, 0f)
+        val belly = rotatePt(0f, fishThick * 0.65f)
+        val tailTop = rotatePt(-fishLen * 0.75f, -fishThick * 0.75f + tailSwing)
+        val tailBottom = rotatePt(-fishLen * 0.75f, fishThick * 0.75f - tailSwing)
+
+        // Shadow under leaping fish
+        val shadowWidth = (12f - leapProg * 3f) * s
+        val shadowAlpha = (0.4f * (1f - (-jumpY / (maxJumpHeight * 1.5f)))).coerceIn(0.1f, 0.4f)
+        drawOval(
+          color = Color(0x000000).copy(alpha = shadowAlpha),
+          topLeft = Offset(center.x + jumpX - shadowWidth / 2f, center.y - 2f * s),
+          size = Size(shadowWidth, 4f * s)
+        )
+
+        // Fish body path
+        val fishBody = Path().apply {
+          moveTo(nose.x, nose.y)
+          quadraticTo(dorsalTop.x, dorsalTop.y, tailBase.x, tailBase.y)
+          lineTo(tailTop.x, tailTop.y)
+          lineTo(tailBase.x - 2f * s * cosT, tailBase.y - 2f * s * sinT)
+          lineTo(tailBottom.x, tailBottom.y)
+          lineTo(tailBase.x, tailBase.y)
+          quadraticTo(belly.x, belly.y, nose.x, nose.y)
+          close()
+        }
+
+        val isSalmon = type.contains("fly", ignoreCase = true)
+        val bodyColors = if (isSalmon) {
+          listOf(Color(0xFFFF8A80), Color(0xFFFF5252), Color(0xFFC2185B))
+        } else {
+          listOf(Color(0xFFE0F7FA), Color(0xFF00E5FF), Color(0xFF0097A7))
+        }
+
+        drawPath(
+          path = fishBody,
+          brush = Brush.linearGradient(
+            colors = bodyColors,
+            start = tailBase,
+            end = nose
+          )
+        )
+        drawPath(path = fishBody, color = Color(0xFFFFFFFF), style = Stroke(0.8f * s))
+
+        val bellyShine = Path().apply {
+          moveTo(nose.x, nose.y)
+          quadraticTo(belly.x, belly.y, tailBase.x, tailBase.y)
+        }
+        drawPath(path = bellyShine, color = Color(0xCCFFFFFF), style = Stroke(1.2f * s))
+
+        val eyePos = rotatePt(fishLen * 0.35f, -fishThick * 0.25f)
+        drawCircle(color = Color(0xFF000000), radius = 1.2f * s, center = eyePos)
+        drawCircle(color = Color(0xFFFFFFFF), radius = 0.5f * s, center = Offset(eyePos.x + 0.3f * s, eyePos.y - 0.3f * s))
+
+        // Water spray droplets
+        val drop1 = Offset(fishPos.x - 4f * s, fishPos.y + 3f * s)
+        val drop2 = Offset(fishPos.x - 8f * s, fishPos.y + 7f * s)
+        val drop3 = Offset(fishPos.x + 5f * s, fishPos.y + 2f * s)
+        drawCircle(color = Color(0xEEFFFFFF), radius = 1.0f * s, center = drop1)
+        drawCircle(color = Color(0xBB80DEEA), radius = 0.8f * s, center = drop2)
+        drawCircle(color = Color(0xCCFFFFFF), radius = 0.7f * s, center = drop3)
+      }
+
+      // Splash rings at takeoff and landing (Fish 1)
+      if (hopProgress in 0.15f..0.22f || hopProgress in 0.78f..0.85f) {
+        val splashProg = if (hopProgress < 0.3f) (hopProgress - 0.15f) / 0.07f else (hopProgress - 0.78f) / 0.07f
+        val splashX = if (hopProgress < 0.3f) center.x - 10f * s else center.x + 10f * s
+        val splashW = 10f * s * (1f + splashProg)
+        val splashH = 4f * s * (1f + splashProg)
+        val splashAlpha = (1f - splashProg).coerceIn(0f, 1f)
+        drawOval(
+          color = Color(0xFFFFFFFF).copy(alpha = splashAlpha),
+          topLeft = Offset(splashX - splashW / 2f, center.y - splashH / 2f),
+          size = Size(splashW, splashH),
+          style = Stroke(1.5f * s)
+        )
+        drawLine(
+          color = Color(0xCCFFFFFF).copy(alpha = splashAlpha),
+          start = Offset(splashX, center.y),
+          end = Offset(splashX - 3f * s, center.y - 6f * s * (1f - splashProg * 0.5f)),
+          strokeWidth = 1.2f * s,
+          cap = StrokeCap.Round
+        )
+      }
+
+      // 3. SECOND ALTERNATING HOPPING FISH (Opposite arc, right-to-left leap!)
+      val hopTime2 = (time + seed + 1200L) % hopPeriod
+      val hopProgress2 = hopTime2 / hopPeriod.toFloat()
+      if (hopProgress2 in 0.18f..0.82f) {
+        val leapProg2 = (hopProgress2 - 0.18f) / 0.64f
+        val maxJumpHeight2 = 20f * s
+        val jumpY2 = -sin(leapProg2 * Math.PI.toFloat()) * maxJumpHeight2
+        val jumpX2 = (0.5f - leapProg2) * 20f * s
+        val fishPos2 = Offset(center.x + jumpX2, center.y - 1f * s + jumpY2)
+
+        val tiltDeg2 = (leapProg2 - 0.5f) * 70f
+        val tiltRad2 = Math.toRadians(tiltDeg2.toDouble()).toFloat()
+        val cosT2 = cos(tiltRad2)
+        val sinT2 = sin(tiltRad2)
+
+        val fishLen2 = 11f * s
+        val fishThick2 = 3.8f * s
+        val tailSwing2 = sin(leapProg2 * 30f) * 2f * s
+
+        fun rotatePt2(localX: Float, localY: Float): Offset {
+          val rx = localX * cosT2 - localY * sinT2
+          val ry = localX * sinT2 + localY * cosT2
+          return Offset(fishPos2.x + rx, fishPos2.y + ry)
+        }
+
+        val nose2 = rotatePt2(-fishLen2 * 0.55f, 0f)
+        val dorsalTop2 = rotatePt2(-fishLen2 * 0.1f, -fishThick2 * 0.85f)
+        val tailBase2 = rotatePt2(fishLen2 * 0.45f, 0f)
+        val belly2 = rotatePt2(0f, fishThick2 * 0.65f)
+        val tailTop2 = rotatePt2(fishLen2 * 0.75f, -fishThick2 * 0.75f + tailSwing2)
+        val tailBottom2 = rotatePt2(fishLen2 * 0.75f, fishThick2 * 0.75f - tailSwing2)
+
+        val fishBody2 = Path().apply {
+          moveTo(nose2.x, nose2.y)
+          quadraticTo(dorsalTop2.x, dorsalTop2.y, tailBase2.x, tailBase2.y)
+          lineTo(tailTop2.x, tailTop2.y)
+          lineTo(tailBase2.x + 2f * s * cosT2, tailBase2.y + 2f * s * sinT2)
+          lineTo(tailBottom2.x, tailBottom2.y)
+          lineTo(tailBase2.x, tailBase2.y)
+          quadraticTo(belly2.x, belly2.y, nose2.x, nose2.y)
+          close()
+        }
+
+        drawPath(
+          path = fishBody2,
+          brush = Brush.linearGradient(
+            colors = listOf(Color(0xFF80DEEA), Color(0xFF00E5FF), Color(0xFF00838F)),
+            start = tailBase2,
+            end = nose2
+          )
+        )
+        drawPath(path = fishBody2, color = Color(0xFFFFFFFF), style = Stroke(0.7f * s))
+
+        val eyePos2 = rotatePt2(-fishLen2 * 0.35f, -fishThick2 * 0.25f)
+        drawCircle(color = Color(0xFF000000), radius = 1.0f * s, center = eyePos2)
+        drawCircle(color = Color(0xFFFFFFFF), radius = 0.4f * s, center = Offset(eyePos2.x - 0.2f * s, eyePos2.y - 0.2f * s))
+      }
+
+      // 4. DISTINCTIVE SKILLING PLOT AURA & FLOATING BADGE
+      val pulse = sin(time * 0.003f) * 0.15f + 0.85f
+      drawOval(
+        color = Color(0x4000E5FF),
+        topLeft = Offset(center.x - 22f * s * pulse, center.y - 10f * s * pulse),
+        size = Size(44f * s * pulse, 20f * s * pulse),
+        style = Stroke(1.2f * s)
+      )
+
+      // Floating Skilling Badge: "🐟 Fishing Spot"
+      val badgeY = center.y - 28f * s
+      val badgeW = 34f * s
+      val badgeH = 14f * s
+      drawRoundRect(
+        color = Color(0xD9061626),
+        topLeft = Offset(center.x - badgeW / 2f, badgeY - badgeH / 2f),
+        size = Size(badgeW, badgeH),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f * s),
+        style = androidx.compose.ui.graphics.drawscope.Fill
+      )
+      drawRoundRect(
+        color = Color(0xFF00E5FF),
+        topLeft = Offset(center.x - badgeW / 2f, badgeY - badgeH / 2f),
+        size = Size(badgeW, badgeH),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f * s),
+        style = Stroke(1f * s)
+      )
+      val fishBadgePaint = android.graphics.Paint().apply {
+        textSize = 9f * s
+        textAlign = android.graphics.Paint.Align.CENTER
+        color = android.graphics.Color.WHITE
+        isFakeBoldText = true
+      }
+      drawContext.canvas.nativeCanvas.drawText("🐟 Fish", center.x, badgeY + 3.2f * s, fishBadgePaint)
+    }
+  }
+
+  /**
+   * Draws a distinctly detailed chopped tree stump with annual growth rings, wood chips on the ground,
+   * root spurs, axe notch, and a fresh regrowth sapling sprout.
+   */
+  private fun drawTreeStump(scope: DrawScope, center: Offset, s: Float) {
+    with(scope) {
+      // 1. Ground shadow under the stump
+      drawOval(
+        color = Color(0x66000000),
+        topLeft = Offset(center.x - 16f * s, center.y + 6f * s),
+        size = Size(32f * s, 14f * s)
+      )
+
+      // 2. Scattered fresh wood chips & sawdust on the grass
+      val chipOffsets = listOf(
+        Offset(center.x - 14f * s, center.y + 8f * s),
+        Offset(center.x - 10f * s, center.y + 12f * s),
+        Offset(center.x + 11f * s, center.y + 9f * s),
+        Offset(center.x + 15f * s, center.y + 5f * s),
+        Offset(center.x + 8f * s, center.y + 13f * s),
+        Offset(center.x - 4f * s, center.y + 14f * s)
+      )
+      for (i in chipOffsets.indices) {
+        val chip = chipOffsets[i]
+        val chipCol = if (i % 2 == 0) Color(0xFFD7CCC8) else Color(0xFFBCAAA4)
+        drawRect(
+          color = chipCol,
+          topLeft = chip,
+          size = Size(2.5f * s, 1.8f * s)
+        )
+      }
+
+      // 3. Flared root spurs anchoring into the soil
+      val leftRoot = Path().apply {
+        moveTo(center.x - 6f * s, center.y + 6f * s)
+        lineTo(center.x - 14f * s, center.y + 12f * s)
+        lineTo(center.x - 10f * s, center.y + 14f * s)
+        lineTo(center.x - 4f * s, center.y + 10f * s)
+        close()
+      }
+      drawPath(leftRoot, color = Color(0xFF3E2723))
+      drawPath(leftRoot, color = Color(0xFF1B0C06), style = Stroke(1.2f * s))
+
+      val rightRoot = Path().apply {
+        moveTo(center.x + 6f * s, center.y + 6f * s)
+        lineTo(center.x + 14f * s, center.y + 12f * s)
+        lineTo(center.x + 10f * s, center.y + 14f * s)
+        lineTo(center.x + 4f * s, center.y + 10f * s)
+        close()
+      }
+      drawPath(rightRoot, color = Color(0xFF3E2723))
+      drawPath(rightRoot, color = Color(0xFF1B0C06), style = Stroke(1.2f * s))
+
+      // 4. Solid Stump Trunk with weathered bark furrows
+      val trunkPath = Path().apply {
+        moveTo(center.x - 9f * s, center.y - 2f * s)
+        lineTo(center.x + 9f * s, center.y - 2f * s)
+        lineTo(center.x + 11f * s, center.y + 10f * s)
+        lineTo(center.x - 11f * s, center.y + 10f * s)
+        close()
+      }
+      drawPath(
+        trunkPath,
+        brush = Brush.horizontalGradient(
+          colors = listOf(Color(0xFF271406), Color(0xFF4E342E), Color(0xFF5D4037), Color(0xFF3E2723), Color(0xFF1B0C06)),
+          startX = center.x - 12f * s,
+          endX = center.x + 12f * s
+        )
+      )
+      drawPath(trunkPath, color = Color(0xFF1B0C06), style = Stroke(1.5f * s))
+
+      drawLine(color = Color(0xFF271406), start = Offset(center.x - 4f * s, center.y), end = Offset(center.x - 5f * s, center.y + 9f * s), strokeWidth = 1.2f * s)
+      drawLine(color = Color(0xFF271406), start = Offset(center.x + 3f * s, center.y - 1f * s), end = Offset(center.x + 4f * s, center.y + 9f * s), strokeWidth = 1.2f * s)
+
+      drawOval(color = Color(0xFF2E7D32), topLeft = Offset(center.x - 9f * s, center.y + 5f * s), size = Size(5f * s, 4f * s))
+
+      // 5. Freshly Cut Flat Saw/Axe Top Surface with Concentric Tree Rings
+      val cutTopCenter = Offset(center.x, center.y - 2f * s)
+      val cutWidth = 18f * s
+      val cutHeight = 9f * s
+
+      drawOval(
+        color = Color(0xFFA1887F),
+        topLeft = Offset(cutTopCenter.x - cutWidth / 2f, cutTopCenter.y - cutHeight / 2f),
+        size = Size(cutWidth, cutHeight)
+      )
+      drawOval(
+        color = Color(0xFF8D6E63),
+        topLeft = Offset(cutTopCenter.x - cutWidth * 0.42f, cutTopCenter.y - cutHeight * 0.42f),
+        size = Size(cutWidth * 0.84f, cutHeight * 0.84f)
+      )
+      drawOval(
+        color = Color(0xFF6D4C41),
+        topLeft = Offset(cutTopCenter.x - cutWidth * 0.32f, cutTopCenter.y - cutHeight * 0.32f),
+        size = Size(cutWidth * 0.64f, cutHeight * 0.64f),
+        style = Stroke(1.0f * s)
+      )
+      drawOval(
+        color = Color(0xFF5D4037),
+        topLeft = Offset(cutTopCenter.x - cutWidth * 0.20f, cutTopCenter.y - cutHeight * 0.20f),
+        size = Size(cutWidth * 0.40f, cutHeight * 0.40f),
+        style = Stroke(0.9f * s)
+      )
+      drawCircle(color = Color(0xFF3E2723), radius = 1.2f * s, center = cutTopCenter)
+
+      drawOval(
+        color = Color(0xFF1B0C06),
+        topLeft = Offset(cutTopCenter.x - cutWidth / 2f, cutTopCenter.y - cutHeight / 2f),
+        size = Size(cutWidth, cutHeight),
+        style = Stroke(1.5f * s)
+      )
+
+      // V-shaped axe chop wedge cut
+      val axeNotch = Path().apply {
+        moveTo(center.x - 7f * s, cutTopCenter.y - 1f * s)
+        lineTo(center.x - 3f * s, cutTopCenter.y)
+        lineTo(center.x - 6f * s, cutTopCenter.y + 4f * s)
+        close()
+      }
+      drawPath(axeNotch, color = Color(0xFFD7CCC8))
+      drawPath(axeNotch, color = Color(0xFF4E342E), style = Stroke(0.8f * s))
+
+      // 6. Tiny Green Sapling Sprout beside the stump (nature regrowing!)
+      val sproutX = center.x + 13f * s
+      val sproutY = center.y + 8f * s
+      drawLine(color = Color(0xFF4CAF50), start = Offset(sproutX, sproutY), end = Offset(sproutX, sproutY - 7f * s), strokeWidth = 1.3f * s, cap = StrokeCap.Round)
+      drawOval(color = Color(0xFF66BB6A), topLeft = Offset(sproutX - 3.5f * s, sproutY - 9f * s), size = Size(4f * s, 2.5f * s))
+      drawOval(color = Color(0xFF81C784), topLeft = Offset(sproutX, sproutY - 8f * s), size = Size(3.5f * s, 2.2f * s))
+
+      // 7. Distinctive Floating Depleted Status Badge
+      val badgeY = center.y - 14f * s
+      val badgeW = 38f * s
+      val badgeH = 12f * s
+      drawRoundRect(
+        color = Color(0xCC1F140E),
+        topLeft = Offset(center.x - badgeW / 2f, badgeY - badgeH / 2f),
+        size = Size(badgeW, badgeH),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f * s),
+        style = androidx.compose.ui.graphics.drawscope.Fill
+      )
+      drawRoundRect(
+        color = Color(0xFF8D6E63),
+        topLeft = Offset(center.x - badgeW / 2f, badgeY - badgeH / 2f),
+        size = Size(badgeW, badgeH),
+        cornerRadius = androidx.compose.ui.geometry.CornerRadius(3f * s),
+        style = Stroke(0.8f * s)
+      )
+      val stumpBadgePaint = android.graphics.Paint().apply {
+        textSize = 8.5f * s
+        textAlign = android.graphics.Paint.Align.CENTER
+        color = android.graphics.Color.WHITE
+        isFakeBoldText = true
+      }
+      drawContext.canvas.nativeCanvas.drawText("🪵 Stump", center.x, badgeY + 2.8f * s, stumpBadgePaint)
+    }
+  }
+
+  /**
+   * Draws distinct trees for all Woodcutting resource types (Normal, Oak, Willow, Maple, Yew, Magic, Banana, Dead).
+   */
+  private fun drawTree(scope: DrawScope, center: Offset, s: Float, type: String) {
+    scope.run {
+      val time = System.currentTimeMillis()
+      val sway = sin(time * 0.002f) * 1.5f * s
+
+      // Ground contact shadow under tree
+      drawOval(
+        color = Color(0x55000000),
+        topLeft = Offset(center.x - 18f * s, center.y + 8f * s),
+        size = Size(36f * s, 14f * s)
+      )
+
+      when (type.lowercase()) {
+        "oak_tree" -> {
+          // Broad sprawling ancient oak tree
           val trunkPath = Path().apply {
-            moveTo(center.x - 7f * s, center.y - 12f * s)
-            lineTo(center.x + 7f * s, center.y - 12f * s)
-            lineTo(center.x + 9.5f * s, center.y + 16f * s)
-            lineTo(center.x - 9.5f * s, center.y + 16f * s)
+            moveTo(center.x - 11f * s, center.y - 10f * s)
+            lineTo(center.x + 11f * s, center.y - 10f * s)
+            lineTo(center.x + 14f * s, center.y + 16f * s)
+            lineTo(center.x - 14f * s, center.y + 16f * s)
             close()
           }
           drawPath(
             trunkPath,
             brush = Brush.horizontalGradient(
-              listOf(Color(0xFF2D1810), Color(0xFF4A2E1B), Color(0xFF6B4428), Color(0xFF3B2014)),
+              colors = listOf(Color(0xFF271406), Color(0xFF4E342E), Color(0xFF6D4C41), Color(0xFF3E2723)),
+              startX = center.x - 14f * s,
+              endX = center.x + 14f * s
+            )
+          )
+          drawPath(trunkPath, color = Color(0xFF1B0C06), style = Stroke(1.5f * s))
+
+          drawLine(color = Color(0xFF3E2723), start = Offset(center.x - 4f * s, center.y - 10f * s), end = Offset(center.x - 18f * s, center.y - 24f * s), strokeWidth = 5f * s, cap = StrokeCap.Round)
+          drawLine(color = Color(0xFF3E2723), start = Offset(center.x + 4f * s, center.y - 10f * s), end = Offset(center.x + 18f * s, center.y - 24f * s), strokeWidth = 5f * s, cap = StrokeCap.Round)
+
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFF43A047), Color(0xFF2E7D32), Color(0xFF1B5E20)), center = Offset(center.x - 18f * s, center.y - 32f * s), radius = 24f * s),
+            radius = 22f * s,
+            center = Offset(center.x - 18f * s + sway * 0.5f, center.y - 30f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFF4CAF50), Color(0xFF388E3C), Color(0xFF1B5E20)), center = Offset(center.x + 18f * s, center.y - 32f * s), radius = 24f * s),
+            radius = 22f * s,
+            center = Offset(center.x + 18f * s + sway * 0.7f, center.y - 30f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFF66BB6A), Color(0xFF43A047), Color(0xFF2E7D32)), center = Offset(center.x, center.y - 40f * s), radius = 22f * s),
+            radius = 20f * s,
+            center = Offset(center.x + sway, center.y - 38f * s)
+          )
+        }
+
+        "willow_tree" -> {
+          // Weeping Willow with pale trunk and drooping hanging vines
+          val trunkPath = Path().apply {
+            moveTo(center.x - 7f * s, center.y - 10f * s)
+            lineTo(center.x + 7f * s, center.y - 10f * s)
+            lineTo(center.x + 10f * s, center.y + 16f * s)
+            lineTo(center.x - 10f * s, center.y + 16f * s)
+            close()
+          }
+          drawPath(
+            trunkPath,
+            brush = Brush.horizontalGradient(
+              colors = listOf(Color(0xFF37474F), Color(0xFF546E7A), Color(0xFF78909C), Color(0xFF455A64)),
               startX = center.x - 10f * s,
               endX = center.x + 10f * s
             )
           )
+          drawPath(trunkPath, color = Color(0xFF263238), style = Stroke(1.4f * s))
+
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFF689F38), Color(0xFF558B2F), Color(0xFF33691E)), center = Offset(center.x, center.y - 32f * s), radius = 24f * s),
+            radius = 22f * s,
+            center = Offset(center.x, center.y - 28f * s)
+          )
+
+          val vineOffsets = listOf(-16f, -11f, -6f, 0f, 6f, 11f, 16f)
+          for (i in vineOffsets.indices) {
+            val vx = vineOffsets[i] * s
+            val vineSway = sin(time * 0.0025f + i * 0.8f) * 3f * s
+            val vineLength = (20f + (i % 3) * 6f) * s
+            val vinePath = Path().apply {
+              moveTo(center.x + vx, center.y - 26f * s)
+              cubicTo(
+                center.x + vx + vineSway * 0.5f, center.y - 14f * s,
+                center.x + vx + vineSway, center.y + 2f * s,
+                center.x + vx + vineSway, center.y - 26f * s + vineLength
+              )
+            }
+            drawPath(vinePath, color = Color(0xFF7CB342), style = Stroke(2.0f * s, cap = StrokeCap.Round))
+            drawCircle(color = Color(0xFF9CCC65), radius = 1.8f * s, center = Offset(center.x + vx + vineSway, center.y - 26f * s + vineLength))
+          }
+        }
+
+        "maple_tree" -> {
+          // Fiery Autumn Red & Gold Maple Tree
+          val trunkPath = Path().apply {
+            moveTo(center.x - 7f * s, center.y - 12f * s)
+            lineTo(center.x + 7f * s, center.y - 12f * s)
+            lineTo(center.x + 9f * s, center.y + 16f * s)
+            lineTo(center.x - 9f * s, center.y + 16f * s)
+            close()
+          }
+          drawPath(
+            trunkPath,
+            brush = Brush.horizontalGradient(
+              colors = listOf(Color(0xFF3E2723), Color(0xFF5D4037), Color(0xFF4E342E)),
+              startX = center.x - 9f * s,
+              endX = center.x + 9f * s
+            )
+          )
           drawPath(trunkPath, color = Color(0xFF1B0C06), style = Stroke(1.4f * s))
 
-          // Multi-tiered dense Yew foliage spheres with smooth radial gradient shading
           drawCircle(
-            brush = Brush.radialGradient(
-              colors = listOf(Color(0xFF2A5E1E), Color(0xFF1B4212), Color(0xFF0D2808)),
-              center = Offset(center.x - 4f * s, center.y - 32f * s),
-              radius = 26f * s
-            ),
-            radius = 24f * s,
+            brush = Brush.radialGradient(listOf(Color(0xFFFF5722), Color(0xFFD84315), Color(0xFFBF360C)), center = Offset(center.x - 6f * s, center.y - 30f * s), radius = 22f * s),
+            radius = 20f * s,
+            center = Offset(center.x - 6f * s + sway, center.y - 28f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFFFF9800), Color(0xFFF57C00), Color(0xFFE65100)), center = Offset(center.x + 7f * s, center.y - 29f * s), radius = 20f * s),
+            radius = 18f * s,
+            center = Offset(center.x + 7f * s - sway * 0.7f, center.y - 27f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFFFFCA28), Color(0xFFFFB300), Color(0xFFFF8F00)), center = Offset(center.x, center.y - 38f * s), radius = 18f * s),
+            radius = 16f * s,
+            center = Offset(center.x + sway * 0.5f, center.y - 36f * s)
+          )
+
+          val leafPhase = ((time + (center.x * 20f).toLong()) % 2800L) / 2800f
+          val leafX = center.x + 10f * s + sin(leafPhase * 12f) * 8f * s
+          val leafY = center.y - 30f * s + leafPhase * 40f * s
+          drawCircle(color = Color(0xFFFF5722), radius = 1.5f * s, center = Offset(leafX, leafY))
+        }
+
+        "magic_tree" -> {
+          // Mystical Arcane Cyan/Violet Magic Tree with floating sparkles
+          val trunkPath = Path().apply {
+            moveTo(center.x - 7f * s, center.y - 12f * s)
+            lineTo(center.x + 7f * s, center.y - 12f * s)
+            lineTo(center.x + 10f * s, center.y + 16f * s)
+            lineTo(center.x - 10f * s, center.y + 16f * s)
+            close()
+          }
+          drawPath(
+            trunkPath,
+            brush = Brush.horizontalGradient(
+              colors = listOf(Color(0xFF0D47A1), Color(0xFF1E88E5), Color(0xFF00E5FF), Color(0xFF0D47A1)),
+              startX = center.x - 10f * s,
+              endX = center.x + 10f * s
+            )
+          )
+          drawPath(trunkPath, color = Color(0xFF00E5FF), style = Stroke(1.2f * s))
+
+          drawLine(color = Color(0xFF80D8FF), start = Offset(center.x - 5f * s, center.y + 10f * s), end = Offset(center.x + 4f * s, center.y + 2f * s), strokeWidth = 1.5f * s)
+          drawLine(color = Color(0xFF80D8FF), start = Offset(center.x + 4f * s, center.y + 2f * s), end = Offset(center.x - 3f * s, center.y - 6f * s), strokeWidth = 1.5f * s)
+
+          val glowPulse = sin(time * 0.003f) * 0.15f + 0.85f
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFFB388FF), Color(0xFF7C4DFF), Color(0xFF311B92)), center = Offset(center.x, center.y - 30f * s), radius = 26f * s),
+            radius = 22f * s * glowPulse,
             center = Offset(center.x, center.y - 28f * s)
           )
           drawCircle(
-            brush = Brush.radialGradient(
-              colors = listOf(Color(0xFF3D7A28), Color(0xFF255716), Color(0xFF13340A)),
-              center = Offset(center.x - 9f * s, center.y - 35f * s),
-              radius = 20f * s
-            ),
-            radius = 19f * s,
-            center = Offset(center.x - 6f * s, center.y - 32f * s)
+            brush = Brush.radialGradient(listOf(Color(0xFF84FFFF), Color(0xFF00E5FF), Color(0xFF0091EA)), center = Offset(center.x, center.y - 36f * s), radius = 18f * s),
+            radius = 16f * s,
+            center = Offset(center.x, center.y - 34f * s)
           )
-          drawCircle(
-            brush = Brush.radialGradient(
-              colors = listOf(Color(0xFF4E8E34), Color(0xFF336C20), Color(0xFF1B4210)),
-              center = Offset(center.x + 4f * s, center.y - 33f * s),
-              radius = 19f * s
-            ),
-            radius = 18f * s,
-            center = Offset(center.x + 7f * s, center.y - 30f * s)
-          )
-          // Crown canopy highlight
-          drawCircle(
-            brush = Brush.radialGradient(
-              colors = listOf(Color(0xFF6BB247), Color(0xFF438A29), Color(0xFF265B15)),
-              center = Offset(center.x - 2f * s, center.y - 41f * s),
-              radius = 14f * s
-            ),
-            radius = 13f * s,
-            center = Offset(center.x, center.y - 38f * s)
-          )
+
+          for (i in 0..3) {
+            val sparklePhase = ((time + i * 700L) % 2000L) / 2000f
+            val spAngle = (i * 1.57f) + (time * 0.0015f)
+            val spDist = 18f * s + sin(sparklePhase * Math.PI.toFloat()) * 8f * s
+            val spX = center.x + cos(spAngle) * spDist
+            val spY = center.y - 32f * s + sin(spAngle) * (spDist * 0.6f)
+            drawCircle(color = Color(0xFFFFFFFF), radius = 1.5f * s, center = Offset(spX, spY))
+            drawCircle(color = Color(0xFF00E5FF), radius = 2.5f * s, center = Offset(spX, spY), style = Stroke(0.8f * s))
+          }
+        }
+
+        "banana_tree" -> {
+          // Tropical Banana Palm Tree
+          val trunkPath = Path().apply {
+            moveTo(center.x - 4f * s, center.y + 16f * s)
+            lineTo(center.x + 4f * s, center.y + 16f * s)
+            lineTo(center.x + 2f * s, center.y - 16f * s)
+            lineTo(center.x - 2f * s, center.y - 16f * s)
+            close()
+          }
+          drawPath(trunkPath, color = Color(0xFF6D4C41))
+          drawPath(trunkPath, color = Color(0xFF3E2723), style = Stroke(1.2f * s))
+
+          val frondAngles = listOf(-60f, -25f, 15f, 60f, 110f, 150f, 195f, 240f)
+          for (ang in frondAngles) {
+            val rad = Math.toRadians((ang + sin(time * 0.002f + ang) * 5f).toDouble()).toFloat()
+            val tipX = center.x + cos(rad) * 22f * s
+            val tipY = center.y - 16f * s + sin(rad) * 14f * s
+            drawLine(color = Color(0xFF2E7D32), start = Offset(center.x, center.y - 16f * s), end = Offset(tipX, tipY), strokeWidth = 3f * s, cap = StrokeCap.Round)
+            drawLine(color = Color(0xFF4CAF50), start = Offset(center.x, center.y - 16f * s), end = Offset(tipX, tipY), strokeWidth = 1.5f * s, cap = StrokeCap.Round)
+          }
+
+          val bunchCenter = Offset(center.x - 2f * s, center.y - 11f * s)
+          drawCircle(color = Color(0xFFFFEB3B), radius = 2f * s, center = bunchCenter)
+          drawCircle(color = Color(0xFFFFD600), radius = 2f * s, center = Offset(bunchCenter.x + 3f * s, bunchCenter.y + 1f * s))
+          drawCircle(color = Color(0xFFFFEB3B), radius = 1.8f * s, center = Offset(bunchCenter.x - 2f * s, bunchCenter.y + 2f * s))
         }
 
         "dead_tree" -> {
-          // Skeletal charred wilderness dead tree with textured bark
+          // Skeletal charred wilderness dead tree
           val trunkPath = Path().apply {
             moveTo(center.x - 5f * s, center.y + 14f * s)
             lineTo(center.x + 5f * s, center.y + 14f * s)
@@ -1990,7 +2831,6 @@ object CharacterRenderer {
           )
           drawPath(trunkPath, color = Color(0xFF0A0705), style = Stroke(1.3f * s))
 
-          // Gnarled bare twisted branches
           drawLine(color = Color(0xFF2D231C), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x - 18f * s, center.y - 24f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
           drawLine(color = Color(0xFF2D231C), start = Offset(center.x - 12f * s, center.y - 18f * s), end = Offset(center.x - 24f * s, center.y - 14f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
           drawLine(color = Color(0xFF2D231C), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x + 16f * s, center.y - 26f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
@@ -1998,251 +2838,220 @@ object CharacterRenderer {
           drawLine(color = Color(0xFF2D231C), start = Offset(center.x, center.y - 8f * s), end = Offset(center.x + 2f * s, center.y - 34f * s), strokeWidth = 2.5f * s, cap = StrokeCap.Round)
         }
 
-        "spirit_tree" -> {
-          // Grand Tree / Spirit Tree with massive ancient face
-          drawCircle(color = Color(0xFF264015), radius = 34f * s, center = Offset(center.x, center.y - 38f * s))
-          drawCircle(color = Color(0xFF385E1E), radius = 26f * s, center = Offset(center.x - 10f * s, center.y - 44f * s))
-          drawCircle(color = Color(0xFF4C7D29), radius = 24f * s, center = Offset(center.x + 12f * s, center.y - 42f * s))
-
-          // Massive hollow trunk with bark ridges
-          drawRect(color = Color(0xFF3B2314), topLeft = Offset(center.x - 16f * s, center.y - 16f * s), size = Size(32f * s, 34f * s))
-          drawRect(color = Color(0xFF24140A), topLeft = Offset(center.x - 16f * s, center.y - 16f * s), size = Size(32f * s, 34f * s), style = Stroke(2f * s))
-
-          // Carved ancient wooden face
-          // Eyes
-          drawOval(color = Color(0xFF150A05), topLeft = Offset(center.x - 10f * s, center.y - 4f * s), size = Size(6f * s, 8f * s))
-          drawOval(color = Color(0xFF150A05), topLeft = Offset(center.x + 4f * s, center.y - 4f * s), size = Size(6f * s, 8f * s))
-          drawCircle(color = Color(0xFFFFEE33), radius = 1.5f * s, center = Offset(center.x - 7f * s, center.y))
-          drawCircle(color = Color(0xFFFFEE33), radius = 1.5f * s, center = Offset(center.x + 7f * s, center.y))
-          // Mouth
-          drawArc(color = Color(0xFF150A05), startAngle = 20f, sweepAngle = 140f, useCenter = false, topLeft = Offset(center.x - 8f * s, center.y + 4f * s), size = Size(16f * s, 8f * s), style = Stroke(2f * s, cap = StrokeCap.Round))
-        }
-
-        "bank_booth" -> {
-          // Classic Classic Wooden Bank Counter with Brass Vertical Bars Grille
-          // Lower wooden counter base
-          drawRect(color = Color(0xFF4E342E), topLeft = Offset(center.x - 18f * s, center.y - 6f * s), size = Size(36f * s, 22f * s))
-          drawRect(color = Color(0xFF2E1C14), topLeft = Offset(center.x - 18f * s, center.y - 6f * s), size = Size(36f * s, 22f * s), style = Stroke(2f * s))
-          // Golden counter rim
-          drawLine(color = Color(0xFFFFD700), start = Offset(center.x - 18f * s, center.y - 6f * s), end = Offset(center.x + 18f * s, center.y - 6f * s), strokeWidth = 2.5f * s)
-
-          // Brass Teller Grille (Vertical security bars)
-          for (i in -4..4) {
-            val barX = center.x + i * 4f * s
-            drawLine(color = Color(0xFFC5A059), start = Offset(barX, center.y - 6f * s), end = Offset(barX, center.y - 24f * s), strokeWidth = 1.8f * s)
-          }
-          // Brass top crossbar
-          drawLine(color = Color(0xFFFFD700), start = Offset(center.x - 18f * s, center.y - 24f * s), end = Offset(center.x + 18f * s, center.y - 24f * s), strokeWidth = 2.5f * s)
-        }
-
-        "bank_chest" -> {
-          // Oak Bank Chest with Golden Lock
-          drawRect(
-            color = Color(0xFF4E342E),
-            topLeft = Offset(center.x - 14f * s, center.y - 10f * s),
-            size = Size(28f * s, 20f * s)
-          )
-          drawRect(
-            color = Color(0xFF271A16),
-            topLeft = Offset(center.x - 14f * s, center.y - 10f * s),
-            size = Size(28f * s, 20f * s),
-            style = Stroke(2f * s)
-          )
-          // Golden lock clasp
-          drawRect(
-            color = Color(0xFFFFD700),
-            topLeft = Offset(center.x - 3f * s, center.y - 2f * s),
-            size = Size(6f * s, 7f * s)
-          )
-        }
-
-        "water_fountain" -> {
-          // Grand Market Multi-Tier Stone Fountain with spraying water
-          // Outer stone basin
-          drawOval(color = Color(0xFF424242), topLeft = Offset(center.x - 22f * s, center.y - 4f * s), size = Size(44f * s, 20f * s))
-          drawOval(color = Color(0xFF0288D1), topLeft = Offset(center.x - 19f * s, center.y - 2f * s), size = Size(38f * s, 16f * s))
-          drawOval(color = Color(0xFF4FC3F7), topLeft = Offset(center.x - 15f * s, center.y + 1f * s), size = Size(30f * s, 10f * s))
-
-          // Central stone pedestal
-          drawRect(color = Color(0xFF616161), topLeft = Offset(center.x - 5f * s, center.y - 16f * s), size = Size(10f * s, 16f * s))
-          // Upper basin tier
-          drawOval(color = Color(0xFF424242), topLeft = Offset(center.x - 12f * s, center.y - 20f * s), size = Size(24f * s, 8f * s))
-          drawOval(color = Color(0xFF4FC3F7), topLeft = Offset(center.x - 10f * s, center.y - 19f * s), size = Size(20f * s, 6f * s))
-
-          // Water fountain spray droplets
-          drawLine(color = Color(0xDDFFFFFF), start = Offset(center.x, center.y - 20f * s), end = Offset(center.x, center.y - 30f * s), strokeWidth = 2f * s)
-          drawLine(color = Color(0xBB81D4FA), start = Offset(center.x, center.y - 26f * s), end = Offset(center.x - 8f * s, center.y - 14f * s), strokeWidth = 1.5f * s)
-          drawLine(color = Color(0xBB81D4FA), start = Offset(center.x, center.y - 26f * s), end = Offset(center.x + 8f * s, center.y - 14f * s), strokeWidth = 1.5f * s)
-        }
-
-        "runite_rock" -> {
-          // Rocky boulder
-          val rockPath = Path().apply {
-            moveTo(center.x - 14f * s, center.y + 10f * s)
-            lineTo(center.x - 18f * s, center.y - 6f * s)
-            lineTo(center.x - 4f * s, center.y - 18f * s)
-            lineTo(center.x + 14f * s, center.y - 14f * s)
-            lineTo(center.x + 18f * s, center.y + 8f * s)
+        "yew_tree" -> {
+          // Stately evergreen Yew Tree with layered pine foliage
+          val trunkPath = Path().apply {
+            moveTo(center.x - 7f * s, center.y - 12f * s)
+            lineTo(center.x + 7f * s, center.y - 12f * s)
+            lineTo(center.x + 9.5f * s, center.y + 16f * s)
+            lineTo(center.x - 9.5f * s, center.y + 16f * s)
             close()
           }
-          drawPath(rockPath, color = Color(0xFF424242))
+          drawPath(
+            trunkPath,
+            brush = Brush.horizontalGradient(
+              listOf(Color(0xFF2D1810), Color(0xFF4A2E1B), Color(0xFF6B4428), Color(0xFF3B2014)),
+              startX = center.x - 10f * s,
+              endX = center.x + 10f * s
+            )
+          )
+          drawPath(trunkPath, color = Color(0xFF1B0C06), style = Stroke(1.4f * s))
+
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF2A5E1E), Color(0xFF1B4212), Color(0xFF0D2808)),
+              center = Offset(center.x - 4f * s, center.y - 32f * s),
+              radius = 26f * s
+            ),
+            radius = 24f * s,
+            center = Offset(center.x, center.y - 28f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF3D7A28), Color(0xFF255716), Color(0xFF13340A)),
+              center = Offset(center.x - 9f * s, center.y - 35f * s),
+              radius = 20f * s
+            ),
+            radius = 19f * s,
+            center = Offset(center.x - 6f * s + sway, center.y - 32f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF4E8E34), Color(0xFF336C20), Color(0xFF1B4210)),
+              center = Offset(center.x + 4f * s, center.y - 33f * s),
+              radius = 19f * s
+            ),
+            radius = 18f * s,
+            center = Offset(center.x + 7f * s - sway * 0.7f, center.y - 30f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(
+              colors = listOf(Color(0xFF6BB247), Color(0xFF438A29), Color(0xFF265B15)),
+              center = Offset(center.x - 2f * s, center.y - 41f * s),
+              radius = 14f * s
+            ),
+            radius = 13f * s,
+            center = Offset(center.x + sway * 0.5f, center.y - 38f * s)
+          )
+        }
+
+        else -> {
+          // Standard Classic Tree ("tree", "normal_tree", fallback)
+          val trunkPath = Path().apply {
+            moveTo(center.x - 6f * s, center.y - 10f * s)
+            lineTo(center.x + 6f * s, center.y - 10f * s)
+            lineTo(center.x + 8.5f * s, center.y + 15f * s)
+            lineTo(center.x - 8.5f * s, center.y + 15f * s)
+            close()
+          }
+          drawPath(
+            trunkPath,
+            brush = Brush.horizontalGradient(
+              colors = listOf(Color(0xFF3E2723), Color(0xFF5D4037), Color(0xFF4E342E)),
+              startX = center.x - 9f * s,
+              endX = center.x + 9f * s
+            )
+          )
+          drawPath(trunkPath, color = Color(0xFF1B0C06), style = Stroke(1.3f * s))
+
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFF4CAF50), Color(0xFF2E7D32), Color(0xFF1B5E20)), center = Offset(center.x - 4f * s, center.y - 28f * s), radius = 22f * s),
+            radius = 20f * s,
+            center = Offset(center.x, center.y - 26f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFF66BB6A), Color(0xFF43A047), Color(0xFF2E7D32)), center = Offset(center.x - 5f * s, center.y - 32f * s), radius = 16f * s),
+            radius = 15f * s,
+            center = Offset(center.x - 5f * s + sway, center.y - 30f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFF81C784), Color(0xFF4CAF50), Color(0xFF2E7D32)), center = Offset(center.x + 5f * s, center.y - 30f * s), radius = 16f * s),
+            radius = 15f * s,
+            center = Offset(center.x + 5f * s - sway * 0.7f, center.y - 28f * s)
+          )
+          drawCircle(
+            brush = Brush.radialGradient(listOf(Color(0xFFA5D6A7), Color(0xFF66BB6A), Color(0xFF388E3C)), center = Offset(center.x, center.y - 38f * s), radius = 12f * s),
+            radius = 11f * s,
+            center = Offset(center.x + sway * 0.5f, center.y - 36f * s)
+          )
+        }
+      }
+    }
+  }
+
+  /**
+   * Draws distinct mining rocks with metallic mineral veins (Copper, Tin, Iron, Coal, Mithril, Adamant, Runite)
+   * and hollowed-out depleted rocks with pickaxe chisel fractures.
+   */
+  private fun drawMiningRock(scope: DrawScope, center: Offset, s: Float, type: String) {
+    scope.run {
+      val rockPath = Path().apply {
+        moveTo(center.x - 14f * s, center.y + 10f * s)
+        lineTo(center.x - 18f * s, center.y - 5f * s)
+        lineTo(center.x - 5f * s, center.y - 17f * s)
+        lineTo(center.x + 12f * s, center.y - 14f * s)
+        lineTo(center.x + 18f * s, center.y + 6f * s)
+        lineTo(center.x + 6f * s, center.y + 12f * s)
+        close()
+      }
+
+      when (type.lowercase()) {
+        "empty_rock" -> {
+          // Depleted Chiseled Grey Rock with pickaxe strike marks and hollow fissures
+          drawPath(
+            rockPath,
+            brush = Brush.verticalGradient(
+              colors = listOf(Color(0xFF546E7A), Color(0xFF37474F), Color(0xFF263238)),
+              startY = center.y - 17f * s,
+              endY = center.y + 12f * s
+            )
+          )
+          drawPath(rockPath, color = Color(0xFF102027), style = Stroke(2f * s))
+
+          // Hollow empty ore socket pits (mined out)
+          drawOval(color = Color(0xFF1A2327), topLeft = Offset(center.x - 7f * s, center.y - 8f * s), size = Size(8f * s, 6f * s))
+          drawOval(color = Color(0xFF1A2327), topLeft = Offset(center.x + 4f * s, center.y - 4f * s), size = Size(7f * s, 5f * s))
+
+          // Pickaxe impact fracture cracks
+          drawLine(color = Color(0xFF102027), start = Offset(center.x - 7f * s, center.y - 8f * s), end = Offset(center.x - 14f * s, center.y - 2f * s), strokeWidth = 1.2f * s)
+          drawLine(color = Color(0xFF102027), start = Offset(center.x + 4f * s, center.y - 4f * s), end = Offset(center.x + 12f * s, center.y + 2f * s), strokeWidth = 1.2f * s)
+
+          // Rubble chips at base
+          drawCircle(color = Color(0xFF78909C), radius = 1.5f * s, center = Offset(center.x - 12f * s, center.y + 11f * s))
+          drawCircle(color = Color(0xFF455A64), radius = 1.8f * s, center = Offset(center.x + 14f * s, center.y + 10f * s))
+        }
+
+        "copper_rock" -> {
+          // Granite with warm shimmering Copper Ore nuggets
+          drawPath(rockPath, color = Color(0xFF4E342E))
+          drawPath(rockPath, color = Color(0xFF271406), style = Stroke(2f * s))
+          drawCircle(color = Color(0xFFFF6D00), radius = 4f * s, center = Offset(center.x - 5f * s, center.y - 6f * s))
+          drawCircle(color = Color(0xFFFFAB40), radius = 2.2f * s, center = Offset(center.x - 5.5f * s, center.y - 6.5f * s))
+          drawCircle(color = Color(0xFFE65100), radius = 3.5f * s, center = Offset(center.x + 5f * s, center.y - 3f * s))
+          drawCircle(color = Color(0xFFFFAB40), radius = 1.8f * s, center = Offset(center.x + 4.5f * s, center.y - 3.5f * s))
+          drawCircle(color = Color(0xFFFF9100), radius = 2.5f * s, center = Offset(center.x, center.y + 2f * s))
+        }
+
+        "tin_rock" -> {
+          // Granite with silvery-white Tin Ore crystals
+          drawPath(rockPath, color = Color(0xFF37474F))
           drawPath(rockPath, color = Color(0xFF212121), style = Stroke(2f * s))
-          // Glowing Blue Runite Veins
-          drawCircle(color = Color(0xFF00E5FF), radius = 3.5f * s, center = Offset(center.x - 4f * s, center.y - 6f * s))
-          drawCircle(color = Color(0xFF00E5FF), radius = 2.5f * s, center = Offset(center.x + 6f * s, center.y - 2f * s))
+          drawCircle(color = Color(0xFFECEFF1), radius = 3.8f * s, center = Offset(center.x - 4f * s, center.y - 6f * s))
+          drawCircle(color = Color(0xFFFFFFFF), radius = 2f * s, center = Offset(center.x - 4.5f * s, center.y - 6.5f * s))
+          drawCircle(color = Color(0xFFCFD8DC), radius = 3.2f * s, center = Offset(center.x + 6f * s, center.y - 2f * s))
+          drawCircle(color = Color(0xFFFFFFFF), radius = 1.6f * s, center = Offset(center.x + 5.5f * s, center.y - 2.5f * s))
+        }
+
+        "iron_rock" -> {
+          // Dark Iron Ore chunks
+          drawPath(rockPath, color = Color(0xFF3E2723))
+          drawPath(rockPath, color = Color(0xFF1B0C06), style = Stroke(2f * s))
+          drawCircle(color = Color(0xFF8D6E63), radius = 4f * s, center = Offset(center.x - 5f * s, center.y - 5f * s))
+          drawCircle(color = Color(0xFFBCAAA4), radius = 2f * s, center = Offset(center.x - 5.5f * s, center.y - 5.5f * s))
+          drawCircle(color = Color(0xFF6D4C41), radius = 3.2f * s, center = Offset(center.x + 6f * s, center.y - 2f * s))
         }
 
         "coal_rock" -> {
-          // Pitch black Coal Rock
-          val rockPath = Path().apply {
-            moveTo(center.x - 13f * s, center.y + 10f * s)
-            lineTo(center.x - 16f * s, center.y - 5f * s)
-            lineTo(center.x - 3f * s, center.y - 16f * s)
-            lineTo(center.x + 13f * s, center.y - 12f * s)
-            lineTo(center.x + 16f * s, center.y + 8f * s)
-            close()
-          }
+          // Pitch black Coal Rock with sharp obsidian facets
           drawPath(rockPath, color = Color(0xFF212121))
           drawPath(rockPath, color = Color(0xFF000000), style = Stroke(2f * s))
-          drawCircle(color = Color(0xFF424242), radius = 3f * s, center = Offset(center.x - 3f * s, center.y - 4f * s))
-          drawCircle(color = Color(0xFF616161), radius = 1.8f * s, center = Offset(center.x + 5f * s, center.y - 2f * s))
+          drawCircle(color = Color(0xFF424242), radius = 3.5f * s, center = Offset(center.x - 4f * s, center.y - 5f * s))
+          drawCircle(color = Color(0xFF616161), radius = 2.0f * s, center = Offset(center.x + 5f * s, center.y - 3f * s))
         }
 
-        "prayer_altar", "altar" -> {
-          // Chaos / Prayer Altar with red unholy flames
-          drawRect(color = Color(0xFF212121), topLeft = Offset(center.x - 18f * s, center.y - 8f * s), size = Size(36f * s, 18f * s))
-          drawRect(color = Color(0xFF000000), topLeft = Offset(center.x - 18f * s, center.y - 8f * s), size = Size(36f * s, 18f * s), style = Stroke(2f * s))
-          // Red altar cloth
-          drawRect(color = Color(0xFFB71C1C), topLeft = Offset(center.x - 12f * s, center.y - 6f * s), size = Size(24f * s, 14f * s))
-          // Skull / Zamorak emblem
-          drawCircle(color = Color(0xFFFFD700), radius = 4f * s, center = Offset(center.x, center.y))
-          // Unholy red beacon flames
-          drawCircle(color = Color(0xFFFF1744), radius = 5f * s, center = Offset(center.x - 14f * s, center.y - 14f * s))
-          drawCircle(color = Color(0xFFFF9100), radius = 2.5f * s, center = Offset(center.x - 14f * s, center.y - 14f * s))
-          drawCircle(color = Color(0xFFFF1744), radius = 5f * s, center = Offset(center.x + 14f * s, center.y - 14f * s))
-          drawCircle(color = Color(0xFFFF9100), radius = 2.5f * s, center = Offset(center.x + 14f * s, center.y - 14f * s))
+        "mithril_rock" -> {
+          // Deep cobalt/sapphire Mithril crystal spikes
+          drawPath(rockPath, color = Color(0xFF263238))
+          drawPath(rockPath, color = Color(0xFF000000), style = Stroke(2f * s))
+          drawCircle(color = Color(0xFF1E88E5), radius = 4f * s, center = Offset(center.x - 4f * s, center.y - 6f * s))
+          drawCircle(color = Color(0xFF90CAF9), radius = 2.2f * s, center = Offset(center.x - 4.5f * s, center.y - 6.5f * s))
+          drawCircle(color = Color(0xFF1565C0), radius = 3.2f * s, center = Offset(center.x + 6f * s, center.y - 2f * s))
         }
 
-        "teleport_obelisk" -> {
-          // Ancient Wilderness Teleport Obelisk (Pillars + Swirling Purple Vortex)
-          drawCircle(color = Color(0xAA9C27B0), radius = 16f * s, center = center)
-          drawCircle(color = Color(0xEEBA68C8), radius = 8f * s, center = center)
-          // 4 corner stone pillars
-          val cornerOffsets = listOf(
-            Offset(center.x - 16f * s, center.y - 10f * s),
-            Offset(center.x + 16f * s, center.y - 10f * s),
-            Offset(center.x - 14f * s, center.y + 10f * s),
-            Offset(center.x + 14f * s, center.y + 10f * s)
-          )
-          for (c in cornerOffsets) {
-            drawRect(color = Color(0xFF424242), topLeft = Offset(c.x - 3f * s, c.y - 18f * s), size = Size(6f * s, 20f * s))
-            drawRect(color = Color(0xFF212121), topLeft = Offset(c.x - 3f * s, c.y - 18f * s), size = Size(6f * s, 20f * s), style = Stroke(1f * s))
-            drawCircle(color = Color(0xFFE040FB), radius = 2f * s, center = Offset(c.x, c.y - 20f * s))
-          }
+        "adamant_rock" -> {
+          // Rich emerald green Adamantite crystals
+          drawPath(rockPath, color = Color(0xFF212121))
+          drawPath(rockPath, color = Color(0xFF000000), style = Stroke(2f * s))
+          drawCircle(color = Color(0xFF00C853), radius = 4f * s, center = Offset(center.x - 4f * s, center.y - 6f * s))
+          drawCircle(color = Color(0xFFB9F6CA), radius = 2.2f * s, center = Offset(center.x - 4.5f * s, center.y - 6.5f * s))
+          drawCircle(color = Color(0xFF00E676), radius = 3f * s, center = Offset(center.x + 5f * s, center.y - 2f * s))
         }
 
-        "furnace" -> {
-          // Clay brick Edgeville furnace with glowing red heat
-          drawRect(color = Color(0xFF5D4037), topLeft = Offset(center.x - 16f * s, center.y - 14f * s), size = Size(32f * s, 26f * s))
-          drawRect(color = Color(0xFF3E2723), topLeft = Offset(center.x - 16f * s, center.y - 14f * s), size = Size(32f * s, 26f * s), style = Stroke(2f * s))
-          // Glowing fire hearth
-          drawArc(color = Color(0xFFFF5722), startAngle = 180f, sweepAngle = 180f, useCenter = true, topLeft = Offset(center.x - 10f * s, center.y - 6f * s), size = Size(20f * s, 16f * s))
-          drawCircle(color = Color(0xFFFFEE33), radius = 5f * s, center = Offset(center.x, center.y + 1f * s))
+        "manite_rock", "runite_rock" -> {
+          // Radiant glowing Pink Manite crystals with crystalline facets and sparkling light
+          drawPath(rockPath, color = Color(0xFF261820))
+          drawPath(rockPath, color = Color(0xFF140810), style = Stroke(2f * s))
+          val pulse = sin(System.currentTimeMillis() * 0.004f) * 0.5f + 0.5f
+          drawCircle(color = Color(0x66FF4081), radius = (6f + pulse * 2.5f) * s, center = Offset(center.x - 4f * s, center.y - 6f * s))
+          drawCircle(color = Color(0xFFFF4081), radius = 4f * s, center = Offset(center.x - 4f * s, center.y - 6f * s))
+          drawCircle(color = Color(0xFFFFD1DC), radius = 2.2f * s, center = Offset(center.x - 4.5f * s, center.y - 6.5f * s))
+          drawCircle(color = Color(0xFFFF80AB), radius = 3.2f * s, center = Offset(center.x + 6f * s, center.y - 2f * s))
+          drawCircle(color = Color(0xFFF50057), radius = 2f * s, center = Offset(center.x + 2f * s, center.y - 8f * s))
         }
 
-        "anvil" -> {
-          // Blacksmith Iron Anvil on wooden stump
-          drawRect(color = Color(0xFF4E342E), topLeft = Offset(center.x - 8f * s, center.y - 2f * s), size = Size(16f * s, 12f * s))
-          // Anvil horn & face
-          val anvilPath = Path().apply {
-            moveTo(center.x - 12f * s, center.y - 6f * s)
-            lineTo(center.x + 12f * s, center.y - 6f * s)
-            lineTo(center.x + 8f * s, center.y - 1f * s)
-            lineTo(center.x - 8f * s, center.y - 1f * s)
-            close()
-          }
-          drawPath(anvilPath, color = Color(0xFF616161))
-          drawPath(anvilPath, color = Color(0xFF212121), style = Stroke(1.5f * s))
-        }
-
-        "wooden_fence" -> {
-          // Edgeville Wooden Fence Post & Rails
-          drawRect(color = Color(0xFF5D4037), topLeft = Offset(center.x - 3f * s, center.y - 14f * s), size = Size(6f * s, 22f * s))
-          drawRect(color = Color(0xFF3E2723), topLeft = Offset(center.x - 3f * s, center.y - 14f * s), size = Size(6f * s, 22f * s), style = Stroke(1f * s))
-          // Horizontal crossbars
-          drawLine(color = Color(0xFF6D4C41), start = Offset(center.x - 16f * s, center.y - 8f * s), end = Offset(center.x + 16f * s, center.y - 8f * s), strokeWidth = 2.5f * s)
-          drawLine(color = Color(0xFF6D4C41), start = Offset(center.x - 16f * s, center.y + 2f * s), end = Offset(center.x + 16f * s, center.y + 2f * s), strokeWidth = 2.5f * s)
-        }
-
-        "tree_stump", "stump" -> {
-          // Chopped down tree stump with tree rings
-          val stumpPath = Path().apply {
-            moveTo(center.x - 7f * s, center.y + 12f * s)
-            lineTo(center.x + 7f * s, center.y + 12f * s)
-            lineTo(center.x + 6f * s, center.y + 2f * s)
-            lineTo(center.x - 6f * s, center.y + 2f * s)
-            close()
-          }
-          drawPath(stumpPath, color = Color(0xFF3E2723))
-          drawPath(stumpPath, color = Color(0xFF1B0000), style = Stroke(1.5f * s))
-          // Cut flat surface with wood rings
-          drawOval(color = Color(0xFF8D6E63), topLeft = Offset(center.x - 6f * s, center.y), size = Size(12f * s, 6f * s))
-          drawOval(color = Color(0xFF5D4037), topLeft = Offset(center.x - 4f * s, center.y + 1f * s), size = Size(8f * s, 4f * s), style = Stroke(1f * s))
-        }
-
-        "empty_rock" -> {
-          // Depleted grey stone rock (no ore veins)
-          val rockPath = Path().apply {
-            moveTo(center.x - 13f * s, center.y + 10f * s)
-            lineTo(center.x - 16f * s, center.y - 5f * s)
-            lineTo(center.x - 3f * s, center.y - 15f * s)
-            lineTo(center.x + 13f * s, center.y - 12f * s)
-            lineTo(center.x + 16f * s, center.y + 8f * s)
-            close()
-          }
-          drawPath(rockPath, color = Color(0xFF546E7A))
-          drawPath(rockPath, color = Color(0xFF263238), style = Stroke(2f * s))
-          drawCircle(color = Color(0xFF78909C), radius = 2.5f * s, center = Offset(center.x - 3f * s, center.y - 4f * s))
-        }
-
-        "fishing_spot" -> {
-          // Swirling river ripples with leaping silver fish
-          drawOval(color = Color(0x6600E5FF), topLeft = Offset(center.x - 14f * s, center.y - 6f * s), size = Size(28f * s, 12f * s), style = Stroke(1.8f * s))
-          drawOval(color = Color(0xAA80D8FF), topLeft = Offset(center.x - 8f * s, center.y - 3f * s), size = Size(16f * s, 6f * s), style = Stroke(1.4f * s))
-          // Tiny silver fish leaping
-          drawLine(color = Color(0xFFE0F7FA), start = Offset(center.x - 3f * s, center.y - 4f * s), end = Offset(center.x + 3f * s, center.y - 8f * s), strokeWidth = 2.2f * s, cap = StrokeCap.Round)
-        }
-
-        "flowerbed" -> {
-          // Garden flowerbed
-          drawOval(color = Color(0xFF33691E), topLeft = Offset(center.x - 14f * s, center.y - 6f * s), size = Size(28f * s, 14f * s))
-          drawCircle(color = Color(0xFFFF1744), radius = 2.5f * s, center = Offset(center.x - 6f * s, center.y - 2f * s))
-          drawCircle(color = Color(0xFFFFEE33), radius = 2.5f * s, center = Offset(center.x + 4f * s, center.y - 1f * s))
-          drawCircle(color = Color(0xFFFF1744), radius = 2.5f * s, center = Offset(center.x, center.y + 2f * s))
-        }
-
-        "bones" -> {
-          // Wilderness bones and skull on the ground
-          drawCircle(color = Color(0xFFEEEEEE), radius = 3.5f * s, center = Offset(center.x, center.y - 2f * s))
-          drawLine(color = Color(0xFFEEEEEE), start = Offset(center.x - 7f * s, center.y + 4f * s), end = Offset(center.x + 7f * s, center.y + 4f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
-        }
-
-        "loot_coins" -> {
-          // Pile of Classic gold coins
-          drawCircle(color = Color(0xFFFFD700), radius = 5f * s, center = Offset(center.x - 3f * s, center.y + 2f * s))
-          drawCircle(color = Color(0xFFFFEA00), radius = 4.5f * s, center = Offset(center.x + 3f * s, center.y))
-          drawCircle(color = Color(0xFFFFC107), radius = 4f * s, center = Offset(center.x, center.y - 3f * s))
-          // Loot beam of light (Vertical purple/gold ray)
-          drawLine(
-            brush = Brush.verticalGradient(
-              listOf(Color(0xAAFFD700), Color.Transparent),
-              startY = center.y,
-              endY = center.y - 35f * s
-            ),
-            start = center,
-            end = Offset(center.x, center.y - 35f * s),
-            strokeWidth = 3f * s
-          )
+        else -> {
+          drawPath(rockPath, color = Color(0xFF424242))
+          drawPath(rockPath, color = Color(0xFF212121), style = Stroke(2f * s))
         }
       }
     }
@@ -2303,7 +3112,7 @@ object CharacterRenderer {
         id.contains("ore") || id.contains("coal") -> {
           // Mineral ore chunk
           val oreColor = when {
-            id.contains("runite") -> Color(0xFF00E5FF)
+            id.contains("manite") || id.contains("runite") -> Color(0xFFFF4081)
             id.contains("gold") -> Color(0xFFFFD700)
             id.contains("mithril") -> Color(0xFF3F51B5)
             id.contains("adamant") -> Color(0xFF2E7D32)
@@ -2326,7 +3135,7 @@ object CharacterRenderer {
         id.contains("bar") -> {
           // Refined metal ingot
           val barColor = when {
-            id.contains("runite") -> Color(0xFF00E5FF)
+            id.contains("manite") || id.contains("runite") -> Color(0xFFFF4081)
             id.contains("gold") -> Color(0xFFFFD700)
             id.contains("silver") -> Color(0xFFECEFF1)
             id.contains("mithril") -> Color(0xFF3F51B5)
@@ -2385,13 +3194,14 @@ object CharacterRenderer {
         }
         id.contains("arrow") || id.contains("feather") -> {
           // Arrow bundle or feathers
+          val tipColor = if (id.contains("manite") || id.contains("runite") || id.contains("rune")) Color(0xFFFF4081) else if (id.contains("dragon")) Color(0xFFD50000) else Color(0xFF00E5FF)
           drawLine(color = Color(0xFF795548), start = Offset(center.x - 8f * s, center.y + 4f * s), end = Offset(center.x + 8f * s, center.y - 4f * s), strokeWidth = 2f * s, cap = StrokeCap.Round)
           drawLine(color = Color(0xFF4CAF50), start = Offset(center.x + 4f * s, center.y - 2f * s), end = Offset(center.x + 8f * s, center.y - 4f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
-          drawCircle(color = Color(0xFF00E5FF), radius = 2f * s, center = Offset(center.x - 8f * s, center.y + 4f * s))
+          drawCircle(color = tipColor, radius = 2f * s, center = Offset(center.x - 8f * s, center.y + 4f * s))
         }
         id.contains("shard") || id.contains("gem") || id.contains("casket") || id.contains("diamond") || id.contains("ruby") -> {
           // Sparkling crystalline jewel / shard
-          val shardColor = if (id.contains("infernal")) Color(0xFFFF1744) else Color(0xFF00E5FF)
+          val shardColor = if (id.contains("infernal")) Color(0xFFFF1744) else if (id.contains("manite")) Color(0xFFFF4081) else Color(0xFF00E5FF)
           val gemPath = Path().apply {
             moveTo(center.x, center.y - 7f * s)
             lineTo(center.x + 6f * s, center.y - 1f * s)
@@ -2403,9 +3213,9 @@ object CharacterRenderer {
           drawPath(gemPath, color = Color.White, style = Stroke(1.2f * s))
           drawCircle(color = Color.White, radius = 1.5f * s, center = Offset(center.x, center.y - 2f * s))
         }
-        id.contains("vanguard") || id.contains("helm") || id.contains("plate") || id.contains("godsword") || id.contains("claws") || id.contains("scythe") || id.contains("sword") || id.contains("whip") || id.contains("dagger") -> {
+        id.contains("vanguard") || id.contains("helm") || id.contains("plate") || id.contains("godsword") || id.contains("claws") || id.contains("scythe") || id.contains("sword") || id.contains("whip") || id.contains("dagger") || id.contains("axe") || id.contains("pickaxe") || id.contains("scimitar") -> {
           // Legendary weapon / armor ground model
-          val weaponColor = if (id.contains("vanguard")) Color(0xFF37474F) else if (id.contains("dragon")) Color(0xFFB71C1C) else Color(0xFF00E5FF)
+          val weaponColor = if (id.contains("vanguard")) Color(0xFF37474F) else if (id.contains("dragon")) Color(0xFFB71C1C) else if (id.contains("manite") || id.contains("runite") || id.contains("rune")) Color(0xFFFF4081) else Color(0xFF00E5FF)
           // Crossguard / blade
           drawLine(color = weaponColor, start = Offset(center.x - 9f * s, center.y + 6f * s), end = Offset(center.x + 9f * s, center.y - 6f * s), strokeWidth = 3f * s, cap = StrokeCap.Round)
           drawLine(color = Color.White.copy(alpha = 0.9f), start = Offset(center.x - 8f * s, center.y + 5f * s), end = Offset(center.x + 8f * s, center.y - 5f * s), strokeWidth = 1.2f * s, cap = StrokeCap.Round)
@@ -2510,7 +3320,7 @@ object CharacterRenderer {
   }
 
   /**
-   * Draws authentic vertical RuneLite Loot Beam for high-value items with animated shimmering light pillar and ground beacon.
+   * Draws authentic vertical EldoLite Loot Beam for high-value items with animated shimmering light pillar and ground beacon.
    */
   fun drawLootRays(
     scope: DrawScope,
@@ -2582,6 +3392,33 @@ object CharacterRenderer {
           center = Offset(moteX, moteY)
         )
       }
+    }
+  }
+
+  fun drawWireframeFallbackMesh(scope: DrawScope, center: Offset, s: Float, walkCycle: Float) {
+    scope.run {
+      val wireColor = Color(0xFF00E5FF) // Neon Cyan Wireframe
+      val strokeWidth = 1.5f * s
+      val headCenter = Offset(center.x, center.y - 38f * s)
+      val neck = Offset(center.x, center.y - 28f * s)
+      val pelvis = Offset(center.x, center.y + 12f * s)
+      val leftHand = Offset(center.x - 16f * s, center.y - 8f + sin(walkCycle * Math.PI.toFloat()) * 8f * s)
+      val rightHand = Offset(center.x + 16f * s, center.y - 8f - sin(walkCycle * Math.PI.toFloat()) * 8f * s)
+      val leftFoot = Offset(center.x - 10f * s, center.y + 32f * s + sin(walkCycle * Math.PI.toFloat()) * 10f * s)
+      val rightFoot = Offset(center.x + 10f * s, center.y + 32f * s - sin(walkCycle * Math.PI.toFloat()) * 10f * s)
+
+      // Wireframe Head
+      drawCircle(color = wireColor, radius = 7f * s, center = headCenter, style = androidx.compose.ui.graphics.drawscope.Stroke(strokeWidth))
+      // Spine / Torso
+      drawLine(color = wireColor, start = neck, end = pelvis, strokeWidth = strokeWidth)
+      // Shoulders
+      drawLine(color = wireColor, start = Offset(center.x - 10f * s, neck.y + 4f * s), end = Offset(center.x + 10f * s, neck.y + 4f * s), strokeWidth = strokeWidth)
+      // Arms
+      drawLine(color = wireColor, start = Offset(center.x - 10f * s, neck.y + 4f * s), end = leftHand, strokeWidth = strokeWidth)
+      drawLine(color = wireColor, start = Offset(center.x + 10f * s, neck.y + 4f * s), end = rightHand, strokeWidth = strokeWidth)
+      // Legs
+      drawLine(color = wireColor, start = pelvis, end = leftFoot, strokeWidth = strokeWidth)
+      drawLine(color = wireColor, start = pelvis, end = rightFoot, strokeWidth = strokeWidth)
     }
   }
 }

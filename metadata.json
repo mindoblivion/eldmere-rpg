@@ -1,5 +1,5 @@
 {
-  "name": "Eldorath Legends",
+  "name": "Dungeon Quest",
   "description": "Authentic Eldorath Legends mobile RPG client featuring isometric low-poly retro graphics, standard minimap with compass, status orbs, classic chatbox, authentic 28-slot inventory grid, and mobile stone interface tabs.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]

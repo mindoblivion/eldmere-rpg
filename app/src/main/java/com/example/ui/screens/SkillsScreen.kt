@@ -186,6 +186,54 @@ fun SkillsScreen(
 
     Spacer(modifier = Modifier.height(8.dp))
 
+    // Real-Time Combat Level Calculator Card
+    val combatLevel = remember(skills) { calculateCombatLevel(skills) }
+    GameBevelBox(
+      modifier = Modifier.fillMaxWidth(),
+      backgroundColor = Color(0xFF1E2B3C)
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Text(text = "🛡️", fontSize = 22.sp)
+          Spacer(modifier = Modifier.width(8.dp))
+          Column {
+            Text(
+              text = "Combat Level: $combatLevel",
+              color = GameYellow,
+              fontSize = 13.5.sp,
+              fontWeight = FontWeight.Bold,
+              fontFamily = GameFontFamily
+            )
+            Text(
+              text = "Calculated in real-time from Att, Str, Def, HP, Pray, Range & Magic",
+              color = GameTextMuted,
+              fontSize = 9.sp
+            )
+          }
+        }
+        Box(
+          modifier = Modifier
+            .background(Color(0xFF0D47A1), RoundedCornerShape(4.dp))
+            .border(1.dp, GameBorderGold, RoundedCornerShape(4.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+        ) {
+          Text(
+            text = "MAX 126",
+            color = GameGold,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold,
+            fontFamily = GameFontFamily
+          )
+        }
+      }
+    }
+
+    Spacer(modifier = Modifier.height(8.dp))
+
     // 3x4 Skills Grid
     GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
@@ -319,4 +367,23 @@ fun SkillsScreen(
     }
 
   }
+}
+
+fun calculateCombatLevel(skills: List<SkillEntity>): Int {
+  val map = skills.associateBy { it.skillName }
+  val def = map["Defence"]?.level ?: 1
+  val hp = map["Hitpoints"]?.level ?: 10
+  val pray = map["Prayer"]?.level ?: 1
+  val att = map["Attack"]?.level ?: 1
+  val str = map["Strength"]?.level ?: 1
+  val ranged = map["Ranged"]?.level ?: 1
+  val magic = map["Magic"]?.level ?: 1
+
+  val base = (def + hp + (pray / 2)) * 0.25f
+  val melee = (att + str) * 0.325f
+  val range = (ranged * 1.5f) * 0.325f
+  val mag = (magic * 1.5f) * 0.325f
+
+  val combat = base + maxOf(melee, range, mag)
+  return combat.toInt().coerceAtLeast(3)
 }

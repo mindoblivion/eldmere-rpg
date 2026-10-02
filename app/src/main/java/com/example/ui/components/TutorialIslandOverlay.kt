@@ -80,7 +80,7 @@ fun TutorialIslandOverlay(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(
-            text = "Are you sure you want to skip Starter Isle and teleport directly to Brindle?",
+            text = "Are you sure you want to skip Starter Isle and teleport directly to Aethelgard Keep?",
             fontFamily = GameFontFamily,
             fontSize = 12.sp,
             color = Color(0xFF2C2216),

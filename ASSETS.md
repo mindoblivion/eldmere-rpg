@@ -17,6 +17,14 @@ This document logs all visual and audio assets used in TileWorld RPG, including 
 | `res/drawable/game_app_icon_1788974602730.jpg` | High-res icon asset | AI Studio Generated Asset | Original Generated (AI Studio) |
 | `res/drawable/ic_launcher_background.xml` | Adaptive icon background vector | Original Vector | CC0 / Public Domain |
 | `res/drawable/ic_launcher_foreground.xml` | Adaptive icon foreground vector | Original Vector | CC0 / Public Domain |
+| `assets/models/female_warrior.glb` | 3D Female Knight / Warrior Class Mesh | Exported 3D Model Asset (`exported-model (2).glb`) | User / Project Asset |
+| `assets/models/male_ranger.glb` | 3D Male Ranger Class Mesh | Exported 3D Model Asset (`exported-model (3).glb`) | User / Project Asset |
+| `assets/models/female_ranger.glb` | 3D Female Ranger Class Mesh | Exported 3D Model Asset (`exported-model (4).glb`) | User / Project Asset |
+| `assets/models/male_mage.glb` | 3D Male Mage / Wizard Class Mesh | Exported 3D Model Asset (`exported-model (5).glb`) | User / Project Asset |
+| `assets/models/female_mage.glb` | 3D Female Mage / Wizard Class Mesh | Exported 3D Model Asset (`exported-model (6).glb`) | User / Project Asset |
+| `assets/models/warrior.glb` | 3D Male Warrior Class Mesh | Project 3D Model Asset | CC0 / Original |
+| `assets/models/ranger.glb` | 3D Ranger Class Mesh | Project 3D Model Asset | CC0 / Original |
+| `assets/models/mage.glb` | 3D Mage Class Mesh | Project 3D Model Asset | CC0 / Original |
 | Canvas Drawing Subsystem | Player, NPC, Boss, Item & World Rendering | Native Procedural Jetpack Compose Canvas | Original Code Implementation |
 
 ## 3. Audio & Sound Effects

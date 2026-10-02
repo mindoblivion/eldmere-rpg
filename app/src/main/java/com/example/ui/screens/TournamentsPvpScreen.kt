@@ -213,7 +213,7 @@ fun TournamentsPvpScreen(
       .background(GameDarkStone)
       .padding(8.dp)
   ) {
-    // Impact.gg Header Banner
+    // Eldorath Arena Header Banner
     GameBevelBox(
       modifier = Modifier.fillMaxWidth(),
       borderColor = GameCyan
@@ -226,7 +226,7 @@ fun TournamentsPvpScreen(
         Column {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-              text = "🏆 IMPACT.GG",
+              text = "🏆 ELDORATH ARENA",
               color = GameGold,
               fontSize = 15.sp,
               fontWeight = FontWeight.Black,
@@ -421,8 +421,8 @@ fun TournamentsPvpScreen(
       }
 
       1 -> {
-        // Edgeville PvP Arena & Opponents
-        EdgevillePvpContent(
+        // Ravenspire PvP Arena & Opponents
+        RavenspirePvpContent(
           opponents = pvpOpponents,
           selectedOpponent = selectedOpponent,
           onSelectOpponent = { selectedOpponent = it },
@@ -489,7 +489,7 @@ fun TournamentsPvpScreen(
       }
 
       2 -> {
-        // Instant 1-Click Loadout Presets (Signature Impact.gg Feature)
+        // Instant 1-Click Loadout Presets (Signature Eldorath Feature)
         LoadoutPresetsContent(
           onEquipPreset = onEquipPreset,
           onSetMaxCombat = onSetMaxCombat,
@@ -528,7 +528,7 @@ fun TournamentsPvpScreen(
       text = {
         Column {
           Text(
-            text = "Congratulations! You fought through the bracket and claimed the 100M Classic GP Impact Prize Pool!",
+            text = "Congratulations! You fought through the bracket and claimed the 100M Classic GP Eldorath Prize Pool!",
             color = GameTextParchment,
             fontSize = 13.sp
           )
@@ -763,7 +763,7 @@ fun TournamentsTabContent(
             verticalAlignment = Alignment.CenterVertically
           ) {
             Text(
-              text = "You (Impact Contender)",
+              text = "You (Eldorath Contender)",
               color = GameCyan,
               fontSize = 13.sp,
               fontWeight = FontWeight.Bold
@@ -855,7 +855,7 @@ fun TournamentsTabContent(
 }
 
 @Composable
-fun EdgevillePvpContent(
+fun RavenspirePvpContent(
   opponents: List<PvpOpponent>,
   selectedOpponent: PvpOpponent,
   onSelectOpponent: (PvpOpponent) -> Unit,
@@ -947,7 +947,7 @@ fun EdgevillePvpContent(
         }
       }
     } else {
-      // Live Edgeville PvP Fight Box
+      // Live Ravenspire PvP Fight Box
       GameBevelBox(
         modifier = Modifier.fillMaxWidth(),
         borderColor = GameRed
@@ -1129,7 +1129,7 @@ fun LoadoutPresetsContent(
     verticalArrangement = Arrangement.spacedBy(8.dp)
   ) {
     Text(
-      text = "⚡ Instant PvP & PvM Presets (Signature Impact.gg)",
+      text = "⚡ Instant PvP & PvM Presets (Signature Eldorath)",
       color = GameGold,
       fontSize = 13.sp,
       fontWeight = FontWeight.Bold,
@@ -1215,7 +1215,7 @@ fun LoadoutPresetsContent(
     GameBevelBox(modifier = Modifier.fillMaxWidth()) {
       Column {
         Text(
-          text = "⚡ Instant Account Builds (RSPS Fast-Commands)",
+          text = "⚡ Instant Account Builds (Legend Fast-Commands)",
           color = GameCyan,
           fontSize = 12.sp,
           fontWeight = FontWeight.Bold

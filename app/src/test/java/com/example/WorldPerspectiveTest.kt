@@ -20,8 +20,8 @@ class WorldPerspectiveTest {
   }
 
   @Test
-  fun testEdgevilleWildernessElevations() {
-    // River Lum sunken bed should be negative elevation
+  fun testRavenspireWildernessElevations() {
+    // River sunken bed should be negative elevation
     val riverElev = getTileElevation(WorldTheme.EDGEVILLE_WILDERNESS, 17, 10)
     assertEquals(-14f, riverElev, 0.01f)
 
@@ -30,7 +30,7 @@ class WorldPerspectiveTest {
     assertEquals(4f, bridgeElev, 0.01f)
     assertTrue("Bridge must be significantly higher than the river chasm", bridgeElev > riverElev)
 
-    // Edgeville Bank foundation slab should be elevated
+    // Ravenspire Bank foundation slab should be elevated
     val bankElev = getTileElevation(WorldTheme.EDGEVILLE_WILDERNESS, 9, 15)
     assertEquals(10f, bankElev, 0.01f)
 

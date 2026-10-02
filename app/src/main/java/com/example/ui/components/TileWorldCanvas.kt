@@ -73,6 +73,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -115,18 +116,19 @@ import kotlin.math.roundToInt
 import kotlin.random.Random
 
 enum class WorldTheme(val title: String) {
-  EDGEVILLE_WILDERNESS("Edgeville & Wilderness Ditch"),
-  GRAND_EXCHANGE("Grand Market Hub"),
-  DOOM_LAIR("Doom's Inferno Pit"),
-  LUMBRIDGE("Lumbridge Castle & Swamp"),
-  VARROCK("Varrock Square & West Bank"),
-  FALADOR("Falador Castle & Mining Guild"),
-  AL_KHARID("Al Kharid Desert & Palace"),
-  CATHERBY("Catherby Coastal Fishing & Seers' Village"),
-  DRAYNOR_VILLAGE("Draynor Village, Willows & Market"),
-  KARAMJA("Karamja Tropical Jungle & Musa Point"),
-  ARDOUGNE("East Ardougne Market & Castle"),
-  GRIMJAW_LAIR("Grimjaw's Lair (Boss)")
+  STARTER_ISLE("Starter Isle (Adventurer's Beginning)"),
+  EDGEVILLE_WILDERNESS("Ravenspire Outpost & Abyssal Barrens"),
+  GRAND_EXCHANGE("The Grand Bazaar of Eldorath"),
+  DOOM_LAIR("The Infernal Caldera (Doom's Sanctum)"),
+  LUMBRIDGE("Aethelgard Keep & Willowfen"),
+  VARROCK("Valtoria Grand Plaza & West Treasury"),
+  FALADOR("Sunwatch Citadel & Deepstone Guild"),
+  AL_KHARID("Qasir Oasis & Sun-Gilded Sultanate"),
+  CATHERBY("Mistport Shores & Stargazer Cloister"),
+  DRAYNOR_VILLAGE("Blackmoss Glen & Darkwillow Grove"),
+  KARAMJA("Isle of Zandur & Tropic Atoll"),
+  ARDOUGNE("Silverglade Capital & Grand Piazza"),
+  GRIMJAW_LAIR("Grimjaw's Cavern (Boss)")
 }
 
 data class WorldEntity(
@@ -227,13 +229,34 @@ enum class CameraPerspective(
 
 fun getTileElevation(theme: WorldTheme, x: Int, y: Int): Float {
   return when (theme) {
+    WorldTheme.STARTER_ISLE -> {
+      when {
+        // Departure dock pier extending south into ocean
+        x == 9 && y in 16..18 -> 2f
+        // Mini lighthouse mound
+        x == 8 && y == 17 -> 5f
+        // Sunken fishing cove waters
+        x in 15..18 && y in 14..18 -> -10f
+        // Mining pit excavation
+        x in 2..6 && y in 13..17 -> -4f
+        // Blacksmithing yard
+        x in 3..7 && y in 10..12 -> 3f
+        // Combat training enclosure
+        x in 3..7 && y in 5..9 -> 1f
+        // Chapel & Bank foundation
+        y in 3..8 && x in 8..14 -> 6f
+        // Ocean border
+        x == 0 || x == 18 || y == 0 || y == 18 -> -10f
+        else -> 0f
+      }
+    }
     WorldTheme.EDGEVILLE_WILDERNESS -> {
       when {
-        // River Lum sunken channel bed
+        // Sunken channel bed
         x in 17..18 && y in 8..18 && y != 12 -> -14f
         // River wooden bridge elevated crossing
         x in 16..18 && y == 12 -> 4f
-        // Edgeville Bank raised foundation platform slab
+        // Ravenspire Bank raised foundation platform slab
         x in 6..12 && y in 13..18 -> 10f
         // Wilderness ditch raised stone barrier ridge
         y == 10 -> 14f
@@ -307,9 +330,9 @@ fun getTileElevation(theme: WorldTheme, x: Int, y: Int): Float {
     }
     WorldTheme.CATHERBY -> {
       when {
-        // White Wolf Mountain slope to North
+        // Mountain slope to North
         y <= 3 -> 14f
-        // Catherby Bank foundation
+        // Mistport Bank foundation
         x in 7..11 && y in 8..12 -> 8f
         // Ocean water sunken basin to South
         y >= 15 -> -12f
@@ -322,7 +345,7 @@ fun getTileElevation(theme: WorldTheme, x: Int, y: Int): Float {
       when {
         // Willow pond sunken water bed
         x in 12..16 && y in 9..13 -> -10f
-        // Draynor Bank raised stone floor
+        // Blackmoss Bank raised stone floor
         x in 6..10 && y in 8..12 -> 8f
         // Market cobblestone square
         x in 8..12 && y in 13..16 -> 2f
@@ -333,7 +356,7 @@ fun getTileElevation(theme: WorldTheme, x: Int, y: Int): Float {
       when {
         // Volcanic crags on North
         y in 2..5 && x in 2..8 -> 12f
-        // Musa Point pier extending south into tropical ocean
+        // Zandur Point pier extending south into tropical ocean
         x in 8..10 && y in 12..17 -> 3f
         // Tropical ocean water
         y >= 14 && (x < 8 || x > 10) -> -12f
@@ -342,19 +365,47 @@ fun getTileElevation(theme: WorldTheme, x: Int, y: Int): Float {
     }
     WorldTheme.ARDOUGNE -> {
       when {
-        // Ardougne canal river cut
+        // Silverglade canal river cut
         x in 7..8 -> -12f
         // Grand stone canal bridge
         x in 6..9 && y in 11..13 -> 4f
-        // Ardougne Market raised plaza
+        // Silverglade Market raised plaza
         x in 10..15 && y in 9..14 -> 6f
-        // Royal Bank of Ardougne platform
+        // Royal Bank of Silverglade platform
         x in 11..15 && y in 4..8 -> 8f
         else -> 0f
       }
     }
     WorldTheme.GRIMJAW_LAIR -> 0f
   }
+}
+
+/**
+ * Computes smooth continuous corner elevation with quintic smoothstep curve for realistic rolling 3D terrain meshes.
+ */
+fun getSmoothCornerElevation(theme: WorldTheme, cx: Float, cy: Float): Float {
+  val ix = kotlin.math.floor(cx).toInt()
+  val iy = kotlin.math.floor(cy).toInt()
+  val fx = (cx - ix).coerceIn(0f, 1f)
+  val fy = (cy - iy).coerceIn(0f, 1f)
+
+  val x0 = ix.coerceIn(0, 18)
+  val x1 = (ix + 1).coerceIn(0, 18)
+  val y0 = iy.coerceIn(0, 18)
+  val y1 = (iy + 1).coerceIn(0, 18)
+
+  val e00 = getTileElevation(theme, x0, y0)
+  val e10 = getTileElevation(theme, x1, y0)
+  val e01 = getTileElevation(theme, x0, y1)
+  val e11 = getTileElevation(theme, x1, y1)
+
+  // Quintic smoothstep for smooth C2-continuous curvature across tile boundaries
+  val sx = fx * fx * fx * (fx * (fx * 6f - 15f) + 10f)
+  val sy = fy * fy * fy * (fy * (fy * 6f - 15f) + 10f)
+
+  val topE = e00 * (1f - sx) + e10 * sx
+  val botE = e01 * (1f - sx) + e11 * sx
+  return topE * (1f - sy) + botE * sy
 }
 
 fun draw2d5Wall(
@@ -1020,9 +1071,46 @@ fun TileWorldCanvas(
   gatheringType: String = "",
   dangerTelegraphs: List<com.example.data.model.ActiveDangerTelegraph> = emptyList(),
   activePetId: String? = null,
-  tutorialTargetTile: Pair<Int, Int>? = null
+  tutorialTargetTile: Pair<Int, Int>? = null,
+  remotePlayers: List<com.example.multiplayer.RemotePlayer> = emptyList(),
+  onInspectRemotePlayer: ((com.example.multiplayer.RemotePlayer) -> Unit)? = null,
+  characterClass: String = "Warrior",
+  characterGender: String = "Male"
 ) {
   val scope = rememberCoroutineScope()
+  val context = androidx.compose.ui.platform.LocalContext.current
+
+  val playerGlbMesh = remember(characterClass, characterGender) {
+    val (primaryPath, fallbacks) = when {
+      characterClass.equals("mage", ignoreCase = true) -> {
+        if (characterGender.equals("male", ignoreCase = true)) {
+          Pair("models/male_mage.glb", listOf("models/exportedmodel(5).glb", "models/mage.glb"))
+        } else {
+          Pair("models/female_mage.glb", listOf("models/exportedmodel(6).glb", "models/mage.glb"))
+        }
+      }
+      characterClass.equals("ranger", ignoreCase = true) -> {
+        if (characterGender.equals("male", ignoreCase = true)) {
+          Pair("models/male_ranger.glb", listOf("models/exportedmodel(3).glb", "models/ranger.glb"))
+        } else {
+          Pair("models/female_ranger.glb", listOf("models/exportedmodel(4).glb", "models/ranger.glb"))
+        }
+      }
+      characterGender.equals("female", ignoreCase = true) -> {
+        Pair("models/female_warrior.glb", listOf("models/exportedmodel(2).glb", "models/female_knight.glb"))
+      }
+      else -> {
+        Pair("models/warrior.glb", listOf("models/exportedmodel(1).glb", "models/herorigd.glb"))
+      }
+    }
+    GlbMeshLoader.loadGlbFromAssetWithFallback(
+      context = context,
+      primaryPath = primaryPath,
+      fallbackPaths = fallbacks,
+      characterClass = characterClass,
+      gender = characterGender
+    )
+  }
 
   // Authentic Realm Quest Map Grid Dimensions (19x19 tiles: 0..18)
   val gridRows = 19
@@ -1034,17 +1122,18 @@ fun TileWorldCanvas(
       GridTile(initialPlayerX, initialPlayerY)
     } else {
       when (theme) {
-        WorldTheme.EDGEVILLE_WILDERNESS -> GridTile(9, 13) // Outside Edgeville Bank on the cobblestone road
+        WorldTheme.STARTER_ISLE -> GridTile(9, 12)         // Starter Isle arrival crossroads
+        WorldTheme.EDGEVILLE_WILDERNESS -> GridTile(9, 13) // Outside Ravenspire Bank on the cobblestone road
         WorldTheme.GRAND_EXCHANGE -> GridTile(9, 12)       // In front of the Central Grand Market trading counter
         WorldTheme.DOOM_LAIR -> GridTile(9, 14)            // Entrance south of the molten lava crossing
-        WorldTheme.LUMBRIDGE -> GridTile(9, 10)            // Lumbridge courtyard
-        WorldTheme.VARROCK -> GridTile(9, 12)              // Varrock square in front of fountain
-        WorldTheme.FALADOR -> GridTile(9, 11)              // Falador garden path
-        WorldTheme.AL_KHARID -> GridTile(8, 12)            // Al Kharid palace gates
-        WorldTheme.CATHERBY -> GridTile(9, 11)             // Catherby seaside road in front of bank
-        WorldTheme.DRAYNOR_VILLAGE -> GridTile(9, 12)      // Draynor Village square near market & bank
-        WorldTheme.KARAMJA -> GridTile(9, 11)              // Musa Point pier near customs officer
-        WorldTheme.ARDOUGNE -> GridTile(9, 12)             // East Ardougne market square near stalls & bank
+        WorldTheme.LUMBRIDGE -> GridTile(9, 10)            // Aethelgard courtyard
+        WorldTheme.VARROCK -> GridTile(9, 12)              // Valtoria square in front of fountain
+        WorldTheme.FALADOR -> GridTile(9, 11)              // Sunwatch garden path
+        WorldTheme.AL_KHARID -> GridTile(8, 12)            // Qasir palace gates
+        WorldTheme.CATHERBY -> GridTile(9, 11)             // Mistport seaside road in front of bank
+        WorldTheme.DRAYNOR_VILLAGE -> GridTile(9, 12)      // Blackmoss Village square near market & bank
+        WorldTheme.KARAMJA -> GridTile(9, 11)              // Zandur Point pier near customs officer
+        WorldTheme.ARDOUGNE -> GridTile(9, 12)             // Silverglade market square near stalls & bank
         WorldTheme.GRIMJAW_LAIR -> GridTile(12, 21)        // Grimjaw's Lair entry floor
       }
     }
@@ -1165,7 +1254,7 @@ fun TileWorldCanvas(
   // Camera Pan, Zoom, Tilt & 360-Degree Orbital Controls (Classic Mobile Style)
   var cameraPanX by remember { mutableFloatStateOf(0f) }
   var cameraPanY by remember { mutableFloatStateOf(0f) }
-  var cameraZoomScale by remember { mutableFloatStateOf(1.0f) } // 0.55f to 2.2f
+  var cameraZoomScale by remember { mutableFloatStateOf(1.5f) } // 0.55f to 2.2f
   var cameraPerspective by remember { mutableStateOf(CameraPerspective.CLASSIC_25D) }
   var cameraTiltRatio by remember { mutableFloatStateOf(CameraPerspective.CLASSIC_25D.tiltRatio) }
   var cameraYaw by remember { mutableFloatStateOf(0f) } // Orbital azimuth angle in radians (0 = Facing North)
@@ -1217,6 +1306,11 @@ fun TileWorldCanvas(
   val groundItems = remember(theme) {
     mutableStateListOf<GroundLootItem>().apply {
       when (theme) {
+        WorldTheme.STARTER_ISLE -> {
+          add(GroundLootItem("coins", "Coins (25 GP)", tileX = 9, tileY = 13, isValuable = false))
+          add(GroundLootItem("bronze_dagger", "Bronze Dagger", tileX = 4, tileY = 8, isValuable = false))
+          add(GroundLootItem("raw_shrimp", "Raw Shrimp", tileX = 15, tileY = 14, isValuable = false))
+        }
         WorldTheme.EDGEVILLE_WILDERNESS -> {
           add(GroundLootItem("coins", "Coins (150K)", tileX = 3, tileY = 5, isValuable = false))
           add(GroundLootItem("bones", "Dragon Bones", tileX = 6, tileY = 4, isValuable = false))
@@ -1307,7 +1401,7 @@ fun TileWorldCanvas(
 
     // Solid entities (bosses, trees, rocks, bank booths, altars, fountains)
     entities.forEach { entity ->
-      if (entity.type in listOf("boss", "yew_tree", "dead_tree", "spirit_tree", "tree", "oak_tree", "runite_rock", "coal_rock", "copper_rock", "tin_rock", "rock", "altar", "prayer_altar", "holy_altar", "bank_chest", "bank_booth", "bank", "furnace", "anvil", "water_fountain", "teleport_obelisk", "cooking_range", "training_gate")) {
+      if (entity.type in listOf("boss", "yew_tree", "dead_tree", "spirit_tree", "tree", "oak_tree", "manite_rock", "runite_rock", "coal_rock", "copper_rock", "tin_rock", "rock", "altar", "prayer_altar", "holy_altar", "bank_chest", "bank_booth", "bank", "furnace", "anvil", "water_fountain", "teleport_obelisk", "cooking_range", "training_gate")) {
         for (bx in 0 until entity.size) {
           for (by in 0 until entity.size) {
             set.add(GridTile(entity.tileX + bx, entity.tileY + by))
@@ -1318,6 +1412,30 @@ fun TileWorldCanvas(
 
     // Zone environmental obstacles
     when (theme) {
+      WorldTheme.STARTER_ISLE -> {
+        // Wooden training fence surrounding Combat Training Pen (x in 3..7, y in 5..9)
+        for (x in 3..7) {
+          set.add(GridTile(x, 5)) // North fence
+          if (x != 5) set.add(GridTile(x, 9)) // South fence except gate at (5, 9)
+        }
+        for (y in 6..8) {
+          set.add(GridTile(3, y)) // West fence
+          set.add(GridTile(7, y)) // East fence
+        }
+        // Island Ocean Water Border (all around the island except the departure pier at (9, 18))
+        for (x in 0..18) {
+          set.add(GridTile(x, 0))
+          if (x != 9) set.add(GridTile(x, 18))
+          set.add(GridTile(0, x))
+          set.add(GridTile(18, x))
+        }
+        // Sunken deep fishing cove water
+        for (x in 16..18) {
+          for (y in 14..18) {
+            set.add(GridTile(x, y))
+          }
+        }
+      }
       WorldTheme.EDGEVILLE_WILDERNESS -> {
         // Bank perimeter walls (West, East, North, South) with doorway at (9, 13)
         for (y in 14..18) {
@@ -1328,14 +1446,14 @@ fun TileWorldCanvas(
           if (x != 9) set.add(GridTile(x, 13)) // North wall with open doorway at x=9
           set.add(GridTile(x, 18)) // South wall
         }
-        // River Lum stream on the east side (x in 17..18, y in 8..18) except bridge at y=12
+        // River stream on the east side (x in 17..18, y in 8..18) except bridge at y=12
         for (y in 8..18) {
           if (y != 12) {
             set.add(GridTile(17, y))
             set.add(GridTile(18, y))
           }
         }
-        // Edgeville perimeter fenceposts
+        // Ravenspire perimeter fenceposts
         set.add(GridTile(13, 13))
         set.add(GridTile(13, 15))
       }
@@ -1378,7 +1496,7 @@ fun TileWorldCanvas(
             }
           }
         }
-        // White Wolf Mountain cliffs on north (y <= 2)
+        // Northern mountain cliffs on north (y <= 2)
         for (y in 0..2) {
           for (x in 0..18) {
             set.add(GridTile(x, y))
@@ -1394,7 +1512,7 @@ fun TileWorldCanvas(
         }
       }
       WorldTheme.KARAMJA -> {
-        // Tropical ocean water at y >= 15 (except Musa Point pier at x in 8..10)
+        // Tropical ocean water at y >= 15 (except Zandur Point pier at x in 8..10)
         for (y in 15..18) {
           for (x in 0..18) {
             if (!(x in 8..10 && y <= 17)) {
@@ -1404,7 +1522,7 @@ fun TileWorldCanvas(
         }
       }
       WorldTheme.ARDOUGNE -> {
-        // Ardougne canal river cut at x in 7..8 (except stone bridge at y in 11..13)
+        // Silverglade canal river cut at x in 7..8 (except stone bridge at y in 11..13)
         for (y in 0..18) {
           if (y !in 11..13) {
             set.add(GridTile(7, y))
@@ -1413,20 +1531,14 @@ fun TileWorldCanvas(
         }
       }
       WorldTheme.LUMBRIDGE -> {
-        // Combat enclosure fence surrounding Giant Rat (x in 3..7, y in 6..10)
-        for (x in 3..7) {
-          set.add(GridTile(x, 6)) // North fence
-          if (x != 5) set.add(GridTile(x, 10)) // South fence except gate at (5, 10)
+        // Aethelgard Castle south perimeter walls (x in 5..13 at y=7 except open gate at x=9)
+        for (x in 5..13) {
+          if (x != 9) set.add(GridTile(x, 7))
         }
-        for (y in 7..9) {
-          set.add(GridTile(3, y)) // West fence
-          set.add(GridTile(7, y)) // East fence
-        }
-        // Deep water south-east of fishing cove
-        for (x in 17..18) {
-          for (y in 14..18) {
-            set.add(GridTile(x, y))
-          }
+        // River Lumbedge along east side (x in 17..18, y in 8..18)
+        for (y in 8..18) {
+          set.add(GridTile(17, y))
+          set.add(GridTile(18, y))
         }
       }
       WorldTheme.VARROCK, WorldTheme.FALADOR, WorldTheme.AL_KHARID, WorldTheme.GRIMJAW_LAIR -> {
@@ -1529,14 +1641,14 @@ fun TileWorldCanvas(
         playerLogicalTile = finalTile
 
         // Smoothly interpolate visual presentation over the step duration
-        val stepDurationMs = if (stepsToTake.size == 2) 320L else 560L
+        val stepDurationMs = if (stepsToTake.size == 2) 200L else 320L
         val steps = 18
         val delayMs = stepDurationMs / steps
         for (step in 1..steps) {
           val t = step.toFloat() / steps.toFloat()
           playerVisualX = startX + dx * t
           playerVisualY = startY + dy * t
-          walkCycle = (walkCycle + if (stepsToTake.size == 2) 0.16f else 0.10f) % 1.0f
+          walkCycle = (walkCycle + if (stepsToTake.size == 2) 0.24f else 0.16f) % 1.0f
           delay(delayMs)
         }
         playerVisualX = targetX
@@ -1631,6 +1743,26 @@ fun TileWorldCanvas(
     if (clickedGroundItem == null) {
       clickedGroundItem = activeGroundLoot.filter { it.tileX == clickedTile.x && it.tileY == clickedTile.y }
         .maxByOrNull { it.valueCoins }
+    }
+
+    // Check if a remote player was clicked
+    val clickedRemotePlayer = remotePlayers.minByOrNull { rp ->
+      val rpElev = getTileElevation(theme, rp.tileX.toInt().coerceIn(0, 18), rp.tileY.toInt().coerceIn(0, 18))
+      val rpCenter = gridToScreen(rp.tileX, rp.tileY, rpElev)
+      val visualCenter = Offset(rpCenter.x, rpCenter.y - 18f * cameraZoomScale)
+      (tapOffset - visualCenter).getDistance()
+    }?.takeIf { rp ->
+      val rpElev = getTileElevation(theme, rp.tileX.toInt().coerceIn(0, 18), rp.tileY.toInt().coerceIn(0, 18))
+      val rpCenter = gridToScreen(rp.tileX, rp.tileY, rpElev)
+      val visualCenter = Offset(rpCenter.x, rpCenter.y - 18f * cameraZoomScale)
+      (tapOffset - visualCenter).getDistance() <= (32f * cameraZoomScale)
+    }
+
+    if (clickedRemotePlayer != null) {
+      clickMarkers.add(ClickMarkerState(screenPos = tapOffset, isRed = true))
+      onHoverAction?.invoke("Inspect ${clickedRemotePlayer.name} (Lvl ${clickedRemotePlayer.combatLevel})")
+      onInspectRemotePlayer?.invoke(clickedRemotePlayer)
+      return
     }
 
     // 1. Entity resolution: check by tile grid or 2.5D screen bounding box
@@ -1817,6 +1949,7 @@ fun TileWorldCanvas(
             val downTime = System.currentTimeMillis()
             var isDrag = false
             var totalPan = Offset.Zero
+            val isSecondary = currentEvent.buttons.isSecondaryPressed
 
             do {
               val event = awaitPointerEvent()
@@ -1847,8 +1980,8 @@ fun TileWorldCanvas(
 
             val duration = System.currentTimeMillis() - downTime
             if (!isDrag && totalPan.getDistance() <= 16f) {
-              if (duration >= 500) {
-                // Long press
+              if (duration >= 500 || isSecondary) {
+                // Long press on mobile or Right click on PC
                 val clickedTile = screenToGrid(downPos)
                 handleTileTap(clickedTile, isLongPress = true, tapOffset = downPos)
               } else {
@@ -1866,6 +1999,9 @@ fun TileWorldCanvas(
 
       // Atmospheric environmental skybox / void background
       val bgGradient = when (theme) {
+        WorldTheme.STARTER_ISLE -> Brush.verticalGradient(
+          listOf(Color(0xFF0D253A), Color(0xFF1B4965), Color(0xFF0F3248))
+        )
         WorldTheme.EDGEVILLE_WILDERNESS -> Brush.verticalGradient(
           listOf(Color(0xFF070E05), Color(0xFF111A0E), Color(0xFF090E07))
         )
@@ -1904,6 +2040,16 @@ fun TileWorldCanvas(
         )
       }
       drawRect(brush = bgGradient)
+
+      // Camera Frustum Visualization
+      if (GlbDevShaderOverrides.showCameraFrustum) {
+        drawRect(
+          color = Color.Cyan,
+          topLeft = Offset(20f, 20f),
+          size = Size(canvasW - 40f, canvasH - 40f),
+          style = Stroke(width = 5f)
+        )
+      }
 
       val baseTileW = (canvasW / 8.0f).coerceIn(52f, 96f)
       val tileW = baseTileW * cameraZoomScale
@@ -1973,17 +2119,31 @@ fun TileWorldCanvas(
           // Distance culling: Skip tiles far outside the camera viewport for maximum 60FPS performance
           if (kotlin.math.abs(x - playerVisualX) > 13f || kotlin.math.abs(y - playerVisualY) > 13f) continue
 
-          val elev = getTileElevation(theme, x, y)
-          val tileCenter = gridToScreen(x.toFloat(), y.toFloat(), elev)
+          // Smooth 3D corner elevations for seamless, continuous rolling terrain
+          val elevN = getSmoothCornerElevation(theme, x - 0.5f, y - 0.5f)
+          val elevE = getSmoothCornerElevation(theme, x + 0.5f, y - 0.5f)
+          val elevS = getSmoothCornerElevation(theme, x + 0.5f, y + 0.5f)
+          val elevW = getSmoothCornerElevation(theme, x - 0.5f, y + 0.5f)
+          val elev = (elevN + elevE + elevS + elevW) / 4f
+
+          val topPt = gridToScreen(x - 0.5f, y - 0.5f, elevN)
+          val rightPt = gridToScreen(x + 0.5f, y - 0.5f, elevE)
+          val bottomPt = gridToScreen(x + 0.5f, y + 0.5f, elevS)
+          val leftPt = gridToScreen(x - 0.5f, y + 0.5f, elevW)
+          val tileCenter = Offset(
+            (topPt.x + rightPt.x + bottomPt.x + leftPt.x) / 4f,
+            (topPt.y + rightPt.y + bottomPt.y + leftPt.y) / 4f
+          )
+
+          // 3D Directional Slope & Sunlight Factor
+          val slopeX = (elevE + elevS) - (elevW + elevN)
+          val slopeY = (elevS + elevW) - (elevN + elevE)
+          val sunLightFactor = (1.0f - (slopeX * 0.024f + slopeY * 0.034f)).coerceIn(0.72f, 1.35f)
+
           // Deterministic noise hashes for consistent procedural variation
           val h1 = Math.abs((x * 73856093 xor y * 19349663 xor 0x5bd1e995))
           val h2 = Math.abs((x * 83492791 xor y * 49287611 xor 0x3a4b5c6d))
           val h3 = Math.abs((x * 297121507 xor y * 65537 xor 0x1f2e3d4c))
-
-          val topPt = Offset(tileCenter.x, tileCenter.y - tileH / 2f)
-          val rightPt = Offset(tileCenter.x + tileW / 2f, tileCenter.y)
-          val bottomPt = Offset(tileCenter.x, tileCenter.y + tileH / 2f)
-          val leftPt = Offset(tileCenter.x - tileW / 2f, tileCenter.y)
 
           // Checkerboard tile step for iconic Classic tile definition
           val isCheckerEven = (x + y) % 2 == 0
@@ -2000,8 +2160,8 @@ fun TileWorldCanvas(
 
           // 2.5D Extruded Slab Sides (Depth Prism)
           val baseSlabThickness = 7f * cameraZoomScale
-          val southElev = if (y < gridRows - 1) getTileElevation(theme, x, y + 1) else 0f
-          val eastElev = if (x < gridCols - 1) getTileElevation(theme, x + 1, y) else 0f
+          val southElev = if (y < gridRows - 1) (getSmoothCornerElevation(theme, x - 0.5f, y + 1.5f) + getSmoothCornerElevation(theme, x + 0.5f, y + 1.5f)) / 2f else 0f
+          val eastElev = if (x < gridCols - 1) (getSmoothCornerElevation(theme, x + 1.5f, y - 0.5f) + getSmoothCornerElevation(theme, x + 1.5f, y + 0.5f)) / 2f else 0f
 
           val southDrop = baseSlabThickness + (elev - southElev).coerceAtLeast(0f) * cameraZoomScale
           val eastDrop = baseSlabThickness + (elev - eastElev).coerceAtLeast(0f) * cameraZoomScale
@@ -2069,9 +2229,28 @@ fun TileWorldCanvas(
             val topIdx = (h2 + 2) % grassShadePalette.size
             val botIdx = (h3 + 4) % grassShadePalette.size
 
-            val cTop = grassShadePalette[topIdx]
-            val cMid = grassShadePalette[baseIdx]
-            val cBot = grassShadePalette[botIdx]
+            val rawTop = grassShadePalette[topIdx]
+            val rawMid = grassShadePalette[baseIdx]
+            val rawBot = grassShadePalette[botIdx]
+
+            val cTop = Color(
+              red = (rawTop.red * sunLightFactor * 1.06f).coerceIn(0f, 1f),
+              green = (rawTop.green * sunLightFactor * 1.06f).coerceIn(0f, 1f),
+              blue = (rawTop.blue * sunLightFactor * 1.06f).coerceIn(0f, 1f),
+              alpha = rawTop.alpha
+            )
+            val cMid = Color(
+              red = (rawMid.red * sunLightFactor).coerceIn(0f, 1f),
+              green = (rawMid.green * sunLightFactor).coerceIn(0f, 1f),
+              blue = (rawMid.blue * sunLightFactor).coerceIn(0f, 1f),
+              alpha = rawMid.alpha
+            )
+            val cBot = Color(
+              red = (rawBot.red * sunLightFactor * 0.92f).coerceIn(0f, 1f),
+              green = (rawBot.green * sunLightFactor * 0.92f).coerceIn(0f, 1f),
+              blue = (rawBot.blue * sunLightFactor * 0.92f).coerceIn(0f, 1f),
+              alpha = rawBot.alpha
+            )
 
             // 1. Smooth multi-stop directional illumination gradient
             drawPath(
@@ -2270,7 +2449,7 @@ fun TileWorldCanvas(
             drawLine(color = Color(0x33FFFFFF), start = Offset(topPt.x, topPt.y + 2f), end = Offset(bottomPt.x, bottomPt.y + 2f), strokeWidth = 1f)
 
           } else if (isBankFloor) {
-            // Edgeville Bank: Polished medieval oak parquet timber floor
+            // Ravenspire Bank: Polished medieval oak parquet timber floor
             val woodBase = if (isCheckerEven) Color(0xFF5D4037) else Color(0xFF4E342E)
             drawPath(
               path = diamond,
@@ -2336,32 +2515,37 @@ fun TileWorldCanvas(
               drawCircle(color = Color(0x55FF5722), radius = 1.5f, center = Offset(tileCenter.x - 2f, tileCenter.y + 1f))
             }
 
-          } else if (theme == WorldTheme.LUMBRIDGE) {
-            val isCastleFloor = y in 2..8 && x in 8..14
-            val isFishingCoveWater = x in 14..18 && y in 14..18
-            val isFishingCoveBank = (x in 12..13 && y in 14..16) || (x in 14..18 && y == 13)
+          } else if (theme == WorldTheme.STARTER_ISLE) {
+            val isWaterBorder = x == 0 || x == 18 || y == 0 || y == 18 || (x in 15..18 && y in 14..18)
+            val isBeachSand = (x == 1 || x == 17 || y == 1 || y == 17) && !isWaterBorder
+            val isCobbleRoad = (x == 9 && y in 8..17) || (y == 12 && x in 5..14)
+            val isChapelBankFloor = y in 3..8 && x in 8..14
             val isMiningPit = x in 2..6 && y in 13..17
             val isSmithingYard = x in 3..7 && y in 10..12
-            val isCombatEnclosure = x in 3..7 && y in 6..9
+            val isCombatEnclosure = x in 3..7 && y in 5..9
             val isWoodcuttingClearing = x in 12..16 && y in 10..13
 
             when {
-              isCastleFloor -> {
-                val stoneBase = if (isCheckerEven) Color(0xFF5A544C) else Color(0xFF4C4740)
-                drawPath(path = diamond, color = stoneBase)
-                drawPath(path = diamond, color = Color(0x1EFFFFFF), style = Stroke(width = 1.0f))
-              }
-              isFishingCoveWater -> {
-                val waterBase = if (isCheckerEven) Color(0xFF1E465D) else Color(0xFF16374A)
+              isWaterBorder -> {
+                val waterBase = if (isCheckerEven) Color(0xFF1E5D88) else Color(0xFF16476B)
                 drawPath(path = diamond, color = waterBase)
-                // Ambient water shimmer ripples
                 val waveOffset = (kotlin.math.sin(System.currentTimeMillis() / 320.0 + x * 1.5 + y) * 3f).toFloat()
                 drawCircle(color = Color(0x3380DEEA), radius = 3.5f + (waveOffset * 0.5f), center = Offset(tileCenter.x + waveOffset, tileCenter.y))
               }
-              isFishingCoveBank -> {
-                val sandBase = if (isCheckerEven) Color(0xFFC7B382) else Color(0xFFB8A474)
+              isCobbleRoad -> {
+                val pathBase = if (isCheckerEven) Color(0xFF8D8374) else Color(0xFF7A7163)
+                drawPath(path = diamond, color = pathBase)
+                drawPath(path = diamond, color = Color(0x22FFFFFF), style = Stroke(width = 0.8f))
+              }
+              isBeachSand -> {
+                val sandBase = if (isCheckerEven) Color(0xFFD4C28D) else Color(0xFFC5B481)
                 drawPath(path = diamond, color = sandBase)
-                drawCircle(color = Color(0x22000000), radius = 2f, center = tileCenter)
+                drawCircle(color = Color(0x18000000), radius = 2f, center = tileCenter)
+              }
+              isChapelBankFloor -> {
+                val stoneBase = if (isCheckerEven) Color(0xFF6B645A) else Color(0xFF5A544C)
+                drawPath(path = diamond, color = stoneBase)
+                drawPath(path = diamond, color = Color(0x1EFFFFFF), style = Stroke(width = 1.0f))
               }
               isMiningPit -> {
                 val mineBase = if (isCheckerEven) Color(0xFF38322B) else Color(0xFF2C2721)
@@ -2379,11 +2563,44 @@ fun TileWorldCanvas(
                 drawCircle(color = Color(0x18000000), radius = 3f, center = tileCenter)
               }
               isWoodcuttingClearing -> {
-                val lushBase = if (isCheckerEven) Color(0xFF2E5926) else Color(0xFF254A1E)
+                val lushBase = if (isCheckerEven) Color(0xFF2E6325) else Color(0xFF25521E)
                 drawPath(path = diamond, color = lushBase)
-                // Ambient grass sway tuft
                 val sway = (kotlin.math.sin(System.currentTimeMillis() / 400.0 + x) * 1.5f).toFloat()
                 drawCircle(color = Color(0x3381C784), radius = 2f, center = Offset(tileCenter.x + sway, tileCenter.y - 1f))
+              }
+              else -> {
+                val baseIdx = (h1 + if (isCheckerEven) 1 else 0) % grassShadePalette.size
+                drawPath(path = diamond, color = grassShadePalette[baseIdx])
+              }
+            }
+
+          } else if (theme == WorldTheme.LUMBRIDGE) {
+            val isCastleFloor = y in 2..8 && x in 5..13
+            val isCourtyardCobble = (x == 9 && y in 8..16) || (y == 11 && x in 4..15)
+            val isRiverLum = x in 17..18 && y in 8..18
+            val isWillowSwamp = y >= 14 && x <= 8
+
+            when {
+              isCastleFloor -> {
+                val stoneBase = if (isCheckerEven) Color(0xFF5A544C) else Color(0xFF4C4740)
+                drawPath(path = diamond, color = stoneBase)
+                drawPath(path = diamond, color = Color(0x1EFFFFFF), style = Stroke(width = 1.0f))
+              }
+              isRiverLum -> {
+                val waterBase = if (isCheckerEven) Color(0xFF1E465D) else Color(0xFF16374A)
+                drawPath(path = diamond, color = waterBase)
+                val waveOffset = (kotlin.math.sin(System.currentTimeMillis() / 320.0 + x * 1.5 + y) * 3f).toFloat()
+                drawCircle(color = Color(0x3380DEEA), radius = 3.5f + (waveOffset * 0.5f), center = Offset(tileCenter.x + waveOffset, tileCenter.y))
+              }
+              isCourtyardCobble -> {
+                val pathBase = if (isCheckerEven) Color(0xFF756C60) else Color(0xFF665E53)
+                drawPath(path = diamond, color = pathBase)
+                drawPath(path = diamond, color = Color(0x22FFFFFF), style = Stroke(width = 0.8f))
+              }
+              isWillowSwamp -> {
+                val swampBase = if (isCheckerEven) Color(0xFF2C3E20) else Color(0xFF233319)
+                drawPath(path = diamond, color = swampBase)
+                drawCircle(color = Color(0x332E7D32), radius = 2.5f, center = tileCenter)
               }
               else -> {
                 val baseIdx = (h1 + if (isCheckerEven) 1 else 0) % grassShadePalette.size
@@ -2901,7 +3118,7 @@ fun TileWorldCanvas(
             scale = 0.95f * cameraZoomScale
           )
 
-          // RuneLite Value-Based Ground Item Text Overlay Label
+          // EldoLite Value-Based Ground Item Text Overlay Label
           val (labelTextColor, pillBgColor) = when {
             item.isBeam || item.valueCoins >= 5_000_000L -> Pair(Color(0xFFE040FB), Color(0xDD2A083B)) // Legendary Purple
             item.valueCoins >= 100_000L -> Pair(Color(0xFFFF9100), Color(0xDD331D08)) // High Value Orange
@@ -2939,7 +3156,7 @@ fun TileWorldCanvas(
           val badgeH = (labelLayout.size.height + 6f)
           val badgeTopLeft = Offset(tileCenter.x - badgeW / 2f, tileCenter.y - 34f * cameraZoomScale - (index * 16f))
 
-          // RuneLite Ground Item Pill Badge Background & Border
+          // EldoLite Ground Item Pill Badge Background & Border
           drawRoundRect(
             color = pillBgColor,
             topLeft = badgeTopLeft,
@@ -3046,7 +3263,7 @@ fun TileWorldCanvas(
             })
           }
         }
-        WorldTheme.LUMBRIDGE -> {
+        WorldTheme.STARTER_ISLE -> {
           // Departure Dock Pier along column 9, y in 16..18
           for (dy in 16..18) {
             val dElev = getTileElevation(theme, 9, dy)
@@ -3085,14 +3302,37 @@ fun TileWorldCanvas(
             )
           })
 
-          // Low perimeter fence around the Combat Training Pit (y = 10, x in 3..7)
+          // Wooden fence surrounding the Combat Training Pen (y = 9, x in 3..7)
           for (fx in 3..7) {
-            if (fx != 5) { // Leave gap at x=5 for the gate
-              val fElev = getTileElevation(theme, fx, 10)
-              val fDepth = getCameraDepth(fx.toFloat(), 10f, fElev)
+            if (fx != 5) {
+              val fElev = getTileElevation(theme, fx, 9)
+              val fDepth = getCameraDepth(fx.toFloat(), 9f, fElev)
               allRenderable.add(Pair(fDepth) {
-                val fCenter = gridToScreen(fx.toFloat(), 10f, fElev)
-                draw2d5WildyDitch(this, fCenter, tileW, tileH, isHopPoint = false)
+                val fCenter = gridToScreen(fx.toFloat(), 9f, fElev)
+                // Draw wooden fence post
+                drawRect(
+                  color = Color(0xFF5D4037),
+                  topLeft = Offset(fCenter.x - 4f * cameraZoomScale, fCenter.y - 20f * cameraZoomScale),
+                  size = Size(8f * cameraZoomScale, 20f * cameraZoomScale)
+                )
+                drawRect(
+                  color = Color(0xFF795548),
+                  topLeft = Offset(fCenter.x - 14f * cameraZoomScale, fCenter.y - 14f * cameraZoomScale),
+                  size = Size(28f * cameraZoomScale, 5f * cameraZoomScale)
+                )
+              })
+            }
+          }
+        }
+        WorldTheme.LUMBRIDGE -> {
+          // Aethelgard Castle Battlements along row 7
+          for (cx in 5..13) {
+            if (cx != 9) {
+              val cElev = getTileElevation(theme, cx, 7)
+              val cDepth = getCameraDepth(cx.toFloat(), 7f, cElev) + 0.1f
+              allRenderable.add(Pair(cDepth) {
+                val cCenter = gridToScreen(cx.toFloat(), 7f, cElev)
+                draw2d5Wall(this, cCenter, tileW, tileH, wallHeight = 40f * cameraZoomScale, isDoorway = false, theme = theme)
               })
             }
           }
@@ -3126,13 +3366,16 @@ fun TileWorldCanvas(
 
           allRenderable.add(
             Pair(depthY) {
-            // 2.5D Directional Ground Contact Shadow
-            val shadowScale = entity.size.toFloat()
-            drawOval(
-              color = Color(0x50000000),
-              topLeft = Offset(entityCenter.x - 18f * shadowScale * cameraZoomScale + 4f, entityCenter.y - 4f * shadowScale * cameraZoomScale + 6f),
-              size = Size(36f * shadowScale * cameraZoomScale, 14f * shadowScale * cameraZoomScale)
-            )
+            // 2.5D Directional Ground Contact Shadow (skip on water fishing spots)
+            val isWaterSpot = entity.type.contains("fish", ignoreCase = true) || entity.type.contains("spot", ignoreCase = true)
+            if (!isWaterSpot) {
+              val shadowScale = entity.size.toFloat()
+              drawOval(
+                color = Color(0x50000000),
+                topLeft = Offset(entityCenter.x - 18f * shadowScale * cameraZoomScale + 4f, entityCenter.y - 4f * shadowScale * cameraZoomScale + 6f),
+                size = Size(36f * shadowScale * cameraZoomScale, 14f * shadowScale * cameraZoomScale)
+              )
+            }
 
             if (entity.type == "boss") {
               // Boss multi-tile red hull
@@ -3218,8 +3461,9 @@ fun TileWorldCanvas(
               }
             }
 
-            // Authentic Classic overhead monster combat level: name + combat level in red/yellow depending on relative strength
-            if (showOverheadCombatText && entity.combatLevel > 0) {
+            // Authentic Classic overhead monster combat level: name + combat level in red/yellow depending on relative strength (combat monsters only, NEVER skilling plots!)
+            val isSkillingPlot = entity.type.contains("tree") || entity.type.contains("rock") || entity.type.contains("ore") || entity.type.contains("spot") || entity.type.contains("fish") || entity.type.contains("stump") || entity.type.contains("bank") || entity.type.contains("altar") || entity.type.contains("furnace") || entity.type.contains("anvil") || entity.name.contains("tree", ignoreCase = true) || entity.name.contains("rock", ignoreCase = true) || entity.name.contains("ore", ignoreCase = true) || entity.name.contains("spot", ignoreCase = true)
+            if (showOverheadCombatText && entity.combatLevel > 0 && !isSkillingPlot) {
               val relativeColor = getRelativeCombatLevelColor(entity.combatLevel, playerCombatLevel)
 
               val monsterAnnotated = buildAnnotatedString {
@@ -3331,7 +3575,9 @@ fun TileWorldCanvas(
             weaponItemId = dynamicGatherWeapon,
             shieldItemId = if (isGathering) null else effectiveShield,
             cameraYaw = cameraYaw,
-            activeEmote = activeEmote
+            activeEmote = activeEmote,
+            customGender = characterGender,
+            glbMesh = playerGlbMesh
           )
 
           if (activePetId != null) {
@@ -3444,6 +3690,93 @@ fun TileWorldCanvas(
         }
       )
 
+      // MMO Shared World: Render all remote players
+      remotePlayers.forEach { rp ->
+        val rpElev = getTileElevation(theme, rp.tileX.toInt().coerceIn(0, 18), rp.tileY.toInt().coerceIn(0, 18))
+        val rpScreenPos = gridToScreen(rp.tileX, rp.tileY, rpElev)
+        val cullPadding = 180f * cameraZoomScale
+        val isRpVisible = rpScreenPos.x >= -cullPadding && rpScreenPos.x <= canvasWidthPx + cullPadding &&
+                          rpScreenPos.y >= -cullPadding && rpScreenPos.y <= canvasHeightPx + cullPadding
+
+        if (isRpVisible) {
+          val depthY = getCameraDepth(rp.tileX, rp.tileY, rpElev)
+          allRenderable.add(
+            Pair(depthY) {
+              // Shadow
+              drawOval(
+                color = Color(0x50000000),
+                topLeft = Offset(rpScreenPos.x - 14f * cameraZoomScale, rpScreenPos.y - 4f * cameraZoomScale),
+                size = Size(28f * cameraZoomScale, 10f * cameraZoomScale)
+              )
+
+              // Remote Player Model
+              CharacterRenderer.drawPlayer(
+                scope = this,
+                center = rpScreenPos,
+                scale = cameraZoomScale,
+                facingAngleRad = rp.facingAngleRad,
+                walkCycle = rp.walkCycle,
+                attackProgress = if (rp.actionState == com.example.multiplayer.PlayerActionState.COMBAT) 0.5f else 0f,
+                weaponType = if (rp.equippedWeapon?.contains("godsword") == true) "godsword" else "whip",
+                activePrayer = rp.activePrayer,
+                isSkulled = rp.isSkulled,
+                hpPercent = rp.currentHp.toFloat() / rp.maxHp.toFloat(),
+                playerName = rp.name,
+                combatLevel = rp.combatLevel,
+                headItemId = rp.equippedHead,
+                bodyItemId = rp.equippedBody,
+                legsItemId = rp.equippedLegs,
+                bootsItemId = rp.equippedBoots,
+                glovesItemId = rp.equippedGloves,
+                capeItemId = rp.equippedCape,
+                weaponItemId = rp.equippedWeapon,
+                shieldItemId = rp.equippedShield,
+                cameraYaw = cameraYaw,
+                activeEmote = if (rp.actionState == com.example.multiplayer.PlayerActionState.DANCING) "Dance" else null
+              )
+
+              // Overhead Player Name & Level Badge
+              val nameLabel = "${rp.name} (Lvl ${rp.combatLevel})"
+              val nameLayout = textMeasurer.measure(
+                text = nameLabel,
+                style = TextStyle(
+                  color = if (rp.isIronman) Color(0xFF80D8FF) else Color(0xFFFFEB3B),
+                  fontSize = 9.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  fontFamily = GameFontFamily,
+                  shadow = GameDropShadow
+                )
+              )
+              val headY = rpScreenPos.y - (if (rp.activePrayer != OverheadPrayer.NONE) 58f else 44f) * cameraZoomScale
+              drawText(
+                textLayoutResult = nameLayout,
+                topLeft = Offset(rpScreenPos.x - nameLayout.size.width / 2f, headY)
+              )
+
+              // Overhead Speech Bubble
+              if (rp.lastChatText != null && System.currentTimeMillis() - rp.lastChatTime < 5000L) {
+                val speechText = rp.lastChatText
+                val speechLayout = textMeasurer.measure(
+                  text = speechText,
+                  style = TextStyle(
+                    color = Color.Yellow,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = GameFontFamily,
+                    shadow = GameDropShadow
+                  )
+                )
+                val bubbleY = headY - 18f * cameraZoomScale
+                drawText(
+                  textLayoutResult = speechLayout,
+                  topLeft = Offset(rpScreenPos.x - speechLayout.size.width / 2f, bubbleY)
+                )
+              }
+            }
+          )
+        }
+      }
+
       // Render all elements sorted by depth
       allRenderable.sortBy { it.first }
       allRenderable.forEach { it.second.invoke() }
@@ -3452,6 +3785,7 @@ fun TileWorldCanvas(
       val fogGradient = Brush.verticalGradient(
         colors = listOf(
           when (theme) {
+            WorldTheme.STARTER_ISLE -> Color(0xD90A1E30)
             WorldTheme.EDGEVILLE_WILDERNESS -> Color(0xD9060B04)
             WorldTheme.GRAND_EXCHANGE -> Color(0xD90D1114)
             WorldTheme.DOOM_LAIR -> Color(0xD9160502)
@@ -3541,8 +3875,8 @@ fun TileWorldCanvas(
         drawPath(path = arrowPath, color = arrowBorder, style = Stroke(width = 1.5f))
       }
 
-      // Ambient overhead flying birds for Starter Isle
-      if (theme == WorldTheme.LUMBRIDGE) {
+      // Ambient overhead flying birds for Starter Isle & Aethelgard
+      if (theme == WorldTheme.STARTER_ISLE || theme == WorldTheme.LUMBRIDGE) {
         val birdTime = System.currentTimeMillis() / 100.0
         val bird1X = ((birdTime * 2.5) % (canvasWidthPx + 100)).toFloat() - 50f
         val bird1Y = 70f + (kotlin.math.sin(birdTime * 0.05) * 15f).toFloat()

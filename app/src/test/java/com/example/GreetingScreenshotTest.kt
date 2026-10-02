@@ -51,7 +51,7 @@ class GreetingScreenshotTest {
           bloodMoney = 1_500L,
           dropRateMultiplier = 2.5f,
           combatLevel = 126,
-          broadcasts = listOf("⚔️ Welcome to ImpactPS!"),
+          broadcasts = listOf("⚔️ Welcome to Eldorath Legends!"),
           onOpenSettings = {},
           modifier = Modifier.padding(16.dp)
         )

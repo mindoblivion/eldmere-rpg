@@ -149,19 +149,58 @@ object SmithingConfig {
       xpAwarded = 17.5f,
       successRate = 1.0f,
       iconEmoji = "🔩"
+    ),
+    SmeltingRecipe(
+      barId = "gold_bar",
+      barName = "Gold Bar",
+      requiredOres = listOf("gold_ore" to 1),
+      levelRequired = 40,
+      xpAwarded = 22.5f,
+      successRate = 1.0f,
+      iconEmoji = "🪙"
+    ),
+    SmeltingRecipe(
+      barId = "mithril_bar",
+      barName = "Mithril Bar",
+      requiredOres = listOf("mithril_ore" to 1, "coal_ore" to 4),
+      levelRequired = 50,
+      xpAwarded = 30.0f,
+      successRate = 1.0f,
+      iconEmoji = "🔷"
+    ),
+    SmeltingRecipe(
+      barId = "adamantite_bar",
+      barName = "Adamantite Bar",
+      requiredOres = listOf("adamantite_ore" to 1, "coal_ore" to 6),
+      levelRequired = 70,
+      xpAwarded = 37.5f,
+      successRate = 1.0f,
+      iconEmoji = "🟩"
+    ),
+    SmeltingRecipe(
+      barId = "manite_bar",
+      barName = "Manite Bar",
+      requiredOres = listOf("manite_ore" to 1, "coal_ore" to 8),
+      levelRequired = 85,
+      xpAwarded = 50.0f,
+      successRate = 1.0f,
+      iconEmoji = "🌸"
     )
   )
 
-  // Smithing recipes base level: Bronze=1, Iron=15, Steel=30
-  // Offsets: dagger +0, axe +1, pickaxe +2, sword +4, scimitar +5, helm +7, kiteshield +12, platelegs +16, platebody +18, arrowtips +0
-  // XP per bar: Bronze 12.5, Iron 25.0, Steel 37.5
+  // Smithing recipes base level: Bronze=1, Iron=15, Steel=30, Mithril=50, Adamant=70, Manite=85
+  // Offsets: dagger +0, axe +1, pickaxe +2, sword +4, scimitar +5, helm +7, kiteshield +12, platelegs +14, platebody +14, arrowtips +0
+  // XP per bar: Bronze 12.5, Iron 25.0, Steel 37.5, Mithril 50.0, Adamant 62.5, Manite 75.0
   val ANVIL_RECIPES: List<AnvilSmithingRecipe> = run {
     val list = mutableListOf<AnvilSmithingRecipe>()
 
     val metals = listOf(
       Triple("bronze", "Bronze", Pair(1, 12.5f)),
       Triple("iron", "Iron", Pair(15, 25.0f)),
-      Triple("steel", "Steel", Pair(30, 37.5f))
+      Triple("steel", "Steel", Pair(30, 37.5f)),
+      Triple("mithril", "Mithril", Pair(50, 50.0f)),
+      Triple("adamant", "Adamant", Pair(70, 62.5f)),
+      Triple("manite", "Manite", Pair(85, 75.0f))
     )
 
     for ((prefix, metalName, baseInfo) in metals) {
