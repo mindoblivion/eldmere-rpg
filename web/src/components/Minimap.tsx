@@ -12,6 +12,27 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
 
   return (
     <div style={{ width: size, height: size, position: "relative", cursor: "pointer" }}>
+      {/* OSRS Rotating Compass Indicator */}
+      <div style={{
+        position: "absolute",
+        top: -3,
+        left: -3,
+        width: 16,
+        height: 16,
+        zIndex: 12,
+        pointerEvents: "none",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        fontSize: 14,
+        background: "#120D0A",
+        border: "1px solid #FFEE33",
+        borderRadius: "50%",
+        boxShadow: "0 2px 4px rgba(0,0,0,0.6)",
+        textShadow: "1px 1px 0px #000",
+      }} title="Compass pointing North">
+        🧭
+      </div>
       <svg width={size} height={size}>
         <defs>
           <clipPath id="minimap-clip">
