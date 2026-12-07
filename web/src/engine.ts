@@ -1024,21 +1024,47 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   }
 }
 
-function handlePlayerDeath(state: GameState) {
+/** Items that are never lost on death because the story depends on them. */
+export const QUEST_ITEMS = new Set([
+  "ghostspeak_amulet",
+  "golden_skull",
+  "anti_dragon_shield",
+  "top_quality_flour",
+  "super_fresh_egg",
+  "fresh_milk",
+]);
+
+export function handlePlayerDeath(state: GameState) {
   const player = state.player;
-  addChat(state, "Oh dear, you have died! Respawning in Brindle Plaza...", "#FF4444");
+  // New players who die on Tutorial Island respawn there with everything,
+  // so they cannot be stranded on the mainland without finishing training.
+  const onTutorial = state.zoneId === "tutorial_island" && (player.quests.tutorial_island ?? 0) < 100;
+  addChat(state, onTutorial ? "Oh dear, you have died! The Starter Isle Guide patches you up." : "Oh dear, you have died! Respawning in Brindle Plaza...", "#FF4444");
   player.hp = player.maxHp;
   player.prayer = player.maxPrayer;
-  // Keep 3 most valuable items
+  if (onTutorial) {
+    player.tileX = state.zone.spawnTileX;
+    player.tileY = state.zone.spawnTileY;
+    state.path = [];
+    state.combatTargetId = null;
+    return;
+  }
+  // Keep quest items plus the 3 most valuable other stacks
   const items: { itemId: string; amount: number; value: number }[] = [];
+  const kept: { itemId: string; amount: number }[] = [];
   for (const slot of player.inventory) {
-    if (slot) items.push({ ...slot, value: getItem(slot.itemId).value });
+    if (!slot) continue;
+    if (QUEST_ITEMS.has(slot.itemId)) kept.push(slot);
+    else items.push({ ...slot, value: getItem(slot.itemId).value });
   }
   items.sort((a, b) => b.value - a.value);
   player.inventory = new Array(28).fill(null);
+  for (const k of kept) addToInventory(player, k.itemId, k.amount);
   for (let i = 0; i < Math.min(3, items.length); i++) {
     addToInventory(player, items[i].itemId, items[i].amount);
   }
+  const lost = items.length - Math.min(3, items.length);
+  if (lost > 0) addChat(state, `You kept your 3 most valuable items and quest items. ${lost} other stack${lost === 1 ? " was" : "s were"} lost.`, "#FF9800");
   // Teleport to safe mainland spawn
   changeZone(state, "brindle_mainland");
   player.tileX = state.zone.spawnTileX;

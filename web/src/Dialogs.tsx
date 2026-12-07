@@ -9,6 +9,7 @@ import {
   createGeOffer, progressDragonSlayer, createClan, openBarrowsChest, finishToBRaid, pickpocketTarget
 } from "./engine";
 import { getItem } from "./data/items";
+import { talkTutorialNpc, startCooksAssistant, completeCooksAssistant, startRestlessGhost, completeRestlessGhost, startDragonSlayer, completeDragonSlayer } from "./quests";
 import { HERBLORE_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, COMBAT_ACHIEVEMENTS, COLLECTION_LOG_CATEGORIES, DRAGON_SLAYER_QUEST_STEPS, DEFAULT_LEADERBOARD, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES } from "./data/gameConfig";
 import type { HouseRoomType } from "./types";
 
@@ -360,7 +361,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("🎯 NEXT STEP: Chop down one of the nearby Trees (🌲) to the east to obtain some standard logs.");
         lines.push("I have marked the Tree with a glowing golden target on your map! Speak to me once you have logs in your inventory.");
         setTimeout(() => {
-          setState(s => { s.player.tutorialStep = 1; });
+          setState(s => { talkTutorialNpc(s, "npc_guide"); });
         }, 100);
       } else if (tutorialStep === 1) {
         if (countItem(player, "logs") > 0) {
@@ -368,7 +369,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
           lines.push("🎯 NEXT STEP: Head south-east to the Fishing & Cooking Tutor (🎣).");
           lines.push("She will show you how to catch raw food and cook it on the range!");
           setTimeout(() => {
-            setState(s => { s.player.tutorialStep = 2; });
+            setState(s => { talkTutorialNpc(s, "npc_guide"); });
           }, 100);
         } else {
           lines.push("🧙 Starter Isle Guide: 'Chop down one of the Trees to the east to get Logs.'");
@@ -384,26 +385,16 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
           lines.push("🎣 Fishing Tutor: 'Delightful! You caught and cooked fresh shrimps.'");
           lines.push("🎯 NEXT STEP: Head west to the Mining & Smithing Tutor (⛏️) to learn how to forge armor.");
           setTimeout(() => {
-            setState(s => { s.player.tutorialStep = 4; });
+            setState(s => { talkTutorialNpc(s, "npc_fishing_tutor"); });
           }, 100);
         } else {
           lines.push("🎣 Fishing Tutor: 'Welcome! I will teach you survival cooking.'");
           lines.push("🎯 NEXT STEP: Click the Fishing Spot (🐟) with your Small Fishing Net to catch Raw Shrimps.");
           lines.push("Then click the nearby Cooking Range (🍳) to cook them!");
-          setTimeout(() => {
-            setState(s => { s.player.tutorialStep = 3; });
-          }, 100);
         }
       } else if (tutorialStep === 3) {
-        if (countItem(player, "shrimps") > 0) {
-          lines.push("🎣 Fishing Tutor: 'Well done! Cooked food heals your Hitpoints.'");
-          lines.push("🎯 NEXT STEP: Head west to the Mining & Smithing Tutor (⛏️).");
-          setTimeout(() => {
-            setState(s => { s.player.tutorialStep = 4; });
-          }, 100);
-        } else {
-          lines.push("🎣 Fishing Tutor: 'Catch Raw Shrimps at the fishing spot and cook them on the range!'");
-        }
+        lines.push("🎣 Fishing Tutor: 'Well done! Cooked food heals your Hitpoints.'");
+        lines.push("🎯 NEXT STEP: Head west to the Mining & Smithing Tutor (⛏️).");
       } else {
         lines.push("🎣 Fishing Tutor: 'Good luck on the mainland! Always carry food when fighting.'");
       }
@@ -416,15 +407,20 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
       } else if (tutorialStep === 5) {
         lines.push("⛏️ Mining Tutor: 'A fine Bronze Dagger! Now speak to the Combat Instructor to the north.'");
         setTimeout(() => {
-          setState(s => { s.player.tutorialStep = 6; });
+          setState(s => { talkTutorialNpc(s, "npc_mining_tutor"); });
         }, 100);
       } else {
         lines.push("⛏️ Mining Tutor: 'May your pickaxe strike true!'");
       }
     } else if (entity.type === "npc_combat_tutor") {
-      if (tutorialStep < 6) {
+      if (tutorialStep < 5) {
         lines.push("⚔️ Combat Instructor: 'Halt recruit! Speak to the crafting tutors first.'");
-      } else if (tutorialStep === 6) {
+      } else if (tutorialStep === 5 || tutorialStep === 6) {
+        if (tutorialStep === 5) {
+          setTimeout(() => {
+            setState(s => { talkTutorialNpc(s, "npc_combat_tutor"); });
+          }, 100);
+        }
         lines.push("⚔️ Combat Instructor: 'Welcome to combat training!'");
         lines.push("🎯 NEXT STEP: Open your Equipment tab on the bottom right and equip your Bronze Dagger.");
         lines.push("Then click on a Giant Rat (🐀) to attack and defeat it in battle!");
@@ -451,10 +447,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("3. 🥛 Fresh Milk (milked from the dairy cow in the pasture)");
         lines.push("🎯 Click 'Accept Quest' to start Cook's Assistant!");
         setTimeout(() => {
-          setState(s => {
-            s.player.quests.cooks_assistant = 1;
-            addChat(s, "📜 Quest Started: Cook's Assistant! Gather Flour, Egg, and Milk.", "#FFD700");
-          });
+          setState(s => { startCooksAssistant(s); });
         }, 100);
       } else if (q === 1) {
         if (hasFlour && hasEgg && hasMilk) {
@@ -462,17 +455,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
           lines.push("🏆 QUEST COMPLETE: Cook's Assistant!");
           lines.push("🎁 Rewards: 500 Cooking XP, 500 Coins, 10 Cooked Sharks, +1 Quest Point!");
           setTimeout(() => {
-            setState(s => {
-              removeFromInventory(s.player, "top_quality_flour", 1);
-              removeFromInventory(s.player, "super_fresh_egg", 1);
-              removeFromInventory(s.player, "fresh_milk", 1);
-              addToInventory(s.player, "coins", 500);
-              addToInventory(s.player, "cooked_shark", 10);
-              addXp(s.player, "cooking", 500);
-              s.player.quests.cooks_assistant = 100;
-              s.player.questPoints = (s.player.questPoints ?? 0) + 1;
-              addChat(s, "🎉 Quest Complete: Cook's Assistant! (+1 Quest Point)", "#00FF44");
-            });
+            setState(s => { completeCooksAssistant(s); });
           }, 100);
         } else {
           lines.push("👨‍🍳 Head Cook: 'I still need the ingredients! Here is where to find them:'");
@@ -492,14 +475,13 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("I believe someone stole the spirit's sacred Golden Skull and hid it inside the ancient Graveyard Crypt (🕳️).");
         lines.push("🎯 NEXT STEP: Take this Ghostspeak Amulet, speak with the Ghost (👻), and delve into the crypt to recover the Golden Skull!");
         setTimeout(() => {
-          setState(s => {
-            addToInventory(s.player, "ghostspeak_amulet", 1);
-            s.player.quests.restless_ghost = 1;
-            addChat(s, "📜 Quest Started: The Restless Ghost! Received Ghostspeak Amulet.", "#FFD700");
-          });
+          setState(s => { startRestlessGhost(s); });
         }, 100);
       } else if (q === 1) {
         lines.push("👴 Father Joshua: 'Equip the Ghostspeak Amulet and speak with the Restless Spirit in the graveyard.'");
+        setTimeout(() => {
+          setState(s => { startRestlessGhost(s); });
+        }, 100);
         lines.push("Then descend into the Graveyard Crypt to defeat Malakor and recover the Golden Skull!");
       } else {
         lines.push("👴 Father Joshua: 'May the light guide your footsteps, sacred champion.'");
@@ -519,13 +501,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("🏆 QUEST COMPLETE: The Restless Ghost!");
         lines.push("🎁 Rewards: 1,125 Prayer XP, Ghostspeak Amulet kept, +1 Quest Point!");
         setTimeout(() => {
-          setState(s => {
-            removeFromInventory(s.player, "golden_skull", 1);
-            addXp(s.player, "prayer", 1125);
-            s.player.quests.restless_ghost = 100;
-            s.player.questPoints = (s.player.questPoints ?? 0) + 1;
-            addChat(s, "🎉 Quest Complete: The Restless Ghost! (+1 Quest Point)", "#00FF44");
-          });
+          setState(s => { completeRestlessGhost(s); });
         }, 100);
       } else {
         lines.push("👻 Restless Spirit: 'A dark warlock named Malakor stole my Golden Skull and locked it inside the Crypt to the north!'");
@@ -541,29 +517,20 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("Take this Anti-Dragon Shield to protect against incinerating dragonfire.");
         lines.push("🎯 NEXT STEP: Board the Crandor Expedition Ship (⛵) at the eastern docks, enter the Dragon Crypt, and slay Elvarg!");
         setTimeout(() => {
-          setState(s => {
-            addToInventory(s.player, "anti_dragon_shield", 1);
-            s.player.quests.dragon_slayer = 1;
-            addChat(s, "📜 Quest Started: Dragon Slayer! Received Anti-Dragon Shield.", "#FFD700");
-          });
+          setState(s => { startDragonSlayer(s); });
         }, 100);
       } else if (q === 1) {
         lines.push("⚔️ Guildmaster Brian: 'Equip your Anti-Dragon Shield, board the ship at the eastern dock, and slay Elvarg in the Crandor Dragon Crypt!'");
+        setTimeout(() => {
+          setState(s => { startDragonSlayer(s); });
+        }, 100);
       } else if (q === 2) {
         lines.push("⚔️ Guildmaster Brian: 'BY THE GODS! You have slain Elvarg the Dragon!'");
         lines.push("I hereby name you a Grand Champion of Eldara!");
         lines.push("🏆 QUEST COMPLETE: Dragon Slayer!");
         lines.push("🎁 Rewards: 18,650 Strength & Defence XP, unlocked Dragon Scimitar & Dragon Armor, +2 Quest Points!");
         setTimeout(() => {
-          setState(s => {
-            addXp(s.player, "strength", 18650);
-            addXp(s.player, "defence", 18650);
-            addToInventory(s.player, "dragon_scimitar", 1);
-            addToInventory(s.player, "dragon_platebody", 1);
-            s.player.quests.dragon_slayer = 100;
-            s.player.questPoints = (s.player.questPoints ?? 0) + 2;
-            addChat(s, "🎉 Quest Complete: Dragon Slayer! Unlocked Dragon Weapons & Armor! (+2 Quest Points)", "#00FF44");
-          });
+          setState(s => { completeDragonSlayer(s); });
         }, 100);
       } else {
         lines.push("⚔️ Guildmaster Brian: 'Hail, Dragon Slayer! The finest weapons in the realm are at your service.'");
