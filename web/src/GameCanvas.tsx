@@ -621,11 +621,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         style={{ width: "100%", height: "100%", display: "block", cursor: "pointer", touchAction: "none" }}
       />
 
-      {/* Interactive Zoom Controls HUD */}
+      {/* Interactive Zoom Controls HUD: sits under the minimap and orbs so it
+          never covers the top-left status strip (title, coins, combat level). */}
       <div style={{
         position: "absolute",
-        top: 10,
-        left: 84,
+        top: 112,
+        right: 10,
         display: "flex",
         alignItems: "center",
         gap: 3,
