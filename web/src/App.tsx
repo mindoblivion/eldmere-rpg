@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, type GameState, type WorldEntity } from "./engine";
+import { wantsToMilkCow } from "./quests";
 import { startGameLoop } from "./tick";
 import { GameCanvas } from "./GameCanvas";
 import { Hud } from "./Hud";
@@ -94,6 +95,17 @@ export const App: React.FC = () => {
         addChat(s, "🎉 Clue Helper: Congratulations! You solved the riddle step!", "#00FF44");
       });
       forceUpdate();
+    }
+
+    // Milk a cow instead of attacking it while Cook's Assistant needs milk
+    if (entity.type === "cow" && !entity.isDead && wantsToMilkCow(state.player)) {
+      setState(s => {
+        s.skillingTargetId = entity.id;
+        s.combatTargetId = null;
+        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+      });
+      forceUpdate();
+      return;
     }
 
     // Combat NPC

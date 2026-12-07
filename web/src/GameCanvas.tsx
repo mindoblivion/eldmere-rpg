@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { GameState, WorldEntity } from "./engine";
+import { mainlandObjective } from "./quests";
 import { findPath } from "./engine";
 import { getItem } from "./data/items";
 import type { ZoneTileType } from "./types";
@@ -172,10 +173,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     else if (step === 6) activeTargetId = "tut_rat_1";
     else if (step >= 7) activeTargetId = "tut_dock";
   } else if (state.zoneId === "brindle_mainland") {
-    if (player.quests.cooks_assistant === 1) activeTargetId = "brindle_cook";
-    else if (player.quests.restless_ghost === 1) activeTargetId = "crypt_entrance";
-    else if (player.quests.dragon_slayer === 1) activeTargetId = "crandor_ferry_dock";
-    else if (player.quests.dragon_slayer === 2) activeTargetId = "brindle_weapon_shopkeeper";
+    activeTargetId = mainlandObjective(player)?.targetEntityId ?? null;
   } else if (state.zoneId === "skeleton_crypt") {
     activeTargetId = "boss_malakor_1";
   } else if (state.zoneId === "dragon_crypt") {

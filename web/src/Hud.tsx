@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import type { GameState } from "./engine";
+import { mainlandObjective, nextQuestSuggestion } from "./quests";
 import { getLevelForXp, getXpForLevel, SKILLS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
@@ -145,29 +146,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     currentGoalText = "Slay Bloodvelds (👅) & Dark Beasts (🐂) in the Slayer Dungeon!";
     targetLocationHint = "Dungeon Depths";
   } else if (state.zoneId === "brindle_mainland") {
-    if (player.quests.cooks_assistant === 1) {
-      currentGoalText = "Gather Flour (🌾), Egg (🥚), & Milk (🥛) for Head Cook";
-      targetEntityId = "brindle_cook";
-      targetLocationHint = "Kitchen (North-West)";
-    } else if (player.quests.restless_ghost === 1) {
-      currentGoalText = "Enter Graveyard Crypt (🕳️) to recover Golden Skull";
-      targetEntityId = "crypt_entrance";
-      targetLocationHint = "North-West Graveyard";
-    } else if (player.quests.dragon_slayer === 1) {
-      currentGoalText = "Board Crandor Ship (⛵) & Slay Elvarg the Dragon";
-      targetEntityId = "crandor_ferry_dock";
-      targetLocationHint = "Eastern Harbor";
-    } else if (player.quests.dragon_slayer === 2) {
-      currentGoalText = "👑 Return to Guildmaster Brian (⚔️) to claim Dragon Slayer reward!";
-      targetEntityId = "brindle_weapon_shopkeeper";
-      targetLocationHint = "Weaponry Shop";
+    const questObjective = mainlandObjective(player);
+    if (questObjective) {
+      currentGoalText = questObjective.text;
+      targetEntityId = questObjective.targetEntityId;
+      targetLocationHint = questObjective.hint;
     } else if (player.slayerTask) {
       currentGoalText = `🗡️ Slayer Bounty: ${player.slayerTask.countRemaining}x ${player.slayerTask.monsterName}!`;
       targetLocationHint = "World Dungeons";
     } else {
-      currentGoalText = "Start Quests at Cook (👨‍🍳), Priest (👴), or Guildmaster (⚔️)!";
-      targetEntityId = "brindle_cook";
-      targetLocationHint = "Town Center";
+      const suggestion = nextQuestSuggestion(player);
+      currentGoalText = suggestion.text;
+      targetEntityId = suggestion.targetEntityId;
+      targetLocationHint = suggestion.hint;
     }
   } else if (state.zoneId === "skeleton_crypt") {
     currentGoalText = "Defeat Skeleton Warlord Malakor (💀) & loot Golden Skull!";
