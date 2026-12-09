@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from "react";
 import type { GameState } from "./engine";
-import { mainlandObjective, nextQuestSuggestion } from "./quests";
+import { combinedObjective } from "./quests";
+import { worldFlavor, guildRank, rankName } from "./storyEngine";
+import { CharacterSheet } from "./components/CharacterSheet";
+import { LootUI } from "./components/LootUI";
+import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
+import { equipmentBonusAccessor, newSkillDefs } from "./engine";
 import { getLevelForXp, getXpForLevel, SKILLS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
@@ -9,9 +14,9 @@ import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
 import { Chatbox } from "./components/Chatbox";
 import { SettingsModal } from "./components/SettingsModal";
-import { HerbloreDialog, ClueScrollDialog, HouseBuilderDialog, RaidPartyDialog, PetMenagerieDialog, GrandExchangeDialog, DragonSlayerQuestDialog, CombatAchievementsDialog, CollectionLogDialog, ClanHallDialog, BarrowsDialog, ToBRaidDialog, HighscoresLeaderboardDialog } from "./Dialogs";
+import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, EmbermawQuestDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog } from "./Dialogs";
 import { soundEngine } from "./audio";
-import { openClueScroll, openRewardCasket, changeZone, summonPet } from "./engine";
+import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
 
 interface Props {
@@ -37,8 +42,6 @@ const MAIN_TABS = [
 const UTILITY_TABS = [
   { id: "settings", icon: "⚙️", label: "Options" },
   { id: "music_player", icon: "🎵", label: "Music" },
-  { id: "clan_chat", icon: "👥", label: "Clan" },
-  { id: "friends_list", icon: "😊", label: "Friends" },
   { id: "emotes", icon: "🕺", label: "Emotes" },
 ];
 
@@ -58,9 +61,9 @@ const EQUIP_SLOTS: { slot: EquipmentSlot; label: string; emoji: string }[] = [
 
 const MUSIC_TRACKS = [
   { id: "Harmony", name: "Harmony", area: "Brindle Mainland", emoji: "🏰" },
-  { id: "NewbieMelody", name: "Newbie Melody", area: "Starter Isle", emoji: "🏝️" },
-  { id: "Inferno", name: "Inferno (Fight Caves)", area: "TzHaar Wave Arena", emoji: "🌋" },
-  { id: "Dragonfire", name: "Dragonfire", area: "Crandor Volcano Crypt", emoji: "🐲" },
+  { id: "FirstSteps", name: "First Steps", area: "Starter Isle", emoji: "🏝️" },
+  { id: "Inferno", name: "Inferno (Ember Caves)", area: "Emberkin Wave Arena", emoji: "🌋" },
+  { id: "Dragonfire", name: "Dragonfire", area: "Cindervale Volcano Crypt", emoji: "🐲" },
   { id: "Warpath", name: "Warpath", area: "Slayer Crypt & Grimjaw Den", emoji: "⚔️" },
   { id: "Spooky", name: "Spooky", area: "Restless Graveyard Crypt", emoji: "💀" },
   { id: "Garden", name: "Garden", area: "Farming Allotments", emoji: "🌱" },
@@ -75,19 +78,24 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const isMainTabOpen = MAIN_TABS.some(t => t.id === activeTab);
   const isUtilityTabOpen = UTILITY_TABS.some(t => t.id === activeTab);
   const [showAdvanced, setShowAdvanced] = useState(false);
-  const [showHerbloreLab, setShowHerbloreLab] = useState(false);
-  const [showClueDialog, setShowClueDialog] = useState(false);
+  const [showHerbalismLab, setShowHerbalismLab] = useState(false);
+  const [showRiddleDialog, setShowRiddleDialog] = useState(false);
   const [showHouseBuilder, setShowHouseBuilder] = useState(false);
-  const [showRaidDialog, setShowRaidDialog] = useState(false);
+  const [showExpeditionDialog, setShowExpeditionDialog] = useState(false);
   const [showPetDialog, setShowPetDialog] = useState(false);
-  const [showGe, setShowGe] = useState(false);
-  const [showDragonSlayer, setShowDragonSlayer] = useState(false);
-  const [showCa, setShowCa] = useState(false);
-  const [showLog, setShowLog] = useState(false);
-  const [showClan, setShowClan] = useState(false);
-  const [showBarrows, setShowBarrows] = useState(false);
-  const [showTob, setShowTob] = useState(false);
-  const [showHighscores, setShowHighscores] = useState(false);
+  const [showMarket, setShowMarket] = useState(false);
+  const [showEmbermawQuest, setShowEmbermawQuest] = useState(false);
+  const [showHonours, setShowHonours] = useState(false);
+  const [showAlbum, setShowAlbum] = useState(false);
+  const [showGuild, setShowGuild] = useState(false);
+  const [showCrypts, setShowCrypts] = useState(false);
+  const [showThorns, setShowThorns] = useState(false);
+  const [showRecords, setShowRecords] = useState(false);
+  const [showJournal, setShowJournal] = useState(false);
+  const [showBounties, setShowBounties] = useState(false);
+  const [showCharacter, setShowCharacter] = useState(false);
+  const [showLoot, setShowLoot] = useState(false);
+  const [casketPrompt, setCasketPrompt] = useState<string | null>(null);
   const [musicVol, setMusicVol] = useState(0.5);
   const [sfxVol, setSfxVol] = useState(0.7);
   const [isMuted, setIsMuted] = useState(false);
@@ -100,11 +108,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   }, [state.zoneId]);
 
   // Determine current active objective and target entity
-  let currentGoalText = "Explore the realm of Eldara!";
+  let currentGoalText = "Explore the realm of Eldmere!";
   let targetEntityId: string | null = null;
   let targetLocationHint = "";
 
-  if (state.zoneId === "tutorial_island") {
+  if (state.zoneId === "starter_isle") {
     const step = player.tutorialStep ?? 0;
     if (step === 0) {
       currentGoalText = "Speak to Starter Isle Guide (🧙)";
@@ -139,34 +147,27 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       targetEntityId = "tut_dock";
       targetLocationHint = "South dock";
     }
-  } else if (state.zoneId === "tzhaar_fight_caves") {
-    currentGoalText = `Survive Fight Caves Wave ${player.fightCave?.wave ?? 1}/10! (Defeat TzTok-Jad for Fire Cape)`;
+  } else if (state.zoneId === "ember_caves") {
+    currentGoalText = `Survive Ember Caves Wave ${player.emberCave?.wave ?? 1}/10! (Defeat Magmaw the Titan for Ember Cape)`;
     targetLocationHint = "Volcanic Arena";
   } else if (state.zoneId === "slayer_crypt") {
-    currentGoalText = "Slay Bloodvelds (👅) & Dark Beasts (🐂) in the Slayer Dungeon!";
+    currentGoalText = "Slay Bloodfiends (👅) & Dark Beasts (🐂) in the Slayer Dungeon!";
     targetLocationHint = "Dungeon Depths";
   } else if (state.zoneId === "brindle_mainland") {
-    const questObjective = mainlandObjective(player);
-    if (questObjective) {
-      currentGoalText = questObjective.text;
-      targetEntityId = questObjective.targetEntityId;
-      targetLocationHint = questObjective.hint;
-    } else if (player.slayerTask) {
-      currentGoalText = `🗡️ Slayer Bounty: ${player.slayerTask.countRemaining}x ${player.slayerTask.monsterName}!`;
-      targetLocationHint = "World Dungeons";
-    } else {
-      const suggestion = nextQuestSuggestion(player);
-      currentGoalText = suggestion.text;
-      targetEntityId = suggestion.targetEntityId;
-      targetLocationHint = suggestion.hint;
+    const objective = combinedObjective(state);
+    currentGoalText = objective.text;
+    targetEntityId = objective.targetEntityId;
+    targetLocationHint = objective.hint;
+    if (player.slayerTask && !player.storyTrackedQuestId) {
+      // Slayer task stays visible in chat/journal; tracker keeps quest priority.
     }
   } else if (state.zoneId === "skeleton_crypt") {
     currentGoalText = "Defeat Skeleton Warlord Malakor (💀) & loot Golden Skull!";
     targetEntityId = "boss_malakor_1";
     targetLocationHint = "Crypt Sanctum";
   } else if (state.zoneId === "dragon_crypt") {
-    currentGoalText = "Slay Elvarg the Green Dragon (🐲)! (Use Anti-Dragon Shield)";
-    targetEntityId = "boss_elvarg_1";
+    currentGoalText = "Slay Embermaw the Green Dragon (🐲)! (Use Dragonscale Shield)";
+    targetEntityId = "boss_embermaw_1";
     targetLocationHint = "Volcanic Heart";
   } else if (state.zoneId === "grimjaw_lair") {
     currentGoalText = "Defeat Goblin Warlord Grimjaw (👺)! Dodge Ground Slams!";
@@ -190,14 +191,16 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     if (!slot) return;
     const def = getItem(slot.itemId);
 
-    if (slot.itemId.startsWith("clue_scroll")) {
-      setState(s => { openClueScroll(s, slot.itemId); });
-      setShowClueDialog(true);
+    if (slot.itemId.startsWith("riddle_scroll")) {
+      setState(s => { openRiddleScroll(s, slot.itemId); });
+      setShowRiddleDialog(true);
+    } else if (isCasketItem(slot.itemId)) {
+      setCasketPrompt(slot.itemId); // printed odds first, then confirm
     } else if (slot.itemId.startsWith("reward_casket")) {
       setState(s => { openRewardCasket(s, slot.itemId); });
     } else if (slot.itemId === "house_teleport_tab") {
       setState(s => {
-        changeZone(s, "player_house");
+        changeZone(s, "hero_cottage");
       });
     } else if (def.isPet) {
       setState(s => { summonPet(s, slot.itemId); });
@@ -205,7 +208,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       setState(s => { cleanHerb(s, slotIndex); });
     } else if (def.slot) {
       setState(s => { equipItem(s, slotIndex); });
-    } else if (def.isConsumable || def.prayerXp || def.isMysteryBox) {
+    } else if (def.isConsumable || def.prayerXp || def.isSurpriseChest) {
       setState(s => { consumeItem(s, slotIndex); });
     }
     forceUpdate();
@@ -298,7 +301,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           background: "rgba(27,22,17,0.92)", border: "1px solid #423525",
           borderRadius: 4, padding: "2px 6px",
         }}>
-          <span style={{ color: "#FFEE33", fontSize: 9, fontWeight: "bold", textShadow: "1px 1px 1px #000" }}>⚔️ Dungeon Quest</span>
+          <span style={{ color: "#FFEE33", fontSize: 9, fontWeight: "bold", textShadow: "1px 1px 1px #000" }}>⚔️ Eldmere</span>
           <span style={{ color: "#FFF", fontSize: 8, textShadow: "1px 1px 1px #000" }}>{state.zone.name}</span>
           <span style={{ color: "#FFD700", fontSize: 8, textShadow: "1px 1px 1px #000" }}>🪙 {countCoins(player)}</span>
           <span style={{ color: "#00E5FF", fontSize: 8, textShadow: "1px 1px 1px #000" }}>CB: {player.combatLevel}</span>
@@ -306,97 +309,129 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {player.slayerPoints > 0 && (
             <span style={{ color: "#E040FB", fontSize: 8, textShadow: "1px 1px 1px #000" }}>💀 Pts: {player.slayerPoints}</span>
           )}
+          {player.activeTitle && (
+            <span style={{ color: "#FFD700", fontSize: 8, textShadow: "1px 1px 1px #000" }}>👑 {player.activeTitle}</span>
+          )}
+          <span style={{ color: "#B0BEC5", fontSize: 8, textShadow: "1px 1px 1px #000" }}>{worldFlavor(state).label}</span>
         </div>
 
         {/* Quick System Action Buttons */}
         <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
           <button
+            onClick={() => setShowCharacter(true)}
+            style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            title="Character sheet: attributes, derived stats, all skills"
+          >
+            🧑 Character
+          </button>
+          <button
+            onClick={() => setShowJournal(true)}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            title="Quest journal, codex, factions, titles"
+          >
+            📜 Journal
+          </button>
+          <button
+            onClick={() => setShowBounties(true)}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            title="Bounty board (also at the Town Guard)"
+          >
+            🏹 Bounties
+          </button>
+          <button
+            onClick={() => setShowLoot(true)}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            title="Bestiary drop tables with printed odds + collection log"
+          >
+            🐲 Bestiary
+          </button>
+          <button
             onClick={() => setShowHouseBuilder(true)}
             style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Player-Owned House Builder"
+            title="Hero's Cottage Builder"
           >
             🏠 POH Estate
           </button>
           <button
-            onClick={() => setShowRaidDialog(true)}
+            onClick={() => setShowExpeditionDialog(true)}
             style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#E040FB", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Chambers of Xeric Raid"
+            title="Chambers of the Deep Raid"
           >
             🐉 CoX Raid
           </button>
-          {player.activeClue && (
+          {player.activeRiddle && (
             <button
-              onClick={() => setShowClueDialog(true)}
+              onClick={() => setShowRiddleDialog(true)}
               style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-              title="View Active Clue Scroll Step"
+              title="View Active Riddle Scroll Step"
             >
-              📜 Clue Step {player.activeClue.stepNumber}/{player.activeClue.totalSteps}
+              📜 Riddle Step {player.activeRiddle.stepNumber}/{player.activeRiddle.totalSteps}
             </button>
           )}
           <button
-            onClick={() => setShowGe(true)}
+            onClick={() => setShowMarket(true)}
             style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Grand Exchange Market"
+            title="Brindle Grand Market"
           >
-            ⚖️ GE
+            ⚖️ Market
           </button>
           <button
-            onClick={() => setShowDragonSlayer(true)}
+            onClick={() => setShowEmbermawQuest(true)}
             style={{ background: "#B71C1C", border: "1px solid #FF5252", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Dragon Slayer Quest"
+            title="Embermaw's Fall"
           >
             🐉 Quest
           </button>
           <button
-            onClick={() => setShowCa(true)}
+            onClick={() => setShowHonours(true)}
             style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Combat Achievements"
+            title="Battle Honours"
           >
-            🏆 CA
+            🏆 Honours
           </button>
           <button
-            onClick={() => setShowLog(true)}
+            onClick={() => setShowAlbum(true)}
             style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Collection Log"
+            title="Treasure Album"
           >
             📖 Log
           </button>
           <button
-            onClick={() => setShowClan(true)}
+            onClick={() => setShowGuild(true)}
             style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Clan & Guild Hall"
+            title="Guild Hall"
           >
-            🚩 Clan
+            🚩 Guild
           </button>
           <button
-            onClick={() => setShowTob(true)}
+            onClick={() => setShowThorns(true)}
             style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Theatre of Blood Raid"
+            title="Theatre of Thorns Expedition"
           >
-            🩸 ToB
+            🩸 Thorns
           </button>
           <button
-            onClick={() => setShowBarrows(true)}
+            onClick={() => setShowCrypts(true)}
             style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Barrows Crypts"
+            title="Sunken Crypts"
           >
-            ⚰️ Barrows
+            ⚰️ Crypts
           </button>
           <button
-            onClick={() => setShowHighscores(true)}
+            onClick={() => setShowRecords(true)}
             style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="World Highscores"
+            title="Your Records"
           >
-            🥇 Ranks
+            🥇 Records
           </button>
-          {state.zoneId === "deep_wilderness" && (
+          {state.zoneId === "deep_emberwilds" && (
             <span style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3 }}>
-              ⚠️ WILDERNESS LVL 45 (SKULLED)
+              ⚠️ EMBERWILDS LVL 45 (MARKED)
             </span>
           )}
         </div>
 
-        {/* Compact Utility Toolbar (Options, Music, Friends, Clan) */}
+        {/* Compact Utility Toolbar (Options, Music, Emotes) */}
         <div style={{
           display: "flex", gap: 2, background: "rgba(20,16,12,0.92)",
           border: "1px solid #423525", borderRadius: 4, padding: "2px 4px",
@@ -421,7 +456,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>
       </div>
 
-      {/* === TOP-RIGHT: OSRS Minimap & Status Orbs Frame === */}
+      {/* === TOP-RIGHT: Minimap & Status Orbs Frame === */}
       <div style={{
         position: "absolute", top: 4, right: 4, zIndex: 15,
         pointerEvents: "auto",
@@ -432,7 +467,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <Minimap state={state} size={88} />
           </div>
 
-          {/* OSRS Status Orbs wrapping around the circular Minimap rim */}
+          {/* Status Orbs wrapping around the circular Minimap rim */}
           {/* 1. Hitpoints Orb (Top-Left of Minimap) */}
           <div style={{ position: "absolute", top: 2, left: 4, zIndex: 2 }}>
             <StatusOrb
@@ -539,7 +574,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {activeTab === "inventory" && (
               <div>
                 <button
-                  onClick={() => setShowHerbloreLab(true)}
+                  onClick={() => setShowHerbalismLab(true)}
                   style={{
                     width: "100%",
                     background: "linear-gradient(180deg, #00897B 0%, #004D40 100%)",
@@ -553,7 +588,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     marginBottom: 4,
                   }}
                 >
-                  🧪 Open Herblore Laboratory ⚗️
+                  🧪 Open Herbalism Laboratory ⚗️
                 </button>
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 2 }}>
@@ -633,7 +668,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     </button>
                   ) : (
                     <div style={{ color: "#888", fontSize: 7, textAlign: "center" }}>
-                      Equip Dragon weaponry or Godsword for special attacks!
+                      Equip Dragon weaponry or Godblade for special attacks!
                     </div>
                   )}
                 </div>
@@ -673,7 +708,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   {[
                     { id: "wind_strike", name: "Wind Strike", icon: "💨", desc: "1 Air, 1 Mind rune", max: "8 dmg", color: "#81D4FA" },
                     { id: "fire_blast", name: "Fire Blast", icon: "🔥", desc: "4 Fire, 3 Air, 1 Chaos", max: "18 dmg", color: "#FF7043" },
-                    { id: "ice_barrage", name: "Ice Barrage", icon: "❄️", desc: "6 Water, 4 Death, 2 Blood", max: "30 dmg + Freeze", color: "#00E5FF" },
+                    { id: "glacial_barrage", name: "Glacial Barrage", icon: "❄️", desc: "6 Water, 4 Death, 2 Blood", max: "30 dmg + Freeze", color: "#00E5FF" },
                   ].map(spell => {
                     const isAutocasting = player.autocastSpell === spell.id;
                     return (
@@ -720,7 +755,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Stats Tab */}
             {activeTab === "skills" && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "2px 4px" }}>
-                {SKILLS.map(skill => {
+                {[...SKILLS, ...newSkillDefs()].map(skill => {
                   const s = player.skills[skill.id];
                   if (!s) return null;
                   const level = getLevelForXp(s.xp);
@@ -741,36 +776,41 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                   <span style={{ color: "#FFD700", fontSize: 8, fontWeight: "bold" }}>📜 Quests</span>
                   <span style={{ color: "#00FF80", fontSize: 7.5, fontWeight: "bold" }}>⭐ {player.questPoints ?? 0} QP</span>
+                  <button
+                    onClick={() => setShowJournal(true)}
+                    style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "2px 6px", borderRadius: 3, cursor: "pointer" }}>
+                    Open Journal
+                  </button>
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                   {[
                     {
-                      id: "tutorial_island",
-                      name: "🗺️ Tutorial Island",
-                      status: (player.tutorialStep ?? 0) >= 8 || player.quests.tutorial_island === 100 ? "Completed" : "In Progress",
+                      id: "starter_isle",
+                      name: "🗺️ Starter Isle",
+                      status: (player.tutorialStep ?? 0) >= 8 || player.quests.starter_isle === 100 ? "Completed" : "In Progress",
                       color: (player.tutorialStep ?? 0) >= 8 ? "#4CAF50" : "#FF9800",
                       reward: "Access to Mainland",
                     },
                     {
-                      id: "cooks_assistant",
-                      name: "👨‍🍳 Cook's Assistant",
-                      status: player.quests.cooks_assistant === 100 ? "Completed" : player.quests.cooks_assistant === 1 ? "In Progress" : "Not Started",
-                      color: player.quests.cooks_assistant === 100 ? "#4CAF50" : player.quests.cooks_assistant === 1 ? "#FF9800" : "#FF4444",
+                      id: "cooks_errand",
+                      name: "👨‍🍳 The Cook's Errand",
+                      status: player.quests.cooks_errand === 100 ? "Completed" : player.quests.cooks_errand === 1 ? "In Progress" : "Not Started",
+                      color: player.quests.cooks_errand === 100 ? "#4CAF50" : player.quests.cooks_errand === 1 ? "#FF9800" : "#FF4444",
                       reward: "+1 QP • 500 Cooking XP • Coins",
                     },
                     {
-                      id: "restless_ghost",
-                      name: "👻 The Restless Ghost",
-                      status: player.quests.restless_ghost === 100 ? "Completed" : player.quests.restless_ghost === 1 ? "In Progress" : "Not Started",
-                      color: player.quests.restless_ghost === 100 ? "#4CAF50" : player.quests.restless_ghost === 1 ? "#FF9800" : "#FF4444",
+                      id: "restless_spirit",
+                      name: "👻 The Restless Spirit",
+                      status: player.quests.restless_spirit === 100 ? "Completed" : player.quests.restless_spirit === 1 ? "In Progress" : "Not Started",
+                      color: player.quests.restless_spirit === 100 ? "#4CAF50" : player.quests.restless_spirit === 1 ? "#FF9800" : "#FF4444",
                       reward: "+1 QP • 1,125 Prayer XP • Amulet",
                     },
                     {
-                      id: "dragon_slayer",
-                      name: "🐲 Dragon Slayer",
-                      status: player.quests.dragon_slayer === 100 ? "Completed" : player.quests.dragon_slayer >= 1 ? "In Progress" : "Not Started",
-                      color: player.quests.dragon_slayer === 100 ? "#4CAF50" : player.quests.dragon_slayer >= 1 ? "#FF9800" : "#FF4444",
+                      id: "embermaw_quest",
+                      name: "🐲 Embermaw's Fall",
+                      status: player.quests.embermaw_quest === 100 ? "Completed" : player.quests.embermaw_quest >= 1 ? "In Progress" : "Not Started",
+                      color: player.quests.embermaw_quest === 100 ? "#4CAF50" : player.quests.embermaw_quest >= 1 ? "#FF9800" : "#FF4444",
                       reward: "+2 QP • Dragon Scimitar & Armor",
                     },
                   ].map(q => (
@@ -827,7 +867,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>
       </div>
 
-      {/* Utility Tab Modals (Options, Music Player, Friends, Clan) */}
+      {/* Utility Tab Modals (Options, Music Player, Emotes) */}
       {isUtilityTabOpen && (
         <div style={{
           position: "absolute",
@@ -845,7 +885,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <span style={{ color: "#FFD700", fontSize: 8.5, fontWeight: "bold" }}>
               {UTILITY_TABS.find(t => t.id === activeTab)?.icon} {UTILITY_TABS.find(t => t.id === activeTab)?.label}
             </span>
-            <button onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF4444", cursor: "pointer", fontSize: 10, fontWeight: "bold" }}>✕</button>
+            <button aria-label="Close" onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF4444", cursor: "pointer", fontSize: 10, fontWeight: "bold" }}>✕</button>
           </div>
 
           {activeTab === "music_player" && (
@@ -989,29 +1029,29 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             </div>
           )}
 
-          {["clan_chat", "friends_list", "emotes"].includes(activeTab) && (
+          {activeTab === "emotes" && (
             <div style={{ color: "#AAA", fontSize: 7.5, textAlign: "center", padding: 12 }}>
-              Feature active & synced with World 1 server.
+              Single-player: emotes play on this device only.
             </div>
           )}
         </div>
       )}
 
-      {showHerbloreLab && (
-        <HerbloreDialog
+      {showHerbalismLab && (
+        <HerbalismDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowHerbloreLab(false)}
+          onClose={() => setShowHerbalismLab(false)}
         />
       )}
 
-      {showClueDialog && (
-        <ClueScrollDialog
+      {showRiddleDialog && (
+        <RiddleScrollDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowClueDialog(false)}
+          onClose={() => setShowRiddleDialog(false)}
         />
       )}
 
@@ -1024,12 +1064,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         />
       )}
 
-      {showRaidDialog && (
-        <RaidPartyDialog
+      {showExpeditionDialog && (
+        <ExpeditionDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowRaidDialog(false)}
+          onClose={() => setShowExpeditionDialog(false)}
         />
       )}
 
@@ -1042,78 +1082,141 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         />
       )}
 
-      {showGe && (
-        <GrandExchangeDialog
+      {showMarket && (
+        <GrandMarketDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowGe(false)}
+          onClose={() => setShowMarket(false)}
         />
       )}
 
-      {showDragonSlayer && (
-        <DragonSlayerQuestDialog
+      {showEmbermawQuest && (
+        <EmbermawQuestDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowDragonSlayer(false)}
+          onClose={() => setShowEmbermawQuest(false)}
         />
       )}
 
-      {showCa && (
-        <CombatAchievementsDialog
+      {showHonours && (
+        <BattleHonoursDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowCa(false)}
+          onClose={() => setShowHonours(false)}
         />
       )}
 
-      {showLog && (
-        <CollectionLogDialog
+      {showAlbum && (
+        <TreasureAlbumDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowLog(false)}
+          onClose={() => setShowAlbum(false)}
         />
       )}
 
-      {showClan && (
-        <ClanHallDialog
+      {showGuild && (
+        <GuildHallDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowClan(false)}
+          onClose={() => setShowGuild(false)}
         />
       )}
 
-      {showBarrows && (
-        <BarrowsDialog
+      {showCrypts && (
+        <SunkenCryptsDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowBarrows(false)}
+          onClose={() => setShowCrypts(false)}
         />
       )}
 
-      {showTob && (
-        <ToBRaidDialog
+      {showThorns && (
+        <ThornsRaidDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowTob(false)}
+          onClose={() => setShowThorns(false)}
         />
       )}
 
-      {showHighscores && (
-        <HighscoresLeaderboardDialog
+      {showRecords && (
+        <YourRecordsDialog
           state={state}
           setState={setState}
           forceUpdate={forceUpdate}
-          onClose={() => setShowHighscores(false)}
+          onClose={() => setShowRecords(false)}
         />
       )}
 
+      {showJournal && (
+        <QuestJournalDialog state={state} setState={setState} forceUpdate={forceUpdate} onClose={() => setShowJournal(false)} />
+      )}
+      {showBounties && (
+        <BountyBoardDialog state={state} setState={setState} forceUpdate={forceUpdate} onClose={() => setShowBounties(false)} />
+      )}
+      {showCharacter && (
+        <CharacterSheet player={{ ...player, activeTitle: player.activeTitle ?? undefined }} equipBonus={equipmentBonusAccessor(player)} onClose={() => setShowCharacter(false)} />
+      )}
+      {showLoot && (
+        <LootUI player={player} onClose={() => setShowLoot(false)} />
+      )}
+      {casketPrompt && (
+        <div style={{
+          position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zIndex: 90,
+          background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center",
+        }}>
+          <div style={{
+            background: "#251E17", border: "2px solid #FFD700", borderRadius: 8,
+            width: "min(94vw, 400px)", maxHeight: "85%", display: "flex", flexDirection: "column",
+            boxShadow: "0 10px 30px rgba(0,0,0,0.8)",
+          }}>
+            <div style={{ padding: "8px 12px", borderBottom: "1px solid #4a3a2a", color: "#FFD700", fontWeight: "bold", fontSize: 12 }}>
+              🎁 {getItem(casketPrompt).name} — printed odds
+            </div>
+            <div style={{ overflowY: "auto", padding: 10 }}>
+              <div style={{ color: "#AAA", fontSize: 10, marginBottom: 6 }}>
+                Earned from riddle scrolls. Every chance below is exactly as rolled — no purchases, no surprises.
+              </div>
+              {casketOddsText(casketPrompt).map((row, i) => (
+                <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "3px 0", borderBottom: "1px solid #3a3a2a" }}>
+                  <span style={{ color: "#FFF", fontSize: 10.5 }}>{row.label}</span>
+                  <span style={{ color: "#00E5FF", fontSize: 10, whiteSpace: "nowrap" }}>{row.odds}</span>
+                </div>
+              ))}
+              <button
+                onClick={() => { setState(s => { openCasketItem(s, casketPrompt); }); setCasketPrompt(null); forceUpdate(); }}
+                style={{ width: "100%", marginTop: 10, padding: "8px 0", background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)", border: "1px solid #81C784", color: "#FFF", fontSize: 12, fontWeight: "bold", cursor: "pointer", borderRadius: 4 }}>
+                🎁 Open casket
+              </button>
+              <button
+                onClick={() => setCasketPrompt(null)}
+                style={{ width: "100%", marginTop: 6, padding: "8px 0", background: "#2a2a1a", border: "1px solid #4a3a2a", color: "#AAA", fontSize: 11, cursor: "pointer", borderRadius: 4 }}>
+                Keep it for later
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {player.storyToast && Date.now() - player.storyToast.at < 6000 && (
+        <div style={{
+          position: "absolute", top: "18%", left: "50%", transform: "translateX(-50%)", zIndex: 60,
+          background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
+          border: "2px solid #FFD700", borderRadius: 8, padding: "10px 18px", textAlign: "center",
+          boxShadow: "0 8px 30px rgba(0,0,0,0.85)", pointerEvents: "none", maxWidth: "92%",
+        }}>
+          <div style={{ color: "#00FF80", fontSize: 13, fontWeight: 900 }}>🎉 Quest Complete!</div>
+          <div style={{ color: "#FFD700", fontSize: 12, fontWeight: "bold" }}>{player.storyToast.title}</div>
+          {guildRank(player).current && (
+            <div style={{ color: "#E040FB", fontSize: 9 }}>Guild rank: {rankName(guildRank(player).current)}</div>
+          )}
+        </div>
+      )}
       {showAdvanced && (
         <SettingsModal
           onClose={() => setShowAdvanced(false)}

@@ -1,4 +1,4 @@
-// Procedural Web Audio API Sound and Music Synthesizer for Dungeon Quest
+// Procedural Web Audio API Sound and Music Synthesizer for Eldmere: The Ninth Oath
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
@@ -62,6 +62,19 @@ class SoundEngine {
         gain.connect(this.sfxGain);
         osc.start(now);
         osc.stop(now + 0.12);
+      } else if (style === "magic") {
+        // Rising arcane charge (was silently unimplemented)
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(440, now);
+        osc.frequency.exponentialRampToValueAtTime(1320, now + 0.14);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.14);
       } else if (style === "spec") {
         // Resonant special strike
         const osc = this.ctx.createOscillator();
@@ -117,7 +130,7 @@ class SoundEngine {
       const now = this.ctx.currentTime;
       osc.type = "sine";
 
-      if (spellId === "ice_barrage") {
+      if (spellId === "glacial_barrage") {
         osc.frequency.setValueAtTime(880, now);
         osc.frequency.linearRampToValueAtTime(1760, now + 0.15);
         osc.frequency.linearRampToValueAtTime(330, now + 0.35);
@@ -293,7 +306,7 @@ class SoundEngine {
         osc.type = "sine";
         osc.frequency.setValueAtTime(400, now);
         osc.frequency.linearRampToValueAtTime(200, now + 0.15);
-      } else if (skill === "Herblore" || skill === "Farming") {
+      } else if (skill === "Herbalism" || skill === "Farming") {
         osc.type = "sine";
         osc.frequency.setValueAtTime(440, now);
         osc.frequency.linearRampToValueAtTime(880, now + 0.12);
@@ -328,7 +341,7 @@ class SoundEngine {
     this.playSkillSound("Agility");
   }
 
-  public playClueCompletion() {
+  public playRiddleCompletion() {
     try {
       this.init();
       if (!this.ctx || !this.sfxGain || this.isMuted) return;
@@ -350,7 +363,7 @@ class SoundEngine {
     } catch (_e) {}
   }
 
-  public playWildernessAlarm() {
+  public playEmberwildsAlarm() {
     try {
       this.init();
       if (!this.ctx || !this.sfxGain || this.isMuted) return;
@@ -435,6 +448,32 @@ class SoundEngine {
     } catch (_e) {}
   }
 
+  // jsfxr-style procedural additions (original, zero asset bytes):
+  // UI click, coin pickup, player death, denied/error.
+  private blip(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
+    try {
+      this.init();
+      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      const at = this.ctx.currentTime + delay;
+      osc.type = type;
+      osc.frequency.setValueAtTime(f0, at);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(1, f1), at + dur);
+      gain.gain.setValueAtTime(vol, at);
+      gain.gain.exponentialRampToValueAtTime(0.01, at + dur);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(at);
+      osc.stop(at + dur);
+    } catch (_e) {}
+  }
+  public playUiClick() { this.blip("triangle", 700, 500, 0.05, 0.12); }
+  public playCoinPickup() { this.blip("square", 988, 988, 0.06, 0.12); this.blip("square", 1319, 1319, 0.12, 0.12, 0.06); }
+  public playPickup() { this.blip("sine", 520, 780, 0.08, 0.14); }
+  public playPlayerDeath() { this.blip("sawtooth", 320, 55, 0.7, 0.3); this.blip("triangle", 160, 40, 0.7, 0.25, 0.05); }
+  public playError() { this.blip("square", 160, 110, 0.14, 0.16); }
+
   public startBackgroundMusic(trackName = "Harmony") {
     if (this.currentTrack === trackName && this.isMusicPlaying) return;
     this.stopBackgroundMusic();
@@ -443,16 +482,16 @@ class SoundEngine {
     this.init();
 
     const melodies: Record<string, number[]> = {
-      NewbieMelody: [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 392.00],
+      FirstSteps: [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 392.00],
       Harmony: [329.63, 392.00, 440.00, 523.25, 493.88, 392.00, 440.00, 329.63],
       Warpath: [130.81, 146.83, 164.81, 196.00, 164.81, 146.83, 130.81, 110.00],
       Dragonfire: [220.00, 261.63, 311.13, 293.66, 261.63, 220.00, 196.00, 220.00],
       Spooky: [196.00, 207.65, 220.00, 196.00, 185.00, 174.61, 196.00, 164.81],
       Inferno: [110.00, 123.47, 130.81, 146.83, 164.81, 146.83, 130.81, 98.00],
       Garden: [392.00, 440.00, 493.88, 523.25, 587.33, 523.25, 493.88, 440.00],
-      Wilderness: [110.00, 116.54, 110.00, 98.00, 103.83, 98.00, 92.50, 87.31],
-      ChambersOfXeric: [146.83, 174.61, 220.00, 196.00, 174.61, 220.00, 261.63, 220.00],
-      HomeSweetHome: [261.63, 329.63, 392.00, 523.25, 440.00, 392.00, 349.23, 329.63],
+      Emberwilds: [110.00, 116.54, 110.00, 98.00, 103.83, 98.00, 92.50, 87.31],
+      DeepChambers: [146.83, 174.61, 220.00, 196.00, 174.61, 220.00, 261.63, 220.00],
+      CottageHearth: [261.63, 329.63, 392.00, 523.25, 440.00, 392.00, 349.23, 329.63],
     };
 
     const cleanKey = trackName.replace(/\s+/g, "");
@@ -487,13 +526,6 @@ class SoundEngine {
     }
   }
 
-  public getCurrentTrack(): string | null {
-    return this.currentTrack;
-  }
-
-  public isPlaying(): boolean {
-    return this.isMusicPlaying;
-  }
 
   public setMuted(muted: boolean) {
     this.isMuted = muted;

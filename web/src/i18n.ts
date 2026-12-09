@@ -1,0 +1,172 @@
+// i18n.ts — Spanish localization (item 6, Dec 9 2026).
+//
+// English is the source language and the default. t() is an exact-match
+// dictionary with English fallback: an untranslated string renders in
+// English, never blank. Wired today: SettingsModal (all tabs) and
+// StartupScreen (hero creation). The dictionary also carries the 21 skill
+// names and core HUD vocabulary so Hud/Dialogs/engine strings can adopt
+// t() incrementally without a second translation pass; item/zone/dialogue
+// data (the bulk of the inventory) is NOT yet translated — see the item-06
+// README for counts and the wiring plan. Glossary follows the ScrapYard
+// ES listing style (tú form, game terms kept consistent).
+
+export type Language = "en" | "es";
+
+export const ES_STRINGS: Record<string, string> = {
+  "Game Options": "Opciones del juego",
+  "Display": "Pantalla",
+  "Audio": "Audio",
+  "Save": "Guardar",
+  "Helpers": "Ayudantes",
+  "Video & Quality Settings": "Ajustes de vídeo y calidad",
+  "Player Display Name:": "Nombre visible del jugador:",
+  "Video Quality Level:": "Nivel de calidad de vídeo:",
+  "Custom Screen Filter:": "Filtro de pantalla:",
+  "Normal (3D Dynamic)": "Normal (3D dinámico)",
+  "Retro Pixel Grid": "Rejilla píxel retro",
+  "Warm Vintage Sepia": "Sepia cálido vintage",
+  "Classic CRT Scanlines": "Líneas CRT clásicas",
+  "Language:": "Idioma:",
+  "English": "English",
+  "Español": "Español",
+  "💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.": "💡 Los ajustes de pantalla se aplican al instante para mejorar el rendimiento en móviles y tabletas modestos.",
+  "⚠️ Reset Character State:": "⚠️ Reiniciar personaje:",
+  "Permanently wipe your adventurer save, items, equipment, and levels to start fresh.": "Borra para siempre tu partida, objetos, equipo y niveles para empezar de cero.",
+  "Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!": "¿Seguro que quieres reiniciar tu personaje por completo? Esto borrará para siempre habilidades, inventario, banco y posiciones.",
+  "Audio & Music Controls": "Controles de audio y música",
+  "Music Volume:": "Volumen de música:",
+  "SFX Volume:": "Volumen de efectos:",
+  "🔊 Rest assured that ambient noises and battle hit markers scale directly with SFX options.": "🔊 Los sonidos ambientales y de combate siguen el volumen de efectos.",
+  "Your Save (on this device only)": "Tu partida (solo en este dispositivo)",
+  "Eldmere: The Ninth Oath is offline with no accounts. Your hero is stored only on this device. Export a backup file before switching devices or clearing app data.": "Eldmere funciona sin conexión y sin cuentas. Tu héroe se guarda solo en este dispositivo. Exporta una copia antes de cambiar de dispositivo o borrar los datos.",
+  "Export save backup": "Exportar copia de la partida",
+  "Import save backup": "Importar copia de la partida",
+  "Delete save": "Borrar partida",
+  "That file is not a valid Eldmere save.": "Ese archivo no es una partida válida de Eldmere.",
+  "Delete your hero and all progress on this device? This cannot be undone.": "¿Borrar tu héroe y todo el progreso en este dispositivo? No se puede deshacer.",
+  "Customize your Eldmere experience.": "Personaliza tu experiencia en Eldmere.",
+  "📍 Player True Tile Highlight": "📍 Resaltar tu casilla",
+  "Draws a colored indicator outlining the exact tile you are standing on.": "Dibuja un indicador de color en la casilla exacta donde estás.",
+  "🎒 Ground Items List Overlay": "🎒 Lista de objetos en el suelo",
+  "Highlights and labels dropped items directly on the floor with tiers, rarities, and stack counts.": "Resalta y etiqueta los objetos del suelo con nivel, rareza y cantidad.",
+  "👥 Performance Entity Hider": "👥 Ocultar personajes de fondo",
+  "Hides passive background characters for optimized framerates.": "Oculta personajes pasivos del fondo para mejorar el rendimiento.",
+  "📊 Interactive XP Tracker Panel": "📊 Panel de XP",
+  "Renders an onscreen floating widget showing total XP, levels gained, and hourly skill projections.": "Muestra un panel con XP total, niveles ganados y proyección por hora.",
+  "⚡ Idle skilling Alert Flashes": "⚡ Avisos de inactividad",
+  "Briefly flashes the canvas edges to notify you when woodcutting or fishing spots are finished.": "Ilumina brevemente los bordes cuando termina un punto de tala o pesca.",
+  "📜 Quest Riddle Helper Guide": "📜 Guía de acertijos",
+  "Provides clear guide recommendations and highlights correct interactive nodes during conversation.": "Da recomendaciones claras y resalta los puntos correctos durante las conversaciones.",
+  "ACTIVE": "ACTIVO",
+  "DISABLED": "DESACTIVADO",
+  "Back to Game": "Volver al juego",
+  "Music Volume": "Volumen de música",
+  "SFX Volume": "Volumen de efectos",
+  "WIPE & RESET ADVENTURER DATA": "BORRAR Y REINICIAR AL AVENTURERO",
+  "CHRONICLES OF ELDMERE": "CRÓNICAS DE ELDARA",
+  "DUNGEON QUEST": "DUNGEON QUEST",
+  "CREATE YOUR HERO": "CREA TU HÉROE",
+  "ADVENTURER NAME:": "NOMBRE DEL AVENTURERO:",
+  "Enter character name...": "Escribe el nombre del personaje...",
+  "CHOOSE YOUR CREST / AVATAR:": "ELIGE TU ESCUDO / AVATAR:",
+  "SELECT STARTER COMBAT DISCIPLINE:": "ELIGE TU DISCIPLINA DE COMBATE INICIAL:",
+  "ENTER REALM": "ENTRAR AL REINO",
+  "Mage": "Mago",
+  "Knight": "Caballero",
+  "Rogue": "Pícaro",
+  "Hero": "Héroe",
+  "Ranger": "Explorador",
+  "Arcane Sorcerer": "Hechicero arcano",
+  "Iron Vanguard": "Vanguardia de hierro",
+  "Shadow Assassin": "Asesino de las sombras",
+  "Eldmere Champion": "Campeón de Eldmere",
+  "Wildlands Marksman": "Tirador de las tierras salvajes",
+  "Warrior": "Guerrero",
+  "Wizard": "Mago",
+  "Trained in the martial discipline of Brindle. Heavy armor & close-range combat.": "Entrenado en la disciplina marcial de Brindle. Armadura pesada y combate cercano.",
+  "+2 Attack • Bronze Scimitar & Kite Shield": "+2 Ataque • Cimitarra de bronce y escudo cometa",
+  "Emberwilds scout armed with swift archery weapons. Deadly from range.": "Explorador de Emberwilds con arco rápido. Mortal a distancia.",
+  "+2 Ranged • Shortbow & 50 Bronze Arrows": "+2 Distancia • Arco corto y 50 flechas de bronce",
+  "Master of primordial elemental magic. Casts strike spells from afar.": "Maestro de la magia elemental primordial. Lanza hechizos desde lejos.",
+  "+2 Magic • Elemental Staff & 100 Runes": "+2 Magia • Bastón elemental y 100 runas",
+  "ENABLED": "ACTIVADO",
+  "MUTED": "SILENCIADO",
+  "Attack": "Ataque",
+  "Strength": "Fuerza",
+  "Defence": "Defensa",
+  "Hitpoints": "Puntos de vida",
+  "Ranged": "Distancia",
+  "Prayer": "Oración",
+  "Magic": "Magia",
+  "Slayer": "Cazador",
+  "Agility": "Agilidad",
+  "Herbalism": "Herboristería",
+  "Farming": "Agricultura",
+  "Construction": "Construcción",
+  "Thieving": "Robo",
+  "Fletching": "Flechería",
+  "Crafting": "Artesanía",
+  "Woodcutting": "Tala",
+  "Mining": "Minería",
+  "Fishing": "Pesca",
+  "Cooking": "Cocina",
+  "Smithing": "Herrería",
+  "Firemaking": "Hogueras",
+  "Inventory": "Inventario",
+  "Equipment": "Equipo",
+  "Bank": "Banco",
+  "Quests": "Misiones",
+  "Settings": "Ajustes",
+  "Map": "Mapa",
+  "Coins": "Monedas",
+  "Level": "Nivel",
+  "Combat Level": "Nivel de combate",
+  "Total Level": "Nivel total",
+  "Health": "Salud",
+  "Energy": "Energía",
+  "Weight": "Peso",
+  "Buy": "Comprar",
+  "Sell": "Vender",
+  "Close": "Cerrar",
+  "Cancel": "Cancelar",
+  "Confirm": "Confirmar",
+  "Take": "Coger",
+  "Drop": "Soltar",
+  "Examine": "Examinar",
+  "Talk": "Hablar",
+  "Trade": "Comerciar",
+  "Deposit": "Depositar",
+  "Withdraw": "Retirar",
+  "Common": "Común",
+  "Uncommon": "Poco común",
+  "Rare": "Raro",
+  "Epic": "Épico",
+  "Legendary": "Legendario",
+  "Quest complete!": "¡Misión completa!",
+  "Level up!": "¡Subida de nivel!",
+  "You died": "Has muerto",
+  "Respawn": "Reaparecer",
+  "Export": "Exportar",
+  "Import": "Importar",
+  "Delete": "Borrar",
+  "Back": "Volver",
+  "Play": "Jugar",
+  "Continue": "Continuar",
+};
+
+let current: Language = "en";
+
+export function setLanguage(lang: Language): void {
+  current = lang === "es" ? "es" : "en";
+  if (typeof document !== "undefined") document.documentElement.lang = current;
+}
+
+export function getLanguage(): Language {
+  return current;
+}
+
+/** Translate one display string; English mode is the identity. */
+export function t(en: string): string {
+  if (current !== "es") return en;
+  return ES_STRINGS[en] ?? en;
+}

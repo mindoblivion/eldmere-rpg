@@ -1,19 +1,23 @@
 import type {
-  ZoneDefinition, ZoneEntitySpawn, GroundItem, Hitsplat, DangerTile,
+  ZoneDefinition, ZoneEntitySpawn, GroundItem, HitMarker, DangerTile,
   ChatLogEntry, InventoryItem, EquipmentSlot, CombatStyle, FarmingPatchState,
-  SlayerTask, FightCaveState, HouseState, ActiveClue, RaidState, HouseRoomType,
-  DragonSlayerQuestState, ClanState, GrandExchangeOffer
+  SlayerTask, EmberCaveState, HouseState, ActiveRiddle, RaidState, HouseRoomType,
+  EmbermawQuestState, GuildState, GrandMarketOffer, StoryQuestState, BountyState
 } from "./types";
 import { getZone } from "./data/zones";
 import {
   COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG,
-  SKILLS, HERBLORE_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
-  CLUE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
-  COMBAT_ACHIEVEMENTS, COLLECTION_LOG_CATEGORIES, DRAGON_SLAYER_QUEST_STEPS,
+  SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
+  RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
+  BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, EMBERMAW_QUEST_STEPS,
   THIEVING_TARGETS, getLevelForXp, getXpForLevel
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
+import { storyOnKill, storyOnVisit } from "./storyEngine";
+import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage } from "./characterStats";
+import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
+import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem } from "./lootEngine";
 
 export interface WorldEntity {
   id: string;
@@ -79,28 +83,40 @@ export interface PlayerState {
   activePet?: string | null;
   autocastSpell?: string | null;
   frozenTicks?: number;
-  activeClue?: ActiveClue | null;
-  completedClues?: Record<string, number>;
+  activeRiddle?: ActiveRiddle | null;
+  completedRiddles?: Record<string, number>;
   levelUpEvent?: { skillName: string; oldLevel: number; newLevel: number; emoji: string; announced?: boolean } | null;
   farmingPatches: FarmingPatchState[];
   slayerTask: SlayerTask | null;
   slayerPoints: number;
-  fightCave: FightCaveState;
+  emberCave: EmberCaveState;
   house: HouseState;
   raidState: RaidState | null;
-  marksOfGrace: number;
+  rooftopTokens: number;
   agilityLapCount: number;
-  inWilderness: boolean;
-  wildernessLevel: number;
-  isSkulled: boolean;
-  skullTicks: number;
-  collectionLog: Record<string, number>;
-  combatAchievements: { completedTasks: string[]; kc: Record<string, number> };
-  dragonSlayer: DragonSlayerQuestState;
-  clan: ClanState | null;
-  geOffers: GrandExchangeOffer[];
-  barrowsState: { brothersDefeated: Record<string, boolean>; chestsLooted: number };
-  tobRaidState: { active: boolean; currentRoom: number; verzikPhase: number; raidPoints: number; deaths: number; completed: boolean } | null;
+  inEmberwilds: boolean;
+  emberwildsLevel: number;
+  isMarked: boolean;
+  markedTicks: number;
+  treasureAlbum: Record<string, number>;
+  battleHonours: { completedTasks: string[]; kc: Record<string, number> };
+  embermawQuest: EmbermawQuestState;
+  guild: GuildState | null;
+  marketOffers: GrandMarketOffer[];
+  cryptState: { wardensDefeated: Record<string, boolean>; chestsLooted: number };
+  thornsRaidState: { active: boolean; currentRoom: number; verzaPhase: number; raidPoints: number; deaths: number; completed: boolean } | null;
+  // Story update state (save-safe; defaulted in createInitialState/ensureStoryState)
+  storyQuests: Record<string, StoryQuestState>;
+  factionRep: Record<string, number>;
+  titles: string[];
+  activeTitle?: string | null;
+  codexUnlocked: string[];
+  bounties: Record<string, BountyState>;
+  storyTrackedQuestId?: string | null;
+  clockOffsetTicks?: number; // inn rest shifts the cosmetic day/night clock
+  storyToast?: { title: string; at: number } | null; // transient, not saved
+  gravestone?: Gravestone | null; // death penalty: reclaimable lost items
+  equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
 export interface GameState {
@@ -109,7 +125,7 @@ export interface GameState {
   player: PlayerState;
   entities: WorldEntity[];
   groundItems: GroundItem[];
-  hitsplats: Hitsplat[];
+  hitMarkers: HitMarker[];
   dangerTiles: DangerTile[];
   chatLogs: ChatLogEntry[];
   path: { x: number; y: number }[];
@@ -135,6 +151,7 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "pot", price: 10 },
     { itemId: "small_fishing_net", price: 100 },
     { itemId: "fly_fishing_rod", price: 500 },
+    { itemId: "harpoon", price: 800 },
     { itemId: "feathers", price: 5 },
     { itemId: "bread", price: 12 },
     { itemId: "cooked_chicken", price: 60 },
@@ -152,17 +169,17 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "bronze_scimitar", price: 32 },
     { itemId: "iron_scimitar", price: 112 },
     { itemId: "steel_scimitar", price: 400 },
-    { itemId: "anti_dragon_shield", price: 5000 },
-    { itemId: "dragon_dagger_p", price: 120000 },
+    { itemId: "dragonscale_shield", price: 5000 },
+    { itemId: "venomed_dragon_dagger", price: 120000 },
     { itemId: "granite_maul", price: 75000 },
     { itemId: "bronze_full_helm", price: 44 },
-    { itemId: "bronze_platebody", price: 160 },
-    { itemId: "bronze_platelegs", price: 80 },
-    { itemId: "bronze_kiteshield", price: 68 },
+    { itemId: "bronze_plate_armor", price: 160 },
+    { itemId: "bronze_plate_leggings", price: 80 },
+    { itemId: "bronze_kite_shield", price: 68 },
     { itemId: "iron_full_helm", price: 150 },
-    { itemId: "iron_platebody", price: 560 },
-    { itemId: "iron_platelegs", price: 280 },
-    { itemId: "iron_kiteshield", price: 238 },
+    { itemId: "iron_plate_armor", price: 560 },
+    { itemId: "iron_plate_leggings", price: 280 },
+    { itemId: "iron_kite_shield", price: 238 },
     { itemId: "leather_gloves", price: 6 },
     { itemId: "leather_boots", price: 6 },
     { itemId: "bronze_axe", price: 100 },
@@ -170,7 +187,7 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "bronze_pickaxe", price: 100 },
     { itemId: "iron_pickaxe", price: 500 },
     { itemId: "shortbow", price: 50 },
-    { itemId: "magic_shortbow", price: 3500 },
+    { itemId: "enchanted_shortbow", price: 3500 },
     { itemId: "bronze_arrow", price: 3 },
     { itemId: "iron_arrow", price: 8 },
   ],
@@ -178,20 +195,20 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "rake", price: 15 },
     { itemId: "seed_dibber", price: 15 },
     { itemId: "watering_can", price: 25 },
-    { itemId: "ranarr_seed", price: 25000 },
-    { itemId: "toadflax_seed", price: 8000 },
-    { itemId: "torstol_seed", price: 75000 },
+    { itemId: "moonleaf_seed", price: 25000 },
+    { itemId: "frogflax_seed", price: 8000 },
+    { itemId: "starwort_seed", price: 75000 },
     { itemId: "magic_seed", price: 120000 },
     { itemId: "vial_of_water", price: 10 },
     { itemId: "eye_of_newt", price: 15 },
-    { itemId: "limpwurt_root", price: 150 },
+    { itemId: "sweetroot_root", price: 150 },
     { itemId: "crushed_nest", price: 2500 },
   ],
-  npc_tzhaar_master: [
-    { itemId: "fire_cape", price: 10000 },
+  npc_emberkin_master: [
+    { itemId: "ember_cape", price: 10000 },
     { itemId: "obsidian_cape", price: 2500 },
     { itemId: "obsidian_shield", price: 4500 },
-    { itemId: "tzhaar_ket_om", price: 6000 },
+    { itemId: "emberkin_maul", price: 6000 },
     { itemId: "super_combat_potion", price: 300 },
   ],
   npc_slayer_master: [
@@ -199,16 +216,16 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "slayer_gem", price: 1 },
     { itemId: "slayer_ring", price: 75 },
     { itemId: "herb_sack", price: 250 },
-    { itemId: "ranarr_seed", price: 50 },
-    { itemId: "torstol_seed", price: 100 },
+    { itemId: "moonleaf_seed", price: 50 },
+    { itemId: "starwort_seed", price: 100 },
   ],
   npc_grace: [
-    { itemId: "graceful_hood", price: 35 },
-    { itemId: "graceful_top", price: 55 },
-    { itemId: "graceful_legs", price: 50 },
-    { itemId: "graceful_gloves", price: 30 },
-    { itemId: "graceful_boots", price: 40 },
-    { itemId: "graceful_cape", price: 40 },
+    { itemId: "featherstep_hood", price: 35 },
+    { itemId: "featherstep_top", price: 55 },
+    { itemId: "featherstep_legs", price: 50 },
+    { itemId: "featherstep_gloves", price: 30 },
+    { itemId: "featherstep_boots", price: 40 },
+    { itemId: "featherstep_cape", price: 40 },
     { itemId: "stamina_potion", price: 10 },
   ],
   npc_seed_master: [
@@ -216,12 +233,12 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "supercompost", price: 250 },
     { itemId: "plant_cure", price: 40 },
     { itemId: "watermelon_seed", price: 150 },
-    { itemId: "snape_grass_seed", price: 800 },
+    { itemId: "moon_grass_seed", price: 800 },
     { itemId: "papaya_seed", price: 3500 },
-    { itemId: "ranarr_seed", price: 25000 },
+    { itemId: "moonleaf_seed", price: 25000 },
   ],
-  npc_clan_clerk: [
-    { itemId: "clan_charter", price: 100000 },
+  npc_guild_clerk: [
+    { itemId: "guild_charter", price: 100000 },
   ],
   npc_estate_agent: [
     { itemId: "saw", price: 25 },
@@ -235,11 +252,11 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "gold_leaf", price: 130000 },
     { itemId: "house_teleport_tab", price: 800 },
   ],
-  npc_kolodion: [
-    { itemId: "saradomin_cape", price: 250000 },
-    { itemId: "zamorak_cape", price: 250000 },
-    { itemId: "guthix_cape", price: 250000 },
-    { itemId: "blood_money", price: 100 },
+  npc_kolvar: [
+    { itemId: "dawnlight_cape", price: 250000 },
+    { itemId: "duskfire_cape", price: 250000 },
+    { itemId: "wildheart_cape", price: 250000 },
+    { itemId: "bounty_tokens", price: 100 },
   ],
 };
 
@@ -277,9 +294,20 @@ export function saveGameState(state: GameState): void {
       farmingPatches: state.player.farmingPatches ?? [],
       slayerTask: state.player.slayerTask ?? null,
       slayerPoints: state.player.slayerPoints ?? 0,
-      fightCave: state.player.fightCave ?? { active: false, wave: 0, totalWaves: 10, killsThisWave: 0, totalKillsNeeded: 0, tokkulEarned: 0 },
+      emberCave: state.player.emberCave ?? { active: false, wave: 0, totalWaves: 10, killsThisWave: 0, totalKillsNeeded: 0, emberTokensEarned: 0 },
       house: state.player.house ?? { hasHouse: true, rooms: [{ id: "room_garden", type: "GARDEN", name: "Garden", gridX: 1, gridY: 1, furniture: {} }, { id: "room_parlour", type: "PARLOUR", name: "Parlour", gridX: 1, gridY: 0, furniture: {} }], housedPets: [] },
-      marksOfGrace: state.player.marksOfGrace ?? 0,
+      storyQuests: state.player.storyQuests ?? {},
+      factionRep: state.player.factionRep ?? {},
+      titles: state.player.titles ?? [],
+      activeTitle: state.player.activeTitle ?? null,
+      codexUnlocked: state.player.codexUnlocked ?? [],
+      bounties: state.player.bounties ?? {},
+      storyTrackedQuestId: state.player.storyTrackedQuestId ?? null,
+      clockOffsetTicks: state.player.clockOffsetTicks ?? 0,
+      gravestone: state.player.gravestone ?? null,
+      equipmentAffixes: state.player.equipmentAffixes ?? {},
+      treasureAlbum: state.player.treasureAlbum ?? {},
+      rooftopTokens: state.player.rooftopTokens ?? 0,
       agilityLapCount: state.player.agilityLapCount ?? 0,
     };
     localStorage.setItem("dungeon_quest_player_save", JSON.stringify(saveData));
@@ -288,25 +316,119 @@ export function saveGameState(state: GameState): void {
   }
 }
 
+// Save migration: pre-1.0 builds used different internal IDs. Rename old
+// IDs/keys in an imported or existing save so progress is never lost.
+const LEGACY_SAVE_IDS: Record<string, string> = {
+  tutorial_island: "starter_isle", cooks_assistant: "cooks_errand",
+  restless_ghost: "restless_spirit", dragon_slayer: "embermaw_quest",
+  ghostspeak_amulet: "spirit_tongue_amulet", anti_dragon_shield: "dragonscale_shield",
+  clue_scroll: "riddle_scroll", clue_scroll_easy: "riddle_scroll_easy",
+  clue_scroll_medium: "riddle_scroll_medium", clue_scroll_hard: "riddle_scroll_hard",
+  clue_scroll_master: "riddle_scroll_master", blood_money: "bounty_tokens",
+  armadyl_godsword: "skywarden_godblade", bandos_godsword: "warbringer_godblade",
+  saradomin_godsword: "dawnlight_godblade", ancient_godsword: "ancient_godblade",
+  abyssal_whip_blood: "voidlash_whip", draconic_visage: "ember_dragon_crest",
+  fire_cape: "ember_cape", tokkul: "ember_tokens", tzhaar_ket_om: "emberkin_maul",
+  pet_tztok_jad: "pet_magmaw", pet_olmlet: "pet_ulmlet", pet_chaos_elemental: "pet_chaos_wisp",
+  pet_venenatis: "pet_venomara", pet_callisto: "pet_ursalor", pet_lil_zik: "pet_lil_thorn",
+  clan_charter: "guild_charter", clan_hall: "guild_hall", player_house: "hero_cottage",
+  deep_wilderness: "deep_emberwilds", barrows_crypts: "sunken_crypts",
+  chambers_of_xeric: "chambers_of_the_deep", theatre_of_blood: "theatre_of_thorns",
+  god_wars_dungeon: "shattered_gods_dungeon", crandor_isle: "cindervale_isle",
+  crandor_ticket: "cindervale_ticket", mark_of_grace: "rooftop_token",
+  herblore: "herbalism", marksOfGrace: "rooftopTokens", clan: "guild",
+  geOffers: "marketOffers", collectionLog: "treasureAlbum",
+  combatAchievements: "battleHonours", barrowsState: "cryptState",
+  dragonSlayer: "embermawQuest", fightCave: "emberCave",
+};
+function migrateLegacySave(value: any): any {
+  if (Array.isArray(value)) return value.map(migrateLegacySave);
+  if (value && typeof value === "object") {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(value)) out[LEGACY_SAVE_IDS[k] ?? k] = migrateLegacySave(v);
+    return out;
+  }
+  if (typeof value === "string") return LEGACY_SAVE_IDS[value] ?? value;
+  return value;
+}
+
 export function loadSavedPlayerState(): Partial<PlayerState> | null {
   try {
     const raw = localStorage.getItem("dungeon_quest_player_save");
     if (!raw) return null;
-    return JSON.parse(raw);
+    return migrateLegacySave(JSON.parse(raw));
   } catch (_e) {
     return null;
   }
 }
 
+/** NEW_SKILLS as a flat list, whether characterStats exports an array or a record. */
+export function newSkillDefs(): { id: string; name: string; iconEmoji: string }[] {
+  const raw: any = NEW_SKILLS as any;
+  const list: any[] = Array.isArray(raw) ? raw : Object.values(raw ?? {});
+  return list
+    .filter(d => d && typeof d.id === "string")
+    .map(d => ({ id: d.id.toLowerCase(), name: d.name ?? d.id, iconEmoji: d.iconEmoji ?? d.icon ?? d.emoji ?? "✨" }));
+}
+
+/**
+ * Default-init / sanitize story + expanded-skill state. Safe on old saves,
+ * imported saves, and partially-shaped objects; never wipes valid progress.
+ */
+export function ensureStoryState(player: PlayerState): PlayerState {
+  const p: any = player;
+  if (!p.storyQuests || typeof p.storyQuests !== "object" || Array.isArray(p.storyQuests)) p.storyQuests = {};
+  for (const [id, v] of Object.entries<any>(p.storyQuests)) {
+    if (!v || typeof v !== "object") { p.storyQuests[id] = { stage: 0, progress: [] }; continue; }
+    if (typeof v.stage !== "number") v.stage = 0;
+    if (!Array.isArray(v.progress)) v.progress = [];
+    v.progress = v.progress.map((n: any) => (typeof n === "number" && n > 0 ? n : 0));
+  }
+  if (!p.factionRep || typeof p.factionRep !== "object" || Array.isArray(p.factionRep)) p.factionRep = {};
+  for (const [id, v] of Object.entries<any>(p.factionRep)) if (typeof v !== "number") delete p.factionRep[id];
+  if (!Array.isArray(p.titles)) p.titles = [];
+  p.titles = p.titles.filter((t: any) => typeof t === "string");
+  if (typeof p.activeTitle !== "string") p.activeTitle = null;
+  if (!Array.isArray(p.codexUnlocked)) p.codexUnlocked = [];
+  p.codexUnlocked = p.codexUnlocked.filter((t: any) => typeof t === "string");
+  if (!p.bounties || typeof p.bounties !== "object" || Array.isArray(p.bounties)) p.bounties = {};
+  for (const [id, v] of Object.entries<any>(p.bounties)) {
+    if (!v || typeof v !== "object") { p.bounties[id] = { progress: 0 }; continue; }
+    if (typeof v.progress !== "number" || v.progress < 0) v.progress = 0;
+  }
+  if (typeof p.storyTrackedQuestId !== "string") p.storyTrackedQuestId = null;
+  if (typeof p.clockOffsetTicks !== "number") p.clockOffsetTicks = 0;
+  if (p.gravestone !== null && p.gravestone !== undefined) {
+    const g = p.gravestone;
+    if (!g || typeof g !== "object" || !Array.isArray(g.items)) p.gravestone = null;
+    else {
+      g.items = g.items.filter((i: any) => i && typeof i.itemId === "string" && i.amount > 0);
+      if (g.items.length === 0) p.gravestone = null;
+    }
+  } else p.gravestone = null;
+  if (!p.treasureAlbum || typeof p.treasureAlbum !== "object") p.treasureAlbum = {};
+  if (!p.equipmentAffixes || typeof p.equipmentAffixes !== "object") p.equipmentAffixes = {};
+  if (!p.skills || typeof p.skills !== "object") p.skills = {};
+  for (const s of SKILLS) if (!p.skills[s.id]) p.skills[s.id] = { xp: s.defaultXp, level: s.defaultLevel };
+  for (const s of newSkillDefs()) if (!p.skills[s.id]) p.skills[s.id] = { xp: 0, level: 1 };
+  return player;
+}
+
 export function createInitialState(): GameState {
+  registerLootItems();
   const saved = loadSavedPlayerState();
-  const zoneId = (saved as any)?.zoneId ?? "tutorial_island";
+  const zoneId = (saved as any)?.zoneId ?? "starter_isle";
   const zone = getZone(zoneId);
 
   // Initialize all skills
   const skills: Record<string, { xp: number; level: number }> = {};
   for (const s of SKILLS) {
     skills[s.id] = { xp: s.defaultXp, level: s.defaultLevel };
+  }
+  // Expanded skills (characterStats): old saves gain them at level 1,
+  // existing progress is restored below like any other skill.
+  for (const s of newSkillDefs()) {
+    if (!skills[s.id]) skills[s.id] = { xp: 0, level: 1 };
   }
 
   // Restore skills if saved
@@ -337,10 +459,10 @@ export function createInitialState(): GameState {
   }
 
   const quests: Record<string, number> = saved?.quests ?? {
-    tutorial_island: saved?.tutorialStep && saved.tutorialStep >= 8 ? 100 : 0,
-    cooks_assistant: 0,
-    restless_ghost: 0,
-    dragon_slayer: 0,
+    starter_isle: saved?.tutorialStep && saved.tutorialStep >= 8 ? 100 : 0,
+    cooks_errand: 0,
+    restless_spirit: 0,
+    embermaw_quest: 0,
   };
 
   const initialPatches: FarmingPatchState[] = saved?.farmingPatches ?? [
@@ -389,12 +511,12 @@ export function createInitialState(): GameState {
     activePet: saved?.activePet ?? null,
     autocastSpell: saved?.autocastSpell ?? null,
     frozenTicks: 0,
-    activeClue: null,
+    activeRiddle: null,
     levelUpEvent: null,
     farmingPatches: initialPatches,
     slayerTask: saved?.slayerTask ?? null,
     slayerPoints: saved?.slayerPoints ?? 0,
-    fightCave: saved?.fightCave ?? { active: false, wave: 0, totalWaves: 10, killsThisWave: 0, totalKillsNeeded: 0, tokkulEarned: 0 },
+    emberCave: saved?.emberCave ?? { active: false, wave: 0, totalWaves: 10, killsThisWave: 0, totalKillsNeeded: 0, emberTokensEarned: 0 },
     house: saved?.house ?? {
       hasHouse: true,
       rooms: [
@@ -404,20 +526,32 @@ export function createInitialState(): GameState {
       housedPets: [],
     },
     raidState: null,
-    marksOfGrace: saved?.marksOfGrace ?? 0,
+    rooftopTokens: saved?.rooftopTokens ?? 0,
     agilityLapCount: saved?.agilityLapCount ?? 0,
-    inWilderness: false,
-    wildernessLevel: 0,
-    isSkulled: false,
-    skullTicks: 0,
-    collectionLog: saved?.collectionLog ?? {},
-    combatAchievements: saved?.combatAchievements ?? { completedTasks: [], kc: {} },
-    dragonSlayer: saved?.dragonSlayer ?? { step: 0, mapPiecesCollected: { p1: false, p2: false, p3: false }, elvargDefeated: false },
-    clan: saved?.clan ?? null,
-    geOffers: saved?.geOffers ?? [],
-    barrowsState: saved?.barrowsState ?? { brothersDefeated: {}, chestsLooted: 0 },
-    tobRaidState: null,
+    inEmberwilds: false,
+    emberwildsLevel: 0,
+    isMarked: false,
+    markedTicks: 0,
+    treasureAlbum: saved?.treasureAlbum ?? {},
+    battleHonours: saved?.battleHonours ?? { completedTasks: [], kc: {} },
+    embermawQuest: saved?.embermawQuest ?? { step: 0, mapPiecesCollected: { p1: false, p2: false, p3: false }, embermawDefeated: false },
+    guild: saved?.guild ?? null,
+    marketOffers: saved?.marketOffers ?? [],
+    cryptState: saved?.cryptState ?? { wardensDefeated: {}, chestsLooted: 0 },
+    thornsRaidState: null,
+    storyQuests: (saved as any)?.storyQuests ?? {},
+    factionRep: (saved as any)?.factionRep ?? {},
+    titles: (saved as any)?.titles ?? [],
+    activeTitle: (saved as any)?.activeTitle ?? null,
+    codexUnlocked: (saved as any)?.codexUnlocked ?? [],
+    bounties: (saved as any)?.bounties ?? {},
+    storyTrackedQuestId: (saved as any)?.storyTrackedQuestId ?? null,
+    clockOffsetTicks: (saved as any)?.clockOffsetTicks ?? 0,
+    storyToast: null,
+    gravestone: (saved as any)?.gravestone ?? null,
+    equipmentAffixes: (saved as any)?.equipmentAffixes ?? {},
   };
+  ensureStoryState(player);
 
   recalcCombatLevel(player);
 
@@ -427,10 +561,10 @@ export function createInitialState(): GameState {
     player,
     entities: spawnEntities(zone),
     groundItems: [],
-    hitsplats: [],
+    hitMarkers: [],
     dangerTiles: [],
     chatLogs: [
-      { id: chatIdCounter++, message: "⚔️ Welcome to Dungeon Quest MMORPG!", color: "#FFD700" },
+      { id: chatIdCounter++, message: "⚔️ Welcome to Eldmere: The Ninth Oath!", color: "#FFD700" },
       { id: chatIdCounter++, message: "💾 Auto-save active: Progress saves to local state.", color: "#4CAF50" },
     ],
     path: [],
@@ -452,6 +586,8 @@ export function spawnEntities(zone: ZoneDefinition): WorldEntity[] {
     const isObj = !!s.isInteractiveObject;
     const isNpcOnly = !!s.isNpc && !isCombat;
     const combatConf = COMBAT_NPCS[s.entityType];
+    const tunedHp = combatConf?.hp ?? 1;
+    const tunedMaxHit = combatConf?.maxHit ?? 1;
 
     return {
       id: s.id,
@@ -462,10 +598,10 @@ export function spawnEntities(zone: ZoneDefinition): WorldEntity[] {
       type: s.entityType,
       examineText: s.examineText,
       combatLevel: combatConf?.combatLevel ?? s.combatLevel ?? 0,
-      currentHp: combatConf?.hp ?? 1,
-      maxHp: combatConf?.hp ?? 1,
+      currentHp: tunedHp,
+      maxHp: tunedHp,
       attackSpeed: combatConf?.attackSpeed ?? 4,
-      maxHit: combatConf?.maxHit ?? 1,
+      maxHit: tunedMaxHit,
       attackLevel: combatConf?.attackLevel ?? 1,
       strengthLevel: combatConf?.strengthLevel ?? 1,
       defenceLevel: combatConf?.defenceLevel ?? 1,
@@ -631,6 +767,11 @@ export function getEquipmentBonus(player: PlayerState, bonusKey: keyof typeof IT
     const val = (def as any)[bonusKey];
     if (typeof val === "number") total += val;
   }
+  // Rolled affix mods on worn gear (loot.ts instances).
+  for (const affix of Object.values(player.equipmentAffixes ?? {})) {
+    const mod = affix?.mods?.[bonusKey as string];
+    if (typeof mod === "number") total += mod;
+  }
   return total;
 }
 
@@ -692,9 +833,9 @@ export function addChat(state: GameState, message: string, color = "#FFF") {
   if (state.chatLogs.length > 50) state.chatLogs.shift();
 }
 
-export function addHitsplat(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false) {
-  state.hitsplats.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, timestamp: Date.now() });
-  if (state.hitsplats.length > 30) state.hitsplats.shift();
+export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false) {
+  state.hitMarkers.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, timestamp: Date.now() });
+  if (state.hitMarkers.length > 30) state.hitMarkers.shift();
 }
 
 export function addDangerTile(state: GameState, x: number, y: number, explodeTick: number, damage: number, label: string, sourceNpcName: string) {
@@ -710,6 +851,72 @@ export function addDangerTile(state: GameState, x: number, y: number, explodeTic
 }
 
 // Combat formulas
+
+/**
+ * Equipment-bonus accessor passed to characterStats.deriveStats and
+ * CharacterSheet: callable as equipBonus("strengthBonus") and also carries
+ * the common totals as properties, so either consumer shape works.
+ */
+export function equipmentBonusAccessor(player: PlayerState): any {
+  const fn: any = (key: string) => getEquipmentBonus(player, key as any);
+  for (const k of ["attackBonus","attackSlash","attackCrush","attackStab","attackRanged","attackMagic",
+    "defenceMelee","defenceRanged","defenceMagic","strengthBonus","rangedStrengthBonus",
+    "magicDamageBonusPercent","prayerBonus"]) fn[k] = getEquipmentBonus(player, k as any);
+  return fn;
+}
+
+export function playerDerivedStats(player: PlayerState): any {
+  try { return deriveStats(player as any, equipmentBonusAccessor(player)) ?? {}; }
+  catch { return {}; }
+}
+
+function frac(v: any): number | null {
+  if (typeof v !== "number" || !isFinite(v)) return null;
+  if (v >= 0 && v <= 1) return v;
+  if (v > 1 && v <= 100) return v / 100; // percent form
+  return null;
+}
+
+/**
+ * Crit roll for player-dealt damage. Uses characterStats.applyCrit when it
+ * returns a sane number/object, else falls back to critChance/critMultiplier
+ * from deriveStats. `roll` is injectable for deterministic tests.
+ */
+export function applyPlayerCrit(player: PlayerState, damage: number, roll: number = Math.random()): { damage: number; crit: boolean } {
+  if (damage <= 0) return { damage, crit: false };
+  const stats = playerDerivedStats(player);
+  const chance = frac(stats.critChance) ?? 0;
+  const mult = typeof stats.critMultiplier === "number" && stats.critMultiplier > 1 ? stats.critMultiplier : 1.5;
+  const isCrit = roll < chance;
+  if (!isCrit) return { damage, crit: false };
+  try {
+    const out: any = (applyCrit as any)(damage, stats, roll);
+    const d = typeof out === "number" ? out : out?.damage;
+    if (typeof d === "number" && isFinite(d) && d >= damage) return { damage: Math.floor(d), crit: true };
+  } catch { /* fall through to formula */ }
+  return { damage: Math.max(damage + 1, Math.floor(damage * mult)), crit: true };
+}
+
+/**
+ * Mitigation for damage dealt TO the player. Uses characterStats.mitigateDamage
+ * when sane, else damageReduction + elemental resistance from deriveStats.
+ * Never increases damage, never goes below 0.
+ */
+export function mitigatePlayerDamage(player: PlayerState, damage: number, damageType?: string): number {
+  if (damage <= 0) return 0;
+  const stats = playerDerivedStats(player);
+  try {
+    const out: any = (mitigateDamage as any)(damage, stats, damageType);
+    const d = typeof out === "number" ? out : out?.damage;
+    if (typeof d === "number" && isFinite(d) && d >= 0 && d <= damage) return Math.floor(d);
+  } catch { /* fall through to formula */ }
+  let reduction = frac(stats.damageReduction) ?? 0;
+  const res = damageType ? frac(stats.resistances?.[damageType]) : null;
+  if (res !== null) reduction = 1 - (1 - reduction) * (1 - res);
+  reduction = Math.min(0.75, reduction); // balance cap: derived stats soften, never negate a fight
+  return Math.max(0, Math.floor(damage * (1 - reduction)));
+}
+
 export function calcMaxHit(player: PlayerState): number {
   const strLevel = getSkillLevel(player, "strength");
   const strBonus = getEquipmentBonus(player, "strengthBonus");
@@ -720,7 +927,9 @@ export function calcHitChance(player: PlayerState, target: WorldEntity): number 
   const atkLevel = getSkillLevel(player, "attack");
   const atkBonus = getEquipmentBonus(player, "attackBonus") + getEquipmentBonus(player, "attackSlash");
   const defLevel = target.defenceLevel;
-  const baseChance = 0.6 + (atkLevel + atkBonus - defLevel) * 0.003;
+  let baseChance = 0.6 + (atkLevel + atkBonus - defLevel) * 0.003;
+  const acc = frac(playerDerivedStats(player).accuracy);
+  if (acc !== null) baseChance += (acc - 0.75) * 0.2; // small nudge, capped by clamp below
   return Math.max(0.2, Math.min(0.95, baseChance));
 }
 
@@ -747,7 +956,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
       isSpecHit = true;
       addChat(state, `⚡ Special Attack: ${weapon.specialAttackName}!`, "#FFD700");
 
-      if (weapon.id === "dragon_dagger_p") {
+      if (weapon.id === "venomed_dragon_dagger") {
         hitCount = 2;
         accuracyMult = 1.15;
         damageMult = 1.15;
@@ -757,13 +966,13 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
       } else if (weapon.id === "granite_maul") {
         hitCount = 2;
         damageMult = 1.10;
-      } else if (weapon.id === "armadyl_godsword") {
+      } else if (weapon.id === "skywarden_godblade") {
         accuracyMult = 1.25;
         damageMult = 1.375;
-      } else if (weapon.id === "ancient_godsword") {
+      } else if (weapon.id === "ancient_godblade") {
         accuracyMult = 1.20;
         damageMult = 1.25;
-      } else if (weapon.id === "magic_shortbow") {
+      } else if (weapon.id === "enchanted_shortbow") {
         hitCount = 2;
         accuracyMult = 1.0;
         damageMult = 1.0;
@@ -785,12 +994,15 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     if (Math.random() < hitChance) {
       damage = Math.floor(Math.random() * (maxHit + 1));
     }
+    const crit = applyPlayerCrit(player, damage);
+    damage = crit.damage;
+    if (crit.crit) addChat(state, `💥 Critical hit on ${target.name} for ${damage}!`, "#FFEE33");
     target.currentHp -= damage;
     totalDamage += damage;
-    addHitsplat(state, target.tileX, target.tileY, damage, false, isSpecHit);
+    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit);
 
-    // Ancient Godsword heal
-    if (isSpecHit && weapon?.id === "ancient_godsword" && damage > 0) {
+    // Hollow Godblade heal
+    if (isSpecHit && weapon?.id === "ancient_godblade" && damage > 0) {
       player.hp = Math.min(player.maxHp, player.hp + Math.floor(damage * 0.5));
       addChat(state, `🩸 Blood Siphon healed you for ${Math.floor(damage * 0.5)} HP!`, "#E040FB");
     }
@@ -818,9 +1030,9 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
   const player = state.player;
   if (target.isDead) return;
 
-  if (spellId === "ice_barrage") {
+  if (spellId === "glacial_barrage") {
     if (countItem(player, "water_rune") < 6 || countItem(player, "death_rune") < 4 || countItem(player, "blood_rune") < 2) {
-      addChat(state, "You need 6 Water, 4 Death, and 2 Blood runes for Ice Barrage!", "#FF4444");
+      addChat(state, "You need 6 Water, 4 Death, and 2 Blood runes for Glacial Barrage!", "#FF4444");
       return;
     }
     removeFromInventory(player, "water_rune", 6);
@@ -829,15 +1041,16 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
 
     const magLevel = getSkillLevel(player, "magic");
     const maxDamage = 26 + Math.floor(magLevel / 5);
-    const damage = Math.floor(Math.random() * (maxDamage + 1));
+    let damage = Math.floor(Math.random() * (maxDamage + 1));
+    damage = applyPlayerCrit(player, damage).damage;
 
     target.currentHp -= damage;
     target.frozenTicks = 8; // Freeze for 8 ticks
-    soundEngine.playMagicCast("ice_barrage");
-    addHitsplat(state, target.tileX, target.tileY, damage, false, true);
+    soundEngine.playMagicCast("glacial_barrage");
+    addHitMarker(state, target.tileX, target.tileY, damage, false, true);
     addXp(player, "magic", damage * 4 + 52);
     addXp(player, "hitpoints", Math.floor(damage * 1.33));
-    addChat(state, `❄️ Ice Barrage froze ${target.name} for 8 ticks! (Hit: ${damage})`, "#00E5FF");
+    addChat(state, `❄️ Glacial Barrage froze ${target.name} for 8 ticks! (Hit: ${damage})`, "#00E5FF");
   } else if (spellId === "fire_blast") {
     if (countItem(player, "fire_rune") < 4 || countItem(player, "air_rune") < 3 || countItem(player, "chaos_rune") < 1) {
       addChat(state, "You need 4 Fire, 3 Air, and 1 Chaos rune for Fire Blast!", "#FF4444");
@@ -849,11 +1062,12 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
 
     const magLevel = getSkillLevel(player, "magic");
     const maxDamage = 16 + Math.floor(magLevel / 6);
-    const damage = Math.floor(Math.random() * (maxDamage + 1));
+    let damage = Math.floor(Math.random() * (maxDamage + 1));
+    damage = applyPlayerCrit(player, damage).damage;
 
     target.currentHp -= damage;
     soundEngine.playMagicCast("fire_blast");
-    addHitsplat(state, target.tileX, target.tileY, damage, false, true);
+    addHitMarker(state, target.tileX, target.tileY, damage, false, true);
     addXp(player, "magic", damage * 4 + 35);
     addXp(player, "hitpoints", Math.floor(damage * 1.33));
     addChat(state, `🔥 Fire Blast struck ${target.name} for ${damage} damage!`, "#FF5722");
@@ -868,11 +1082,12 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
 
     const magLevel = getSkillLevel(player, "magic");
     const maxDamage = 8 + Math.floor(magLevel / 8);
-    const damage = Math.floor(Math.random() * (maxDamage + 1));
+    let damage = Math.floor(Math.random() * (maxDamage + 1));
+    damage = applyPlayerCrit(player, damage).damage;
 
     target.currentHp -= damage;
     soundEngine.playMagicCast("wind_strike");
-    addHitsplat(state, target.tileX, target.tileY, damage, false, false);
+    addHitMarker(state, target.tileX, target.tileY, damage, false, false);
     addXp(player, "magic", damage * 4 + 10);
     addXp(player, "hitpoints", Math.floor(damage * 1.33));
     addChat(state, `💨 Wind Strike dealt ${damage} damage!`, "#81D4FA");
@@ -890,36 +1105,40 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
   const player = state.player;
   if (player.hp <= 0) return;
 
-  // Boss Dragonfire handling for Elvarg
-  if (npc.type === "boss_elvarg") {
-    const hasAntiDragonShield = player.equipment.SHIELD === "anti_dragon_shield";
+  // Boss Dragonfire handling for Embermaw
+  if (npc.type === "boss_embermaw") {
+    const hasAntiDragonShield = player.equipment.SHIELD === "dragonscale_shield";
     let damage = Math.floor(Math.random() * 26) + 4;
     if (hasAntiDragonShield) {
       damage = Math.floor(damage * 0.15); // Shield absorbs 85% of dragonfire!
-      addChat(state, "🛡️ Your Anti-Dragon Shield absorbs the incinerating dragonfire!", "#4CAF50");
+      addChat(state, "🛡️ Your Dragonscale Shield absorbs the incinerating dragonfire!", "#4CAF50");
     } else {
-      addChat(state, "🔥 ELVARG'S DRAGONFIRE ROASTS YOU! Equip an Anti-Dragon Shield!", "#FF1744");
+      addChat(state, "🔥 EMBERMAW'S DRAGONFIRE ROASTS YOU! Equip an Dragonscale Shield!", "#FF1744");
     }
+    damage = mitigatePlayerDamage(player, damage, "fire");
     player.hp -= damage;
     soundEngine.playHitSound(false, true);
-    addHitsplat(state, player.tileX, player.tileY, damage);
+    addHitMarker(state, player.tileX, player.tileY, damage);
     if (player.hp <= 0) { player.hp = 0; handlePlayerDeath(state); }
     return;
   }
 
   let damage = 0;
-  if (Math.random() < 0.6) {
+  const evasion = frac(playerDerivedStats(player).evasion);
+  const dodged = evasion !== null && Math.random() < Math.min(0.35, evasion * 0.5);
+  if (!dodged && Math.random() < 0.6) {
     damage = Math.floor(Math.random() * (npc.maxHit + 1));
   }
   const defBonus = getEquipmentBonus(player, "defenceMelee");
   if (defBonus > 0 && damage > 0) {
     damage = Math.max(0, damage - Math.floor(defBonus / 10));
   }
+  damage = mitigatePlayerDamage(player, damage);
   player.hp -= damage;
   if (damage > 0) {
     soundEngine.playHitSound(false, true);
   }
-  addHitsplat(state, player.tileX, player.tileY, damage);
+  addHitMarker(state, player.tileX, player.tileY, damage);
   if (player.hp <= 0) {
     player.hp = 0;
     handlePlayerDeath(state);
@@ -927,6 +1146,9 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
 }
 
 function handleNpcDeath(state: GameState, npc: WorldEntity) {
+  // Story/bounty kill hook first: objectives may target entities with no
+  // combat config, and progress must count even then.
+  storyOnKill(state, npc.type, npc.id);
   const config = COMBAT_NPCS[npc.npcId ?? npc.type];
   if (!config) return;
   addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
@@ -953,82 +1175,58 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
     }
   }
 
-  // TzHaar Fight Caves Wave Progress Hook
-  if (state.zoneId === "tzhaar_fight_caves" && state.player.fightCave.active) {
-    state.player.fightCave.killsThisWave++;
-    if (state.player.fightCave.killsThisWave >= state.player.fightCave.totalKillsNeeded) {
+  // Emberkin Ember Caves Wave Progress Hook
+  if (state.zoneId === "ember_caves" && state.player.emberCave.active) {
+    state.player.emberCave.killsThisWave++;
+    if (state.player.emberCave.killsThisWave >= state.player.emberCave.totalKillsNeeded) {
       // Wave cleared!
-      const currentWave = state.player.fightCave.wave;
-      if (currentWave >= state.player.fightCave.totalWaves) {
-        // Defeated TzTok-Jad on Wave 10!
-        addChat(state, "🏆 INCREDIBLE TRIUMPH! You conquered the TzHaar Fight Caves and defeated TzTok-Jad!", "#FFD700");
-        addToInventory(state.player, "fire_cape", 1);
-        addToInventory(state.player, "tokkul", 8000);
+      const currentWave = state.player.emberCave.wave;
+      if (currentWave >= state.player.emberCave.totalWaves) {
+        // Defeated Magmaw the Titan on Wave 10!
+        addChat(state, "🏆 INCREDIBLE TRIUMPH! You conquered the Emberkin Ember Caves and defeated Magmaw the Titan!", "#FFD700");
+        addToInventory(state.player, "ember_cape", 1);
+        addToInventory(state.player, "ember_tokens", 8000);
         soundEngine.playQuestCompleteFanfare();
-        state.player.fightCave.active = false;
-        state.player.fightCave.wave = 0;
+        state.player.emberCave.active = false;
+        state.player.emberCave.wave = 0;
       } else {
         addChat(state, `🔥 Wave ${currentWave} Cleared! Preparing next wave...`, "#00FF80");
-        state.player.fightCave.tokkulEarned += currentWave * 50;
-        addToInventory(state.player, "tokkul", currentWave * 50);
+        state.player.emberCave.emberTokensEarned += currentWave * 50;
+        addToInventory(state.player, "ember_tokens", currentWave * 50);
         soundEngine.playMinigameWave();
         setTimeout(() => {
-          spawnFightCavesWave(state, currentWave + 1);
+          spawnEmberCavesWave(state, currentWave + 1);
         }, 1500);
       }
     }
   }
 
   // Quest milestone hooks
-  if (npc.type === "boss_elvarg") {
-    if (state.player.quests.dragon_slayer === 1) {
-      state.player.quests.dragon_slayer = 2; // Slew Elvarg, ready to claim reward
-      addChat(state, "👑 QUEST UPDATE: You have slain Elvarg the Dragon! Return to Guildmaster Brian.", "#FFD700");
+  if (npc.type === "boss_embermaw") {
+    if (state.player.quests.embermaw_quest === 1) {
+      state.player.quests.embermaw_quest = 2; // Slew Embermaw, ready to claim reward
+      addChat(state, "👑 QUEST UPDATE: You have slain Embermaw the Dragon! Return to Guildmaster Brian.", "#FFD700");
       soundEngine.playQuestCompleteFanfare();
     }
   }
 
   if (npc.type === "boss_malakor") {
-    if (state.player.quests.restless_ghost === 1) {
+    if (state.player.quests.restless_spirit === 1) {
       addChat(state, "💀 QUEST UPDATE: Malakor dropped the Golden Skull! Take it to the Restless Spirit.", "#FFD700");
       soundEngine.playQuestCompleteFanfare();
     }
   }
 
-  // Drops
-  const drops: { itemId: string; qty: number }[] = [];
-  for (const itemId of config.alwaysDrops) {
-    drops.push({ itemId, qty: 1 });
-  }
-  for (const entry of config.dropTable) {
-    if (Math.random() < entry.chance) {
-      const qty = entry.qtyMin + Math.floor(Math.random() * (entry.qtyMax - entry.qtyMin + 1));
-      drops.push({ itemId: entry.itemId, qty });
-    }
-  }
-  for (const drop of drops) {
-    const itemDef = getItem(drop.itemId);
-    if (itemDef.isPet) {
-      addChat(state, `🐾 UNBELIEVABLE LUCK! You unlocked ${itemDef.name}!`, "#FF33FF");
-    }
-    state.groundItems.push({
-      id: `${drop.itemId}_${Date.now()}_${Math.random()}`,
-      itemId: drop.itemId,
-      name: itemDef.name,
-      qty: drop.qty,
-      tileX: npc.tileX,
-      tileY: npc.tileY,
-      value: itemDef.value,
-      despawnTick: 200,
-    });
-  }
+  // Drops: loot.ts tables (always + boss/legacy table + rare table +
+  // riddle scrolls + affixed gear), announced by rarity in lootEngine.
+  rollAndDropKillLoot(state, npc.type, npc.tileX, npc.tileY);
 }
 
 /** Items that are never lost on death because the story depends on them. */
 export const QUEST_ITEMS = new Set([
-  "ghostspeak_amulet",
+  "spirit_tongue_amulet",
   "golden_skull",
-  "anti_dragon_shield",
+  "dragonscale_shield",
   "top_quality_flour",
   "super_fresh_egg",
   "fresh_milk",
@@ -1036,9 +1234,10 @@ export const QUEST_ITEMS = new Set([
 
 export function handlePlayerDeath(state: GameState) {
   const player = state.player;
-  // New players who die on Tutorial Island respawn there with everything,
+  // New players who die on Starter Isle respawn there with everything,
   // so they cannot be stranded on the mainland without finishing training.
-  const onTutorial = state.zoneId === "tutorial_island" && (player.quests.tutorial_island ?? 0) < 100;
+  const onTutorial = state.zoneId === "starter_isle" && (player.quests.starter_isle ?? 0) < 100;
+  soundEngine.playPlayerDeath();
   addChat(state, onTutorial ? "Oh dear, you have died! The Starter Isle Guide patches you up." : "Oh dear, you have died! Respawning in Brindle Plaza...", "#FF4444");
   player.hp = player.maxHp;
   player.prayer = player.maxPrayer;
@@ -1057,14 +1256,34 @@ export function handlePlayerDeath(state: GameState) {
     if (QUEST_ITEMS.has(slot.itemId)) kept.push(slot);
     else items.push({ ...slot, value: getItem(slot.itemId).value });
   }
+  // Death penalty (progression.ts DEATH_PENALTY): quest-critical items are
+  // NEVER lost; the most valuable stacks are kept; the rest go to a
+  // reclaimable gravestone (banker / Town Guard), plus any coin loss.
+  const penalty = deathPenalty;
+  const deathZone = state.zoneId;
   items.sort((a, b) => b.value - a.value);
   player.inventory = new Array(28).fill(null);
   for (const k of kept) addToInventory(player, k.itemId, k.amount);
-  for (let i = 0; i < Math.min(3, items.length); i++) {
+  const keepCount = Math.min(penalty.keepItems, items.length);
+  for (let i = 0; i < keepCount; i++) {
     addToInventory(player, items[i].itemId, items[i].amount);
   }
-  const lost = items.length - Math.min(3, items.length);
-  if (lost > 0) addChat(state, `You kept your 3 most valuable items and quest items. ${lost} other stack${lost === 1 ? " was" : "s were"} lost.`, "#FF9800");
+  const lostItems = items.slice(keepCount).map(i => ({ itemId: i.itemId, amount: i.amount }));
+  if (lostItems.length > 0 && penalty.gravestone) {
+    const prev = player.gravestone;
+    const merged = [...(prev?.items ?? [])];
+    for (const li of lostItems) {
+      const ex = merged.find(m => m.itemId === li.itemId);
+      if (ex) ex.amount += li.amount; else merged.push({ ...li });
+    }
+    player.gravestone = {
+      items: merged, zoneId: deathZone, deaths: (prev?.deaths ?? 0) + 1,
+      expiresAt: Date.now() + penalty.gravestoneMinutes * 60_000,
+    };
+    addChat(state, `🪦 You kept your ${keepCount} most valuable items, equipped gear, and all quest items. ${lostItems.length} stack${lostItems.length === 1 ? "" : "s"} rest${lostItems.length === 1 ? "s" : ""} under your gravestone in ${deathZone.replace(/_/g, " ")} for ${penalty.gravestoneMinutes} minutes — reclaim free there, or pay a fee at the Banker or Town Guard. No XP was lost.`, "#FF9800");
+  } else if (lostItems.length > 0) {
+    addChat(state, `You kept your ${keepCount} most valuable items and quest items. ${lostItems.length} other stack${lostItems.length === 1 ? " was" : "s were"} lost.`, "#FF9800");
+  }
   // Teleport to safe mainland spawn
   changeZone(state, "brindle_mainland");
   player.tileX = state.zone.spawnTileX;
@@ -1073,13 +1292,50 @@ export function handlePlayerDeath(state: GameState) {
   state.combatTargetId = null;
 }
 
-export function changeZone(state: GameState, zoneId: string) {
+/** Reclaim gravestone items for a fee (% of value, in coins). Save-safe. */
+export function reclaimGravestone(state: GameState): boolean {
+  const player = state.player;
+  const grave = player.gravestone;
+  if (!grave || grave.items.length === 0) {
+    addChat(state, "🪦 You have no gravestone to reclaim.", "#AAA");
+    return false;
+  }
+  if (grave.expiresAt && Date.now() > grave.expiresAt) {
+    player.gravestone = null;
+    addChat(state, "🪦 Your gravestone has crumbled — the unreclaimed items are lost.", "#FF4444");
+    return false;
+  }
+  const value = grave.items.reduce((sum, i) => sum + getItem(i.itemId).value * i.amount, 0);
+  const fee = state.zoneId === grave.zoneId ? 0 : deathReclaimFee(player.combatLevel ?? 3, value);
+  if (fee > 0 && countItem(player, "coins") < fee) {
+    addChat(state, `🪦 Reclaiming your gravestone costs ${fee} coins — you cannot afford it yet. Your items stay safe under the stone.`, "#FF9800");
+    return false;
+  }
+  if (fee > 0) removeFromInventory(player, "coins", fee);
+  const remaining: { itemId: string; amount: number }[] = [];
+  for (const item of grave.items) {
+    if (!addToInventory(player, item.itemId, item.amount)) remaining.push(item);
+  }
+  player.gravestone = remaining.length > 0 ? { ...grave, items: remaining } : null;
+  addChat(state, remaining.length > 0
+    ? `🪦 Reclaimed what fit${fee ? ` (-${fee} coins)` : ""}. ${remaining.length} stack(s) remain under your gravestone — make room and return.`
+    : `🪦 Gravestone reclaimed${fee ? ` (-${fee} coins)` : ""}. Everything is back in your pack.`, "#00FF80");
+  return true;
+}
+
+export function changeZone(state: GameState, zoneId: string): boolean {
+  const gate = canEnterZone(state, zoneId);
+  if (!gate.ok) {
+    addChat(state, gate.message, "#FF9800");
+    return false;
+  }
+  if (gate.message) addChat(state, gate.message, "#FF9800"); // signposted gate
   const zone = getZone(zoneId);
   state.zoneId = zoneId;
   state.zone = zone;
   state.entities = spawnEntities(zone);
   state.groundItems = [];
-  state.hitsplats = [];
+  state.hitMarkers = [];
   state.dangerTiles = [];
   state.path = [];
   state.combatTargetId = null;
@@ -1087,15 +1343,25 @@ export function changeZone(state: GameState, zoneId: string) {
   state.player.tileX = zone.spawnTileX;
   state.player.tileY = zone.spawnTileY;
   addChat(state, `📍 Entered ${zone.name}`, "#FFD700");
+  storyOnVisit(state, zoneId);
+  return true;
 }
 
 export function pickupGroundItem(state: GameState, item: GroundItem) {
   const player = state.player;
   if (!addToInventory(player, item.itemId, item.qty)) {
+    soundEngine.playError();
     addChat(state, "Your inventory is full!", "#FF4444");
     return;
   }
+  const affix = (item as any).affix;
+  if (affix) {
+    const slot = player.inventory.find(s => s?.itemId === item.itemId && !(s as any).affix);
+    if (slot) (slot as any).affix = affix; // rolled instance data, save-safe JSON
+  }
+  recordCollection(state, item.itemId, (item as any).rarity);
   state.groundItems = state.groundItems.filter(g => g.id !== item.id);
+  if (item.itemId === "coins") soundEngine.playCoinPickup(); else soundEngine.playPickup();
   addChat(state, `You picked up ${item.qty}x ${item.name}.`, "#FFD700");
 }
 
@@ -1113,15 +1379,21 @@ export function equipItem(state: GameState, slotIndex: number) {
       return;
     }
   }
-  // Dragon equipment check for Dragon Slayer quest
-  if (slot.itemId.startsWith("dragon_") && player.quests.dragon_slayer !== 100) {
-    addChat(state, "You must complete the 'Dragon Slayer' quest to equip Dragon weaponry and plate armor!", "#FF4444");
+  // Dragon equipment check for Embermaw's Fall quest
+  if (slot.itemId.startsWith("dragon_") && player.quests.embermaw_quest !== 100) {
+    addChat(state, "You must complete the 'Embermaw's Fall' quest to equip Dragon weaponry and plate armor!", "#FF4444");
     return;
   }
-  // Swap
+  // Swap (affix instances travel with their item)
   const currentEquipped = player.equipment[def.slot];
+  const prevAffix = player.equipmentAffixes?.[def.slot];
+  player.equipmentAffixes = player.equipmentAffixes ?? {};
+  if ((slot as any).affix) player.equipmentAffixes[def.slot] = (slot as any).affix;
+  else delete player.equipmentAffixes[def.slot];
   player.equipment[def.slot] = slot.itemId;
-  player.inventory[slotIndex] = currentEquipped ? { itemId: currentEquipped, amount: 1 } : null;
+  player.inventory[slotIndex] = currentEquipped
+    ? { itemId: currentEquipped, amount: 1, ...(prevAffix ? { affix: prevAffix } : {}) } as any
+    : null;
   recalcCombatLevel(player);
 }
 
@@ -1134,7 +1406,9 @@ export function unequipItem(state: GameState, slot: EquipmentSlot) {
     addChat(state, "Your inventory is full!", "#FF4444");
     return;
   }
-  player.inventory[emptyIdx] = { itemId, amount: 1 };
+  const wornAffix = player.equipmentAffixes?.[slot];
+  player.inventory[emptyIdx] = { itemId, amount: 1, ...(wornAffix ? { affix: wornAffix } : {}) } as any;
+  if (player.equipmentAffixes) delete player.equipmentAffixes[slot];
   delete player.equipment[slot];
   recalcCombatLevel(player);
 }
@@ -1157,19 +1431,19 @@ export function consumeItem(state: GameState, slotIndex: number) {
     return;
   }
 
-  if (slot.itemId.startsWith("clue_scroll")) {
-    openClueScroll(state, slot.itemId);
+  if (slot.itemId.startsWith("riddle_scroll")) {
+    openRiddleScroll(state, slot.itemId);
     return;
   }
 
-  if (def.isMysteryBox) {
+  if (def.isSurpriseChest) {
     removeFromInventory(player, slot.itemId, 1);
     const loot = [
-      "armadyl_godsword", "ancient_godsword", "abyssal_whip_blood",
-      "dragon_dagger_p", "dragon_scimitar", "blood_money", "cooked_shark",
+      "skywarden_godblade", "ancient_godblade", "voidlash_whip",
+      "venomed_dragon_dagger", "dragon_scimitar", "bounty_tokens", "cooked_shark",
     ];
     const dropId = loot[Math.floor(Math.random() * loot.length)];
-    addToInventory(player, dropId, dropId === "blood_money" ? 500 : dropId === "cooked_shark" ? 100 : 1);
+    addToInventory(player, dropId, dropId === "bounty_tokens" ? 500 : dropId === "cooked_shark" ? 100 : 1);
     addChat(state, `🎁 You opened ${def.name} and got ${getItem(dropId).name}!`, "#E040FB");
     return;
   }
@@ -1230,6 +1504,17 @@ export function buyFromShop(state: GameState, itemId: string, price: number, amo
 }
 
 export function sellToShop(state: GameState, itemId: string, amount: number = 1) {
+  // Chase uniques, pets and affixed trophies are never shop-sellable:
+  // selling at 60% of legacy value would inflate the coin economy.
+  const def = getItem(itemId);
+  if (isUniqueItem(itemId) || def.isPet) {
+    addChat(state, `🏆 ${def.name} is a chase trophy — merchants won't buy it. It belongs in your collection.`, "#FFD700");
+    return;
+  }
+  if (state.player.inventory.some(s2 => s2?.itemId === itemId && (s2 as any).affix)) {
+    addChat(state, `✨ Your affixed ${def.name} is one of a kind — merchants won't buy it.`, "#FFD700");
+    return;
+  }
   const player = state.player;
   if (!removeFromInventory(player, itemId, amount)) return;
   const reward = Math.floor(getItem(itemId).value * 0.6) * amount;
@@ -1267,14 +1552,14 @@ export function plantSeed(state: GameState, patchId: string, seedId: string): bo
   patch.stage = 1; // Seeded
   patch.plantedTick = state.tick;
 
-  if (seedId === "ranarr_seed") {
-    patch.harvestItemId = "grimy_ranarr";
+  if (seedId === "moonleaf_seed") {
+    patch.harvestItemId = "grimy_moonleaf";
     patch.harvestQty = Math.floor(Math.random() * 4) + 4; // 4-7 herbs
-  } else if (seedId === "toadflax_seed") {
-    patch.harvestItemId = "grimy_toadflax";
+  } else if (seedId === "frogflax_seed") {
+    patch.harvestItemId = "grimy_frogflax";
     patch.harvestQty = Math.floor(Math.random() * 5) + 5;
-  } else if (seedId === "torstol_seed") {
-    patch.harvestItemId = "grimy_torstol";
+  } else if (seedId === "starwort_seed") {
+    patch.harvestItemId = "grimy_starwort";
     patch.harvestQty = Math.floor(Math.random() * 4) + 3;
   } else if (seedId === "magic_seed") {
     patch.harvestItemId = "magic_logs";
@@ -1301,7 +1586,7 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
     return false;
   }
 
-  const xpGain = (harvestDef.herbloreXp ?? 15) * patch.harvestQty * 4;
+  const xpGain = (harvestDef.herbalismXp ?? 15) * patch.harvestQty * 4;
   addXp(player, "farming", xpGain);
   soundEngine.playFarmingAction();
   addChat(state, `🌿 You harvested ${patch.harvestQty}x ${harvestDef.name} from the patch! (+${xpGain} Farming XP)`, "#00FF80");
@@ -1313,37 +1598,37 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
   return true;
 }
 
-// === HERBLORE SKILL SYSTEM ===
+// === HERBALISM SKILL SYSTEM ===
 export function cleanHerb(state: GameState, slotIndex: number): boolean {
   const player = state.player;
   const slot = player.inventory[slotIndex];
   if (!slot) return false;
 
-  const recipe = HERBLORE_RECIPES.find(r => r.herbId === slot.itemId && r.secondaryId === "");
+  const recipe = HERBALISM_RECIPES.find(r => r.herbId === slot.itemId && r.secondaryId === "");
   if (!recipe) return false;
 
-  const herbLvl = getSkillLevel(player, "herblore");
+  const herbLvl = getSkillLevel(player, "herbalism");
   if (herbLvl < recipe.levelReq) {
-    addChat(state, `You need level ${recipe.levelReq} Herblore to clean this herb.`, "#FF4444");
+    addChat(state, `You need level ${recipe.levelReq} Herbalism to clean this herb.`, "#FF4444");
     return false;
   }
 
   removeFromInventory(player, slot.itemId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herblore", recipe.xp);
-  soundEngine.playSkillSound("Herblore");
-  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${recipe.xp} Herblore XP)`, "#4CAF50");
+  addXp(player, "herbalism", recipe.xp);
+  soundEngine.playSkillSound("Herbalism");
+  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${recipe.xp} Herbalism XP)`, "#4CAF50");
   return true;
 }
 
 export function mixPotion(state: GameState, recipeId: string): boolean {
   const player = state.player;
-  const recipe = HERBLORE_RECIPES.find(r => r.id === recipeId);
+  const recipe = HERBALISM_RECIPES.find(r => r.id === recipeId);
   if (!recipe) return false;
 
-  const herbLvl = getSkillLevel(player, "herblore");
+  const herbLvl = getSkillLevel(player, "herbalism");
   if (herbLvl < recipe.levelReq) {
-    addChat(state, `You need level ${recipe.levelReq} Herblore to brew ${recipe.name}.`, "#FF4444");
+    addChat(state, `You need level ${recipe.levelReq} Herbalism to brew ${recipe.name}.`, "#FF4444");
     return false;
   }
 
@@ -1355,9 +1640,9 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   removeFromInventory(player, recipe.herbId, 1);
   if (recipe.secondaryId) removeFromInventory(player, recipe.secondaryId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herblore", recipe.xp);
-  soundEngine.playSkillSound("Herblore");
-  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herblore XP)`, "#00E5FF");
+  addXp(player, "herbalism", recipe.xp);
+  soundEngine.playSkillSound("Herbalism");
+  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herbalism XP)`, "#00E5FF");
   return true;
 }
 
@@ -1380,7 +1665,7 @@ export function assignSlayerTask(state: GameState): SlayerTask {
 
   player.slayerTask = task;
   soundEngine.playQuestCompleteFanfare();
-  addChat(state, `🗡️ Slayer Master Vannaka assigned: Slay ${count}x ${choice.monsterName}!`, "#FFD700");
+  addChat(state, `🗡️ Slayer Master Vannor assigned: Slay ${count}x ${choice.monsterName}!`, "#FFD700");
   return task;
 }
 
@@ -1413,26 +1698,26 @@ export function buySlayerReward(state: GameState, itemId: string, costPoints: nu
   return true;
 }
 
-// === TZHAAR FIGHT CAVES MINIGAME SYSTEM ===
-export function startFightCaves(state: GameState) {
-  changeZone(state, "tzhaar_fight_caves");
-  state.player.fightCave = {
+// (renamed for originality; see POLICY notes)
+export function startEmberCaves(state: GameState) {
+  if (!changeZone(state, "ember_caves")) return;
+  state.player.emberCave = {
     active: true,
     wave: 1,
     totalWaves: 10,
     killsThisWave: 0,
     totalKillsNeeded: 1,
-    tokkulEarned: 0,
+    emberTokensEarned: 0,
   };
-  addChat(state, "🔥 TzHaar Fight Caves Survival Begins! Wave 1 incoming!", "#FF5722");
+  addChat(state, "🔥 Emberkin Ember Caves Survival Begins! Wave 1 incoming!", "#FF5722");
   soundEngine.playMinigameWave();
-  spawnFightCavesWave(state, 1);
+  spawnEmberCavesWave(state, 1);
 }
 
-export function spawnFightCavesWave(state: GameState, wave: number) {
-  if (state.zoneId !== "tzhaar_fight_caves") return;
-  state.player.fightCave.wave = wave;
-  state.player.fightCave.killsThisWave = 0;
+export function spawnEmberCavesWave(state: GameState, wave: number) {
+  if (state.zoneId !== "ember_caves") return;
+  state.player.emberCave.wave = wave;
+  state.player.emberCave.killsThisWave = 0;
 
   // Clear previous wave combat entities except master and portals
   state.entities = state.entities.filter(e => !e.isCombatNpc);
@@ -1440,48 +1725,48 @@ export function spawnFightCavesWave(state: GameState, wave: number) {
   const newEntities: WorldEntity[] = [];
 
   if (wave === 1) {
-    newEntities.push(createWaveEntity("tz_kih_1", "tz_kih", "Tz-Kih (Fire Bat)", "🦇", 9, 9));
-    state.player.fightCave.totalKillsNeeded = 1;
+    newEntities.push(createWaveEntity("tz_kih_1", "tz_kih", "Ember Bat", "🦇", 9, 9));
+    state.player.emberCave.totalKillsNeeded = 1;
   } else if (wave === 2) {
-    newEntities.push(createWaveEntity("tz_kih_1", "tz_kih", "Tz-Kih (Fire Bat)", "🦇", 9, 9));
-    newEntities.push(createWaveEntity("tz_kih_2", "tz_kih", "Tz-Kih (Fire Bat)", "🦇", 17, 9));
-    state.player.fightCave.totalKillsNeeded = 2;
+    newEntities.push(createWaveEntity("tz_kih_1", "tz_kih", "Ember Bat", "🦇", 9, 9));
+    newEntities.push(createWaveEntity("tz_kih_2", "tz_kih", "Ember Bat", "🦇", 17, 9));
+    state.player.emberCave.totalKillsNeeded = 2;
   } else if (wave === 3) {
-    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Tz-Kek (Lava Slug)", "🔥", 13, 10));
-    state.player.fightCave.totalKillsNeeded = 1;
+    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Ember Slug", "🔥", 13, 10));
+    state.player.emberCave.totalKillsNeeded = 1;
   } else if (wave === 4) {
-    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Tz-Kek (Lava Slug)", "🔥", 9, 10));
-    newEntities.push(createWaveEntity("tz_kih_1", "tz_kih", "Tz-Kih (Fire Bat)", "🦇", 17, 10));
-    state.player.fightCave.totalKillsNeeded = 2;
+    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Ember Slug", "🔥", 9, 10));
+    newEntities.push(createWaveEntity("tz_kih_1", "tz_kih", "Ember Bat", "🦇", 17, 10));
+    state.player.emberCave.totalKillsNeeded = 2;
   } else if (wave === 5) {
-    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Tok-Xil (Obsidian Ranger)", "🏹", 13, 9));
-    state.player.fightCave.totalKillsNeeded = 1;
+    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Emberkin Ranger", "🏹", 13, 9));
+    state.player.emberCave.totalKillsNeeded = 1;
   } else if (wave === 6) {
-    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Tok-Xil (Obsidian Ranger)", "🏹", 9, 9));
-    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Tz-Kek (Lava Slug)", "🔥", 17, 9));
-    state.player.fightCave.totalKillsNeeded = 2;
+    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Emberkin Ranger", "🏹", 9, 9));
+    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Ember Slug", "🔥", 17, 9));
+    state.player.emberCave.totalKillsNeeded = 2;
   } else if (wave === 7) {
-    newEntities.push(createWaveEntity("yt_mejkot_1", "yt_mejkot", "Yt-MejKot (Molten Healer)", "👹", 13, 9));
-    state.player.fightCave.totalKillsNeeded = 1;
+    newEntities.push(createWaveEntity("yt_mejkot_1", "yt_mejkot", "Molten Healer", "👹", 13, 9));
+    state.player.emberCave.totalKillsNeeded = 1;
   } else if (wave === 8) {
-    newEntities.push(createWaveEntity("yt_mejkot_1", "yt_mejkot", "Yt-MejKot (Molten Healer)", "👹", 9, 9));
-    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Tok-Xil (Obsidian Ranger)", "🏹", 17, 9));
-    state.player.fightCave.totalKillsNeeded = 2;
+    newEntities.push(createWaveEntity("yt_mejkot_1", "yt_mejkot", "Molten Healer", "👹", 9, 9));
+    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Emberkin Ranger", "🏹", 17, 9));
+    state.player.emberCave.totalKillsNeeded = 2;
   } else if (wave === 9) {
-    newEntities.push(createWaveEntity("yt_mejkot_1", "yt_mejkot", "Yt-MejKot (Molten Healer)", "👹", 8, 8));
-    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Tok-Xil (Obsidian Ranger)", "🏹", 18, 8));
-    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Tz-Kek (Lava Slug)", "🔥", 13, 9));
-    state.player.fightCave.totalKillsNeeded = 3;
+    newEntities.push(createWaveEntity("yt_mejkot_1", "yt_mejkot", "Molten Healer", "👹", 8, 8));
+    newEntities.push(createWaveEntity("tok_xil_1", "tok_xil", "Emberkin Ranger", "🏹", 18, 8));
+    newEntities.push(createWaveEntity("tz_kek_1", "tz_kek", "Ember Slug", "🔥", 13, 9));
+    state.player.emberCave.totalKillsNeeded = 3;
   } else if (wave === 10) {
-    // FINAL WAVE: TZTOK-JAD!
-    newEntities.push(createWaveEntity("boss_jad_1", "boss_tztok_jad", "TzTok-Jad", "🌋", 13, 9));
-    state.player.fightCave.totalKillsNeeded = 1;
-    addChat(state, "🌋 FINAL WAVE: TZTOK-JAD HAS RISEN! Prepare for devastating attacks!", "#FF1744");
+    // FINAL WAVE: MAGMAW!
+    newEntities.push(createWaveEntity("boss_magmaw_1", "boss_magmaw", "Magmaw the Titan", "🌋", 13, 9));
+    state.player.emberCave.totalKillsNeeded = 1;
+    addChat(state, "🌋 FINAL WAVE: MAGMAW HAS RISEN! Prepare for devastating attacks!", "#FF1744");
     soundEngine.playBossRoar();
   }
 
   state.entities.push(...newEntities);
-  addChat(state, `⚔️ WAVE ${wave}/${state.player.fightCave.totalWaves}: Slay all enemies to proceed!`, "#FFD700");
+  addChat(state, `⚔️ WAVE ${wave}/${state.player.emberCave.totalWaves}: Slay all enemies to proceed!`, "#FFD700");
 }
 
 function createWaveEntity(id: string, npcId: string, name: string, emoji: string, tileX: number, tileY: number): WorldEntity {
@@ -1493,7 +1778,7 @@ function createWaveEntity(id: string, npcId: string, name: string, emoji: string
     tileX,
     tileY,
     type: npcId,
-    examineText: conf?.examineText ?? "A Fight Caves enemy.",
+    examineText: conf?.examineText ?? "A Ember Caves enemy.",
     combatLevel: conf?.combatLevel ?? 50,
     currentHp: conf?.hp ?? 50,
     maxHp: conf?.hp ?? 50,
@@ -1525,28 +1810,28 @@ function createWaveEntity(id: string, npcId: string, name: string, emoji: string
   };
 }
 
-export function exitFightCaves(state: GameState) {
-  state.player.fightCave.active = false;
-  state.player.fightCave.wave = 0;
+export function exitEmberCaves(state: GameState) {
+  state.player.emberCave.active = false;
+  state.player.emberCave.wave = 0;
   changeZone(state, "brindle_mainland");
-  addChat(state, "You returned safely to Brindle village from the Fight Caves.", "#00FF80");
+  addChat(state, "You returned safely to Brindle village from the Ember Caves.", "#00FF80");
 }
 
-export function buyFromTokkulShop(state: GameState, itemId: string, tokkulCost: number): boolean {
+export function buyFromEmberTokenShop(state: GameState, itemId: string, ember_tokensCost: number): boolean {
   const player = state.player;
-  if (countItem(player, "tokkul") < tokkulCost) {
-    addChat(state, `You need ${tokkulCost} Tokkul! You have ${countItem(player, "tokkul")}.`, "#FF4444");
+  if (countItem(player, "ember_tokens") < ember_tokensCost) {
+    addChat(state, `You need ${ember_tokensCost} Ember Tokens! You have ${countItem(player, "ember_tokens")}.`, "#FF4444");
     return false;
   }
-  if (!removeFromInventory(player, "tokkul", tokkulCost)) return false;
+  if (!removeFromInventory(player, "ember_tokens", ember_tokensCost)) return false;
   addToInventory(player, itemId, 1);
-  addChat(state, `🌋 Traded ${tokkulCost} Tokkul for ${getItem(itemId).name}!`, "#FFD700");
+  addChat(state, `🌋 Traded ${ember_tokensCost} Ember Tokens for ${getItem(itemId).name}!`, "#FFD700");
   soundEngine.playQuestCompleteFanfare();
   return true;
 }
 
 // ============================================================================
-// 1. PLAYER-OWNED HOUSING (POH) & CONSTRUCTION
+// (renamed for originality; see POLICY notes)
 // ============================================================================
 
 export function buildHouseRoom(state: GameState, roomType: HouseRoomType, gridX: number, gridY: number): boolean {
@@ -1635,7 +1920,7 @@ export function buildFurniture(state: GameState, recipeId: string): boolean {
   return true;
 }
 
-export function offerBonesAtPohAltar(state: GameState, boneItemId: string): boolean {
+export function offerBonesAtCottageAltar(state: GameState, boneItemId: string): boolean {
   const player = state.player;
   const boneDef = getItem(boneItemId);
   if (!boneDef.prayerXp) {
@@ -1657,27 +1942,27 @@ export function offerBonesAtPohAltar(state: GameState, boneItemId: string): bool
 }
 
 // ============================================================================
-// 2. CHAMBERS OF XERIC RAID SYSTEM
+// (renamed for originality; see POLICY notes)
 // ============================================================================
 
 export function startRaid(state: GameState) {
   state.player.raidState = {
     active: true,
-    currentRoom: 1, // 1: Tekton, 2: Mutadile, 3: Great Olm
+    currentRoom: 1, // 1: Ferron, 2: Mossasaur, 3: Great Ulm
     raidPoints: 0,
     bossHp: COMBAT_NPCS.boss_tekton.hp,
     bossMaxHp: COMBAT_NPCS.boss_tekton.hp,
-    olmPhase: 1,
-    olmLeftHandHp: 300,
-    olmRightHandHp: 300,
+    ulmPhase: 1,
+    ulmLeftHandHp: 300,
+    ulmRightHandHp: 300,
     deaths: 0,
     completed: false,
   };
 
-  changeZone(state, "chambers_of_xeric");
-  soundEngine.startBackgroundMusic("ChambersOfXeric");
+  if (!changeZone(state, "chambers_of_the_deep")) { state.player.raidState = null; return; }
+  soundEngine.startBackgroundMusic("DeepChambers");
   soundEngine.playBossRoar();
-  addChat(state, "⚔️ EXPEDITION BEGUN: Chambers of Xeric! Defeat Tekton, Mutadile, and the Great Olm!", "#FFD700");
+  addChat(state, "⚔️ EXPEDITION BEGUN: Chambers of the Deep! Defeat Ferron, Mossasaur, and the Great Ulm!", "#FFD700");
 }
 
 export function progressRaid(state: GameState) {
@@ -1685,23 +1970,23 @@ export function progressRaid(state: GameState) {
   if (!raid || !raid.active) return;
 
   if (raid.currentRoom === 1) {
-    // Tekton defeated -> Move to Room 2 (Mutadile)
+    // Ferron defeated -> Move to Room 2 (Mossasaur)
     raid.currentRoom = 2;
     raid.bossHp = COMBAT_NPCS.boss_mutadile.hp;
     raid.bossMaxHp = COMBAT_NPCS.boss_mutadile.hp;
     raid.raidPoints += 7500;
-    addChat(state, "🏆 Tekton has fallen! Chamber 2 unlocked: Mutadile & Tree of Life!", "#00FF80");
+    addChat(state, "🏆 Ferron has fallen! Chamber 2 unlocked: Mossasaur & Tree of Life!", "#00FF80");
     soundEngine.playLevelUpJingle();
   } else if (raid.currentRoom === 2) {
-    // Mutadile defeated -> Move to Room 3 (The Great Olm)
+    // Mossasaur defeated -> Move to Room 3 (The Great Ulm)
     raid.currentRoom = 3;
-    raid.bossHp = COMBAT_NPCS.boss_olm.hp;
-    raid.bossMaxHp = COMBAT_NPCS.boss_olm.hp;
+    raid.bossHp = COMBAT_NPCS.boss_ulm.hp;
+    raid.bossMaxHp = COMBAT_NPCS.boss_ulm.hp;
     raid.raidPoints += 12000;
-    addChat(state, "🐉 Mutadile defeated! FINAL CHAMBER: THE GREAT OLM EMERGES!", "#FF1744");
+    addChat(state, "🐉 Mossasaur defeated! FINAL CHAMBER: THE GREAT ULM EMERGES!", "#FF1744");
     soundEngine.playBossRoar();
   } else if (raid.currentRoom === 3) {
-    // Great Olm defeated!
+    // Great Ulm defeated!
     finishRaidAndReward(state);
   }
 }
@@ -1712,7 +1997,7 @@ export function finishRaidAndReward(state: GameState) {
 
   raid.completed = true;
   raid.raidPoints += 25000;
-  addChat(state, "🎉 CONGRATULATIONS! You have conquered the Chambers of Xeric!", "#FFD700");
+  addChat(state, "🎉 CONGRATULATIONS! You have conquered the Chambers of the Deep!", "#FFD700");
   soundEngine.playQuestCompleteFanfare();
 
   // Determine rewards based on raid points
@@ -1721,44 +2006,44 @@ export function finishRaidAndReward(state: GameState) {
 
   const roll = Math.random();
   if (roll < 0.12) {
-    addToInventory(state.player, "twisted_bow", 1);
-    addChat(state, "🌟 MYTHIC UNIQUE DROP: Twisted Bow!", "#E040FB");
+    addToInventory(state.player, "warpwood_bow", 1);
+    addChat(state, "🌟 MYTHIC UNIQUE DROP: Warpwood Bow!", "#E040FB");
   } else if (roll < 0.25) {
-    addToInventory(state.player, "elder_maul", 1);
-    addChat(state, "🌟 MYTHIC UNIQUE DROP: Elder Maul!", "#E040FB");
+    addToInventory(state.player, "primordial_maul", 1);
+    addChat(state, "🌟 MYTHIC UNIQUE DROP: Primordial Maul!", "#E040FB");
   } else if (roll < 0.40) {
-    addToInventory(state.player, "ancestral_robe_top", 1);
-    addChat(state, "🌟 UNIQUE DROP: Ancestral Robe Top!", "#00E5FF");
+    addToInventory(state.player, "starwoven_robe_top", 1);
+    addChat(state, "🌟 UNIQUE DROP: Starwoven Robe Top!", "#00E5FF");
   } else if (roll < 0.55) {
-    addToInventory(state.player, "dexterous_prayer_scroll", 1);
-    addChat(state, "📜 UNIQUE DROP: Dexterous Prayer Scroll (Rigour)!", "#FFD700");
+    addToInventory(state.player, "swift_prayer_scroll", 1);
+    addChat(state, "📜 UNIQUE DROP: Swift Prayer Scroll (Keeneye)!", "#FFD700");
   } else {
-    addToInventory(state.player, "saradomin_brew_4", 5);
+    addToInventory(state.player, "dawnlight_brew_4", 5);
     addToInventory(state.player, "super_combat_potion", 3);
     addChat(state, "🎁 Rewards: Supplies and Coins added to your inventory.", "#4CAF50");
   }
 
   if (Math.random() < 0.15) {
-    addToInventory(state.player, "pet_olmlet", 1);
-    addChat(state, "🐉 YOU HAVE A FUNNY FEELING LIKE YOU'RE BEING FOLLOWED! (Pet Olmlet)", "#E040FB");
+    addToInventory(state.player, "pet_ulmlet", 1);
+    addChat(state, "🐉 YOU HAVE A FUNNY FEELING LIKE YOU'RE BEING FOLLOWED! (Pet Ulmlet)", "#E040FB");
   }
 }
 
 // ============================================================================
-// 3. TREASURE TRAILS & CLUE SCROLLS
+// 3. TREASURE RIDDLES
 // ============================================================================
 
-export function openClueScroll(state: GameState, itemId: string) {
+export function openRiddleScroll(state: GameState, itemId: string) {
   const player = state.player;
   const tier: "EASY" | "MEDIUM" | "HARD" | "MASTER" =
     itemId.includes("master") ? "MASTER" :
     itemId.includes("hard") ? "HARD" :
     itemId.includes("medium") ? "MEDIUM" : "EASY";
 
-  const pool = CLUE_STEPS_DATABASE[tier] ?? CLUE_STEPS_DATABASE.EASY;
+  const pool = RIDDLE_STEPS_DATABASE[tier] ?? RIDDLE_STEPS_DATABASE.EASY;
   const step = pool[Math.floor(Math.random() * pool.length)];
 
-  player.activeClue = {
+  player.activeRiddle = {
     itemId,
     tier,
     stepNumber: 1,
@@ -1766,30 +2051,30 @@ export function openClueScroll(state: GameState, itemId: string) {
     currentStep: step,
   };
 
-  addChat(state, `📜 Clue Opened (${tier}): "${step.clueText}"`, "#FFD700");
+  addChat(state, `📜 Riddle Opened (${tier}): "${step.riddleText}"`, "#FFD700");
 }
 
-export function solveClueStep(state: GameState): boolean {
+export function solveRiddleStep(state: GameState): boolean {
   const player = state.player;
-  const clue = player.activeClue;
+  const clue = player.activeRiddle;
   if (!clue) return false;
 
-  soundEngine.playClueCompletion();
+  soundEngine.playRiddleCompletion();
   if (clue.stepNumber >= clue.totalSteps) {
-    // Completed full clue scroll -> Award Reward Casket!
+    // Completed full riddle scroll -> Award Reward Casket!
     removeFromInventory(player, clue.itemId, 1);
     const casketId = `reward_casket_${clue.tier.toLowerCase()}`;
     addToInventory(player, casketId, 1);
-    player.activeClue = null;
+    player.activeRiddle = null;
     addChat(state, `🎉 Clue Trail Complete! You received a ${getItem(casketId).name}!`, "#00FF80");
     soundEngine.playQuestCompleteFanfare();
     return true;
   } else {
     // Advance to next step
     clue.stepNumber++;
-    const pool = CLUE_STEPS_DATABASE[clue.tier] ?? CLUE_STEPS_DATABASE.EASY;
+    const pool = RIDDLE_STEPS_DATABASE[clue.tier] ?? RIDDLE_STEPS_DATABASE.EASY;
     clue.currentStep = pool[Math.floor(Math.random() * pool.length)];
-    addChat(state, `📜 Clue Step ${clue.stepNumber}/${clue.totalSteps}: "${clue.currentStep.clueText}"`, "#00E5FF");
+    addChat(state, `📜 Riddle Step ${clue.stepNumber}/${clue.totalSteps}: "${clue.currentStep.riddleText}"`, "#00E5FF");
     return true;
   }
 }
@@ -1806,17 +2091,17 @@ export function openRewardCasket(state: GameState, casketId: string) {
 
   const roll = Math.random();
   if (tier === "MEDIUM" && roll < 0.25) {
-    addToInventory(player, "ranger_boots", 1);
-    addChat(state, "🥾 INCREDIBLE LUCK! You pulled Ranger Boots from the Medium Casket!", "#E040FB");
+    addToInventory(player, "trailblazer_boots", 1);
+    addChat(state, "🥾 INCREDIBLE LUCK! You pulled Trailblazer Boots from the Medium Casket!", "#E040FB");
   } else if (tier === "HARD" && roll < 0.2) {
-    addToInventory(player, "saradomin_rune_plate", 1);
-    addChat(state, "🛡️ Unique Reward: Saradomin Rune Platebody!", "#00E5FF");
+    addToInventory(player, "dawnlight_rune_plate", 1);
+    addChat(state, "🛡️ Unique Reward: Dawnlight Rune Plate Armor!", "#00E5FF");
   } else if (tier === "MASTER" && roll < 0.15) {
-    addToInventory(player, "third_age_platebody", 1);
-    addChat(state, "🥋 3RD AGE RELIC DROP: 3rd Age Platebody!", "#E040FB");
+    addToInventory(player, "first_age_plate_armor", 1);
+    addChat(state, "🥋 FIRST AGE RELIC DROP: First Age Plate Armor!", "#E040FB");
   } else if (tier === "MASTER" && roll < 0.3) {
-    addToInventory(player, "third_age_bow", 1);
-    addChat(state, "🏹 3RD AGE RELIC DROP: 3rd Age Bow!", "#E040FB");
+    addToInventory(player, "first_age_bow", 1);
+    addChat(state, "🏹 FIRST AGE RELIC DROP: First Age Bow!", "#E040FB");
   } else {
     addToInventory(player, "cooked_shark", 15);
     addToInventory(player, "prayer_potion_4", 3);
@@ -1828,10 +2113,24 @@ export function openRewardCasket(state: GameState, casketId: string) {
 // 4. ROOFTOP AGILITY & MARKS OF GRACE
 // ============================================================================
 
+// Action locks cap repeatable XP fountains near the progression design
+// rates (~9-12k XP/hr): agility lap 175 XP per >=60s, pickpocket scaled
+// by award. Locks are tick-based (600ms ticks) and transient.
+export const AGILITY_OBSTACLE_COOLDOWN_TICKS = 25; // 15s/obstacle, 60s/lap
+export function pickpocketCooldownTicks(xpAward: number): number {
+  // ~12k XP/hr ceiling: award / (cooldown * 0.6s) * 3600 <= 12000
+  return Math.max(8, Math.ceil(xpAward / 2));
+}
+
 export function doAgilityObstacle(state: GameState, obstacleId: string): boolean {
   const player = state.player;
   const obs = BRINDLE_AGILITY_OBSTACLES.find(o => o.id === obstacleId);
   if (!obs) return false;
+  const lockUntil = (player as any).agilityLockUntilTick ?? 0;
+  if (state.tick < lockUntil) {
+    addChat(state, `🏃 Catch your breath — next obstacle in ${Math.ceil((lockUntil - state.tick) * 0.6)}s.`, "#AAA");
+    return false;
+  }
 
   const agiLvl = getSkillLevel(player, "agility");
   if (agiLvl < obs.levelReq) {
@@ -1839,6 +2138,7 @@ export function doAgilityObstacle(state: GameState, obstacleId: string): boolean
     return false;
   }
 
+  (player as any).agilityLockUntilTick = state.tick + AGILITY_OBSTACLE_COOLDOWN_TICKS;
   player.tileX = obs.endX;
   player.tileY = obs.endY;
   addXp(player, "agility", obs.xpAward);
@@ -1856,11 +2156,11 @@ export function completeAgilityLap(state: GameState) {
   player.agilityLapCount = (player.agilityLapCount ?? 0) + 1;
   addXp(player, "agility", 75);
 
-  // Mark of Grace drop chance
+  // Rooftop Token drop chance
   if (Math.random() < 0.65) {
-    addToInventory(player, "mark_of_grace", 1);
-    player.marksOfGrace = (player.marksOfGrace ?? 0) + 1;
-    addChat(state, "🌟 You spotted a Mark of Grace on the rooftop tiles!", "#FFD700");
+    addToInventory(player, "rooftop_token", 1);
+    player.rooftopTokens = (player.rooftopTokens ?? 0) + 1;
+    addChat(state, "🌟 You spotted a Rooftop Token on the rooftop tiles!", "#FFD700");
   }
 
   soundEngine.playLevelUpJingle();
@@ -1868,23 +2168,23 @@ export function completeAgilityLap(state: GameState) {
 }
 
 // ============================================================================
-// 5. WILDERNESS HIGH-RISK PVP & BOSSES
+// (renamed for originality; see POLICY notes)
 // ============================================================================
 
-export function crossWildernessDitch(state: GameState) {
-  if (state.zoneId === "deep_wilderness") {
+export function crossEmberwildsBoundary(state: GameState) {
+  if (state.zoneId === "deep_emberwilds") {
     changeZone(state, "brindle_mainland");
-    state.player.inWilderness = false;
-    state.player.wildernessLevel = 0;
+    state.player.inEmberwilds = false;
+    state.player.emberwildsLevel = 0;
     addChat(state, "🛡️ You crossed back over the ditch into the safety of Brindle Mainland.", "#00FF80");
   } else {
-    changeZone(state, "deep_wilderness");
-    state.player.inWilderness = true;
-    state.player.wildernessLevel = 45;
-    state.player.isSkulled = true;
-    state.player.skullTicks = 500;
-    soundEngine.playWildernessAlarm();
-    addChat(state, "⚠️ WARNING: You have entered Deep Wilderness (Level 45+)! You are now SKULLED.", "#FF1744");
+    if (!changeZone(state, "deep_emberwilds")) return;
+    state.player.inEmberwilds = true;
+    state.player.emberwildsLevel = 45;
+    state.player.isMarked = true;
+    state.player.markedTicks = 500;
+    soundEngine.playEmberwildsAlarm();
+    addChat(state, "⚠️ WARNING: You have entered Deep Emberwilds (Level 45+)! You are now MARKED by the Emberwilds.", "#FF1744");
   }
 }
 
@@ -1931,27 +2231,27 @@ export function interactPet(state: GameState, action: "trick" | "feed" | "dialog
 }
 
 // ============================================================================
-// NEW SYSTEMS HANDLERS: Collection Log, Combat Achievements, Dragon Slayer, GE, Clan
+// New systems: Treasure Album, Battle Honours, Embermaw quest, Market, Guild
 // ============================================================================
 
 export function addToCollectionLog(state: GameState, itemId: string, qty: number = 1): void {
-  const log = state.player.collectionLog;
+  const log = state.player.treasureAlbum;
   const oldVal = log[itemId] ?? 0;
   log[itemId] = oldVal + qty;
   if (oldVal === 0) {
     const item = getItem(itemId);
     soundEngine.playLevelUpJingle();
-    addChat(state, `📖 COLLECTION LOG UNLOCKED: New Item ${item.iconEmoji} ${item.name}!`, "#FFD700");
+    addChat(state, `📖 TREASURE ALBUM UNLOCKED: New Item ${item.iconEmoji} ${item.name}!`, "#FFD700");
   }
 }
 
 export function recordNpcKill(state: GameState, npcId: string): void {
-  const ca = state.player.combatAchievements;
+  const ca = state.player.battleHonours;
   ca.kc[npcId] = (ca.kc[npcId] ?? 0) + 1;
   const currentKc = ca.kc[npcId];
 
-  // Check Combat Achievements for this NPC
-  COMBAT_ACHIEVEMENTS.forEach(task => {
+  // Check Battle Honours for this NPC
+  BATTLE_HONOURS.forEach(task => {
     if (task.targetNpcId === npcId && task.reqKc && currentKc >= task.reqKc) {
       if (!ca.completedTasks.includes(task.id)) {
         ca.completedTasks.push(task.id);
@@ -1963,11 +2263,11 @@ export function recordNpcKill(state: GameState, npcId: string): void {
   });
 }
 
-export function progressDragonSlayer(state: GameState): void {
-  const ds = state.player.dragonSlayer;
+export function progressEmbermawQuest(state: GameState): void {
+  const ds = state.player.embermawQuest;
   if (ds.step === 0) {
     ds.step = 1;
-    addChat(state, "📜 DRAGON SLAYER QUEST: Captain Ned asked you to collect the 3 ancient Map Pieces!", "#FFD700");
+    addChat(state, "📜 EMBERMAW'S FALL: Captain Bram asked you to collect the 3 ancient Map Pieces!", "#FFD700");
   } else if (ds.step === 1) {
     // Check map pieces in inventory
     if (countItem(state.player, "map_piece_1") > 0 && countItem(state.player, "map_piece_2") > 0 && countItem(state.player, "map_piece_3") > 0) {
@@ -1975,28 +2275,28 @@ export function progressDragonSlayer(state: GameState): void {
       removeFromInventory(state.player, "map_piece_2", 1);
       removeFromInventory(state.player, "map_piece_3", 1);
       ds.step = 2;
-      addChat(state, "📜 DRAGON SLAYER QUEST: Assembled Crandor Sea Chart! Bring 3 Oak Planks & Anti-Dragon Shield to Captain Ned.", "#00FF80");
+      addChat(state, "📜 EMBERMAW'S FALL: Assembled Cindervale Sea Chart! Bring 3 Oak Planks & Dragonscale Shield to Captain Bram.", "#00FF80");
     } else {
-      addChat(state, "Captain Ned: 'You still need all 3 Map Pieces from Melzar, Thalzar, and Lozar!'", "#FF9800");
+      addChat(state, "Captain Bram: 'You still need all 3 Map Pieces from Sella, Corvin, and Mira!'", "#FF9800");
     }
   } else if (ds.step === 2) {
-    if (countItem(state.player, "plank_oak") >= 3 && countItem(state.player, "steel_nails") >= 10 && countItem(state.player, "anti_dragon_shield") >= 1) {
+    if (countItem(state.player, "plank_oak") >= 3 && countItem(state.player, "steel_nails") >= 10 && countItem(state.player, "dragonscale_shield") >= 1) {
       removeFromInventory(state.player, "plank_oak", 3);
       removeFromInventory(state.player, "steel_nails", 10);
       ds.step = 3;
-      addChat(state, "⛵ Captain Ned: 'The Lady Lumbridge is repaired! Board ship at Brindle Dock to sail to Crandor Isle!'", "#00FF80");
+      addChat(state, "⛵ Captain Bram: 'The Lady Brindle is repaired! Board ship at Brindle Dock to sail to Cindervale Isle!'", "#00FF80");
     } else {
-      addChat(state, "Captain Ned: 'I need 3 Oak Planks, 10 Steel Nails, and an Anti-Dragon Shield!'", "#FF9800");
+      addChat(state, "Captain Bram: 'I need 3 Oak Planks, 10 Steel Nails, and an Dragonscale Shield!'", "#FF9800");
     }
   } else if (ds.step === 3) {
-    changeZone(state, "crandor_isle");
+    changeZone(state, "cindervale_isle");
     ds.step = 4;
-    soundEngine.playWildernessAlarm();
-    addChat(state, "🌋 SAILED TO CRANDOR ISLE: Prepare to slay Elvarg the Green Dragon!", "#FF3333");
+    soundEngine.playEmberwildsAlarm();
+    addChat(state, "🌋 SAILED TO CINDERVALE ISLE: Prepare to slay Embermaw the Green Dragon!", "#FF3333");
   }
 }
 
-export function createGeOffer(state: GameState, itemId: string, pricePerItem: number, qty: number, isBuyOffer: boolean): boolean {
+export function createMarketOffer(state: GameState, itemId: string, pricePerItem: number, qty: number, isBuyOffer: boolean): boolean {
   const player = state.player;
   if (isBuyOffer) {
     const totalCost = pricePerItem * qty;
@@ -2013,7 +2313,7 @@ export function createGeOffer(state: GameState, itemId: string, pricePerItem: nu
     removeFromInventory(player, itemId, qty);
   }
 
-  const offer: GrandExchangeOffer = {
+  const offer: GrandMarketOffer = {
     id: "ge_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
     itemId,
     itemName: getItem(itemId).name,
@@ -2025,41 +2325,47 @@ export function createGeOffer(state: GameState, itemId: string, pricePerItem: nu
     timestamp: Date.now(),
   };
 
-  player.geOffers.push(offer);
+  player.marketOffers.push(offer);
 
   if (isBuyOffer) {
     addToInventory(player, itemId, qty);
-    addChat(state, `⚖️ GE BUY MATCHED INSTANTLY: Received ${qty}x ${offer.itemName}!`, "#00FF80");
+    addChat(state, `⚖️ MARKET BUY FILLED BY MERCHANTS: Received ${qty}x ${offer.itemName}!`, "#00FF80");
   } else {
     addToInventory(player, "coins", pricePerItem * qty);
-    addChat(state, `⚖️ GE SELL MATCHED INSTANTLY: Sold ${qty}x ${offer.itemName} for ${pricePerItem * qty} Coins!`, "#00FF80");
+    addChat(state, `⚖️ MARKET SELL FILLED BY MERCHANTS: Sold ${qty}x ${offer.itemName} for ${pricePerItem * qty} Coins!`, "#00FF80");
   }
   soundEngine.playLevelUpJingle();
   return true;
 }
 
-export function createClan(state: GameState, clanName: string, bannerEmoji: string): boolean {
+export function createGuild(state: GameState, guildName: string, bannerEmoji: string): boolean {
   const player = state.player;
-  if (countItem(player, "clan_charter") < 1) {
-    addChat(state, "You need a Clan Charter Scroll from the Clan Registrar to establish a clan!", "#FF4444");
+  if (countItem(player, "guild_charter") < 1) {
+    addChat(state, "You need a Guild Charter Scroll from the Guild Registrar to establish a guild!", "#FF4444");
     return false;
   }
-  removeFromInventory(player, "clan_charter", 1);
-  player.clan = {
-    name: clanName,
+  removeFromInventory(player, "guild_charter", 1);
+  player.guild = {
+    name: guildName,
     bannerEmoji,
     rank: "Owner",
     memberCount: 1,
-    clanBank: [],
+    guildBank: [],
   };
   soundEngine.playLevelUpJingle();
-  addChat(state, `🚩 CLAN FOUNDED: Welcome Leader of [${clanName}]! Entrance to Clan Guild Hall unlocked!`, "#00FF80");
+  addChat(state, `🚩 GUILD FOUNDED: Welcome, leader of [${guildName}]! Entrance to Guild Hall unlocked!`, "#00FF80");
   return true;
 }
 
 export function pickpocketTarget(state: GameState, targetId: string): void {
   const player = state.player;
   const target = THIEVING_TARGETS.find(t => t.id === targetId) ?? THIEVING_TARGETS[0];
+  const lockUntil = (player as any).pickpocketLockUntilTick ?? 0;
+  if (state.tick < lockUntil) {
+    addChat(state, `🗡️ Too soon — the crowd is watching. Wait ${Math.ceil((lockUntil - state.tick) * 0.6)}s.`, "#AAA");
+    return;
+  }
+  (player as any).pickpocketLockUntilTick = state.tick + pickpocketCooldownTicks(target.xpAward);
   const thievingLvl = getSkillLevel(player, "thieving");
 
   if (thievingLvl < target.reqLevel) {
@@ -2080,36 +2386,36 @@ export function pickpocketTarget(state: GameState, targetId: string): void {
     soundEngine.playLevelUpJingle();
     addChat(state, `🗡️ Pickpocketed ${target.name}! (+${target.xpAward} Thieving XP)`, "#00FF80");
   } else {
-    addHitsplat(state, target.failDamage, player.tileX, player.tileY);
+    addHitMarker(state, target.failDamage, player.tileX, player.tileY);
     player.hp = Math.max(0, player.hp - target.failDamage);
     addChat(state, `💥 You failed to pickpocket ${target.name} and took ${target.failDamage} damage!`, "#FF1744");
   }
 }
 
-export function openBarrowsChest(state: GameState): void {
+export function openCryptChest(state: GameState): void {
   const player = state.player;
-  const bs = player.barrowsState;
+  const bs = player.cryptState;
   bs.chestsLooted++;
-  const rewards = ["dharoks_greataxe", "dharoks_helm", "dharoks_platebody", "dharoks_platelegs", "guthans_warspear", "death_rune", "blood_rune", "coins"];
+  const rewards = ["durgans_greataxe", "durgans_helm", "durgans_plate_armor", "durgans_plate_leggings", "garrans_warspear", "death_rune", "blood_rune", "coins"];
   const reward = rewards[Math.floor(Math.random() * rewards.length)];
   const qty = reward.includes("rune") ? 100 : reward === "coins" ? 50000 : 1;
 
   addToInventory(player, reward, qty);
   addToCollectionLog(state, reward, qty);
   soundEngine.playLevelUpJingle();
-  addChat(state, `⚰️ BARROWS CHEST OPENED: Received ${qty}x ${getItem(reward).name}! (Chests Looted: ${bs.chestsLooted})`, "#00FF80");
+  addChat(state, `⚰️ CRYPT CHEST OPENED: Received ${qty}x ${getItem(reward).name}! (Chests Looted: ${bs.chestsLooted})`, "#00FF80");
 }
 
-export function finishToBRaid(state: GameState): void {
+export function finishThornsRaid(state: GameState): void {
   const player = state.player;
-  const rewards = ["scythe_of_vitur", "sanguinesti_staff", "avernic_defender", "coins"];
+  const rewards = ["scythe_of_thorne", "sanguine_staff", "ember_defender", "coins"];
   const reward = rewards[Math.floor(Math.random() * rewards.length)];
   const qty = reward === "coins" ? 250000 : 1;
 
   addToInventory(player, reward, qty);
   addToCollectionLog(state, reward, qty);
   soundEngine.playLevelUpJingle();
-  addChat(state, `🩸 THEATRE OF BLOOD CONQUERED: Received ${qty}x ${getItem(reward).name}!`, "#FFD700");
+  addChat(state, `🩸 THEATRE OF THORNS CONQUERED: Received ${qty}x ${getItem(reward).name}!`, "#FFD700");
 }
 
 
