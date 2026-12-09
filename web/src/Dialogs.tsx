@@ -20,6 +20,7 @@ import {
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
   rankName, type StoryQuest,
 } from "./storyEngine";
+import { playNpcVoice, stopNpcVoice } from "./npcVoice";
 
 interface DialogProps {
   state: GameState;
@@ -551,8 +552,11 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
     talkedRef.current = true;
     setState(s => { storyOnTalk(s, entity.id, entity.type); });
     forceUpdate();
+    playNpcVoice(entity.type);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => () => stopNpcVoice(), []);
 
   if (openSubShop) {
     return <ShopDialog state={state} setState={setState} forceUpdate={forceUpdate} onClose={() => setOpenSubShop(null)} shopType={openSubShop} />;

@@ -1,14 +1,17 @@
-// Settings manager for Dungeon Quest
+// Settings manager for Eldmere: The Ninth Oath
 
 export type VideoQuality = "low" | "medium" | "high" | "ultra";
 export type ScreenFilter = "none" | "retro" | "vintage" | "crt";
+export type Language = "en" | "es";
 
 export interface GameSettings {
   videoQuality: VideoQuality;
   volumeMusic: number;
   volumeSfx: number;
+  npcVoice: boolean; // Piper NPC lines, default on
   screenFilter: ScreenFilter;
   playerName: string;
+  language: Language; // default "en"; Spanish toggle in Settings > Display
   socialAccounts: {
     gmail: boolean;
     apple: boolean;
@@ -22,7 +25,7 @@ export interface GameSettings {
     entityHider: boolean;
     xpTracker: boolean;
     idleNotifier: boolean;
-    clueHelper: boolean;
+    riddleHelper: boolean;
   };
 }
 
@@ -30,8 +33,10 @@ const DEFAULT_SETTINGS: GameSettings = {
   videoQuality: "high",
   volumeMusic: 70,
   volumeSfx: 80,
+  npcVoice: true,
   screenFilter: "none",
   playerName: "Adventurer",
+  language: "en",
   socialAccounts: {
     gmail: false,
     apple: false,
@@ -45,7 +50,7 @@ const DEFAULT_SETTINGS: GameSettings = {
     entityHider: false,
     xpTracker: true,
     idleNotifier: true,
-    clueHelper: true,
+    riddleHelper: true,
   },
 };
 
@@ -57,6 +62,7 @@ export function loadSettings(): GameSettings {
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        language: parsed.language === "es" ? "es" : "en",
         socialAccounts: { ...DEFAULT_SETTINGS.socialAccounts, ...parsed.socialAccounts },
         plugins: { ...DEFAULT_SETTINGS.plugins, ...parsed.plugins },
       };
