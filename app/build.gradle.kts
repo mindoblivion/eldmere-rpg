@@ -4,25 +4,52 @@ plugins {
 }
 
 android {
-    namespace = "com.aistudio.dungeonquest"
-    compileSdk = 34
+    namespace = "com.phatass.eldmere"
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.aistudio.dungeonquest"
+        applicationId = "com.phatass.eldmere"
         minSdk = 24
-        targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        targetSdk = 36
+        // CI passes -PVERSION_CODE / -PVERSION_NAME; defaults for local builds.
+        versionCode = (project.findProperty("VERSION_CODE") as String?)?.toInt() ?: 103
+        versionName = (project.findProperty("VERSION_NAME") as String?) ?: "1.1.0"
+    }
+
+    // Release signing from environment only (CI secrets KEYSTORE_BASE64 ->
+    // KEYSTORE_PATH, STORE_PASSWORD, KEY_PASSWORD; key alias "upload").
+    // Keystore/passwords never in git. Without env, release builds unsigned
+    // (local proof only — Play requires the signed AAB).
+    signingConfigs {
+        create("release") {
+            val keystorePath = System.getenv("KEYSTORE_PATH")
+            if (!keystorePath.isNullOrBlank()) {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("STORE_PASSWORD")
+                keyAlias = "upload"
+                keyPassword = System.getenv("KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            if (!System.getenv("KEYSTORE_PATH").isNullOrBlank()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
         }
+    }
+    // No AppCompat: MainActivity is a plain Activity + platform theme, so
+    // the release dex carries only Kotlin stdlib + AndroidX WebKit.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -48,7 +75,8 @@ tasks.named("preBuild") {
 }
 
 dependencies {
-    implementation("androidx.appcompat:appcompat:1.6.1")
-    implementation("androidx.core:core-ktx:1.12.0")
-    implementation("androidx.webkit:webkit:1.10.0")
+    implementation("androidx.webkit:webkit:1.12.1")
+    // Explicit: webkit's transitive core:1.1.0 was previously masked by
+    // AppCompat's newer core; pin the cached/current core directly.
+    implementation("androidx.core:core:1.15.0")
 }
