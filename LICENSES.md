@@ -36,3 +36,6 @@ page says CC0 may be taken; do not generalize to other kits without re-checking.
 | dummy.png | Dummy.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
 | coin_pile.png | Coin_Pile.gltf | CC0 1.0 | Starter Isle / Brindle bank (ground loot, 6x scale) |
 | potion.png | Potion_1.gltf | CC0 1.0 | Starter Isle / Brindle kitchen (ground loot, 4x scale) |
+| NPC voice lines (27 OGG, 1,170,951 B) | Generated offline, Piper v1.2.0 pinned (MIT build tool only; piper ≥1.3 is GPL) | Generated audio; voices public domain (en_US-john-medium LibriVox PD, en_US-ljspeech-medium LJ Speech PD) | web/public/audio/voice/, played by web/src/npcVoice.ts on dialogue open |
+
+No CC BY-NC / NonCommercial / NoDerivatives / GPL material in the shipped game.
