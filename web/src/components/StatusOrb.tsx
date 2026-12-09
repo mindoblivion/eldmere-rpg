@@ -25,6 +25,10 @@ export const StatusOrb: React.FC<Props> = ({
     <div
       onClick={onClick}
       title={tooltip}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      aria-label={tooltip}
+      onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
       style={{
         width: size,
         height: size,

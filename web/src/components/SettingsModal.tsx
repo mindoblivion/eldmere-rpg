@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { loadSettings, saveSettings, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
+import { t, setLanguage } from "../i18n";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -7,22 +8,27 @@ interface SettingsModalProps {
 }
 
 export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSettingsChanged }) => {
-  const [settings, setSettings] = useState<GameSettings>(loadSettings());
-  const [activeTab, setActiveTab] = useState<"video" | "audio" | "social" | "runelite">("video");
+  const [settings, setSettings] = useState<GameSettings>(() => {
+    const loaded = loadSettings();
+    setLanguage(loaded.language);
+    return loaded;
+  });
+  const [activeTab, setActiveTab] = useState<"video" | "audio" | "social" | "extras">("video");
 
   const updateSetting = (updater: (s: GameSettings) => void) => {
     const copy = JSON.parse(JSON.stringify(settings)) as GameSettings;
     updater(copy);
     setSettings(copy);
+    setLanguage(copy.language);
     saveSettings(copy);
     onSettingsChanged(copy);
   };
 
   const tabs = [
-    { id: "video", label: "📺 Display", emoji: "📺" },
-    { id: "audio", label: "🔊 Audio", emoji: "🔊" },
-    { id: "social", label: "👤 Social", emoji: "👤" },
-    { id: "runelite", label: "⚔️ RuneLite", emoji: "⚔️" },
+    { id: "video", label: "Display", emoji: "📺" },
+    { id: "audio", label: "Audio", emoji: "🔊" },
+    { id: "social", label: "Save", emoji: "💾" },
+    { id: "extras", label: "Helpers", emoji: "⚔️" },
   ] as const;
 
   return (
@@ -30,8 +36,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
       <div style={modalStyle}>
         {/* Header */}
         <div style={headerStyle}>
-          <span style={{ fontSize: 18 }}>⚙️ Custom Game Options</span>
-          <button style={closeButtonStyle} onClick={onClose}>✕</button>
+          <span style={{ fontSize: 18 }}>⚙️ {t("Game Options")}</span>
+          <button style={closeButtonStyle} onClick={onClose} aria-label="Close">✕</button>
         </div>
 
         {/* Tabs and Body wrapper */}
@@ -50,11 +56,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 }}
               >
                 <span style={{ marginRight: 6 }}>{tab.emoji}</span>
-                {tab.label}
+                {t(tab.label)}
               </button>
             ))}
             <div style={{ marginTop: "auto", padding: 8, fontSize: 10, color: "#8C8070", textAlign: "center" }}>
-              v1.2.4 (Alpha)
+              v1.0.0
             </div>
           </div>
 
@@ -62,9 +68,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
           <div style={contentPaneStyle}>
             {activeTab === "video" && (
               <div>
-                <h3 style={sectionTitleStyle}>Video & Quality Settings</h3>
+                <h3 style={sectionTitleStyle}>{t("Video & Quality Settings")}</h3>
                 <div style={controlRowStyle}>
-                  <label style={labelStyle}>Player Display Name:</label>
+                  <label style={labelStyle}>{t("Player Display Name:")}</label>
                   <input
                     type="text"
                     value={settings.playerName}
@@ -75,7 +81,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={controlRowStyle}>
-                  <label style={labelStyle}>Video Quality Level:</label>
+                  <label style={labelStyle}>{t("Video Quality Level:")}</label>
                   <div style={{ display: "flex", gap: 6 }}>
                     {(["low", "medium", "high", "ultra"] as const).map(quality => (
                       <button
@@ -94,7 +100,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>Custom Screen Filter:</label>
+                  <label style={labelStyle}>{t("Custom Screen Filter:")}</label>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {([
                       { id: "none", name: "Normal (3D Dynamic)" },
@@ -111,24 +117,43 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                           borderColor: settings.screenFilter === filter.id ? "#FFEE33" : "#5a4a3a",
                         }}
                       >
-                        {filter.name}
+                        {t(filter.name)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div style={{ ...controlRowStyle, marginTop: 16 }}>
+                  <label style={labelStyle}>{t("Language:")}</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {([["en", "English"], ["es", "Español"]] as const).map(([code, name]) => (
+                      <button
+                        key={code}
+                        onClick={() => updateSetting(s => { s.language = code; })}
+                        style={{
+                          ...buttonStyle,
+                          background: settings.language === code ? "#4caf50" : "#2e251f",
+                          borderColor: settings.language === code ? "#FFEE33" : "#5a4a3a",
+                        }}
+                      >
+                        {name}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 12 }}>
-                  💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.
+                  {t("💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.")}
                 </p>
 
                 <div style={{ marginTop: 24, borderTop: "1px solid #42372A", paddingTop: 12 }}>
-                  <label style={{ ...labelStyle, color: "#FF4444" }}>⚠️ Reset Character State:</label>
+                  <label style={{ ...labelStyle, color: "#FF4444" }}>{t("⚠️ Reset Character State:")}</label>
                   <p style={{ fontSize: 8.5, color: "#8a7a6a", margin: "2px 0 6px 0" }}>
-                    Permanently wipe your adventurer save, items, equipment, and levels to start fresh.
+                    {t("Permanently wipe your adventurer save, items, equipment, and levels to start fresh.")}
                   </p>
                   <button
                     onClick={() => {
-                      if (confirm("Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!")) {
+                      if (confirm(t("Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!"))) {
                         localStorage.removeItem("dungeon_quest_player_save");
                         window.location.reload();
                       }
@@ -140,7 +165,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       color: "#FFF",
                     }}
                   >
-                    WIPE & RESET ADVENTURER DATA ❌
+                    {t("WIPE & RESET ADVENTURER DATA")} ❌
                   </button>
                 </div>
               </div>
@@ -148,11 +173,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
             {activeTab === "audio" && (
               <div>
-                <h3 style={sectionTitleStyle}>Audio & Music Controls</h3>
+                <h3 style={sectionTitleStyle}>{t("Audio & Music Controls")}</h3>
                 
                 <div style={sliderContainerStyle}>
                   <div style={{ display: "flex", justifyContent: "space-between", color: "#FFF", fontSize: 11 }}>
-                    <span>🎵 Music Volume</span>
+                    <span>🎵 {t("Music Volume")}</span>
                     <span>{settings.volumeMusic}%</span>
                   </div>
                   <input
@@ -167,7 +192,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
                 <div style={{ ...sliderContainerStyle, marginTop: 16 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", color: "#FFF", fontSize: 11 }}>
-                    <span>⚔️ SFX Volume</span>
+                    <span>⚔️ {t("SFX Volume")}</span>
                     <span>{settings.volumeSfx}%</span>
                   </div>
                   <input
@@ -181,55 +206,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 16 }}>
-                  🔊 Rest assured that ambient noises and battle hitsplats scale directly with SFX options.
+                  {t("🔊 Rest assured that ambient noises and battle hit markers scale directly with SFX options.")}
                 </p>
               </div>
             )}
 
             {activeTab === "social" && (
               <div>
-                <h3 style={sectionTitleStyle}>Linked Social Accounts</h3>
+                <h3 style={sectionTitleStyle}>{t("Your Save (on this device only)")}</h3>
                 <p style={{ fontSize: 10, color: "#aaa", marginBottom: 12 }}>
-                  Securely link your social accounts for cross-platform cloud saves on both PC and Mobile.
+                  {t("Eldmere: The Ninth Oath is offline with no accounts. Your hero is stored only on this device. Export a backup file before switching devices or clearing app data.")}
                 </p>
-
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                  {([
-                    { id: "gmail", name: "Google / Gmail", icon: "📧", color: "#DB4437" },
-                    { id: "apple", name: "Apple ID", icon: "🍏", color: "#555555" },
-                    { id: "facebook", name: "Facebook", icon: "👥", color: "#3B5998" },
-                    { id: "x", name: "X / Twitter", icon: "🐦", color: "#1DA1F2" },
-                    { id: "steam", name: "Steam Store", icon: "🎮", color: "#171a21" },
-                  ] as const).map(account => {
-                    const isLinked = settings.socialAccounts[account.id];
-                    return (
-                      <div key={account.id} style={socialRowStyle}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                          <span style={{ fontSize: 16 }}>{account.icon}</span>
-                          <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{account.name}</span>
-                        </div>
-                        <button
-                          onClick={() => updateSetting(s => { s.socialAccounts[account.id] = !isLinked; })}
-                          style={{
-                            ...socialLinkBtnStyle,
-                            background: isLinked ? "#4caf50" : "transparent",
-                            borderColor: isLinked ? "#FFEE33" : "#6B583E",
-                          }}
-                        >
-                          {isLinked ? "Connected ✅" : "Link Account 🔗"}
-                        </button>
-                      </div>
-                    );
-                  })}
+                  <button style={socialLinkBtnStyle} onClick={() => {
+                    const data = localStorage.getItem("dungeon_quest_player_save") || "";
+                    const blob = new Blob([data], { type: "application/json" });
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob); a.download = "dungeon-quest-save.json"; a.click();
+                    URL.revokeObjectURL(a.href);
+                  }}>⬇️ {t("Export save backup")}</button>
+                  <label style={{ ...socialLinkBtnStyle, textAlign: "center", cursor: "pointer" }}>
+                    ⬆️ {t("Import save backup")}
+                    <input type="file" accept="application/json" style={{ display: "none" }} onChange={e => {
+                      const f = e.target.files?.[0]; if (!f) return;
+                      f.text().then(t => { JSON.parse(t); localStorage.setItem("dungeon_quest_player_save", t); location.reload(); })
+                        .catch(() => alert(t("That file is not a valid Eldmere save.")));
+                    }} />
+                  </label>
+                  <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
+                    if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
+                      localStorage.removeItem("dungeon_quest_player_save"); location.reload();
+                    }
+                  }}>🗑️ {t("Delete save")}</button>
                 </div>
               </div>
             )}
 
-            {activeTab === "runelite" && (
+            {activeTab === "extras" && (
               <div>
-                <h3 style={sectionTitleStyle}>RuneLite Custom Plug-ins</h3>
+                <h3 style={sectionTitleStyle}> {t("Helpers")}</h3>
                 <p style={{ fontSize: 10, color: "#aaa", marginBottom: 10 }}>
-                  Customize the MMORPG game experience with client features imported directly from RuneLite.
+                  {t("Customize your Eldmere experience.")}
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 180, overflowY: "auto" }}>
@@ -237,7 +254,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     {
                       id: "trueTile",
                       title: "📍 Player True Tile Highlight",
-                      desc: "Draws a colored indicator outlining the exact tile the server recognizes you are standing on.",
+                      desc: "Draws a colored indicator outlining the exact tile you are standing on.",
                     },
                     {
                       id: "groundItems",
@@ -247,7 +264,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     {
                       id: "entityHider",
                       title: "👥 Performance Entity Hider",
-                      desc: "Hides other idle adventurers and passive background ambient characters for optimized framerates.",
+                      desc: "Hides passive background characters for optimized framerates.",
                     },
                     {
                       id: "xpTracker",
@@ -260,8 +277,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       desc: "Briefly flashes the canvas edges to notify you when woodcutting or fishing spots are finished.",
                     },
                     {
-                      id: "clueHelper",
-                      title: "📜 Quest Clue Helper Guide",
+                      id: "riddleHelper",
+                      title: "📜 Quest Riddle Helper Guide",
                       desc: "Provides clear guide recommendations and highlights correct interactive nodes during conversation.",
                     },
                   ].map(plugin => {
@@ -269,8 +286,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     return (
                       <div key={plugin.id} style={pluginRowStyle}>
                         <div style={{ flex: 1, paddingRight: 8 }}>
-                          <div style={{ color: "#FFEE33", fontSize: 11, fontWeight: "bold" }}>{plugin.title}</div>
-                          <div style={{ color: "#bbb", fontSize: 8.5, marginTop: 2 }}>{plugin.desc}</div>
+                          <div style={{ color: "#FFEE33", fontSize: 11, fontWeight: "bold" }}>{t(plugin.title)}</div>
+                          <div style={{ color: "#bbb", fontSize: 8.5, marginTop: 2 }}>{t(plugin.desc)}</div>
                         </div>
                         <div style={{ alignSelf: "center" }}>
                           <button
@@ -284,7 +301,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                               color: enabled ? "#FFF" : "#8a7a6a",
                             }}
                           >
-                            {enabled ? "ACTIVE" : "DISABLED"}
+                            {enabled ? t("ACTIVE") : t("DISABLED")}
                           </button>
                         </div>
                       </div>
@@ -299,7 +316,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
         {/* Footer */}
         <div style={footerStyle}>
           <button style={saveButtonStyle} onClick={onClose}>
-            Back to Game ⚔️
+            {t("Back to Game")} ⚔️
           </button>
         </div>
       </div>
