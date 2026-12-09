@@ -205,6 +205,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   />
                 </div>
 
+                <div style={{ ...sliderContainerStyle, marginTop: 16 }}>
+                  <label style={{ display: "flex", justifyContent: "space-between", color: "#FFF", fontSize: 11, cursor: "pointer" }}>
+                    <span>🗣️ {t("NPC Voices")}</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.npcVoice !== false}
+                      onChange={(e) => updateSetting(s => { s.npcVoice = e.target.checked; })}
+                    />
+                  </label>
+                </div>
+
                 <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 16 }}>
                   {t("🔊 Rest assured that ambient noises and battle hit markers scale directly with SFX options.")}
                 </p>
