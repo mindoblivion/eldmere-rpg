@@ -2,13 +2,19 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <!-- Zoom is allowed (no maximum-scale / user-scalable lockout): pinch-zoom
+         is an accessibility need, and the game canvas sets touch-action:none
+         on itself, so in-game gestures still cannot zoom the page by
+         accident. body uses touch-action:manipulation (no double-tap-zoom
+         delay) instead of none for the same reason. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Eldmere: The Ninth Oath — a cosy single-player fantasy RPG. Explore Starter Isle, master 27 skills, conquer cavern dungeons and swear the ninth oath. Offline, on-device saves." />
     <title>Eldmere: The Ninth Oath</title>
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🐲</text></svg>">
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       html, body, #root { width: 100%; height: 100%; overflow: hidden; background: #1a1a2e; }
-      body { font-family: system-ui, Roboto, 'Segoe UI', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: none; }
+      body { font-family: system-ui, Roboto, 'Segoe UI', Tahoma, sans-serif; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
     </style>
   </head>
   <body>
