@@ -1,4 +1,4 @@
-// Core type definitions for Dungeon Quest web port
+// Core type definitions for Eldmere: The Ninth Oath web port
 
 export type EquipmentSlot =
   | "HEAD" | "CAPE" | "AMULET" | "WEAPON" | "BODY"
@@ -15,7 +15,7 @@ export interface ItemDefinition {
   slot?: EquipmentSlot;
   isConsumable?: boolean;
   isStackable?: boolean;
-  isMysteryBox?: boolean;
+  isSurpriseChest?: boolean;
   isPet?: boolean;
   isSeed?: boolean;
   isHerb?: boolean;
@@ -24,7 +24,7 @@ export interface ItemDefinition {
   prayerRestore?: number;
   prayerXp?: number;
   farmingXp?: number;
-  herbloreXp?: number;
+  herbalismXp?: number;
   boostStat?: string;
   levelRequirement?: number;
   skillRequirement?: string;
@@ -125,6 +125,14 @@ export interface ZoneEntitySpawn {
   chatterLines?: string[];
 }
 
+export interface ZonePropPlacement {
+  id: string;
+  tileX: number;
+  tileY: number;
+  /** Block pathfinding on the footprint tile (default true; ground loot opts out). */
+  blocks?: boolean;
+}
+
 export interface ZoneDefinition {
   id: string;
   name: string;
@@ -136,6 +144,7 @@ export interface ZoneDefinition {
   blockedTiles: Set<string>;
   customTileMap: Map<string, ZoneTileType>;
   entities: ZoneEntitySpawn[];
+  props?: ZonePropPlacement[];
 }
 
 export interface SkillDefinition {
@@ -155,9 +164,11 @@ export interface GroundItem {
   tileY: number;
   value: number;
   despawnTick: number;
+  rarity?: string;
+  affix?: AffixInstance;
 }
 
-export interface Hitsplat {
+export interface HitMarker {
   id: number;
   damage: number;
   isHeal?: boolean;
@@ -184,9 +195,16 @@ export interface ChatLogEntry {
   color: string;
 }
 
+export interface AffixInstance {
+  displayName: string;
+  rarity: string;
+  mods: Record<string, number>;
+}
+
 export interface InventoryItem {
   itemId: string;
   amount: number;
+  affix?: AffixInstance; // rolled loot instance (loot.ts), save-safe JSON
 }
 
 export type CombatStyle = "ACCURATE" | "AGGRESSIVE" | "DEFENSIVE";
@@ -210,16 +228,16 @@ export interface SlayerTask {
   pointsReward: number;
 }
 
-export interface FightCaveState {
+export interface EmberCaveState {
   active: boolean;
   wave: number;
   totalWaves: number;
   killsThisWave: number;
   totalKillsNeeded: number;
-  tokkulEarned: number;
+  emberTokensEarned: number;
 }
 
-export interface HerbloreRecipe {
+export interface HerbalismRecipe {
   id: string;
   name: string;
   herbId: string;
@@ -230,7 +248,7 @@ export interface HerbloreRecipe {
   desc: string;
 }
 
-export interface GrandExchangeOffer {
+export interface GrandMarketOffer {
   id: string;
   itemId: string;
   itemName: string;
@@ -242,7 +260,7 @@ export interface GrandExchangeOffer {
   timestamp: number;
 }
 
-// === Construction & Player-Owned Housing (POH) ===
+// (renamed for originality; see POLICY notes)
 export type HouseRoomType = "GARDEN" | "PARLOUR" | "CHAPEL" | "PORTAL_CHAMBER" | "WORKSHOP" | "MENAGERIE";
 
 export interface HouseRoom {
@@ -260,14 +278,14 @@ export interface HouseState {
   housedPets: string[];
 }
 
-// === Treasure Trails & Clue Scrolls ===
-export type ClueTier = "EASY" | "MEDIUM" | "HARD" | "MASTER";
+// === Treasure Riddles & Riddle Scrolls ===
+export type RiddleTier = "EASY" | "MEDIUM" | "HARD" | "MASTER";
 
-export interface ClueStep {
+export interface RiddleStep {
   id: string;
-  tier: ClueTier;
+  tier: RiddleTier;
   type: "RIDDLE" | "COORDINATE" | "ANAGRAM" | "SEARCH";
-  clueText: string;
+  riddleText: string;
   targetZone: string;
   targetX?: number;
   targetY?: number;
@@ -276,24 +294,24 @@ export interface ClueStep {
   answer?: string;
 }
 
-export interface ActiveClue {
+export interface ActiveRiddle {
   itemId: string;
-  tier: ClueTier;
+  tier: RiddleTier;
   stepNumber: number;
   totalSteps: number;
-  currentStep: ClueStep;
+  currentStep: RiddleStep;
 }
 
-// === Chambers of Xeric Raid ===
+// === Chambers of the Deep Raid ===
 export interface RaidState {
   active: boolean;
-  currentRoom: number; // 1: Tekton, 2: Mutadile, 3: Great Olm
+  currentRoom: number; // 1: Ferron, 2: Mossasaur, 3: Great Ulm
   raidPoints: number;
   bossHp: number;
   bossMaxHp: number;
-  olmPhase: number; // 1: Left Hand, 2: Right Hand, 3: Head/Core
-  olmLeftHandHp: number;
-  olmRightHandHp: number;
+  ulmPhase: number; // 1: Left Hand, 2: Right Hand, 3: Head/Core
+  ulmLeftHandHp: number;
+  ulmRightHandHp: number;
   deaths: number;
   completed: boolean;
 }
@@ -322,17 +340,17 @@ export interface PetData {
   perkDescription: string;
 }
 
-// === Barrows Crypts Minigame ===
-export interface BarrowsState {
-  brothersDefeated: Record<string, boolean>; // dharok, guthan, ahrim, karil, torag, verac
+// === Sunken Crypts Minigame ===
+export interface SunkenCryptsState {
+  wardensDefeated: Record<string, boolean>; // (renamed for originality; see POLICY notes)
   chestsLooted: number;
 }
 
-// === Theatre of Blood Raid II ===
-export interface ToBRaidState {
+// === Theatre of Thorns Expedition II ===
+export interface ThornsRaidState {
   active: boolean;
-  currentRoom: number; // 1: Maiden, 2: Bloat, 3: Sotetseg, 4: Verzik
-  verzikPhase: number; // 1: Pillar throne, 2: Bounce webs, 3: Spider form
+  currentRoom: number; // 1: Thorn Matron, 2: Bramble Hulk, 3: Sothren, 4: Verza
+  verzaPhase: number; // 1: Pillar throne, 2: Bounce webs, 3: Spider form
   raidPoints: number;
   deaths: number;
   completed: boolean;
@@ -362,19 +380,8 @@ export interface ProductionRecipe {
   outputQty: number;
 }
 
-// === Clan Wars & Highscores Leaderboard ===
-export interface LeaderboardEntry {
-  rank: number;
-  playerName: string;
-  combatLevel: number;
-  totalLevel: number;
-  totalXp: number;
-  bossKills: number;
-  raidsCompleted: number;
-  cluesSolved: number;
-}
 
-// === Combat Achievements & Task Tiers ===
+// === Battle Honours & Task Tiers ===
 export type CombatAchievementTier = "EASY" | "MEDIUM" | "HARD" | "ELITE" | "MASTER";
 
 export interface CombatAchievementTask {
@@ -387,27 +394,41 @@ export interface CombatAchievementTask {
   points: number;
 }
 
-// === Dragon Slayer Quest ===
-export interface DragonSlayerQuestState {
-  step: number; // 0: Not started, 1: Talked to Ned, 2: Collect 3 map pieces, 3: Ship ready, 4: Sailed to Crandor, 5: Defeated Elvarg
+// === Embermaw's Fall ===
+export interface EmbermawQuestState {
+  step: number; // 0: Not started, 1: Talked to Bram, 2: Collect 3 map pieces, 3: Ship ready, 4: Sailed to Cindervale, 5: Defeated Embermaw
   mapPiecesCollected: { p1: boolean; p2: boolean; p3: boolean };
-  elvargDefeated: boolean;
+  embermawDefeated: boolean;
 }
 
-// === Clan & Guild Hall ===
-export interface ClanState {
+// === Guild Hall ===
+export interface GuildState {
   name: string;
   bannerEmoji: string;
   rank: string;
   memberCount: number;
-  clanBank: InventoryItem[];
+  guildBank: InventoryItem[];
 }
 
-// === Collection Log ===
-export interface CollectionLogCategory {
+// === Treasure Album ===
+export interface TreasureAlbumCategory {
   id: string;
   name: string;
   emoji: string;
   items: string[]; // itemIds
 }
 
+
+// === Story update (quest engine) ===
+export interface StoryQuestState {
+  stage: number; // objectives completed so far (derived, stored for journal/save)
+  progress: number[]; // per-objective counter (talk/kill/visit/boss/choice)
+  choiceId?: string;
+  done?: boolean;
+}
+
+export interface BountyState {
+  progress: number;
+  done?: boolean; // kill count reached, awaiting claim
+  claimed?: boolean;
+}

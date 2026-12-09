@@ -5,6 +5,56 @@ import { findPath } from "./engine";
 import { getItem } from "./data/items";
 import type { ZoneTileType } from "./types";
 import type { GameSettings } from "./settings";
+import barrelUrl from "./assets/props/barrel.png";
+import crateWoodenUrl from "./assets/props/crate_wooden.png";
+import chestWoodUrl from "./assets/props/chest_wood.png";
+import stallEmptyUrl from "./assets/props/stall_empty.png";
+import anvilUrl from "./assets/props/anvil.png";
+import weaponStandUrl from "./assets/props/weapon_stand.png";
+import workbenchUrl from "./assets/props/workbench.png";
+import benchUrl from "./assets/props/bench.png";
+import tableLargeUrl from "./assets/props/table_large.png";
+import bookcaseUrl from "./assets/props/bookcase.png";
+import cauldronUrl from "./assets/props/cauldron.png";
+import dummyUrl from "./assets/props/dummy.png";
+import coinPileUrl from "./assets/props/coin_pile.png";
+import potionUrl from "./assets/props/potion.png";
+
+
+
+// CC0 prop sprites (Quaternius Fantasy Props MegaKit, CC0 1.0 — see LICENSES.md).
+// Pre-rendered isometric; anchor = footprint centre at ground level (fraction of
+// sprite), drawWidthTiles restores true relative size (1 model unit = 1 tile).
+interface PropDef { url: string; anchorX: number; anchorY: number; drawWidthTiles: number; }
+const PROP_DEFS: Record<string, PropDef> = {
+  barrel: { url: barrelUrl, anchorX: 0.4993, anchorY: 0.8876, drawWidthTiles: 0.497 },
+  crate_wooden: { url: crateWoodenUrl, anchorX: 0.4982, anchorY: 0.8248, drawWidthTiles: 0.825 },
+  chest_wood: { url: chestWoodUrl, anchorX: 0.5, anchorY: 0.7319, drawWidthTiles: 0.978 },
+  stall_empty: { url: stallEmptyUrl, anchorX: 0.4966, anchorY: 0.8547, drawWidthTiles: 1.357 },
+  anvil: { url: anvilUrl, anchorX: 0.5425, anchorY: 0.8495, drawWidthTiles: 0.601 },
+  weapon_stand: { url: weaponStandUrl, anchorX: 0.5023, anchorY: 0.7669, drawWidthTiles: 1.17 },
+  workbench: { url: workbenchUrl, anchorX: 0.5, anchorY: 0.7612, drawWidthTiles: 1.527 },
+  bench: { url: benchUrl, anchorX: 0.5, anchorY: 0.7198, drawWidthTiles: 1.661 },
+  table_large: { url: tableLargeUrl, anchorX: 0.5, anchorY: 0.7, drawWidthTiles: 1.97 },
+  bookcase: { url: bookcaseUrl, anchorX: 0.5008, anchorY: 0.8945, drawWidthTiles: 0.946 },
+  cauldron: { url: cauldronUrl, anchorX: 0.5018, anchorY: 0.8742, drawWidthTiles: 0.671 },
+  dummy: { url: dummyUrl, anchorX: 0.4953, anchorY: 0.9382, drawWidthTiles: 0.487 },
+  coin_pile: { url: coinPileUrl, anchorX: 0.5092, anchorY: 0.6873, drawWidthTiles: 0.639 },
+  potion: { url: potionUrl, anchorX: 0.501, anchorY: 0.9255, drawWidthTiles: 0.324 },
+};
+
+const propImages = new Map<string, HTMLImageElement>();
+function propImage(id: string): HTMLImageElement | null {
+  const def = PROP_DEFS[id];
+  if (!def) return null;
+  let img = propImages.get(id);
+  if (!img) {
+    img = new Image();
+    img.src = def.url;
+    propImages.set(id, img);
+  }
+  return img.complete && img.naturalWidth > 0 ? img : null;
+}
 
 const BASE_TILE_W = 96;
 const BASE_TILE_H = 48;
@@ -146,7 +196,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   const WALL_H = BASE_WALL_H * zoom;
   const FENCE_H = BASE_FENCE_H * zoom;
 
-  // Monitor idle state for RuneLite Idle Notifier
+  // Monitor idle state for  Idle Notifier
   useEffect(() => {
     if (!settings.plugins.idleNotifier) return;
     const isPlayerActive = state.path.length > 0 || state.combatTargetId !== null || state.skillingTargetId !== null;
@@ -162,7 +212,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   // Determine current active objective target entity ID
   let activeTargetId: string | null = null;
   const player = state.player;
-  if (state.zoneId === "tutorial_island") {
+  if (state.zoneId === "starter_isle") {
     const step = player.tutorialStep ?? 0;
     if (step === 0) activeTargetId = "tut_guide";
     else if (step === 1) activeTargetId = "tut_tree_1";
@@ -177,7 +227,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   } else if (state.zoneId === "skeleton_crypt") {
     activeTargetId = "boss_malakor_1";
   } else if (state.zoneId === "dragon_crypt") {
-    activeTargetId = "boss_elvarg_1";
+    activeTargetId = "boss_embermaw_1";
   } else if (state.zoneId === "grimjaw_lair") {
     activeTargetId = "boss_grimjaw_1";
   }
@@ -260,6 +310,13 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       }
     }
 
+
+    for (const prop of zone.props ?? []) {
+      const s = toScreen(prop.tileX, prop.tileY);
+      if (s.x < -TILE_W * 3 || s.x > W + TILE_W * 3 || s.y < -TILE_H * 6 || s.y > H + TILE_H * 4) continue;
+      queue.push({ depth: prop.tileX + prop.tileY + 0.02, kind: "prop", tx: prop.tileX, ty: prop.tileY, data: prop.id });
+    }
+
     const hidePassive = settings.plugins.entityHider;
     for (const e of state.entities) {
       if (e.isDead) continue;
@@ -299,6 +356,15 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         const color = TILE_COLORS[tileType] ?? "#555";
         const h = tileType === "FENCE" ? FENCE_H : WALL_H;
         drawWallBlock(ctx, cx, cy, TILE_W, TILE_H, h, color);
+      } else if (obj.kind === "prop") {
+        const def = PROP_DEFS[obj.data as string];
+        const img = def && propImage(obj.data as string);
+        if (def && img) {
+          const dw = def.drawWidthTiles * TILE_W;
+          const dh = dw * (img.naturalHeight / img.naturalWidth);
+          drawShadow(ctx, cx, cy + 2, dw * 0.32, TILE_H * 0.22);
+          ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+        }
       } else if (obj.kind === "pet") {
         const petDef = obj.data;
         const bob = Math.sin(Date.now() / 250) * 4 * zoom;
@@ -374,9 +440,9 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           const name = e.name.length > 15 ? e.name.substring(0, 13) + ".." : e.name;
           ctx.fillText(name, cx, cy - TILE_H / 2 - 12 * zoom);
 
-          // RuneLite Clue Helper Highlight Overlay
-          const activeClue = state.player.activeClue;
-          if (settings.plugins.clueHelper && activeClue && activeClue.currentStep && activeClue.currentStep.targetEntityId === e.id && activeClue.currentStep.targetZone === state.zoneId) {
+          //  Riddle Helper Highlight Overlay
+          const activeRiddle = state.player.activeRiddle;
+          if (settings.plugins.riddleHelper && activeRiddle && activeRiddle.currentStep && activeRiddle.currentStep.targetEntityId === e.id && activeRiddle.currentStep.targetZone === state.zoneId) {
             ctx.font = `bold ${Math.max(10, Math.round(10.5 * zoom))}px monospace`;
             ctx.fillStyle = "#00FF44";
             ctx.fillText("⭐ CLUE TARGET ⭐", cx, cy - TILE_H / 2 - 26 * zoom);
@@ -455,9 +521,9 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       }
     }
 
-    // Hitsplats
+    // Hit markers
     const now = Date.now();
-    for (const h of state.hitsplats) {
+    for (const h of state.hitMarkers) {
       const s = toScreen(h.tileX, h.tileY);
       const age = now - h.timestamp;
       const alpha = Math.max(0, 1 - age / 2000);
