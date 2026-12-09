@@ -1,17 +1,24 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
 import { loadSettings, type GameSettings } from "../settings";
-import { SettingsModal } from "./SettingsModal";
+// Lazy: settings is only needed if the player opens Options on the title
+// screen; in-game it arrives with the GameApp chunk via Hud.
+const SettingsModal = lazy(() =>
+  import("./SettingsModal").then((m) => ({ default: m.SettingsModal }))
+);
+import { t, setLanguage } from "../i18n";
 import titleBg from "../assets/title_bg.jpg";
 
 interface StartupScreenProps {
   onPlay: (playerName: string, characterClass: string, characterEmoji: string) => void;
+  /** Warm the lazy game chunk (hover/focus on ENTER REALM). Optional. */
+  onPrefetch?: () => void;
 }
 
 const AVATAR_OPTIONS = [
   { emoji: "🧙‍♂️", label: "Mage", title: "Arcane Sorcerer" },
   { emoji: "🪖", label: "Knight", title: "Iron Vanguard" },
   { emoji: "🥷", label: "Rogue", title: "Shadow Assassin" },
-  { emoji: "👑", label: "Hero", title: "Eldara Champion" },
+  { emoji: "👑", label: "Hero", title: "Eldmere Champion" },
   { emoji: "🤠", label: "Ranger", title: "Wildlands Marksman" },
 ];
 
@@ -20,15 +27,15 @@ const CLASS_OPTIONS = [
     id: "Warrior",
     name: "Warrior",
     icon: "⚔️",
-    desc: "Trained in the martial discipline of Lumbridge. Heavy armor & close-range combat.",
-    bonus: "+2 Attack • Bronze Scimitar & Kiteshield",
+    desc: "Trained in the martial discipline of Brindle. Heavy armor & close-range combat.",
+    bonus: "+2 Attack • Bronze Scimitar & Kite Shield",
     color: "#FF9800",
   },
   {
     id: "Ranger",
     name: "Ranger",
     icon: "🏹",
-    desc: "Wilderness scout armed with swift archery weapons. Deadly from range.",
+    desc: "Emberwilds scout armed with swift archery weapons. Deadly from range.",
     bonus: "+2 Ranged • Shortbow & 50 Bronze Arrows",
     color: "#4CAF50",
   },
@@ -42,8 +49,12 @@ const CLASS_OPTIONS = [
   },
 ] as const;
 
-export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
-  const [settings, setSettings] = useState<GameSettings>(loadSettings());
+export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch }) => {
+  const [settings, setSettings] = useState<GameSettings>(() => {
+    const loaded = loadSettings();
+    setLanguage(loaded.language);
+    return loaded;
+  });
   const [showSettings, setShowSettings] = useState(false);
   const [selectedClass, setSelectedClass] = useState<"Warrior" | "Ranger" | "Wizard">("Wizard");
   const [selectedEmoji, setSelectedEmoji] = useState("🧙‍♂️");
@@ -115,6 +126,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
   }, []);
 
   const handleSettingsChanged = (newSettings: GameSettings) => {
+    setLanguage(newSettings.language);
     setSettings(newSettings);
   };
 
@@ -152,15 +164,15 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
 
       {/* Top Bar with Settings and World Indicator */}
       <div style={topBarStyle}>
-        <div style={serverStatusBadgeStyle}>
+        <div style={offlineBadgeStyle}>
           <span style={{ color: "#4CAF50", fontSize: 10, marginRight: 6 }}>●</span>
-          <span>World 1 (Eldara Core) • Online (18ms)</span>
+          <span>Offline • Single-player</span>
         </div>
 
         <button
           style={cogButtonStyle}
           onClick={() => setShowSettings(true)}
-          title="Open Video/Audio Options & Social Accounts"
+          title="Open Options & Audio"
         >
           ⚙️ Options & Audio
         </button>
@@ -177,10 +189,10 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
               <span style={{ fontSize: 44, margin: "0 8px", filter: "drop-shadow(0 0 16px #FFD700)" }}>🐲</span>
               <span style={{ fontSize: 26, filter: "drop-shadow(0 0 10px #FF9800)" }}>🔥</span>
             </div>
-            <h1 style={logoTitleStyle}>DUNGEON QUEST</h1>
+            <h1 style={logoTitleStyle}>ELDMERE</h1>
             <div style={goldenDividerStyle} />
             <div style={logoSubtitleStyle}>
-              AN OLDSCHOOL FANTASY MMORPG ADVENTURE
+              THE NINTH OATH
             </div>
           </div>
 
@@ -188,14 +200,14 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
           <div style={featuresCardStyle}>
             <div style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
               <span>⚔️</span>
-              <span>CHRONICLES OF ELDARA</span>
+              <span>{t("CHRONICLES OF ELDMERE")}</span>
             </div>
             <p style={{ fontSize: 9.5, color: "#D7CCC8", lineHeight: 1.5, margin: "0 0 8px 0" }}>
-              Explore Tutorial Island, conquer deep cavern dungeons, master 12 distinct gathering and combat skills, and trade with players in a persistent sandbox realm.
+              Explore Starter Isle, conquer deep cavern dungeons, and master 27 gathering and combat skills in a cosy single-player realm.
             </p>
             <div style={tagsRowStyle}>
-              <span style={tagStyle}>🛡️ RuneLite HUD</span>
-              <span style={tagStyle}>💾 Real-time Cloud Save</span>
+              <span style={tagStyle}>🛡️  HUD</span>
+              <span style={tagStyle}>💾 On-device Save</span>
               <span style={tagStyle}>🌅 Day-Night Cycle</span>
               <span style={tagStyle}>⚔️ Full Tick Combat</span>
             </div>
@@ -206,13 +218,13 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
         <div style={creatorBoxStyle}>
           <div style={creatorHeaderStyle}>
             <span style={{ fontSize: 16 }}>📜</span>
-            <span style={creatorTitleStyle}>CREATE YOUR HERO</span>
+            <span style={creatorTitleStyle}>{t("CREATE YOUR HERO")}</span>
             <span style={{ fontSize: 16 }}>🗡️</span>
           </div>
 
           {/* Adventurer Name input */}
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>ADVENTURER NAME:</label>
+            <label style={labelStyle}>{t("ADVENTURER NAME:")}</label>
             <div style={{ position: "relative" }}>
               <input
                 type="text"
@@ -226,7 +238,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
                   });
                 }}
                 style={inputStyle}
-                placeholder="Enter character name..."
+                placeholder={t("Enter character name...")}
               />
               <span style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", color: "#FFD700", fontSize: 12 }}>
                 ✍️
@@ -236,7 +248,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
 
           {/* Avatar customizer */}
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>CHOOSE YOUR CREST / AVATAR:</label>
+            <label style={labelStyle}>{t("CHOOSE YOUR CREST / AVATAR:")}</label>
             <div style={avatarRowStyle}>
               {AVATAR_OPTIONS.map((opt) => {
                 const isSelected = selectedEmoji === opt.emoji;
@@ -250,7 +262,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
                       borderColor: isSelected ? "#FFD700" : "#4A3A2A",
                       boxShadow: isSelected ? "0 0 10px rgba(255, 215, 0, 0.45)" : "none",
                     }}
-                    title={`${opt.label} - ${opt.title}`}
+                    title={`${t(opt.label)} - ${t(opt.title)}`}
                   >
                     <span style={{ fontSize: 20 }}>{opt.emoji}</span>
                   </button>
@@ -261,7 +273,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
 
           {/* Starter Class Selection */}
           <div style={{ marginBottom: 12 }}>
-            <label style={labelStyle}>SELECT STARTER COMBAT DISCIPLINE:</label>
+            <label style={labelStyle}>{t("SELECT STARTER COMBAT DISCIPLINE:")}</label>
             <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               {CLASS_OPTIONS.map((opt) => {
                 const isSelected = selectedClass === opt.id;
@@ -283,13 +295,13 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
                   >
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                       <span style={{ ...classTitleStyle, color: isSelected ? "#FFD700" : "#E0D5C1" }}>
-                        {opt.icon} {opt.name}
+                        {opt.icon} {t(opt.name)}
                       </span>
                       <span style={{ fontSize: 7.5, color: opt.color, fontWeight: "bold", background: "rgba(0,0,0,0.5)", padding: "2px 6px", borderRadius: 3 }}>
-                        {opt.bonus}
+                        {t(opt.bonus)}
                       </span>
                     </div>
-                    <div style={classDescStyle}>{opt.desc}</div>
+                    <div style={classDescStyle}>{t(opt.desc)}</div>
                   </div>
                 );
               })}
@@ -297,8 +309,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
           </div>
 
           {/* Primary Action Play Button */}
-          <button onClick={handlePlayNow} style={playButtonStyle}>
-            <span style={{ letterSpacing: 2 }}>ENTER REALM</span>
+          <button type="button" onClick={handlePlayNow} onMouseEnter={onPrefetch} onFocus={onPrefetch} style={playButtonStyle}>
+            <span style={{ letterSpacing: 2 }}>{t("ENTER REALM")}</span>
             <span style={{ fontSize: 16 }}>⚔️</span>
           </button>
 
@@ -308,7 +320,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
               DISPLAY: <strong style={{ color: "#4CAF50" }}>{settings.videoQuality.toUpperCase()}</strong>
             </span>
             <span style={{ fontSize: 8, color: "#A1887F" }}>
-              AUDIO: <strong style={{ color: "#FFD54F" }}>{settings.volumeMusic > 0 ? "ENABLED" : "MUTED"}</strong>
+              AUDIO: <strong style={{ color: "#FFD54F" }}>{settings.volumeMusic > 0 ? t("ENABLED") : t("MUTED")}</strong>
             </span>
             <span style={{ fontSize: 8, color: "#A1887F" }}>
               FILTER: <strong style={{ color: "#81D4FA" }}>{settings.screenFilter.toUpperCase()}</strong>
@@ -319,15 +331,17 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay }) => {
 
       {/* Settings Modal Dialog Overlay */}
       {showSettings && (
-        <SettingsModal
-          onClose={() => setShowSettings(false)}
-          onSettingsChanged={handleSettingsChanged}
-        />
+        <Suspense fallback={null}>
+          <SettingsModal
+            onClose={() => setShowSettings(false)}
+            onSettingsChanged={handleSettingsChanged}
+          />
+        </Suspense>
       )}
 
       {/* Bottom Footer Ribbon */}
       <div style={bottomBannerStyle}>
-        <span>DUNGEON QUEST MMORPG • OLD SCHOOL RUNESCAPE & RUNELITE INSPIRED • PC & MOBILE READY</span>
+        <span>ELDMERE • A COSY SINGLE-PLAYER FANTASY RPG • PC & MOBILE READY</span>
       </div>
     </div>
   );
@@ -387,7 +401,7 @@ const topBarStyle: React.CSSProperties = {
   zIndex: 10,
 };
 
-const serverStatusBadgeStyle: React.CSSProperties = {
+const offlineBadgeStyle: React.CSSProperties = {
   background: "rgba(18, 14, 10, 0.85)",
   border: "1px solid #5A442E",
   borderRadius: 4,
