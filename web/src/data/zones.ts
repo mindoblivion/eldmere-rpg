@@ -1,8 +1,8 @@
-import type { ZoneDefinition, ZoneTileType, ZoneEntitySpawn } from "../types";
+import type { ZoneDefinition, ZoneTileType, ZoneEntitySpawn, ZonePropPlacement } from "../types";
 
 function key(x: number, y: number): string { return `${x},${y}`; }
 
-function createTutorialIsland(): ZoneDefinition {
+function createStarterIsle(): ZoneDefinition {
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
 
@@ -46,11 +46,30 @@ function createTutorialIsland(): ZoneDefinition {
     { id: "tut_dock", entityType: "dock_landmark", name: "Departure Dock", emoji: "⛵", tileX: 9, tileY: 17, examineText: "Take the ferry to the mainland.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
+  // CC0 prop dressing (Quaternius, see LICENSES.md). Footprint tiles block
+  // pathfinding except ground loot (coin_pile/potion).
+  const props: ZonePropPlacement[] = [
+    { id: "dummy", tileX: 7, tileY: 7 },
+    { id: "weapon_stand", tileX: 7, tileY: 9 },
+    { id: "bench", tileX: 7, tileY: 10 },
+    { id: "workbench", tileX: 8, tileY: 11 },
+    { id: "anvil", tileX: 8, tileY: 13 },
+    { id: "table_large", tileX: 12, tileY: 8 },
+    { id: "cauldron", tileX: 12, tileY: 9 },
+    { id: "potion", tileX: 13, tileY: 9, blocks: false },
+    { id: "bookcase", tileX: 14, tileY: 6 },
+    { id: "chest_wood", tileX: 11, tileY: 13 },
+    { id: "barrel", tileX: 11, tileY: 11 },
+    { id: "crate_wooden", tileX: 11, tileY: 15 },
+    { id: "coin_pile", tileX: 10, tileY: 15, blocks: false },
+    { id: "stall_empty", tileX: 15, tileY: 15 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
   return {
-    id: "tutorial_island", name: "Starter Isle", width: 20, height: 20,
-    spawnTileX: 9, spawnTileY: 12, musicTrack: "Newbie Melody",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    id: "starter_isle", name: "Starter Isle", width: 20, height: 20,
+    spawnTileX: 9, spawnTileY: 12, musicTrack: "First Steps",
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -119,9 +138,9 @@ function createBrindleMainland(): ZoneDefinition {
   const spawns: ZoneEntitySpawn[] = [
     { id: "brindle_fountain", entityType: "fountain", name: "Plaza Fountain", emoji: "⛲", tileX: 20, tileY: 20, examineText: "A decorative stone fountain.", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_banker", entityType: "npc_banker", name: "Banker", emoji: "🧑‍💼", tileX: 25, tileY: 16, examineText: "A trustworthy banker.", isNpc: true },
-    { id: "brindle_ge_clerk", entityType: "npc_ge_clerk", name: "Grand Exchange Clerk", emoji: "⚖️", tileX: 21, tileY: 16, examineText: "Operates the global market trading board.", isNpc: true },
-    { id: "brindle_captain_ned", entityType: "npc_captain_ned", name: "Captain Ned", emoji: "👨‍✈️", tileX: 32, tileY: 9, examineText: "Experienced sea captain who offers the Dragon Slayer voyage to Crandor Isle!", isNpc: true },
-    { id: "brindle_clan_clerk", entityType: "npc_clan_clerk", name: "Clan Registrar", emoji: "📜", tileX: 27, tileY: 8, examineText: "Registers new Clan Charters and manages Clan Guild Halls.", isNpc: true },
+    { id: "brindle_ge_clerk", entityType: "npc_ge_clerk", name: "Grand Market Clerk", emoji: "⚖️", tileX: 21, tileY: 16, examineText: "Operates the global market trading board.", isNpc: true },
+    { id: "brindle_captain_bram", entityType: "npc_captain_bram", name: "Captain Bram", emoji: "👨‍✈️", tileX: 32, tileY: 9, examineText: "Experienced sea captain who offers the Embermaw voyage to Cindervale Isle!", isNpc: true },
+    { id: "brindle_guild_clerk", entityType: "npc_guild_clerk", name: "Guild Registrar", emoji: "📜", tileX: 27, tileY: 8, examineText: "Registers new Guild Charters and manages Guild Halls.", isNpc: true },
     { id: "brindle_seed_master", entityType: "npc_seed_master", name: "Seed Master Martin", emoji: "🌾", tileX: 11, tileY: 8, examineText: "Sells seeds, compost, plant cure, and grants access to the Farming Guild.", isNpc: true },
     { id: "brindle_bank_booth_1", entityType: "bank_booth", name: "Bank Booth", emoji: "🏦", tileX: 24, tileY: 15, examineText: "A secure bank counter.", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_bank_booth_2", entityType: "bank_booth", name: "Bank Booth", emoji: "🏦", tileX: 26, tileY: 15, examineText: "A secure bank counter.", isInteractiveObject: true, isBlocked: true },
@@ -133,29 +152,29 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "farming_tree_patch", entityType: "farming_tree_patch", name: "Tree Farming Patch", emoji: "🌳", tileX: 10, tileY: 6, examineText: "A large soil plot for cultivating Magic and Oak trees.", isInteractiveObject: true },
     { id: "npc_leprechaun", entityType: "npc_leprechaun", name: "Tool Leprechaun", emoji: "🧝", tileX: 11, tileY: 9, examineText: "Provides farming tools and advice on crop cultivation.", isNpc: true },
     // Slayer Master
-    { id: "npc_slayer_master", entityType: "npc_slayer_master", name: "Slayer Master Vannaka", emoji: "🗡️", tileX: 26, tileY: 9, examineText: "Assigns dangerous monster hunting bounties and trades Slayer rewards.", isNpc: true },
+    { id: "npc_slayer_master", entityType: "npc_slayer_master", name: "Slayer Master Vannor", emoji: "🗡️", tileX: 26, tileY: 9, examineText: "Assigns dangerous monster hunting bounties and trades Slayer rewards.", isNpc: true },
     // Agility Master Grace & Rooftop Wall
-    { id: "npc_grace", entityType: "npc_grace", name: "Grace (Agility Master)", emoji: "🏃", tileX: 13, tileY: 15, examineText: "Exchanges Marks of Grace for lightweight Graceful outfits.", isNpc: true },
+    { id: "npc_grace", entityType: "npc_grace", name: "Wren (Agility Master)", emoji: "🏃", tileX: 13, tileY: 15, examineText: "Exchanges Rooftop Tokens for lightweight Featherstep outfits.", isNpc: true },
     { id: "brindle_agility_start", entityType: "agility_start_wall", name: "Rough Wall (Agility)", emoji: "🧗", tileX: 12, tileY: 14, examineText: "Climb the rough wall to begin the Brindle Rooftop Agility Course!", isInteractiveObject: true },
-    // Housing & Raids & Wilderness Portals
-    { id: "house_portal_mainland", entityType: "house_portal", name: "House Portal", emoji: "🏠", tileX: 8, tileY: 20, examineText: "Enter your Player-Owned House (POH)!", isInteractiveObject: true, isBlocked: true },
-    { id: "raid_cox_portal", entityType: "raid_portal", name: "Chambers of Xeric Portal", emoji: "🐉", tileX: 34, tileY: 28, examineText: "Form a raid expedition and face Tekton, Mutadile, and the Great Olm!", isInteractiveObject: true, isBlocked: true },
-    { id: "raid_tob_portal", entityType: "tob_portal", name: "Theatre of Blood Portal", emoji: "🩸", tileX: 32, tileY: 28, examineText: "Enter Morytania's sanguinary raid against Verzik Vitur!", isInteractiveObject: true, isBlocked: true },
-    { id: "barrows_crypt_portal", entityType: "barrows_portal", name: "Barrows Crypts Mound Portal", emoji: "⚰️", tileX: 6, tileY: 28, examineText: "Descend into the tombs of the 6 Barrows Brothers!", isInteractiveObject: true, isBlocked: true },
-    { id: "gwd_entrance_portal", entityType: "gwd_portal", name: "God Wars Dungeon Entrance", emoji: "⚔️", tileX: 2, tileY: 28, examineText: "Enter the frozen battleground of General Graardor & Commander Zilyana!", isInteractiveObject: true, isBlocked: true },
-    { id: "wilderness_ditch", entityType: "wilderness_ditch", name: "Wilderness Ditch", emoji: "🚧", tileX: 20, tileY: 2, examineText: "Cross into Deep Wilderness (High-Risk PvP & Wilderness Bosses)!", isInteractiveObject: true },
+    // Housing & Raids & Emberwilds Portals
+    { id: "house_portal_mainland", entityType: "house_portal", name: "House Portal", emoji: "🏠", tileX: 8, tileY: 20, examineText: "Enter your Hero's Cottage !", isInteractiveObject: true, isBlocked: true },
+    { id: "raid_deep_portal", entityType: "raid_portal", name: "Chambers of the Deep Portal", emoji: "🐉", tileX: 34, tileY: 28, examineText: "Form a raid expedition and face Ferron, Mossasaur, and the Great Ulm!", isInteractiveObject: true, isBlocked: true },
+    { id: "raid_thorns_portal", entityType: "thorns_portal", name: "Theatre of Thorns Portal", emoji: "🩸", tileX: 32, tileY: 28, examineText: "Enter the sanguine raid against Verza Thorne!", isInteractiveObject: true, isBlocked: true },
+    { id: "crypts_portal", entityType: "crypts_portal", name: "Sunken Crypts Mound Portal", emoji: "⚰️", tileX: 6, tileY: 28, examineText: "Descend into the tombs of the six Crypt Wardens!", isInteractiveObject: true, isBlocked: true },
+    { id: "gwd_entrance_portal", entityType: "gwd_portal", name: "Shattered Gods Dungeon Entrance", emoji: "⚔️", tileX: 2, tileY: 28, examineText: "Enter the frozen battleground of General Graalor & Commander Zilvara!", isInteractiveObject: true, isBlocked: true },
+    { id: "emberwilds_boundary", entityType: "emberwilds_boundary", name: "Emberwilds Boundary", emoji: "🚧", tileX: 20, tileY: 2, examineText: "Cross into Deep Emberwilds (dangerous bosses)!", isInteractiveObject: true },
     // Minigame & Crypt Portals
-    { id: "tzhaar_arena_portal", entityType: "tzhaar_portal", name: "TzHaar Fight Caves Portal", emoji: "🌋", tileX: 29, tileY: 28, examineText: "Step into the TzHaar Wave Survival Arena for the Fire Cape!", isInteractiveObject: true, isBlocked: true },
-    { id: "slayer_dungeon_portal", entityType: "slayer_dungeon_portal", name: "Slayer Dungeon Cave", emoji: "🕳️", tileX: 4, tileY: 28, examineText: "Enter the depths of the Slayer Crypt (Bloodvelds & Dark Beasts).", isInteractiveObject: true, isBlocked: true },
+    { id: "emberkin_arena_portal", entityType: "emberkin_portal", name: "Emberkin Ember Caves Portal", emoji: "🌋", tileX: 29, tileY: 28, examineText: "Step into the Emberkin Wave Survival Arena for the Ember Cape!", isInteractiveObject: true, isBlocked: true },
+    { id: "slayer_dungeon_portal", entityType: "slayer_dungeon_portal", name: "Slayer Dungeon Cave", emoji: "🕳️", tileX: 4, tileY: 28, examineText: "Enter the depths of the Slayer Crypt (Bloodfiends & Dark Beasts).", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_general_shopkeeper", entityType: "npc_shopkeeper_general", name: "Shopkeeper", emoji: "🏪", tileX: 15, tileY: 24, examineText: "Runs the General Store.", isNpc: true },
-    { id: "brindle_weapon_shopkeeper", entityType: "npc_shopkeeper_weapons", name: "Guildmaster Brian", emoji: "⚔️", tileX: 25, tileY: 24, examineText: "Sells weaponry and offers the legendary Dragon Slayer quest!", isNpc: true },
+    { id: "brindle_weapon_shopkeeper", entityType: "npc_shopkeeper_weapons", name: "Guildmaster Brian", emoji: "⚔️", tileX: 25, tileY: 24, examineText: "Sells weaponry and offers the legendary Embermaw's Fall quest!", isNpc: true },
     { id: "brindle_furnace", entityType: "furnace", name: "Furnace", emoji: "🔥", tileX: 26, tileY: 23, examineText: "A roaring town furnace.", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_anvil", entityType: "anvil", name: "Anvil", emoji: "⚒️", tileX: 27, tileY: 24, examineText: "A heavy iron anvil.", isInteractiveObject: true, isBlocked: true },
-    { id: "brindle_altar", entityType: "altar", name: "Altar of Eldara", emoji: "✨", tileX: 15, tileY: 9, examineText: "Pray here to recharge prayer.", isInteractiveObject: true, isBlocked: true },
-    { id: "brindle_priest", entityType: "npc_priest", name: "Father Joshua", emoji: "👴", tileX: 14, tileY: 9, examineText: "Priest of the Church. Has a quest about a Restless Ghost!", isNpc: true },
+    { id: "brindle_altar", entityType: "altar", name: "Altar of Eldmere", emoji: "✨", tileX: 15, tileY: 9, examineText: "Pray here to recharge prayer.", isInteractiveObject: true, isBlocked: true },
+    { id: "brindle_priest", entityType: "npc_priest", name: "Father Joshua", emoji: "👴", tileX: 14, tileY: 9, examineText: "Priest of the Church. Has a quest about a Restless Spirit!", isNpc: true },
     { id: "brindle_ghost", entityType: "npc_ghost", name: "Restless Spirit", emoji: "👻", tileX: 6, tileY: 8, examineText: "A translucent spirit wandering among the graves.", isNpc: true },
     { id: "crypt_entrance", entityType: "crypt_entrance", name: "Graveyard Crypt", emoji: "🕳️", tileX: 7, tileY: 5, examineText: "Descend into the Restless Crypt (Skeleton Warlord Boss).", isInteractiveObject: true, isBlocked: true },
-    { id: "crandor_ferry_dock", entityType: "crandor_ferry", name: "Crandor Expedition Ship", emoji: "⛵", tileX: 33, tileY: 9, examineText: "Sail to the Crandor Volcano Crypt (Elvarg Boss).", isInteractiveObject: true, isBlocked: true },
+    { id: "cindervale_ferry_dock", entityType: "cindervale_ferry", name: "Cindervale Expedition Ship", emoji: "⛵", tileX: 33, tileY: 9, examineText: "Sail to the Cindervale Volcano Crypt (Embermaw Boss).", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_town_guard", entityType: "npc_town_guard", name: "Town Guard", emoji: "💂", tileX: 20, tileY: 28, examineText: "A vigilant town watchman.", isNpc: true },
     // Trees
     { id: "tree_n1", entityType: "tree", name: "Tree", emoji: "🌲", tileX: 16, tileY: 5, examineText: "An ordinary tree.", isResource: true, isBlocked: true },
@@ -166,6 +185,11 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "rock_iron1", entityType: "iron_rock", name: "Iron Rock", emoji: "🪨", tileX: 11, tileY: 4, examineText: "A rich vein of iron ore.", isResource: true, isBlocked: true },
     { id: "rock_iron2", entityType: "iron_rock", name: "Iron Rock", emoji: "🪨", tileX: 29, tileY: 4, examineText: "A rich vein of iron ore.", isResource: true, isBlocked: true },
     // Fishing spots
+    { id: "tree_yew1", entityType: "yew_tree", name: "Yew Tree", emoji: "🌲", tileX: 28, tileY: 5, examineText: "Ancient yew. Requires 60 Woodcutting.", isResource: true, isBlocked: true },
+    { id: "tree_yew2", entityType: "yew_tree", name: "Yew Tree", emoji: "🌲", tileX: 31, tileY: 4, examineText: "Ancient yew. Requires 60 Woodcutting.", isResource: true, isBlocked: true },
+    { id: "rock_coal1", entityType: "coal_rock", name: "Coal Rock", emoji: "⚫", tileX: 13, tileY: 3, examineText: "A seam of coal. Requires 30 Mining.", isResource: true, isBlocked: true },
+    { id: "rock_coal2", entityType: "coal_rock", name: "Coal Rock", emoji: "⚫", tileX: 27, tileY: 3, examineText: "A seam of coal. Requires 30 Mining.", isResource: true, isBlocked: true },
+    { id: "brindle_fish_harpoon_1", entityType: "harpoon_spot", name: "Deep Harpoon Spot", emoji: "🦈", tileX: 34, tileY: 20, examineText: "Swordfish and sharks in deep water. Requires 50 Fishing and a harpoon.", isResource: true },
     { id: "brindle_fish_net_1", entityType: "net_spot", name: "Net Fishing Spot", emoji: "🐟", tileX: 33, tileY: 16, examineText: "Fresh shrimps and anchovies.", isResource: true },
     { id: "brindle_fish_fly_1", entityType: "fly_fishing_spot", name: "Fly Fishing Spot", emoji: "🎣", tileX: 33, tileY: 24, examineText: "River trout and salmon!", isResource: true },
     // Cows & Milk
@@ -180,14 +204,35 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "grimjaw_cave_entrance", entityType: "grimjaw_cave_entrance", name: "Grimjaw's Lair", emoji: "🕳️", tileX: 21, tileY: 38, examineText: "Enter Grimjaw's Lair (Goblin Warlord Boss).", isInteractiveObject: true, isBlocked: true },
     // Villagers
     { id: "brindle_villager_1", entityType: "npc_villager", name: "Brindle Villager", emoji: "🧑", tileX: 19, tileY: 19, examineText: "A citizen of Brindle.", wanderRadius: 3, isNpc: true, chatterLines: ["Did you hear the Chef is preparing a royal banquet?", "The graveyard crypt has been cursed recently..."] },
-    { id: "brindle_villager_2", entityType: "npc_villager", name: "Brindle Villager", emoji: "👩", tileX: 21, tileY: 21, examineText: "A local townsperson.", wanderRadius: 3, isNpc: true, chatterLines: ["Only true heroes dare venture to Crandor to slay Elvarg!", "Equip an Anti-Dragon shield before facing dragons!"] },
+    { id: "brindle_villager_2", entityType: "npc_villager", name: "Brindle Villager", emoji: "👩", tileX: 21, tileY: 21, examineText: "A local townsperson.", wanderRadius: 3, isNpc: true, chatterLines: ["Only true heroes dare venture to Cindervale to slay Embermaw!", "Equip an Dragonscale shield before facing dragons!"] },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
+
+
+  const props: ZonePropPlacement[] = [
+    { id: "stall_empty", tileX: 18, tileY: 24 },
+    { id: "barrel", tileX: 18, tileY: 22 },
+    { id: "crate_wooden", tileX: 18, tileY: 25 },
+    { id: "weapon_stand", tileX: 25, tileY: 23 },
+    { id: "workbench", tileX: 24, tileY: 25 },
+    { id: "anvil", tileX: 26, tileY: 25 },
+    { id: "bookcase", tileX: 24, tileY: 9 },
+    { id: "dummy", tileX: 24, tileY: 10 },
+    { id: "table_large", tileX: 26, tileY: 11 },
+    { id: "bench", tileX: 18, tileY: 18 },
+    { id: "cauldron", tileX: 15, tileY: 17 },
+    { id: "potion", tileX: 16, tileY: 15, blocks: false },
+    { id: "chest_wood", tileX: 24, tileY: 16 },
+    { id: "coin_pile", tileX: 26, tileY: 17, blocks: false },
+    { id: "barrel", tileX: 31, tileY: 10 },
+    { id: "crate_wooden", tileX: 31, tileY: 11 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
   return {
     id: "brindle_mainland", name: "Brindle (Mainland)", width, height,
     spawnTileX: 20, spawnTileY: 21, musicTrack: "Harmony",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -276,19 +321,19 @@ function createDragonCrypt(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "boss_elvarg_1", entityType: "boss_elvarg", name: "Elvarg the Green Dragon", emoji: "🐲", tileX: 14, tileY: 10, examineText: "The legendary fire-breathing dragon of Crandor!", combatLevel: 83, wanderRadius: 3, isCombatNpc: true },
+    { id: "boss_embermaw_1", entityType: "boss_embermaw", name: "Embermaw the Green Dragon", emoji: "🐲", tileX: 14, tileY: 10, examineText: "The legendary fire-breathing dragon of Cindervale!", combatLevel: 83, wanderRadius: 3, isCombatNpc: true },
     { id: "dragon_exit_portal", entityType: "dragon_exit", name: "Escape Portal", emoji: "🌀", tileX: 14, tileY: 24, examineText: "Teleport safely back to Brindle Harbor.", isInteractiveObject: true, isBlocked: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "dragon_crypt", name: "Crandor Dragon Crypt", width, height,
+    id: "dragon_crypt", name: "Cindervale Dragon Crypt", width, height,
     spawnTileX: 14, spawnTileY: 23, musicTrack: "Dragonfire",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
-function createTzhaarFightCaves(): ZoneDefinition {
+function createEmberCaves(): ZoneDefinition {
   const width = 26, height = 26;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -309,7 +354,7 @@ function createTzhaarFightCaves(): ZoneDefinition {
     }
   }
 
-  // Four defensive obsidian pillars in corners for Jad lure/safespotting!
+  // (renamed for originality; see POLICY notes)
   const pillars = [
     { x: 7, y: 7 }, { x: 18, y: 7 },
     { x: 7, y: 18 }, { x: 18, y: 18 },
@@ -320,13 +365,13 @@ function createTzhaarFightCaves(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "tzhaar_master", entityType: "npc_tzhaar_master", name: "TzHaar-Mej-Jal", emoji: "🌋", tileX: 13, tileY: 20, examineText: "Coordinator of the Fight Caves survival waves and Tokkul rewards.", isNpc: true },
-    { id: "tzhaar_exit_portal", entityType: "tzhaar_exit", name: "Cave Exit Portal", emoji: "🌀", tileX: 13, tileY: 23, examineText: "Exit the TzHaar Fight Caves.", isInteractiveObject: true, isBlocked: true },
+    { id: "emberkin_master", entityType: "npc_emberkin_master", name: "Emberkin Champion", emoji: "🌋", tileX: 13, tileY: 20, examineText: "Coordinator of the Ember Caves survival waves and Ember Tokens rewards.", isNpc: true },
+    { id: "emberkin_exit_portal", entityType: "emberkin_exit", name: "Cave Exit Portal", emoji: "🌀", tileX: 13, tileY: 23, examineText: "Exit the Emberkin Ember Caves.", isInteractiveObject: true, isBlocked: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "tzhaar_fight_caves", name: "TzHaar Fight Caves", width, height,
+    id: "ember_caves", name: "Emberkin Ember Caves", width, height,
     spawnTileX: 13, spawnTileY: 21, musicTrack: "Inferno",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
@@ -351,8 +396,8 @@ function createSlayerCrypt(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "slayer_bloodveld_1", entityType: "bloodveld", name: "Mutated Bloodveld", emoji: "👅", tileX: 9, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
-    { id: "slayer_bloodveld_2", entityType: "bloodveld", name: "Mutated Bloodveld", emoji: "👅", tileX: 16, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
+    { id: "slayer_bloodfiend_1", entityType: "bloodfiend", name: "Mutated Bloodfiend", emoji: "👅", tileX: 9, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
+    { id: "slayer_bloodfiend_2", entityType: "bloodfiend", name: "Mutated Bloodfiend", emoji: "👅", tileX: 16, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
     { id: "slayer_darkbeast_1", entityType: "dark_beast", name: "Dark Beast", emoji: "🐂", tileX: 13, tileY: 14, examineText: "A ferocious predator from the underworld.", combatLevel: 182, wanderRadius: 3, isCombatNpc: true },
     { id: "slayer_crypt_exit", entityType: "slayer_exit", name: "Crypt Exit Ladder", emoji: "🪜", tileX: 13, tileY: 22, examineText: "Climb out of the Slayer Crypt.", isInteractiveObject: true, isBlocked: true },
   ];
@@ -387,20 +432,20 @@ function createPlayerHouse(): ZoneDefinition {
     { id: "poh_exit_portal", entityType: "house_exit_portal", name: "House Exit Portal", emoji: "🌀", tileX: 12, tileY: 20, examineText: "Exit your house to Brindle Mainland.", isInteractiveObject: true, isBlocked: true },
     { id: "poh_estate_agent", entityType: "npc_estate_agent", name: "Estate Butler", emoji: "🤵", tileX: 10, tileY: 18, examineText: "Helps you construct rooms and manage your estate furniture.", isNpc: true },
     { id: "poh_altar_chapel", entityType: "poh_altar", name: "Sacred Chapel Altar", emoji: "✨", tileX: 12, tileY: 6, examineText: "Offer bones here for massive bonus Prayer XP!", isInteractiveObject: true, isBlocked: true },
-    { id: "poh_portal_mainland", entityType: "poh_teleport_portal", name: "Mainland Nexus Portal", emoji: "🔮", tileX: 6, tileY: 8, examineText: "Teleport to Brindle Town.", isInteractiveObject: true, isBlocked: true },
+    { id: "cottage_portal_mainland", entityType: "cottage_teleport_portal", name: "Mainland Nexus Portal", emoji: "🔮", tileX: 6, tileY: 8, examineText: "Teleport to Brindle Town.", isInteractiveObject: true, isBlocked: true },
     { id: "poh_combat_dummy", entityType: "poh_dummy", name: "Undead Combat Dummy", emoji: "🎯", tileX: 18, tileY: 8, examineText: "Attack to test weapon hits and recharge special attack energy!", isCombatNpc: true, combatLevel: 1 },
     { id: "poh_pet_menagerie", entityType: "poh_menagerie_bed", name: "Pet Menagerie Cushion", emoji: "🛋️", tileX: 16, tileY: 16, examineText: "Manage your pet collection and house companions.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "player_house", name: "Player-Owned House", width, height,
-    spawnTileX: 12, spawnTileY: 18, musicTrack: "HomeSweetHome",
+    id: "hero_cottage", name: "Hero's Cottage", width, height,
+    spawnTileX: 12, spawnTileY: 18, musicTrack: "CottageHearth",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
-function createChambersOfXeric(): ZoneDefinition {
+function createDeepChambers(): ZoneDefinition {
   const width = 28, height = 28;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -418,7 +463,7 @@ function createChambersOfXeric(): ZoneDefinition {
     }
   }
 
-  // Tactical raid pillars for avoiding Olm lightning and Tekton meteors
+  // (renamed for originality; see POLICY notes)
   const pillars = [{ x: 8, y: 8 }, { x: 19, y: 8 }, { x: 8, y: 19 }, { x: 19, y: 19 }];
   for (const p of pillars) {
     customTiles.set(key(p.x, p.y), "WALL_STONE");
@@ -426,22 +471,22 @@ function createChambersOfXeric(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "cox_tekton", entityType: "boss_tekton", name: "Tekton the Obsidian Smith", emoji: "🔨", tileX: 14, tileY: 9, examineText: "The Chamber 1 guardian!", combatLevel: 650, wanderRadius: 2, isCombatNpc: true },
-    { id: "cox_mutadile", entityType: "boss_mutadile", name: "Mutadile & Tree of Life", emoji: "🐊", tileX: 14, tileY: 13, examineText: "The Chamber 2 guardian!", combatLevel: 580, wanderRadius: 2, isCombatNpc: true },
-    { id: "cox_olm", entityType: "boss_olm", name: "The Great Olm", emoji: "🐉", tileX: 14, tileY: 6, examineText: "The final ancient Dragon Wurm of the Chambers of Xeric!", combatLevel: 1043, wanderRadius: 1, isCombatNpc: true },
-    { id: "cox_chest_reward", entityType: "cox_reward_chest", name: "Chambers of Xeric Reward Chest", emoji: "💎", tileX: 14, tileY: 22, examineText: "Search your raid spoils (Twisted Bow, Elder Maul, Ancestral)!", isInteractiveObject: true, isBlocked: true },
-    { id: "cox_exit_portal", entityType: "cox_exit", name: "Raid Exit Portal", emoji: "🌀", tileX: 14, tileY: 24, examineText: "Exit the Chambers of Xeric.", isInteractiveObject: true, isBlocked: true },
+    { id: "deep_tekton", entityType: "boss_tekton", name: "Ferron the Obsidian Smith", emoji: "🔨", tileX: 14, tileY: 9, examineText: "The Chamber 1 guardian!", combatLevel: 650, wanderRadius: 2, isCombatNpc: true },
+    { id: "deep_mutadile", entityType: "boss_mutadile", name: "Mossasaur & Tree of Life", emoji: "🐊", tileX: 14, tileY: 13, examineText: "The Chamber 2 guardian!", combatLevel: 580, wanderRadius: 2, isCombatNpc: true },
+    { id: "deep_ulm", entityType: "boss_ulm", name: "The Great Ulm", emoji: "🐉", tileX: 14, tileY: 6, examineText: "The final ancient Dragon Wurm of the Chambers of the Deep!", combatLevel: 1043, wanderRadius: 1, isCombatNpc: true },
+    { id: "deep_chest_reward", entityType: "deep_reward_chest", name: "Chambers of the Deep Reward Chest", emoji: "💎", tileX: 14, tileY: 22, examineText: "Search your raid spoils (Warpwood Bow, Primordial Maul, Starwoven)!", isInteractiveObject: true, isBlocked: true },
+    { id: "deep_exit_portal", entityType: "deep_exit", name: "Raid Exit Portal", emoji: "🌀", tileX: 14, tileY: 24, examineText: "Exit the Chambers of the Deep.", isInteractiveObject: true, isBlocked: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "chambers_of_xeric", name: "Chambers of Xeric", width, height,
-    spawnTileX: 14, spawnTileY: 22, musicTrack: "ChambersOfXeric",
+    id: "chambers_of_the_deep", name: "Chambers of the Deep", width, height,
+    spawnTileX: 14, spawnTileY: 22, musicTrack: "DeepChambers",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
-function createDeepWilderness(): ZoneDefinition {
+function createDeepEmberwilds(): ZoneDefinition {
   const width = 32, height = 32;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -454,28 +499,28 @@ function createDeepWilderness(): ZoneDefinition {
       } else if (y >= 26) {
         customTiles.set(key(x, y), "DIRT"); // Safe border near ditch
       } else {
-        customTiles.set(key(x, y), "AUTUMN_DIRT"); // Scorched Wilderness
+        customTiles.set(key(x, y), "AUTUMN_DIRT"); // Scorched Emberwilds
       }
     }
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "wildy_chaos_ele", entityType: "boss_chaos_elemental", name: "Chaos Elemental (Lvl 50 Wildy)", emoji: "🌌", tileX: 16, tileY: 6, examineText: "Floating cosmic terror of the deep wilderness.", combatLevel: 305, wanderRadius: 3, isCombatNpc: true },
-    { id: "wildy_venenatis", entityType: "boss_venenatis", name: "Venenatis (Lvl 38 Wildy)", emoji: "🕷️", tileX: 24, tileY: 12, examineText: "Giant deadly spider queen.", combatLevel: 464, wanderRadius: 3, isCombatNpc: true },
-    { id: "wildy_callisto", entityType: "boss_callisto", name: "Callisto (Lvl 42 Wildy)", emoji: "🐻", tileX: 8, tileY: 12, examineText: "Ancient raging elder bear.", combatLevel: 470, wanderRadius: 3, isCombatNpc: true },
-    { id: "wildy_mage_arena_kolodion", entityType: "npc_kolodion", name: "Kolodion (Mage Arena II)", emoji: "🧙", tileX: 16, tileY: 16, examineText: "Imbues God Capes and teaches sacred God Spells.", isNpc: true },
-    { id: "wildy_return_ditch", entityType: "wildy_return_ditch", name: "Wilderness Ditch (Return to Safety)", emoji: "🚧", tileX: 16, tileY: 30, examineText: "Step south to return safely to Brindle Mainland.", isInteractiveObject: true },
+    { id: "emberwilds_chaos_wisp", entityType: "boss_chaos_wisp", name: "Chaos Wisp (Lvl 50 Emberwilds)", emoji: "🌌", tileX: 16, tileY: 6, examineText: "Floating cosmic terror of the deep Emberwilds.", combatLevel: 305, wanderRadius: 3, isCombatNpc: true },
+    { id: "emberwilds_venomara", entityType: "boss_venomara", name: "Venomara (Lvl 38 Emberwilds)", emoji: "🕷️", tileX: 24, tileY: 12, examineText: "Giant deadly spider queen.", combatLevel: 464, wanderRadius: 3, isCombatNpc: true },
+    { id: "emberwilds_ursalor", entityType: "boss_ursalor", name: "Ursalor (Lvl 42 Emberwilds)", emoji: "🐻", tileX: 8, tileY: 12, examineText: "Ancient raging elder bear.", combatLevel: 470, wanderRadius: 3, isCombatNpc: true },
+    { id: "emberwilds_sanctum_kolvar", entityType: "npc_kolvar", name: "Kolvar (Emberwilds Sanctum)", emoji: "🧙", tileX: 16, tileY: 16, examineText: "Imbues Deity Capes and teaches sacred God Spells.", isNpc: true },
+    { id: "emberwilds_return_boundary", entityType: "emberwilds_return_boundary", name: "Emberwilds Boundary (Return to Safety)", emoji: "🚧", tileX: 16, tileY: 30, examineText: "Step south to return safely to Brindle Mainland.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "deep_wilderness", name: "Deep Wilderness (PvP Area)", width, height,
-    spawnTileX: 16, spawnTileY: 28, musicTrack: "Wilderness",
+    id: "deep_emberwilds", name: "Deep Emberwilds (Danger Zone)", width, height,
+    spawnTileX: 16, spawnTileY: 28, musicTrack: "Emberwilds",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
-function createCrandorIsle(): ZoneDefinition {
+function createCindervaleIsle(): ZoneDefinition {
   const width = 24, height = 24;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -494,13 +539,13 @@ function createCrandorIsle(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "elvarg_dragon", entityType: "boss_elvarg", name: "Elvarg the Green Dragon", emoji: "🐉", tileX: 12, tileY: 12, examineText: "The legendary dragon of Crandor Isle!", combatLevel: 280, wanderRadius: 2, isCombatNpc: true },
-    { id: "crandor_return_ship", entityType: "crandor_return_ship", name: "Lady Lumbridge Ship (Return to Port)", emoji: "⛵", tileX: 12, tileY: 22, examineText: "Board Captain Ned's ship to return to Brindle Port.", isInteractiveObject: true },
+    { id: "embermaw_dragon", entityType: "boss_embermaw", name: "Embermaw the Green Dragon", emoji: "🐉", tileX: 12, tileY: 12, examineText: "The legendary dragon of Cindervale Isle!", combatLevel: 280, wanderRadius: 2, isCombatNpc: true },
+    { id: "cindervale_return_ship", entityType: "cindervale_return_ship", name: "Lady Brindle Ship (Return to Port)", emoji: "⛵", tileX: 12, tileY: 22, examineText: "Board Captain Bram's ship to return to Brindle Port.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "crandor_isle", name: "Crandor Volcanic Isle", width, height,
+    id: "cindervale_isle", name: "Cindervale Volcanic Isle", width, height,
     spawnTileX: 12, spawnTileY: 20, musicTrack: "Dragonfire",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
@@ -539,7 +584,7 @@ function createFarmingGuild(): ZoneDefinition {
   };
 }
 
-function createClanHall(): ZoneDefinition {
+function createGuildHall(): ZoneDefinition {
   const width = 18, height = 18;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -556,20 +601,20 @@ function createClanHall(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "clan_banner", entityType: "clan_banner", name: "Clan Grand Banner", emoji: "🚩", tileX: 9, tileY: 4, examineText: "Your registered Clan Crest and Motto!", isInteractiveObject: true },
-    { id: "clan_bank_chest", entityType: "clan_bank_chest", name: "Shared Clan Coffer", emoji: "🪙", tileX: 9, tileY: 9, examineText: "Shared bank storage for clan members.", isInteractiveObject: true },
-    { id: "clan_exit_door", entityType: "clan_exit", name: "Guild Hall Exit Door", emoji: "🚪", tileX: 9, tileY: 16, examineText: "Exit Clan Guild Hall.", isInteractiveObject: true },
+    { id: "guild_banner", entityType: "guild_banner", name: "Guild Grand Banner", emoji: "🚩", tileX: 9, tileY: 4, examineText: "Your registered Guild Crest and Motto!", isInteractiveObject: true },
+    { id: "guild_bank_chest", entityType: "guild_bank_chest", name: "Shared Guild Coffer", emoji: "🪙", tileX: 9, tileY: 9, examineText: "Shared bank storage for guild members.", isInteractiveObject: true },
+    { id: "guild_exit_door", entityType: "guild_exit", name: "Guild Hall Exit Door", emoji: "🚪", tileX: 9, tileY: 16, examineText: "Exit Guild Hall.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "clan_hall", name: "Clan Guild Hall", width, height,
+    id: "guild_hall", name: "Guild Hall", width, height,
     spawnTileX: 9, spawnTileY: 14, musicTrack: "Harmony",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
-function createBarrowsCrypts(): ZoneDefinition {
+function createSunkenCrypts(): ZoneDefinition {
   const width = 24, height = 24;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -586,19 +631,19 @@ function createBarrowsCrypts(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "barrows_chest", entityType: "barrows_chest", name: "Barrows Rewards Chest", emoji: "⚰️", tileX: 12, tileY: 12, examineText: "Open to claim Barrows armor and death runes!", isInteractiveObject: true, isBlocked: true },
-    { id: "barrows_exit", entityType: "barrows_exit", name: "Crypt Stairs Exit", emoji: "🪜", tileX: 12, tileY: 22, examineText: "Exit the Barrows Crypts.", isInteractiveObject: true },
+    { id: "crypt_chest", entityType: "crypt_chest", name: "Sunken Crypt Rewards Chest", emoji: "⚰️", tileX: 12, tileY: 12, examineText: "Open to claim Crypt Warden armor and death runes!", isInteractiveObject: true, isBlocked: true },
+    { id: "crypts_exit", entityType: "crypts_exit", name: "Crypt Stairs Exit", emoji: "🪜", tileX: 12, tileY: 22, examineText: "Exit the Sunken Crypts.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "barrows_crypts", name: "Barrows Crypts", width, height,
+    id: "sunken_crypts", name: "Sunken Crypts", width, height,
     spawnTileX: 12, spawnTileY: 20, musicTrack: "Spooky",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
-function createTheatreOfBlood(): ZoneDefinition {
+function createTheatreOfThorns(): ZoneDefinition {
   const width = 24, height = 24;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -615,20 +660,20 @@ function createTheatreOfBlood(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "tob_verzik", entityType: "boss_verzik", name: "Verzik Vitur", emoji: "🩸", tileX: 12, tileY: 8, examineText: "Sanguine queen of the Theatre of Blood!", combatLevel: 1040, wanderRadius: 1, isCombatNpc: true },
-    { id: "tob_chest", entityType: "tob_chest", name: "Theatre Sanguine Chest", emoji: "🎁", tileX: 12, tileY: 18, examineText: "Contains Scythe of Vitur, Sanguinesti Staff, Avernic Defender!", isInteractiveObject: true, isBlocked: true },
-    { id: "tob_exit", entityType: "tob_exit", name: "Theatre Portal Exit", emoji: "🌀", tileX: 12, tileY: 22, examineText: "Exit Theatre of Blood.", isInteractiveObject: true },
+    { id: "thorns_verza", entityType: "boss_verza", name: "Verza Thorne", emoji: "🩸", tileX: 12, tileY: 8, examineText: "Sanguine queen of the Theatre of Thorns!", combatLevel: 1040, wanderRadius: 1, isCombatNpc: true },
+    { id: "tob_chest", entityType: "tob_chest", name: "Theatre Sanguine Chest", emoji: "🎁", tileX: 12, tileY: 18, examineText: "Contains Scythe of Thorne, Sanguine Staff, Ember Defender!", isInteractiveObject: true, isBlocked: true },
+    { id: "tob_exit", entityType: "tob_exit", name: "Theatre Portal Exit", emoji: "🌀", tileX: 12, tileY: 22, examineText: "Exit Theatre of Thorns.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "theatre_of_blood", name: "Theatre of Blood (ToB)", width, height,
+    id: "theatre_of_thorns", name: "Theatre of Thorns", width, height,
     spawnTileX: 12, spawnTileY: 20, musicTrack: "Warpath",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
-function createGodWarsDungeon(): ZoneDefinition {
+function createShatteredGodsDungeon(): ZoneDefinition {
   const width = 28, height = 28;
   const blocked = new Set<string>();
   const customTiles = new Map<string, ZoneTileType>();
@@ -645,36 +690,36 @@ function createGodWarsDungeon(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "gwd_graardor", entityType: "boss_graardor", name: "General Graardor", emoji: "🛡️", tileX: 8, tileY: 8, examineText: "Bandos High Warlord!", combatLevel: 624, wanderRadius: 2, isCombatNpc: true },
-    { id: "gwd_zilyana", entityType: "boss_zilyana", name: "Commander Zilyana", emoji: "⚔️", tileX: 20, tileY: 8, examineText: "Saradomin High Commander!", combatLevel: 596, wanderRadius: 2, isCombatNpc: true },
-    { id: "gwd_exit", entityType: "gwd_exit", name: "GWD Exit Portal", emoji: "🌀", tileX: 14, tileY: 25, examineText: "Exit God Wars Dungeon.", isInteractiveObject: true },
+    { id: "gwd_graardor", entityType: "boss_graardor", name: "General Graalor", emoji: "🛡️", tileX: 8, tileY: 8, examineText: "Warbringer High Warlord!", combatLevel: 624, wanderRadius: 2, isCombatNpc: true },
+    { id: "gwd_zilyana", entityType: "boss_zilyana", name: "Commander Zilvara", emoji: "⚔️", tileX: 20, tileY: 8, examineText: "Dawnlight High Commander!", combatLevel: 596, wanderRadius: 2, isCombatNpc: true },
+    { id: "gwd_exit", entityType: "gwd_exit", name: "Shattered Gods Exit Portal", emoji: "🌀", tileX: 14, tileY: 25, examineText: "Exit Shattered Gods Dungeon.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
   return {
-    id: "god_wars_dungeon", name: "God Wars Dungeon (GWD)", width, height,
+    id: "shattered_gods_dungeon", name: "Shattered Gods Dungeon", width, height,
     spawnTileX: 14, spawnTileY: 22, musicTrack: "Warpath",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
 export const ZONES: Record<string, ZoneDefinition> = {
-  tutorial_island: createTutorialIsland(),
+  starter_isle: createStarterIsle(),
   brindle_mainland: createBrindleMainland(),
   grimjaw_lair: createGrimjawLair(),
   skeleton_crypt: createSkeletonCrypt(),
   dragon_crypt: createDragonCrypt(),
-  tzhaar_fight_caves: createTzhaarFightCaves(),
+  ember_caves: createEmberCaves(),
   slayer_crypt: createSlayerCrypt(),
-  player_house: createPlayerHouse(),
-  chambers_of_xeric: createChambersOfXeric(),
-  deep_wilderness: createDeepWilderness(),
-  crandor_isle: createCrandorIsle(),
+  hero_cottage: createPlayerHouse(),
+  chambers_of_the_deep: createDeepChambers(),
+  deep_emberwilds: createDeepEmberwilds(),
+  cindervale_isle: createCindervaleIsle(),
   farming_guild: createFarmingGuild(),
-  clan_hall: createClanHall(),
-  barrows_crypts: createBarrowsCrypts(),
-  theatre_of_blood: createTheatreOfBlood(),
-  god_wars_dungeon: createGodWarsDungeon(),
+  guild_hall: createGuildHall(),
+  sunken_crypts: createSunkenCrypts(),
+  theatre_of_thorns: createTheatreOfThorns(),
+  shattered_gods_dungeon: createShatteredGodsDungeon(),
 };
 
 
