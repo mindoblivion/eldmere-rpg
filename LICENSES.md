@@ -10,3 +10,29 @@
 | AndroidX core / webkit | Google Maven | Apache 2.0 | Android app (AppCompat + core-ktx removed 2026-12-09) |
 
 No CC BY-NC / NonCommercial / NoDerivatives / GPL material in the shipped game.
+
+## CC0 prop sprites (wired 2026-12-09, Walter approved)
+
+14 pre-rendered isometric sprites in `web/src/assets/props/`, derived from
+Quaternius Fantasy Props MegaKit Standard (https://quaternius.itch.io/fantasy-props-megakit),
+verified CC0 1.0 both on the pack page and in its `License_Standard.txt`.
+Attribution not required; courtesy credit: Quaternius (quaternius.com).
+Caution: Quaternius licensing is mixed since QAL v1.0 — only packs whose own
+page says CC0 may be taken; do not generalize to other kits without re-checking.
+
+| Sprite | Source model | License | Where used |
+|---|---|---|---|
+| barrel.png | Barrel.gltf | CC0 1.0 | Starter Isle / Brindle dressing |
+| crate_wooden.png | Crate_Wooden.gltf | CC0 1.0 | Starter Isle / Brindle dressing |
+| chest_wood.png | Chest_Wood.gltf | CC0 1.0 | Starter Isle / Brindle bank |
+| stall_empty.png | Stall_Empty.gltf | CC0 1.0 | Starter Isle / Brindle general store |
+| anvil.png | Anvil.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
+| weapon_stand.png | WeaponStand.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
+| workbench.png | Workbench.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
+| bench.png | Bench.gltf | CC0 1.0 | Starter Isle / Brindle plaza |
+| table_large.png | Table_Large.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
+| bookcase.png | Bookcase_2.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
+| cauldron.png | Cauldron.gltf | CC0 1.0 | Starter Isle / Brindle kitchen |
+| dummy.png | Dummy.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
+| coin_pile.png | Coin_Pile.gltf | CC0 1.0 | Starter Isle / Brindle bank (ground loot, 6x scale) |
+| potion.png | Potion_1.gltf | CC0 1.0 | Starter Isle / Brindle kitchen (ground loot, 4x scale) |
