@@ -1,0 +1,67 @@
+# Eldmere: The Ninth Oath — store art (regenerated 2026-12-09)
+
+Replaces the old-title ("Dungeon Quest") icon/feature graphic. Placed here
+2026-12-09 as `store-icon-512.png` / `feature-graphic-1024x500.png` (the
+filenames LISTING.md references); launcher mipmaps regenerated from the
+512 icon. Originals kept as `eldmere-icon-512.png` /
+`eldmere-feature-1024x500.png` in the art working dir.
+
+## Files
+- `store-icon-512.png` — 512×512 Play store icon (RGB, no alpha, no text).
+- `feature-graphic-1024x500.png` — 1024×500 feature graphic / key art.
+  Title text: "ELDMERE / THE NINTH OATH". It is key art, not a screenshot;
+  it makes no gameplay claims.
+- `preview-sheet.png` (art working dir only, not placed) — legibility check.
+- `generate_eldmere_art.py` — the generator; rerun to reproduce/regenerate.
+
+## Design
+Concord of Three Lanterns: Dawnlight (gold, centre, largest), Wildheart
+(teal, left), Duskfire (ember, right), inside a gold oath ring carrying
+nine diamonds (the nine oaths; the top/centre one is enlarged). The Hollow
+King's black-glass crown — dark faceted spikes, gold rim and diamond tips,
+violet/red gems — floats above the central lantern (icon) and is
+silhouetted against the moon (feature graphic, which also keeps the old
+art's dusk-purple palette, castle silhouette and pine forest for continuity).
+
+## Generation method / license
+100% original, procedurally drawn with Python + Pillow (`generate_eldmere_art.py`,
+4× supersampled, LANCZOS downscale). No external images, stock, or AI-generated
+assets. Typeface: Noto Serif Display / Noto Sans (system fonts, SIL Open Font
+License 1.1 — on the commercial-safe whitelist; OFL permits embedding/rendering
+in commercial artwork, no attribution required in the image).
+Optimized with oxipng 9.1.5 (`-o 4 --strip safe`, lossless):
+- icon: 167,722 → 145,973 bytes (−13.0%)
+- feature: 202,497 → 174,827 bytes (−13.7%)
+
+License-ledger entry: original work by Pip for Walter Scott / Phatass;
+font Noto (OFL 1.1). Free for commercial use in the Eldmere listing.
+
+## Honest quality note
+Clean flat-vector key art, listing-usable and legible at small sizes
+(three lantern colours still read at 48 px). It is not painterly/AAA key
+art — if Walter later commissions or generates painted art, this is the
+fallback. The crown reads slightly tent-like at very small sizes; at
+512 px and in the feature graphic the band/gems/tips make it read as a crown.
+
+## Oath-sigil pixel sprite (added 2026-12-09, Pixelorama)
+- `eldmere-lantern-sigil.pxo` — editable Pixelorama source, 32×32, 2 frames
+  ("flicker" tag, 4 fps): Concord of Three Lanterns (Wildheart teal left,
+  Dawnlight gold centre, Duskfire ember right) inside the gold oath ring
+  with nine diamonds, matching the icon design.
+- `eldmere-lantern-sigil-sheet.png` — 64×32 sprite sheet (2 frames), exported
+  by Pixelorama v1.2.4 headless CLI (`--export --spritesheet`), oxipng -o 4
+  (895 → 431 bytes). `eldmere-lantern-sigil-sheet.json` is a hand-written
+  Phaser/Aseprite-hash atlas (Pixelorama's own `--json` dumps project data,
+  not frame rects) — `this.load.atlas(...)` ready.
+- `eldmere-lantern-sigil.png` — single frame 32×32 (350 B, oxipng);
+  `eldmere-lantern-sigil-x8.png` — 256×256 nearest-neighbour upscale for
+  preview/icon variant (614 B); `eldmere-lantern-sigil.gif` — 2-frame loop.
+- `generate_lantern_sigil.py` — regenerates the .pxo pixel-by-pixel; re-export
+  with `~/workspace/tools/pixelorama/pixelorama --headless --quit -- --export
+  --spritesheet --output <abs path> eldmere-lantern-sigil.pxo`
+  (output path must be absolute — relative resolves to the executable dir).
+
+License-ledger entry: 100% original pixel art by Pip for Walter Scott /
+Phatass, authored/exported with Pixelorama v1.2.4 (MIT-licensed tool,
+Orama Interactive — tool license imposes no terms on output art).
+Free for commercial use in Eldmere. No external assets.

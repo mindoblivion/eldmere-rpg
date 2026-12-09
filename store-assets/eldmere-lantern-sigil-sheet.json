@@ -1,0 +1,8 @@
+{ "frames": {
+   "flicker_0": { "frame": {"x":0,"y":0,"w":32,"h":32}, "rotated": false, "trimmed": false,
+     "spriteSourceSize": {"x":0,"y":0,"w":32,"h":32}, "sourceSize": {"w":32,"h":32}, "duration": 250 },
+   "flicker_1": { "frame": {"x":32,"y":0,"w":32,"h":32}, "rotated": false, "trimmed": false,
+     "spriteSourceSize": {"x":0,"y":0,"w":32,"h":32}, "sourceSize": {"w":32,"h":32}, "duration": 250 }
+ },
+ "meta": { "app": "Pixelorama v1.2.4 (headless CLI export); atlas JSON hand-written, Pixelorama --json dumps project data, not frame rects",
+   "image": "eldmere-lantern-sigil-sheet.png", "format": "RGBA8888", "size": {"w":64,"h":32}, "scale": "1" } }
