@@ -34,7 +34,7 @@ const MAIN_TABS = [
   { id: "worn_equipment", icon: "🛡️", label: "Equip" },
   { id: "combat_stats", icon: "⚔️", label: "Combat" },
   { id: "magic_spellbook", icon: "🧙", label: "Mage" },
-  { id: "prayer", icon: "✝️", label: "Pray" },
+  { id: "prayer", icon: "🕯️", label: "Sigils" },
   { id: "skills", icon: "📊", label: "Stats" },
   { id: "quest_journal", icon: "📜", label: "Quest" },
 ];
@@ -154,7 +154,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     currentGoalText = "Slay Bloodfiends (👅) & Dark Beasts (🐂) in the Slayer Dungeon!";
     targetLocationHint = "Dungeon Depths";
   } else if (state.zoneId === "brindle_mainland") {
-    const objective = combinedObjective(state);
+    const objective = combinedObjective(player);
     currentGoalText = objective.text;
     targetEntityId = objective.targetEntityId;
     targetLocationHint = objective.hint;
@@ -744,11 +744,87 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               </div>
             )}
 
-            {/* Prayer Tab */}
+            {/* Lantern Sigils & Oaths Tab */}
             {activeTab === "prayer" && (
-              <div>
-                <div style={{ color: "#FFF", fontSize: 7.5, marginBottom: 2 }}>Points: {player.prayer}/{player.maxPrayer}</div>
-                <div style={{ color: "#4CAF50", fontSize: 7 }}>✨ Pray at Altars to recharge holy prayer power!</div>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #4A3A2A", paddingBottom: 3 }}>
+                  <span style={{ color: "#FFD700", fontSize: 8, fontWeight: "bold" }}>
+                    🕯️ Radiance: {player.prayer}/{player.maxPrayer}
+                  </span>
+                  <span style={{ color: "#AAA", fontSize: 7 }}>
+                    Active: {(player.activeSigils ?? []).length}
+                  </span>
+                </div>
+                <div style={{ maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
+                  {[
+                    { id: "sigil_hearth", name: "Sigil of the Hearth", emoji: "🕯️", levelReq: 1, desc: "Restores +2 HP every 5 ticks while active.", color: "#FFB74D" },
+                    { id: "sigil_cinder", name: "Cinderstrike Oath", emoji: "🔥", levelReq: 10, desc: "Imbues strikes with burning embers (+15% Dmg).", color: "#FF5722" },
+                    { id: "sigil_iron_ward", name: "Iron Ward", emoji: "🛡️", levelReq: 20, desc: "Hardens resolve (+25% Armor & +8% Damage Reduction).", color: "#90CAF9" },
+                    { id: "sigil_sylvan_eye", name: "Sylvan Eagle Eye", emoji: "🦅", levelReq: 30, desc: "Eagle focus (+20% Ranged & +8% Crit Chance).", color: "#66BB6A" },
+                    { id: "sigil_astral_surge", name: "Astral Surge", emoji: "✨", levelReq: 40, desc: "Celestial ether amplifying magical surge by +25%.", color: "#BA68C8" },
+                    { id: "sigil_ninth_oath", name: "The Ninth Oath", emoji: "👑", levelReq: 50, desc: "Mastery: +10% Crit, +10% Damage Reduction, Void Shield.", color: "#FFD700" },
+                  ].map(sigil => {
+                    const oathLvl = player.skills["prayer"]?.level ?? 1;
+                    const isUnlocked = oathLvl >= sigil.levelReq;
+                    const isActive = (player.activeSigils ?? []).includes(sigil.id);
+
+                    return (
+                      <div
+                        key={sigil.id}
+                        onClick={() => {
+                          if (!isUnlocked) {
+                            addChat(state, `Requires Oathkeeping / Prayer level ${sigil.levelReq}!`, "#FF4444");
+                            return;
+                          }
+                          if (player.prayer <= 0 && !isActive) {
+                            addChat(state, "You have no Oath Radiance left! Visit a town shrine or drink a potion.", "#FF4444");
+                            return;
+                          }
+                          setState(s => {
+                            const act = s.player.activeSigils ?? [];
+                            if (act.includes(sigil.id)) {
+                              s.player.activeSigils = act.filter(id => id !== sigil.id);
+                            } else {
+                              s.player.activeSigils = [...act, sigil.id];
+                            }
+                          });
+                          if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);
+                          forceUpdate();
+                        }}
+                        style={{
+                          background: isActive
+                            ? "linear-gradient(180deg, #3E2B1E 0%, #20150D 100%)"
+                            : isUnlocked ? "#17120E" : "#110D0A",
+                          border: isActive ? `1.5px solid ${sigil.color}` : isUnlocked ? "1px solid #4A3A2A" : "1px dashed #2A2018",
+                          boxShadow: isActive ? `0 0 8px ${sigil.color}55` : "none",
+                          borderRadius: 4,
+                          padding: "4px 6px",
+                          cursor: isUnlocked ? "pointer" : "not-allowed",
+                          opacity: isUnlocked ? 1 : 0.45,
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 6,
+                          userSelect: "none",
+                        }}
+                      >
+                        <span style={{ fontSize: 16 }}>{sigil.emoji}</span>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <span style={{ color: isActive ? sigil.color : "#FFF", fontSize: 7.5, fontWeight: "bold" }}>
+                              {sigil.name}
+                            </span>
+                            <span style={{ color: isUnlocked ? (isActive ? "#00FF80" : "#888") : "#FF4444", fontSize: 6.5, fontWeight: "bold" }}>
+                              {isUnlocked ? (isActive ? "ACTIVE" : `Lvl ${sigil.levelReq}`) : `Lvl ${sigil.levelReq}`}
+                            </span>
+                          </div>
+                          <div style={{ color: "#AAA", fontSize: 6.5, lineHeight: 1.2, marginTop: 1 }}>
+                            {sigil.desc}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -827,6 +903,117 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             )}
           </div>
         )}
+
+        {/* Mobile Quick Combat Action Belt */}
+        <div style={{
+          display: "flex",
+          gap: 4,
+          marginBottom: 3,
+          background: "rgba(18, 14, 10, 0.94)",
+          border: "1px solid #4A3A2A",
+          borderRadius: 6,
+          padding: "3px 4px",
+          touchAction: "manipulation",
+          userSelect: "none",
+        }}>
+          {/* Quick Eat */}
+          <button
+            onClick={() => {
+              const idx = player.inventory.findIndex(s => {
+                if (!s) return false;
+                const it = getItem(s.itemId);
+                return it && (it.isConsumable || it.healAmount) && !it.isPotion;
+              });
+              if (idx >= 0) {
+                setState(s => { consumeItem(s, idx); });
+                if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+                forceUpdate();
+              }
+            }}
+            style={{
+              background: "linear-gradient(180deg, #3E2723 0%, #21120D 100%)",
+              border: "1px solid #FF7043",
+              color: "#FFF",
+              borderRadius: 4,
+              padding: "4px 8px",
+              minHeight: 32,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 3,
+              fontSize: 10,
+              fontWeight: "bold",
+            }}
+            title="Quick Eat Food"
+          >
+            <span>🍗</span>
+            <span>Eat</span>
+          </button>
+
+          {/* Quick Potion */}
+          <button
+            onClick={() => {
+              const idx = player.inventory.findIndex(s => {
+                if (!s) return false;
+                const it = getItem(s.itemId);
+                return it && (it.isPotion || s.itemId.includes("potion") || s.itemId.includes("brew"));
+              });
+              if (idx >= 0) {
+                setState(s => { consumeItem(s, idx); });
+                if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+                forceUpdate();
+              }
+            }}
+            style={{
+              background: "linear-gradient(180deg, #01579B 0%, #002f56 100%)",
+              border: "1px solid #29B6F6",
+              color: "#FFF",
+              borderRadius: 4,
+              padding: "4px 8px",
+              minHeight: 32,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 3,
+              fontSize: 10,
+              fontWeight: "bold",
+            }}
+            title="Quick Drink Potion"
+          >
+            <span>🧪</span>
+            <span>Potion</span>
+          </button>
+
+          {/* Quick Special Attack / Oath Power */}
+          <button
+            onClick={() => {
+              setState(s => { s.player.specActive = !s.player.specActive; });
+              if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);
+              forceUpdate();
+            }}
+            style={{
+              background: player.specActive
+                ? "linear-gradient(180deg, #F57F17 0%, #E65100 100%)"
+                : "linear-gradient(180deg, #372A1C 0%, #1F1710 100%)",
+              border: player.specActive ? "1.5px solid #FFD700" : "1px solid #5A442E",
+              color: player.specActive ? "#FFF" : "#FFD700",
+              boxShadow: player.specActive ? "0 0 8px rgba(255,215,0,0.6)" : "none",
+              borderRadius: 4,
+              padding: "4px 8px",
+              minHeight: 32,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 3,
+              fontSize: 10,
+              fontWeight: "bold",
+            }}
+            title="Toggle Special Attack / Oath Power"
+          >
+            <span>⚡</span>
+            <span>Spec {player.specEnergy ?? 100}%</span>
+          </button>
+        </div>
 
         {/* Permanently Visible Main Gameplay Tab Buttons Row */}
         <div style={{

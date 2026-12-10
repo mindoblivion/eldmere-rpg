@@ -49,6 +49,24 @@ export function gameTick(state: GameState): string | null {
     player.hp = Math.min(player.maxHp, player.hp + 1);
   }
 
+  // Lantern Sigils & Oath Radiance ticks (every 6 ticks / ~3.6s)
+  if (player.activeSigils && player.activeSigils.length > 0) {
+    if (state.tick % 6 === 0) {
+      if (player.prayer <= 0) {
+        player.activeSigils = [];
+        addChat(state, "🕯️ Your Oath Radiance has depleted! Visit a lantern shrine or drink a potion.", "#FF9800");
+      } else {
+        const drain = Math.min(player.prayer, player.activeSigils.length);
+        player.prayer = Math.max(0, player.prayer - drain);
+
+        // Sigil of the Hearth: health restoration
+        if (player.activeSigils.includes("sigil_hearth") && player.hp < player.maxHp) {
+          player.hp = Math.min(player.maxHp, player.hp + 2);
+        }
+      }
+    }
+  }
+
   // Special Attack energy regen (+10% every 16 ticks / 10 seconds)
   if (state.tick % 16 === 0 && player.specEnergy < 100) {
     player.specEnergy = Math.min(100, player.specEnergy + 10);

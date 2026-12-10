@@ -83,6 +83,7 @@ export interface PlayerState {
   activePet?: string | null;
   autocastSpell?: string | null;
   frozenTicks?: number;
+  activeSigils?: string[];
   activeRiddle?: ActiveRiddle | null;
   completedRiddles?: Record<string, number>;
   levelUpEvent?: { skillName: string; oldLevel: number; newLevel: number; emoji: string; announced?: boolean } | null;
@@ -511,6 +512,7 @@ export function createInitialState(): GameState {
     activePet: saved?.activePet ?? null,
     autocastSpell: saved?.autocastSpell ?? null,
     frozenTicks: 0,
+    activeSigils: saved?.activeSigils ?? [],
     activeRiddle: null,
     levelUpEvent: null,
     farmingPatches: initialPatches,
@@ -2417,6 +2419,44 @@ export function finishThornsRaid(state: GameState): void {
   soundEngine.playLevelUpJingle();
   addChat(state, `🩸 THEATRE OF THORNS CONQUERED: Received ${qty}x ${getItem(reward).name}!`, "#FFD700");
 }
+
+export function addHitsplat(state: GameState, damage: number, x: number, y: number) {
+  addHitMarker(state, damage, x, y);
+}
+
+export function startFightCaves(state: GameState) {
+  changeZone(state, "tzhaar_fight_caves");
+  addChat(state, "🌋 Entered TzHaar Fight Caves! Prepare to fight waves of monsters.", "#FF3333");
+}
+
+export function exitFightCaves(state: GameState) {
+  changeZone(state, "brindle_mainland");
+  addChat(state, "Exited Fight Caves to Brindle Mainland.", "#00FF80");
+}
+
+export function crossWildernessDitch(state: GameState) {
+  if (state.zoneId === "deep_wilderness") {
+    changeZone(state, "brindle_mainland");
+    addChat(state, "Safely crossed back over the Wilderness Ditch.", "#00FF80");
+  } else {
+    changeZone(state, "deep_wilderness");
+    addChat(state, "⚠️ WARNING: Entered the Deep Wilderness! Bosses may attack!", "#FF3333");
+  }
+}
+
+export function solveClueStep(state: GameState) {
+  addChat(state, "🎉 Clue Scroll Step Solved!", "#00FF44");
+  addToInventory(state.player, "coins", 1000);
+}
+
+export function offerBonesAtPohAltar(state: GameState, boneId: string) {
+  offerBonesAtCottageAltar(state, boneId);
+}
+
+export function progressDragonSlayer(state: GameState) {
+  progressEmbermawQuest(state);
+}
+
 
 
 

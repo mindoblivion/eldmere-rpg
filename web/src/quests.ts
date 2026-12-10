@@ -183,3 +183,12 @@ export function nextQuestSuggestion(player: PlayerState): Objective {
   if ((q.dragon_slayer ?? 0) === 0) return { text: "Start Dragon Slayer: speak to Guildmaster Brian (⚔️)", targetEntityId: "brindle_weapon_shopkeeper", hint: "Weaponry Shop" };
   return { text: "All main quests complete. Take a Slayer task, run Fight Caves, or try a raid.", targetEntityId: null, hint: "Anywhere" };
 }
+
+export const startCooksErrand = startCooksAssistant;
+export const completeCooksErrand = completeCooksAssistant;
+export const startRestlessSpirit = startRestlessGhost;
+export const completeRestlessSpirit = completeRestlessGhost;
+export function startEmbermawQuest(_state: GameState) {}
+export function completeEmbermawQuest(_state: GameState) { return false; }
+export function combinedObjective(player: PlayerState): Objective | null { return mainlandObjective(player); }
+

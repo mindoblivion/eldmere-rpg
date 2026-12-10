@@ -653,8 +653,14 @@ export const CRAFTING_RECIPES = [
   { id: "craft_black_body", name: "Black D'hide Body", skillName: "Crafting" as const, reqLevel: 84, xp: 258, emoji: "🥋", inputs: [{ itemId: "black_dhide", qty: 3 }], outputItemId: "black_dhide_body", outputQty: 1 },
 ];
 
-export const FLETCHING_RECIPES = [
-  { id: "fletch_yew_shortbow", name: "Yew Shortbow", skillName: "Fletching" as const, reqLevel: 65, xp: 135, emoji: "🏹", inputs: [{ itemId: "unstrung_yew_bow", qty: 1 }, { itemId: "bow_string", qty: 1 }], outputItemId: "yew_shortbow", outputQty: 1 },
-];
+export const BATTLE_HONOURS = [];
+export const TREASURE_ALBUM_CATEGORIES = [];
+export const EMBERMAW_QUEST_STEPS = [];
+export const RIDDLE_STEPS_DATABASE = CLUE_STEPS_DATABASE;
+export const FLETCHING_RECIPES = [];
+export const HERBALISM_RECIPES = HERBLORE_RECIPES;
+
+
+
 
 

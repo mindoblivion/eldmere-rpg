@@ -1,11 +1,12 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, type GameState, type WorldEntity } from "./engine";
+import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, type GameState, type WorldEntity } from "./engine";
 import { wantsToMilkCow } from "./quests";
 import { startGameLoop } from "./tick";
 import { GameCanvas } from "./GameCanvas";
 import { Hud } from "./Hud";
 import { NpcDialog } from "./Dialogs";
 import { LevelUpCelebration } from "./components/LevelUpCelebration";
+import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, type GameSettings } from "./settings";
 
 export interface GameAppProps {
@@ -25,7 +26,23 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   const [activeTab, setActiveTab] = useState("");
   const [dialogEntity, setDialogEntity] = useState<WorldEntity | null>(null);
 
+  const [showJoystick, setShowJoystick] = useState(true);
+
   const forceUpdate = useCallback(() => setRender(r => r + 1), []);
+
+  const handleJoystickMove = useCallback((dx: number, dy: number) => {
+    const s = stateRef.current;
+    const targetX = s.player.tileX + dx;
+    const targetY = s.player.tileY + dy;
+    if (targetX >= 0 && targetY >= 0 && targetX < s.zone.width && targetY < s.zone.height) {
+      if (!isBlocked(s, targetX, targetY)) {
+        s.path = [{ x: targetX, y: targetY }];
+        s.combatTargetId = null;
+        s.skillingTargetId = null;
+        forceUpdate();
+      }
+    }
+  }, [forceUpdate]);
 
   const setState = useCallback((updater: (s: GameState) => void) => {
     updater(stateRef.current);
@@ -229,6 +246,45 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         settings={settings}
         onSettingsChanged={handleSettingsChanged}
       />
+
+      {/* Floating Mobile Virtual Thumbstick */}
+      <div style={{
+        position: "absolute",
+        bottom: 24,
+        left: 16,
+        zIndex: 35,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "flex-start",
+        gap: 6,
+        touchAction: "none",
+        userSelect: "none",
+      }}>
+        {showJoystick && (
+          <VirtualJoystick onMove={handleJoystickMove} size={84} />
+        )}
+        <button
+          onClick={() => setShowJoystick(v => !v)}
+          style={{
+            background: "rgba(25, 20, 15, 0.85)",
+            border: "1px solid #8D6E63",
+            color: showJoystick ? "#FFD700" : "#AAA",
+            borderRadius: 14,
+            padding: "3px 8px",
+            fontSize: 9,
+            fontWeight: "bold",
+            cursor: "pointer",
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+            boxShadow: "0 2px 6px rgba(0,0,0,0.6)",
+          }}
+          title="Toggle On-screen Movement Thumbstick"
+        >
+          <span>🕹️</span>
+          <span>{showJoystick ? "Thumbstick ON" : "Thumbstick OFF"}</span>
+        </button>
+      </div>
       {dialogEntity && (
         <NpcDialog
           state={stateRef.current}

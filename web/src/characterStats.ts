@@ -1,0 +1,173 @@
+// Character Stats & Combat Attribute System for Eldmere: The Ninth Oath
+import type { PlayerState } from "./engine";
+import { getItem } from "./data/items";
+
+export interface CombatStats {
+  attackPower: number;
+  meleeAccuracy: number;
+  rangedAccuracy: number;
+  magicSurge: number;
+  armorDefense: number;
+  critChance: number;
+  critMultiplier: number;
+  damageReduction: number;
+  dodgeChance: number;
+  radianceRegen: number;
+  resistances: {
+    fire: number;
+    void: number;
+    cold: number;
+  };
+}
+
+export const NEW_SKILLS = [
+  { id: "oathkeeping", name: "Oathkeeping", iconEmoji: "🕯️" },
+  { id: "wardcraft", name: "Wardcraft", iconEmoji: "🛡️" },
+  { id: "cartography", name: "Cartography", iconEmoji: "🗺️" },
+];
+
+/**
+ * Derives comprehensive RPG combat attributes from player levels, equipped gear,
+ * active affixes, and sworn oath titles.
+ */
+export function deriveStats(player: PlayerState): CombatStats {
+  const skills = player.skills ?? {};
+  const attackLvl = skills["attack"]?.level ?? 1;
+  const strengthLvl = skills["strength"]?.level ?? 1;
+  const defenceLvl = skills["defence"]?.level ?? 1;
+  const rangedLvl = skills["ranged"]?.level ?? 1;
+  const magicLvl = skills["magic"]?.level ?? 1;
+  const oathLvl = skills["oathkeeping"]?.level ?? skills["prayer"]?.level ?? 1;
+
+  // Base attributes derived from player progression
+  let attackPower = Math.floor(strengthLvl * 1.5 + 4);
+  let meleeAccuracy = Math.floor(attackLvl * 2.2 + 8);
+  let rangedAccuracy = Math.floor(rangedLvl * 2.2 + 8);
+  let magicSurge = Math.floor(magicLvl * 2.0 + 5);
+  let armorDefense = Math.floor(defenceLvl * 1.8 + 2);
+  let critChance = 0.05 + Math.min(0.20, (attackLvl + rangedLvl) * 0.0015);
+  let critMultiplier = 1.5 + Math.min(0.5, strengthLvl * 0.005);
+  let dodgeChance = Math.min(0.25, defenceLvl * 0.002);
+  let damageReduction = Math.min(0.40, defenceLvl * 0.0035);
+  let radianceRegen = 1 + Math.floor(oathLvl / 20);
+
+  const resistances = {
+    fire: 0.0,
+    void: 0.0,
+    cold: 0.0,
+  };
+
+  // Tally equipment bonuses & gear affixes
+  const equipment = player.equipment ?? {};
+  for (const slotKey of Object.keys(equipment)) {
+    const itemId = (equipment as any)[slotKey];
+    if (!itemId) continue;
+    const item = getItem(itemId);
+    if (!item) continue;
+
+    attackPower += Math.floor((item.strengthBonus ?? 0) * 0.8);
+    meleeAccuracy += (item.attackSlash ?? 0) + (item.attackCrush ?? 0) + (item.attackStab ?? 0);
+    rangedAccuracy += item.attackRanged ?? 0;
+    magicSurge += item.attackMagic ?? 0;
+    armorDefense += (item.defenceMelee ?? 0) + (item.defenceBonus ?? 0);
+    damageReduction += Math.min(0.05, (item.defenceBonus ?? 0) * 0.001);
+
+    // Special item perks
+    if (itemId.includes("dragon") || itemId.includes("cinder") || itemId.includes("fire")) {
+      resistances.fire = Math.min(0.75, resistances.fire + 0.15);
+    }
+    if (itemId.includes("ghost") || itemId.includes("void") || itemId.includes("crypt")) {
+      resistances.void = Math.min(0.60, resistances.void + 0.15);
+    }
+  }
+
+  // Factor in rolled item affixes if present
+  const affixes = player.equipmentAffixes ?? {};
+  for (const affix of Object.values(affixes)) {
+    if (!affix || !affix.mods) continue;
+    if (affix.mods.critChance) critChance += affix.mods.critChance;
+    if (affix.mods.critMultiplier) critMultiplier += affix.mods.critMultiplier;
+    if (affix.mods.damageReduction) damageReduction += affix.mods.damageReduction;
+    if (affix.mods.fireResist) resistances.fire = Math.min(0.85, resistances.fire + affix.mods.fireResist);
+    if (affix.mods.voidResist) resistances.void = Math.min(0.85, resistances.void + affix.mods.voidResist);
+    if (affix.mods.attackPower) attackPower += affix.mods.attackPower;
+    if (affix.mods.dodgeChance) dodgeChance = Math.min(0.40, dodgeChance + affix.mods.dodgeChance);
+  }
+
+  // Active Title buffs
+  if (player.activeTitle === "Squire of the Ninth Oath") {
+    critChance += 0.02;
+    damageReduction += 0.03;
+  } else if (player.activeTitle === "Knight of the Lantern Watch") {
+    damageReduction += 0.06;
+    resistances.fire = Math.min(0.85, resistances.fire + 0.10);
+  } else if (player.activeTitle === "Grandmaster of Eldmere") {
+    critChance += 0.05;
+    critMultiplier += 0.2;
+    damageReduction += 0.08;
+    dodgeChance += 0.05;
+  }
+
+  // Active Lantern Sigils (The Ninth Oath system)
+  const activeSigils = player.activeSigils ?? [];
+  if (activeSigils.includes("sigil_cinder")) {
+    attackPower += Math.floor(attackPower * 0.15) + 3;
+    resistances.fire = Math.min(0.85, resistances.fire + 0.15);
+  }
+  if (activeSigils.includes("sigil_iron_ward")) {
+    armorDefense += Math.floor(armorDefense * 0.25) + 5;
+    damageReduction = Math.min(0.70, damageReduction + 0.08);
+  }
+  if (activeSigils.includes("sigil_sylvan_eye")) {
+    rangedAccuracy += Math.floor(rangedAccuracy * 0.20) + 4;
+    critChance += 0.08;
+    dodgeChance = Math.min(0.40, dodgeChance + 0.05);
+  }
+  if (activeSigils.includes("sigil_astral_surge")) {
+    magicSurge += Math.floor(magicSurge * 0.25) + 6;
+    critChance += 0.05;
+  }
+  if (activeSigils.includes("sigil_ninth_oath")) {
+    critChance += 0.10;
+    critMultiplier += 0.3;
+    damageReduction = Math.min(0.70, damageReduction + 0.10);
+    dodgeChance = Math.min(0.40, dodgeChance + 0.06);
+    resistances.fire = Math.min(0.85, resistances.fire + 0.15);
+    resistances.void = Math.min(0.85, resistances.void + 0.15);
+  }
+
+  return {
+    attackPower,
+    meleeAccuracy,
+    rangedAccuracy,
+    magicSurge,
+    armorDefense,
+    critChance: Math.min(0.75, critChance),
+    critMultiplier: Math.min(3.0, critMultiplier),
+    damageReduction: Math.min(0.70, damageReduction),
+    dodgeChance: Math.min(0.40, dodgeChance),
+    radianceRegen,
+    resistances,
+  };
+}
+
+export function applyCrit(damage: number, stats: CombatStats, roll: number = Math.random()): { damage: number; crit: boolean } {
+  if (damage <= 0) return { damage, crit: false };
+  const isCrit = roll < stats.critChance;
+  if (!isCrit) return { damage, crit: false };
+  const critDmg = Math.max(damage + 2, Math.floor(damage * stats.critMultiplier));
+  return { damage: critDmg, crit: true };
+}
+
+export function mitigateDamage(incomingDamage: number, stats: CombatStats, damageType?: string): number {
+  if (incomingDamage <= 0) return 0;
+  let mitigated = incomingDamage * (1 - stats.damageReduction);
+  if (damageType && (stats.resistances as any)[damageType]) {
+    mitigated *= (1 - (stats.resistances as any)[damageType]);
+  }
+  return Math.max(1, Math.floor(mitigated));
+}
+
+export function getCharacterCombatStats(player: PlayerState): CombatStats {
+  return deriveStats(player);
+}

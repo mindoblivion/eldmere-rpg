@@ -20,6 +20,7 @@ export interface ItemDefinition {
   isSeed?: boolean;
   isHerb?: boolean;
   isPotion?: boolean;
+  isMysteryBox?: boolean;
   healAmount?: number;
   prayerRestore?: number;
   prayerXp?: number;
