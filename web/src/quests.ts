@@ -7,6 +7,7 @@
 
 import type { GameState, PlayerState } from "./engine";
 import { addChat, addToInventory, addXp, countItem, removeFromInventory } from "./engine";
+import { storyTrackerObjective } from "./storyEngine";
 export { QUEST_ITEMS } from "./engine";
 
 
@@ -49,7 +50,7 @@ export function talkTutorialNpc(state: GameState, npc: TutorialNpc): void {
   }
 }
 
-// ---------------------------------------------------------------- Cook's Assistant
+// ---------------------------------------------------------------- The Cook's Errand
 
 export const COOK_INGREDIENTS = [
   { itemId: "top_quality_flour", entityId: "brindle_flour_bin", label: "Top-quality Flour", where: "Kitchen (North-West)" },
@@ -61,78 +62,78 @@ export function missingCookIngredients(player: PlayerState) {
   return COOK_INGREDIENTS.filter(i => countItem(player, i.itemId) === 0);
 }
 
-export function startCooksAssistant(state: GameState): void {
-  if ((state.player.quests.cooks_assistant ?? 0) !== 0) return;
-  state.player.quests.cooks_assistant = 1;
-  addChat(state, "📜 Quest Started: Cook's Assistant! Gather Flour, Egg, and Milk.", "#FFD700");
+export function startCooksErrand(state: GameState): void {
+  if ((state.player.quests.cooks_errand ?? 0) !== 0) return;
+  state.player.quests.cooks_errand = 1;
+  addChat(state, "📜 Quest Started: The Cook's Errand! Gather Flour, Egg, and Milk.", "#FFD700");
 }
 
-export function completeCooksAssistant(state: GameState): boolean {
+export function completeCooksErrand(state: GameState): boolean {
   const p = state.player;
-  if (p.quests.cooks_assistant !== 1 || missingCookIngredients(p).length > 0) return false;
+  if (p.quests.cooks_errand !== 1 || missingCookIngredients(p).length > 0) return false;
   for (const i of COOK_INGREDIENTS) removeFromInventory(p, i.itemId, 1);
   addToInventory(p, "coins", 500);
   addToInventory(p, "cooked_shark", 10);
   addXp(p, "cooking", 500);
-  p.quests.cooks_assistant = 100;
+  p.quests.cooks_errand = 100;
   p.questPoints = (p.questPoints ?? 0) + 1;
-  addChat(state, "🎉 Quest Complete: Cook's Assistant! (+1 Quest Point)", "#00FF44");
+  addChat(state, "🎉 Quest Complete: The Cook's Errand! (+1 Quest Point)", "#00FF44");
   return true;
 }
 
 /** Cows are combat NPCs, but while the player needs milk a click should milk them. */
 export function wantsToMilkCow(player: PlayerState): boolean {
-  return player.quests.cooks_assistant === 1 && countItem(player, "fresh_milk") === 0;
+  return player.quests.cooks_errand === 1 && countItem(player, "fresh_milk") === 0;
 }
 
 // ---------------------------------------------------------------- Restless Ghost
 
-export function startRestlessGhost(state: GameState): void {
+export function startRestlessSpirit(state: GameState): void {
   const p = state.player;
-  if ((p.quests.restless_ghost ?? 0) === 0) {
-    addToInventory(p, "ghostspeak_amulet", 1);
-    p.quests.restless_ghost = 1;
-    addChat(state, "📜 Quest Started: The Restless Ghost! Received Ghostspeak Amulet.", "#FFD700");
-  } else if (p.quests.restless_ghost === 1) {
-    replaceIfLost(state, "ghostspeak_amulet", "Ghostspeak Amulet");
+  if ((p.quests.restless_spirit ?? 0) === 0) {
+    addToInventory(p, "spirit_tongue_amulet", 1);
+    p.quests.restless_spirit = 1;
+    addChat(state, "📜 Quest Started: The Restless Spirit! Received Spirit-Tongue Amulet.", "#FFD700");
+  } else if (p.quests.restless_spirit === 1) {
+    replaceIfLost(state, "spirit_tongue_amulet", "Spirit-Tongue Amulet");
   }
 }
 
-export function completeRestlessGhost(state: GameState): boolean {
+export function completeRestlessSpirit(state: GameState): boolean {
   const p = state.player;
-  if (p.quests.restless_ghost !== 1) return false;
-  if (p.equipment.AMULET !== "ghostspeak_amulet" || countItem(p, "golden_skull") === 0) return false;
+  if (p.quests.restless_spirit !== 1) return false;
+  if (p.equipment.AMULET !== "spirit_tongue_amulet" || countItem(p, "golden_skull") === 0) return false;
   removeFromInventory(p, "golden_skull", 1);
   addXp(p, "prayer", 1125);
-  p.quests.restless_ghost = 100;
+  p.quests.restless_spirit = 100;
   p.questPoints = (p.questPoints ?? 0) + 1;
-  addChat(state, "🎉 Quest Complete: The Restless Ghost! (+1 Quest Point)", "#00FF44");
+  addChat(state, "🎉 Quest Complete: The Restless Spirit! (+1 Quest Point)", "#00FF44");
   return true;
 }
 
-// ---------------------------------------------------------------- Dragon Slayer
+// ---------------------------------------------------------------- Embermaw's Fall
 
-export function startDragonSlayer(state: GameState): void {
+export function startEmbermawQuest(state: GameState): void {
   const p = state.player;
-  if ((p.quests.dragon_slayer ?? 0) === 0) {
-    addToInventory(p, "anti_dragon_shield", 1);
-    p.quests.dragon_slayer = 1;
-    addChat(state, "📜 Quest Started: Dragon Slayer! Received Anti-Dragon Shield.", "#FFD700");
-  } else if (p.quests.dragon_slayer === 1) {
-    replaceIfLost(state, "anti_dragon_shield", "Anti-Dragon Shield");
+  if ((p.quests.embermaw_quest ?? 0) === 0) {
+    addToInventory(p, "dragonscale_shield", 1);
+    p.quests.embermaw_quest = 1;
+    addChat(state, "📜 Quest Started: Embermaw's Fall! Received Dragonscale Shield.", "#FFD700");
+  } else if (p.quests.embermaw_quest === 1) {
+    replaceIfLost(state, "dragonscale_shield", "Dragonscale Shield");
   }
 }
 
-export function completeDragonSlayer(state: GameState): boolean {
+export function completeEmbermawQuest(state: GameState): boolean {
   const p = state.player;
-  if (p.quests.dragon_slayer !== 2) return false;
+  if (p.quests.embermaw_quest !== 2) return false;
   addXp(p, "strength", 18650);
   addXp(p, "defence", 18650);
   addToInventory(p, "dragon_scimitar", 1);
-  addToInventory(p, "dragon_platebody", 1);
-  p.quests.dragon_slayer = 100;
+  addToInventory(p, "dragon_plate_armor", 1);
+  p.quests.embermaw_quest = 100;
   p.questPoints = (p.questPoints ?? 0) + 2;
-  addChat(state, "🎉 Quest Complete: Dragon Slayer! Unlocked Dragon Weapons & Armor! (+2 Quest Points)", "#00FF44");
+  addChat(state, "🎉 Quest Complete: Embermaw's Fall! Unlocked Dragon Weapons & Armor! (+2 Quest Points)", "#00FF44");
   return true;
 }
 
@@ -143,7 +144,7 @@ export interface Objective { text: string; targetEntityId: string | null; hint: 
 /** Mainland objective shown in the HUD and highlighted on the map. */
 export function mainlandObjective(player: PlayerState): Objective | null {
   const q = player.quests;
-  if (q.cooks_assistant === 1) {
+  if (q.cooks_errand === 1) {
     const missing = missingCookIngredients(player);
     if (missing.length === 0) {
       return { text: "Return the ingredients to the Head Cook (👨‍🍳)", targetEntityId: "brindle_cook", hint: "Kitchen (North-West)" };
@@ -155,22 +156,22 @@ export function mainlandObjective(player: PlayerState): Objective | null {
       hint: next.where,
     };
   }
-  if (q.restless_ghost === 1) {
+  if (q.restless_spirit === 1) {
     if (countItem(player, "golden_skull") > 0) {
-      const wearing = player.equipment.AMULET === "ghostspeak_amulet";
+      const wearing = player.equipment.AMULET === "spirit_tongue_amulet";
       return {
-        text: wearing ? "Return the Golden Skull to the Restless Spirit (👻)" : "Equip the Ghostspeak Amulet, then speak to the Restless Spirit (👻)",
+        text: wearing ? "Return the Golden Skull to the Restless Spirit (👻)" : "Equip the Spirit-Tongue Amulet, then speak to the Restless Spirit (👻)",
         targetEntityId: "brindle_ghost",
         hint: "Graveyard (North-West)",
       };
     }
     return { text: "Enter Graveyard Crypt (🕳️) to recover Golden Skull", targetEntityId: "crypt_entrance", hint: "North-West Graveyard" };
   }
-  if (q.dragon_slayer === 1) {
-    return { text: "Board Crandor Ship (⛵) & Slay Elvarg the Dragon", targetEntityId: "crandor_ferry_dock", hint: "Eastern Harbor" };
+  if (q.embermaw_quest === 1) {
+    return { text: "Board Cindervale Ship (⛵) & Slay Embermaw the Dragon", targetEntityId: "cindervale_ferry_dock", hint: "Eastern Harbor" };
   }
-  if (q.dragon_slayer === 2) {
-    return { text: "👑 Return to Guildmaster Brian (⚔️) to claim Dragon Slayer reward!", targetEntityId: "brindle_weapon_shopkeeper", hint: "Weaponry Shop" };
+  if (q.embermaw_quest === 2) {
+    return { text: "👑 Return to Guildmaster Brian (⚔️) to claim Embermaw's Fall reward!", targetEntityId: "brindle_weapon_shopkeeper", hint: "Weaponry Shop" };
   }
   return null;
 }
@@ -178,8 +179,24 @@ export function mainlandObjective(player: PlayerState): Objective | null {
 /** Fallback objective when no quest is in progress. */
 export function nextQuestSuggestion(player: PlayerState): Objective {
   const q = player.quests;
-  if ((q.cooks_assistant ?? 0) === 0) return { text: "Start Cook's Assistant: speak to the Head Cook (👨‍🍳)", targetEntityId: "brindle_cook", hint: "Kitchen (North-West)" };
-  if ((q.restless_ghost ?? 0) === 0) return { text: "Start The Restless Ghost: speak to Father Joshua (👴)", targetEntityId: "brindle_priest", hint: "Church (North)" };
-  if ((q.dragon_slayer ?? 0) === 0) return { text: "Start Dragon Slayer: speak to Guildmaster Brian (⚔️)", targetEntityId: "brindle_weapon_shopkeeper", hint: "Weaponry Shop" };
-  return { text: "All main quests complete. Take a Slayer task, run Fight Caves, or try a raid.", targetEntityId: null, hint: "Anywhere" };
+  if ((q.cooks_errand ?? 0) === 0) return { text: "Start The Cook's Errand: speak to the Head Cook (👨‍🍳)", targetEntityId: "brindle_cook", hint: "Kitchen (North-West)" };
+  if ((q.restless_spirit ?? 0) === 0) return { text: "Start The Restless Spirit: speak to Father Joshua (👴)", targetEntityId: "brindle_priest", hint: "Church (North)" };
+  if ((q.embermaw_quest ?? 0) === 0) return { text: "Start Embermaw's Fall: speak to Guildmaster Brian (⚔️)", targetEntityId: "brindle_weapon_shopkeeper", hint: "Weaponry Shop" };
+  return { text: "All main quests complete. Take a Slayer task, run Ember Caves, or try a raid.", targetEntityId: null, hint: "Anywhere" };
+}
+
+/**
+ * HUD tracker priority: a story quest the player explicitly tracked (or the
+ * active main-story quest) outranks the legacy mainland quests; otherwise
+ * legacy in-progress quests show first, then any story objective, then the
+ * next legacy suggestion. Tutorial objectives are handled by the HUD itself.
+ */
+export function combinedObjective(state: GameState): Objective {
+  const story = storyTrackerObjective(state);
+  const trackedId = state.player.storyTrackedQuestId;
+  if (story && trackedId && story.questId === trackedId) return story;
+  const legacy = mainlandObjective(state.player);
+  if (legacy) return legacy;
+  if (story) return story;
+  return nextQuestSuggestion(state.player);
 }

@@ -2,10 +2,10 @@ import type { GameState, WorldEntity } from "./engine";
 import {
   addChat, addXp, addToInventory, changeZone, dist, findPath, getSkillLevel,
   isBlocked, npcAttackPlayer, playerAttackNpc, removeFromInventory, getWeaponDef,
-  saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startFightCaves,
-  exitFightCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
-  doAgilityObstacle, crossWildernessDitch, solveClueStep, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill, progressDragonSlayer
+  saveGameState, addHitMarker, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
+  exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
+  doAgilityObstacle, crossEmberwildsBoundary, solveRiddleStep, offerBonesAtCottageAltar,
+  addToCollectionLog, recordNpcKill, progressEmbermawQuest
 } from "./engine";
 import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, BRINDLE_AGILITY_OBSTACLES } from "./data/gameConfig";
 import { getItem } from "./data/items";
@@ -67,15 +67,15 @@ export function gameTick(state: GameState): string | null {
         // Danger tile detonates!
         if (player.tileX === d.x && player.tileY === d.y) {
           let dmg = d.damage;
-          if (d.label.includes("Dragonfire") && player.equipment.SHIELD === "anti_dragon_shield") {
+          if (d.label.includes("Dragonfire") && player.equipment.SHIELD === "dragonscale_shield") {
             dmg = Math.floor(dmg * 0.15);
-            addChat(state, "🛡️ Your Anti-Dragon Shield protected you from the Dragonfire blast!", "#4CAF50");
+            addChat(state, "🛡️ Your Dragonscale Shield protected you from the Dragonfire blast!", "#4CAF50");
           } else {
             addChat(state, `💥 ${d.sourceNpcName}'s ${d.label} struck you for ${dmg} damage!`, "#FF1744");
           }
           player.hp = Math.max(0, player.hp - dmg);
           soundEngine.playHitSound(false, true);
-          addHitsplat(state, player.tileX, player.tileY, dmg);
+          addHitMarker(state, player.tileX, player.tileY, dmg);
         }
       } else {
         remainingDangers.push(d);
@@ -176,16 +176,16 @@ export function gameTick(state: GameState): string | null {
           }
         }
       }
-    } else if (npc.type === "boss_elvarg" && player.hp > 0) {
+    } else if (npc.type === "boss_embermaw" && player.hp > 0) {
       if (state.tick % 11 === 0) {
-        // Elvarg Dragonfire Torrent
-        addChat(state, "🔥 Elvarg inhales deeply to unleash an incinerating Dragonfire Torrent!", "#FF1744");
+        // Embermaw Dragonfire Torrent
+        addChat(state, "🔥 Embermaw inhales deeply to unleash an incinerating Dragonfire Torrent!", "#FF1744");
         const px = player.tileX, py = player.tileY;
-        addDangerTile(state, px, py, state.tick + 3, 35, "Dragonfire Torrent", "Elvarg");
-        addDangerTile(state, px + 1, py, state.tick + 3, 35, "Dragonfire Torrent", "Elvarg");
-        addDangerTile(state, px - 1, py, state.tick + 3, 35, "Dragonfire Torrent", "Elvarg");
-        addDangerTile(state, px, py + 1, state.tick + 3, 35, "Dragonfire Torrent", "Elvarg");
-        addDangerTile(state, px, py - 1, state.tick + 3, 35, "Dragonfire Torrent", "Elvarg");
+        addDangerTile(state, px, py, state.tick + 3, 35, "Dragonfire Torrent", "Embermaw");
+        addDangerTile(state, px + 1, py, state.tick + 3, 35, "Dragonfire Torrent", "Embermaw");
+        addDangerTile(state, px - 1, py, state.tick + 3, 35, "Dragonfire Torrent", "Embermaw");
+        addDangerTile(state, px, py + 1, state.tick + 3, 35, "Dragonfire Torrent", "Embermaw");
+        addDangerTile(state, px, py - 1, state.tick + 3, 35, "Dragonfire Torrent", "Embermaw");
       }
     } else if (npc.type === "boss_malakor" && player.hp > 0) {
       if (state.tick % 13 === 0) {
@@ -197,77 +197,77 @@ export function gameTick(state: GameState): string | null {
           addDangerTile(state, rx, ry, state.tick + 3, 15, "Bone Spikes", "Malakor");
         }
       }
-    } else if (npc.type === "boss_tztok_jad" && player.hp > 0) {
+    } else if (npc.type === "boss_magmaw" && player.hp > 0) {
       if (state.tick % 8 === 0) {
-        // TzTok-Jad telegraphed attack
+        // Magmaw the Titan telegraphed attack
         const isMage = Math.random() < 0.5;
         if (isMage) {
-          addChat(state, "🌋 JAD WINDS UP A METEORIC FIREBALL! (Magic Attack - Move away!)", "#FF1744");
+          addChat(state, "🌋 MAGMAW WINDS UP A METEORIC FIREBALL! (Magic Attack - Move away!)", "#FF1744");
           soundEngine.playMagicCast("fire_blast");
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 45, "Jad Fireball", "TzTok-Jad");
+              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 45, "Magmaw Fireball", "Magmaw the Titan");
             }
           }
         } else {
-          addChat(state, "🪨 JAD SLAMS HIS HEELS FOR A SEISMIC ROCKFALL! (Ranged Attack - Move away!)", "#FF9800");
+          addChat(state, "🪨 MAGMAW SLAMS HIS HEELS FOR A SEISMIC ROCKFALL! (Ranged Attack - Move away!)", "#FF9800");
           soundEngine.playAttackSound("melee");
           for (let i = 0; i < 4; i++) {
             const rx = player.tileX + Math.floor(Math.random() * 3) - 1;
             const ry = player.tileY + Math.floor(Math.random() * 3) - 1;
-            addDangerTile(state, rx, ry, state.tick + 3, 40, "Jad Rockfall", "TzTok-Jad");
+            addDangerTile(state, rx, ry, state.tick + 3, 40, "Magmaw Rockfall", "Magmaw the Titan");
           }
         }
       }
     } else if (npc.type === "boss_tekton" && player.hp > 0) {
       if (state.tick % 7 === 0) {
-        addChat(state, "🔨 Tekton hammers burning obsidian sparks across the forge floor!", "#FF5722");
+        addChat(state, "🔨 Ferron hammers burning obsidian sparks across the forge floor!", "#FF5722");
         for (let i = 0; i < 3; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 5) - 2;
           const ry = player.tileY + Math.floor(Math.random() * 5) - 2;
-          addDangerTile(state, rx, ry, state.tick + 2, 28, "Obsidian Spark", "Tekton");
+          addDangerTile(state, rx, ry, state.tick + 2, 28, "Obsidian Spark", "Ferron");
         }
       }
     } else if (npc.type === "boss_mutadile" && player.hp > 0) {
       if (state.tick % 8 === 0) {
-        addChat(state, "🐊 Mutadile unleashes a sweeping tidal chomp from the water!", "#00BCD4");
+        addChat(state, "🐊 Mossasaur unleashes a sweeping tidal chomp from the water!", "#00BCD4");
         for (let i = 0; i < 3; i++) {
-          addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", "Mutadile");
+          addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", "Mossasaur");
         }
       }
-    } else if (npc.type === "boss_olm" && player.hp > 0) {
+    } else if (npc.type === "boss_ulm" && player.hp > 0) {
       if (state.tick % 6 === 0) {
         const roll = Math.random();
         if (roll < 0.5) {
-          addChat(state, "🐉 THE GREAT OLM SUMMONS FALLING CRYSTAL SPIKES!", "#E040FB");
+          addChat(state, "🐉 THE GREAT ULM SUMMONS FALLING CRYSTAL SPIKES!", "#E040FB");
           soundEngine.playBossRoar();
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 38, "Falling Crystal", "The Great Olm");
+              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 38, "Falling Crystal", "The Great Ulm");
             }
           }
         } else {
-          addChat(state, "⚡ THE GREAT OLM CHARGES A LIGHTNING SURGE WALL!", "#00E5FF");
+          addChat(state, "⚡ THE GREAT ULM CHARGES A LIGHTNING SURGE WALL!", "#00E5FF");
           for (let i = -2; i <= 2; i++) {
-            addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 32, "Lightning Surge", "The Great Olm");
+            addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 32, "Lightning Surge", "The Great Ulm");
           }
         }
       }
-    } else if (npc.type === "boss_chaos_elemental" && player.hp > 0) {
+    } else if (npc.type === "boss_chaos_wisp" && player.hp > 0) {
       if (state.tick % 9 === 0) {
-        addChat(state, "🌌 Chaos Elemental warps space and fires chaotic vortexes!", "#9C27B0");
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", "Chaos Elemental");
+        addChat(state, "🌌 Chaos Wisp warps space and fires chaotic vortexes!", "#9C27B0");
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", "Chaos Wisp");
       }
-    } else if (npc.type === "boss_venenatis" && player.hp > 0) {
+    } else if (npc.type === "boss_venomara" && player.hp > 0) {
       if (state.tick % 8 === 0) {
-        addChat(state, "🕷️ Venenatis shoots a sticky suffocating web blast!", "#4CAF50");
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", "Venenatis");
+        addChat(state, "🕷️ Venomara shoots a sticky suffocating web blast!", "#4CAF50");
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", "Venomara");
       }
-    } else if (npc.type === "boss_callisto" && player.hp > 0) {
+    } else if (npc.type === "boss_ursalor" && player.hp > 0) {
       if (state.tick % 8 === 0) {
-        addChat(state, "🐻 Callisto slams the earth with a terrifying shockwave!", "#795548");
+        addChat(state, "🐻 Ursalor slams the earth with a terrifying shockwave!", "#795548");
         for (let dx = -1; dx <= 1; dx++) {
-          addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", "Callisto");
+          addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", "Ursalor");
         }
       }
     }
@@ -524,7 +524,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
   }
 
   if (target.type === "crypt_altar") {
-    if (player.quests.restless_ghost === 1) {
+    if (player.quests.restless_spirit === 1) {
       addToInventory(player, "golden_skull", 1);
       addChat(state, "💀 You retrieved the sacred Golden Skull! Return it to the Restless Spirit.", "#FFD700");
     } else {
@@ -543,7 +543,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       harvestPatch(state, patch.id);
     } else if (patch.stage === 0) {
       // Find seed to plant
-      const seeds = ["torstol_seed", "toadflax_seed", "ranarr_seed"];
+      const seeds = ["starwort_seed", "frogflax_seed", "moonleaf_seed"];
       let planted = false;
       for (const sId of seeds) {
         if (countItem(player, sId) > 0) {
@@ -553,7 +553,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
         }
       }
       if (!planted) {
-        addChat(state, "🌱 You have no herb seeds to plant! Buy Ranarr or Toadflax seeds from the Tool Leprechaun.", "#FF9800");
+        addChat(state, "🌱 You have no herb seeds to plant! Buy Moonleaf or Frogflax seeds from the Tool Leprechaun.", "#FF9800");
       }
     } else {
       const cropName = patch.harvestItemId ? getItem(patch.harvestItemId).name : "crops";
@@ -584,12 +584,12 @@ function handleSkilling(state: GameState, target: WorldEntity) {
 
   // Housing & POH Interactions
   if (target.type === "house_portal") {
-    changeZone(state, "player_house");
-    addChat(state, "🏡 Entered your Player-Owned House.", "#00FF80");
+    changeZone(state, "hero_cottage");
+    addChat(state, "🏡 Entered your Hero's Cottage.", "#00FF80");
     state.skillingTargetId = null;
     return;
   }
-  if (target.type === "house_exit_portal" || target.type === "poh_teleport_portal") {
+  if (target.type === "house_exit_portal" || target.type === "cottage_teleport_portal") {
     changeZone(state, "brindle_mainland");
     addChat(state, "Teleported to Brindle mainland village.", "#00FF80");
     state.skillingTargetId = null;
@@ -600,7 +600,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     let offered = false;
     for (const b of bones) {
       if (countItem(player, b) > 0) {
-        offerBonesAtPohAltar(state, b);
+        offerBonesAtCottageAltar(state, b);
         offered = true;
         break;
       }
@@ -612,27 +612,27 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     return;
   }
 
-  // Chambers of Xeric Raid Interactions
+  // Chambers of the Deep Raid Interactions
   if (target.type === "raid_portal") {
     startRaid(state);
     state.skillingTargetId = null;
     return;
   }
-  if (target.type === "cox_exit") {
+  if (target.type === "deep_exit") {
     changeZone(state, "brindle_mainland");
     state.player.raidState = null;
     state.skillingTargetId = null;
     return;
   }
-  if (target.type === "cox_reward_chest") {
+  if (target.type === "deep_reward_chest") {
     finishRaidAndReward(state);
     state.skillingTargetId = null;
     return;
   }
 
-  // Wilderness Ditch Transitions
-  if (target.type === "wilderness_ditch" || target.type === "wildy_return_ditch") {
-    crossWildernessDitch(state);
+  // Emberwilds Boundary Transitions
+  if (target.type === "emberwilds_boundary" || target.type === "emberwilds_return_boundary") {
+    crossEmberwildsBoundary(state);
     state.skillingTargetId = null;
     return;
   }
@@ -650,13 +650,13 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     state.skillingTargetId = null;
     return;
   }
-  if (target.type === "tzhaar_portal") {
-    startFightCaves(state);
+  if (target.type === "emberkin_portal") {
+    startEmberCaves(state);
     state.skillingTargetId = null;
     return;
   }
-  if (target.type === "tzhaar_exit") {
-    exitFightCaves(state);
+  if (target.type === "emberkin_exit") {
+    exitEmberCaves(state);
     state.skillingTargetId = null;
     return;
   }
@@ -680,9 +680,9 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     state.skillingTargetId = null;
     return;
   }
-  if (target.type === "crandor_ferry") {
-    if (player.equipment.SHIELD !== "anti_dragon_shield") {
-      addChat(state, "⚠️ Warning: You do not have an Anti-Dragon Shield equipped! Slaying Elvarg will be perilous!", "#FF9800");
+  if (target.type === "cindervale_ferry") {
+    if (player.equipment.SHIELD !== "dragonscale_shield") {
+      addChat(state, "⚠️ Warning: You do not have an Dragonscale Shield equipped! Slaying Embermaw will be perilous!", "#FF9800");
     }
     changeZone(state, "dragon_crypt");
     state.skillingTargetId = null;
@@ -691,9 +691,9 @@ function handleSkilling(state: GameState, target: WorldEntity) {
   if (target.type === "dock_landmark") {
     const step = player.tutorialStep ?? 0;
     if (step < 7) {
-      addChat(state, "You must complete your tutorial island training with the Combat Instructor before departing.", "#FF4444");
+      addChat(state, "You must complete your Starter Isle training with the Combat Instructor before departing.", "#FF4444");
     } else {
-      player.quests.tutorial_island = 100;
+      player.quests.starter_isle = 100;
       changeZone(state, "brindle_mainland");
       addChat(state, "You board the ferry and set sail to the mainland! Welcome to Brindle village.", "#00FF80");
     }

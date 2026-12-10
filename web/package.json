@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "tsc && vite build",
     "preview": "vite preview",
-    "test": "esbuild tests/playthrough.ts --bundle --platform=node --format=esm --outfile=dist-test/playthrough.mjs --log-level=warning && node dist-test/playthrough.mjs"
+    "test": "for f in playthrough stats progression loot; do esbuild tests/$f.ts --bundle --platform=node --format=esm --outfile=dist-test/$f.mjs --log-level=warning && node dist-test/$f.mjs || exit 1; done"
   },
   "dependencies": {
     "react": "^18.3.1",

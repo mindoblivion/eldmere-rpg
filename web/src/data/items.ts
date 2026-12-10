@@ -14,8 +14,7 @@ function register(def: ItemDefinition) {
 }
 
 // Currencies
-register(item("coins", "Coins", "Lovely money!", "COMMON", 1, { isStackable: true, iconEmoji: "🪙" }));
-register(item("blood_money", "Bounty Tokens", "A dark currency from slaying bosses.", "RARE", 150000, { isStackable: true, iconEmoji: "🪙" }));
+register(item("coins", "Coins", "Shiny coins for spending in Brindle.", "COMMON", 1, { isStackable: true, iconEmoji: "🪙" }));
 
 // Runes
 register(item("air_rune", "Air rune", "One of the 4 basic elemental Runes.", "COMMON", 4, { isStackable: true, iconEmoji: "💨" }));
@@ -30,15 +29,15 @@ register(item("death_rune", "Death rune", "A powerful catalyst of necrotic death
 register(item("blood_rune", "Blood rune", "The dark essence of ancient blood magic.", "RARE", 450, { isStackable: true, iconEmoji: "🩸" }));
 
 // Bones & Drops
-register(item("bones", "Bones", "Bones are for burying.", "COMMON", 10, { prayerXp: 4.5, iconEmoji: "🦴" }));
-register(item("big_bones", "Big bones", "Bones are for burying.", "COMMON", 120, { prayerXp: 15.0, iconEmoji: "🦴" }));
+register(item("bones", "Bones", "Bury these to honour the fallen.", "COMMON", 10, { prayerXp: 4.5, iconEmoji: "🦴" }));
+register(item("big_bones", "Big bones", "Bury these to honour the fallen.", "COMMON", 120, { prayerXp: 15.0, iconEmoji: "🦴" }));
 register(item("bat_bones", "Bat bones", "Bones from a bat.", "COMMON", 35, { prayerXp: 5.3, iconEmoji: "🦴" }));
 register(item("dragon_bones", "Dragon bones", "Bones of a fearsome dragon.", "RARE", 2500, { prayerXp: 72.0, iconEmoji: "🦴" }));
 register(item("green_dragonhide", "Green dragonhide", "Tough, fire-resistant dragon scales.", "UNCOMMON", 1500, { iconEmoji: "🐉" }));
 
 // Food - Raw
-register(item("raw_chicken", "Raw chicken", "I should cook this before eating it.", "COMMON", 30, { iconEmoji: "🍗" }));
-register(item("raw_beef", "Raw beef", "I should cook this before eating it.", "COMMON", 35, { iconEmoji: "🥩" }));
+register(item("raw_chicken", "Raw chicken", "Best cooked before eating.", "COMMON", 30, { iconEmoji: "🍗" }));
+register(item("raw_beef", "Raw beef", "Best cooked before eating.", "COMMON", 35, { iconEmoji: "🥩" }));
 register(item("raw_rat_meat", "Raw rat meat", "A piece of raw meat from a rat.", "COMMON", 5, { iconEmoji: "🍖" }));
 register(item("raw_shrimp", "Raw Shrimps", "Freshly caught raw shrimps.", "COMMON", 12, { iconEmoji: "🦐" }));
 register(item("raw_anchovies", "Raw Anchovies", "Freshly caught raw anchovies.", "COMMON", 25, { iconEmoji: "🐟" }));
@@ -67,6 +66,11 @@ register(item("leather", "Leather", "Tanned leather hide.", "COMMON", 20, { icon
 register(item("logs", "Logs", "A bundle of standard logs.", "COMMON", 10, { iconEmoji: "🪵" }));
 register(item("oak_logs", "Oak Logs", "Logs cut from an oak tree.", "COMMON", 40, { iconEmoji: "🪵" }));
 register(item("willow_logs", "Willow Logs", "Logs cut from a willow tree.", "COMMON", 80, { iconEmoji: "🪵" }));
+register(item("yew_logs", "Yew Logs", "Dense, prized timber for master fletchers.", "UNCOMMON", 320, { iconEmoji: "🪵" }));
+register(item("harpoon", "Harpoon", "For spearing swordfish and sharks in deep water.", "COMMON", 800, { iconEmoji: "🔱" }));
+register(item("raw_swordfish", "Raw Swordfish", "A mighty catch. Cook it well.", "UNCOMMON", 220, { iconEmoji: "🐟" }));
+register(item("swordfish", "Swordfish", "Restores 14 Hitpoints.", "UNCOMMON", 260, { isConsumable: true, healAmount: 14, iconEmoji: "🐟" }));
+register(item("raw_shark", "Raw Shark", "The apex catch of Brindle's deep water.", "RARE", 900, { iconEmoji: "🦈" }));
 register(item("copper_ore", "Copper Ore", "A chunk of unrefined copper ore.", "COMMON", 15, { iconEmoji: "🪨" }));
 register(item("tin_ore", "Tin Ore", "A chunk of unrefined tin ore.", "COMMON", 15, { iconEmoji: "🪨" }));
 register(item("iron_ore", "Iron Ore", "A chunk of unrefined iron ore.", "COMMON", 45, { iconEmoji: "🪨" }));
@@ -84,9 +88,9 @@ register(item("pot", "Pot", "An empty ceramic pot for collecting flour.", "COMMO
 register(item("top_quality_flour", "Top-quality Flour", "Extra fine milled flour for the Chef's feast.", "UNCOMMON", 100, { iconEmoji: "🌾" }));
 register(item("super_fresh_egg", "Super-fresh Egg", "A pristine fresh egg from the chicken coop.", "UNCOMMON", 100, { iconEmoji: "🥚" }));
 register(item("fresh_milk", "Fresh Milk", "A bucket of creamy milk fresh from the dairy cow.", "UNCOMMON", 100, { iconEmoji: "🥛" }));
-register(item("ghostspeak_amulet", "Ghostspeak Amulet", "Allows clear communication with restless spirits.", "RARE", 5000, { slot: "AMULET", prayerBonus: 2, iconEmoji: "🧿" }));
+register(item("spirit_tongue_amulet", "Spirit-Tongue Amulet", "Allows clear communication with restless spirits.", "RARE", 5000, { slot: "AMULET", prayerBonus: 2, iconEmoji: "🧿" }));
 register(item("golden_skull", "Golden Skull", "The stolen sacred skull of the restless spirit.", "RARE", 15000, { iconEmoji: "💀" }));
-register(item("draconic_visage", "Draconic Visage", "A legendary dragon skeletal faceplate.", "LEGENDARY", 25000000, { iconEmoji: "🐲" }));
+register(item("ember_dragon_crest", "Ember Dragon Crest", "A legendary dragon skeletal faceplate.", "LEGENDARY", 25000000, { iconEmoji: "🐲" }));
 
 // Tools
 register(item("bronze_axe", "Bronze axe", "A basic woodcutting axe.", "COMMON", 100, { slot: "WEAPON", attackBonus: 3, strengthBonus: 3, levelRequirement: 1, iconEmoji: "🪓" }));
@@ -106,38 +110,36 @@ register(item("iron_scimitar", "Iron scimitar", "A vicious curved iron sword.", 
 register(item("steel_scimitar", "Steel scimitar", "A vicious curved steel sword.", "COMMON", 400, { slot: "WEAPON", attackBonus: 15, attackSlash: 15, attackStab: 3, strengthBonus: 14, attackSpeedTicks: 4, levelRequirement: 5, skillRequirement: "Attack", iconEmoji: "⚔️" }));
 register(item("iron_dagger", "Iron dagger", "A short iron dagger.", "COMMON", 35, { slot: "WEAPON", attackBonus: 7, attackStab: 7, attackSlash: 3, strengthBonus: 5, attackSpeedTicks: 4, levelRequirement: 1, skillRequirement: "Attack", iconEmoji: "🗡️" }));
 register(item("shortbow", "Shortbow", "A short wooden bow.", "COMMON", 50, { slot: "WEAPON", levelRequirement: 1, skillRequirement: "Ranged", attackRanged: 8, attackSpeedTicks: 4, iconEmoji: "🏹" }));
-register(item("magic_shortbow", "Magic Shortbow", "Carved from mystical magic wood.", "UNCOMMON", 3500, { slot: "WEAPON", levelRequirement: 20, skillRequirement: "Ranged", attackRanged: 35, rangedStrengthBonus: 20, attackSpeedTicks: 3, specialAttackCost: 55, specialAttackName: "Snap Shot", specialAttackDescription: "Fires two swift arrows in a single tick!", iconEmoji: "🏹" }));
+register(item("enchanted_shortbow", "Enchanted Shortbow", "Carved from mystical magic wood.", "UNCOMMON", 3500, { slot: "WEAPON", levelRequirement: 20, skillRequirement: "Ranged", attackRanged: 35, rangedStrengthBonus: 20, attackSpeedTicks: 3, specialAttackCost: 55, specialAttackName: "Snap Shot", specialAttackDescription: "Fires two swift arrows in a single tick!", iconEmoji: "🏹" }));
 register(item("staff_basic", "Staff", "A basic wooden staff.", "COMMON", 15, { slot: "WEAPON", attackMagic: 4, attackSpeedTicks: 5, iconEmoji: "🦯" }));
 
 // High-tier weapons with Special Attacks
 register(item("granite_maul", "Granite Maul", "A hefty two-handed warhammer carved from solid granite.", "RARE", 75000, { slot: "WEAPON", attackCrush: 55, strengthBonus: 58, attackSpeedTicks: 5, specialAttackCost: 50, specialAttackName: "Quick Smash", specialAttackDescription: "Instantly delivers a crushing blow with +10% strength!", iconEmoji: "🔨" }));
-register(item("dragon_scimitar", "Dragon Scimitar", "A legendary scimitar forged in the heart of Ape Atoll.", "RARE", 100000, { slot: "WEAPON", attackSlash: 45, attackStab: 8, strengthBonus: 44, attackSpeedTicks: 4, specialAttackCost: 55, specialAttackName: "Sever", specialAttackDescription: "Strikes with +25% accuracy and pierces through enemy defenses!", iconEmoji: "🗡️" }));
-register(item("dragon_dagger_p", "Dragon Dagger (p++)", "A deadly poisoned dragon dagger.", "UNCOMMON", 120000, { slot: "WEAPON", attackStab: 40, attackSlash: 25, strengthBonus: 40, attackSpeedTicks: 4, specialAttackCost: 25, specialAttackName: "Puncture", specialAttackDescription: "Attacks twice rapidly with +15% accuracy and +15% max damage!", iconEmoji: "🗡️" }));
-register(item("abyssal_whip_blood", "Abyssal Whip (Blood)", "A barbed spine whip pulsing with abyssal fury.", "RARE", 3500000, { slot: "WEAPON", attackSlash: 88, strengthBonus: 84, attackSpeedTicks: 4, specialAttackCost: 50, specialAttackName: "Energy Drain", specialAttackDescription: "Attacks with +25% accuracy and restores player run energy!", iconEmoji: "🪢" }));
-register(item("armadyl_godsword", "Armadyl Godsword", "A heavy holy two-handed blade.", "LEGENDARY", 25000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, prayerBonus: 8, attackSpeedTicks: 6, specialAttackCost: 50, specialAttackName: "The Judgement", specialAttackDescription: "Unleashes holy wrath with +25% accuracy and +37.5% maximum damage!", iconEmoji: "⚡" }));
-register(item("ancient_godsword", "Ancient Godsword", "A terrifying blade dedicated to Zaros.", "LEGENDARY", 45000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 136, prayerBonus: 8, attackSpeedTicks: 6, specialAttackCost: 50, specialAttackName: "Blood Sacrifice", specialAttackDescription: "Strikes for immense damage and siphons health back to the wielder!", iconEmoji: "⚔️" }));
+register(item("dragon_scimitar", "Dragon Scimitar", "A legendary scimitar forged in the heart of the Ember Isles.", "RARE", 100000, { slot: "WEAPON", attackSlash: 45, attackStab: 8, strengthBonus: 44, attackSpeedTicks: 4, specialAttackCost: 55, specialAttackName: "Sever", specialAttackDescription: "Strikes with +25% accuracy and pierces through enemy defenses!", iconEmoji: "🗡️" }));
+register(item("venomed_dragon_dagger", "Venomed Dragon Dagger", "A deadly poisoned dragon dagger.", "UNCOMMON", 120000, { slot: "WEAPON", attackStab: 40, attackSlash: 25, strengthBonus: 40, attackSpeedTicks: 4, specialAttackCost: 25, specialAttackName: "Puncture", specialAttackDescription: "Attacks twice rapidly with +15% accuracy and +15% max damage!", iconEmoji: "🗡️" }));
+register(item("voidlash_whip", "Voidlash Whip", "A barbed spine whip pulsing with voidtouched fury.", "RARE", 3500000, { slot: "WEAPON", attackSlash: 88, strengthBonus: 84, attackSpeedTicks: 4, specialAttackCost: 50, specialAttackName: "Energy Drain", specialAttackDescription: "Attacks with +25% accuracy and restores player run energy!", iconEmoji: "🪢" }));
+register(item("ancient_godblade", "Hollow Godblade", "A terrifying blade dedicated to the Hollow King.", "LEGENDARY", 45000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 136, prayerBonus: 8, attackSpeedTicks: 6, specialAttackCost: 50, specialAttackName: "Blood Sacrifice", specialAttackDescription: "Strikes for immense damage and siphons health back to the wielder!", iconEmoji: "⚔️" }));
 
-// Shields & Anti-Dragon
-register(item("anti_dragon_shield", "Anti-Dragon Shield", "An ancient enchanted shield designed to absorb incinerating dragon breath.", "UNCOMMON", 5000, { slot: "SHIELD", defenceBonus: 12, defenceMelee: 12, defenceMagic: 15, iconEmoji: "🛡️" }));
+// (renamed for originality; see POLICY notes)
 
 // Armor - Bronze & Iron & Steel
-register(item("bronze_full_helm", "Bronze full helm", "A full bronze helmet.", "COMMON", 44, { slot: "HEAD", defenceBonus: 5, defenceMelee: 5, levelRequirement: 1, iconEmoji: "🪖" }));
-register(item("bronze_platebody", "Bronze platebody", "Provides good protection.", "COMMON", 160, { slot: "BODY", defenceBonus: 15, defenceMelee: 15, levelRequirement: 1, iconEmoji: "🛡️" }));
-register(item("bronze_platelegs", "Bronze platelegs", "These look pretty protective.", "COMMON", 80, { slot: "LEGS", defenceBonus: 8, defenceMelee: 8, levelRequirement: 1, iconEmoji: "👖" }));
-register(item("bronze_kiteshield", "Bronze kiteshield", "A large bronze shield.", "COMMON", 68, { slot: "SHIELD", defenceBonus: 6, defenceMelee: 6, levelRequirement: 1, iconEmoji: "🛡️" }));
-register(item("iron_full_helm", "Iron full helm", "A full iron helmet.", "COMMON", 150, { slot: "HEAD", defenceBonus: 7, defenceMelee: 7, levelRequirement: 1, iconEmoji: "🪖" }));
-register(item("iron_platebody", "Iron platebody", "Provides good protection.", "COMMON", 560, { slot: "BODY", defenceBonus: 21, defenceMelee: 21, levelRequirement: 1, iconEmoji: "🛡️" }));
-register(item("iron_platelegs", "Iron platelegs", "These look pretty protective.", "COMMON", 280, { slot: "LEGS", defenceBonus: 11, defenceMelee: 11, levelRequirement: 1, iconEmoji: "👖" }));
-register(item("iron_kiteshield", "Iron kiteshield", "A large iron shield.", "COMMON", 238, { slot: "SHIELD", defenceBonus: 9, defenceMelee: 9, levelRequirement: 1, iconEmoji: "🛡️" }));
-register(item("steel_full_helm", "Steel full helm", "A full steel helmet.", "COMMON", 480, { slot: "HEAD", defenceBonus: 11, defenceMelee: 11, levelRequirement: 5, iconEmoji: "🪖" }));
-register(item("steel_platebody", "Steel platebody", "Provides excellent protection.", "COMMON", 1400, { slot: "BODY", defenceBonus: 32, defenceMelee: 32, levelRequirement: 5, iconEmoji: "🛡️" }));
-register(item("steel_platelegs", "Steel platelegs", "These look pretty protective.", "COMMON", 800, { slot: "LEGS", defenceBonus: 18, defenceMelee: 18, levelRequirement: 5, iconEmoji: "👖" }));
-register(item("steel_kiteshield", "Steel kiteshield", "A large steel shield.", "COMMON", 650, { slot: "SHIELD", defenceBonus: 15, defenceMelee: 15, levelRequirement: 5, iconEmoji: "🛡️" }));
+register(item("bronze_full_helm", "Bronze great helm", "A full bronze helmet.", "COMMON", 44, { slot: "HEAD", defenceBonus: 5, defenceMelee: 5, levelRequirement: 1, iconEmoji: "🪖" }));
+register(item("bronze_plate_armor", "Bronze plate armor", "Provides good protection.", "COMMON", 160, { slot: "BODY", defenceBonus: 15, defenceMelee: 15, levelRequirement: 1, iconEmoji: "🛡️" }));
+register(item("bronze_plate_leggings", "Bronze plate leggings", "These look pretty protective.", "COMMON", 80, { slot: "LEGS", defenceBonus: 8, defenceMelee: 8, levelRequirement: 1, iconEmoji: "👖" }));
+register(item("bronze_kite_shield", "Bronze kite shield", "A large bronze shield.", "COMMON", 68, { slot: "SHIELD", defenceBonus: 6, defenceMelee: 6, levelRequirement: 1, iconEmoji: "🛡️" }));
+register(item("iron_full_helm", "Iron great helm", "A full iron helmet.", "COMMON", 150, { slot: "HEAD", defenceBonus: 7, defenceMelee: 7, levelRequirement: 1, iconEmoji: "🪖" }));
+register(item("iron_plate_armor", "Iron plate armor", "Provides good protection.", "COMMON", 560, { slot: "BODY", defenceBonus: 21, defenceMelee: 21, levelRequirement: 1, iconEmoji: "🛡️" }));
+register(item("iron_plate_leggings", "Iron plate leggings", "These look pretty protective.", "COMMON", 280, { slot: "LEGS", defenceBonus: 11, defenceMelee: 11, levelRequirement: 1, iconEmoji: "👖" }));
+register(item("iron_kite_shield", "Iron kite shield", "A large iron shield.", "COMMON", 238, { slot: "SHIELD", defenceBonus: 9, defenceMelee: 9, levelRequirement: 1, iconEmoji: "🛡️" }));
+register(item("steel_full_helm", "Steel great helm", "A full steel helmet.", "COMMON", 480, { slot: "HEAD", defenceBonus: 11, defenceMelee: 11, levelRequirement: 5, skillRequirement: "Defence", iconEmoji: "🪖" }));
+register(item("steel_plate_armor", "Steel plate armor", "Provides excellent protection.", "COMMON", 1400, { slot: "BODY", defenceBonus: 32, defenceMelee: 32, levelRequirement: 5, skillRequirement: "Defence", iconEmoji: "🛡️" }));
+register(item("steel_plate_leggings", "Steel plate leggings", "These look pretty protective.", "COMMON", 800, { slot: "LEGS", defenceBonus: 18, defenceMelee: 18, levelRequirement: 5, skillRequirement: "Defence", iconEmoji: "👖" }));
+register(item("steel_kite_shield", "Steel kite shield", "A large steel shield.", "COMMON", 650, { slot: "SHIELD", defenceBonus: 15, defenceMelee: 15, levelRequirement: 5, skillRequirement: "Defence", iconEmoji: "🛡️" }));
 
 // Dragon Armor
-register(item("dragon_full_helm", "Dragon Full Helm", "A magnificent helmet forged from Orikalkum.", "RARE", 250000, { slot: "HEAD", defenceBonus: 25, defenceMelee: 25, defenceRanged: 22, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🪖" }));
-register(item("dragon_platebody", "Dragon Platebody", "A prestigious suit of crimson dragon armor.", "RARE", 750000, { slot: "BODY", defenceBonus: 65, defenceMelee: 65, defenceRanged: 58, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🛡️" }));
-register(item("dragon_platelegs", "Dragon Platelegs", "Reinforced dragon metal greaves.", "RARE", 400000, { slot: "LEGS", defenceBonus: 40, defenceMelee: 40, defenceRanged: 35, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "👖" }));
+register(item("dragon_full_helm", "Dragon Great Helm", "A magnificent helmet forged from dragonmetal.", "RARE", 250000, { slot: "HEAD", defenceBonus: 25, defenceMelee: 25, defenceRanged: 22, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🪖" }));
+register(item("dragon_plate_armor", "Dragon Plate Armor", "A prestigious suit of crimson dragon armor.", "RARE", 750000, { slot: "BODY", defenceBonus: 65, defenceMelee: 65, defenceRanged: 58, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🛡️" }));
+register(item("dragon_plate_leggings", "Dragon Plate Leggings", "Reinforced dragon metal greaves.", "RARE", 400000, { slot: "LEGS", defenceBonus: 40, defenceMelee: 40, defenceRanged: 35, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "👖" }));
 
 // Leather / Wizard
 register(item("leather_gloves", "Leather gloves", "A pair of thin leather gloves.", "COMMON", 6, { slot: "GLOVES", defenceBonus: 2, defenceMelee: 2, levelRequirement: 1, iconEmoji: "🧤" }));
@@ -157,30 +159,30 @@ register(item("iron_arrow", "Iron arrow", "Arrows with iron tips.", "COMMON", 8,
 register(item("rake", "Rake", "Used to clear weeds from farming patches.", "COMMON", 15, { iconEmoji: "🧹" }));
 register(item("seed_dibber", "Seed Dibber", "Used to plant seeds in patch soil.", "COMMON", 15, { iconEmoji: "🌱" }));
 register(item("watering_can", "Watering Can", "Contains water for nourishing crops.", "COMMON", 25, { iconEmoji: "🚿" }));
-register(item("ranarr_seed", "Ranarr Seed", "Plant in an herb patch to grow Ranarr herbs.", "UNCOMMON", 25000, { isSeed: true, levelRequirement: 32, farmingXp: 30.5, iconEmoji: "🌱" }));
-register(item("toadflax_seed", "Toadflax Seed", "Plant in an herb patch to grow Toadflax.", "UNCOMMON", 8000, { isSeed: true, levelRequirement: 38, farmingXp: 40.0, iconEmoji: "🌱" }));
-register(item("torstol_seed", "Torstol Seed", "Plant in an herb patch to grow legendary Torstol.", "RARE", 75000, { isSeed: true, levelRequirement: 85, farmingXp: 199.5, iconEmoji: "🌱" }));
+register(item("moonleaf_seed", "Moonleaf Seed", "Plant in an herb patch to grow Moonleaf herbs.", "UNCOMMON", 25000, { isSeed: true, levelRequirement: 32, farmingXp: 30.5, iconEmoji: "🌱" }));
+register(item("frogflax_seed", "Frogflax Seed", "Plant in an herb patch to grow Frogflax.", "UNCOMMON", 8000, { isSeed: true, levelRequirement: 38, farmingXp: 40.0, iconEmoji: "🌱" }));
+register(item("starwort_seed", "Starwort Seed", "Plant in an herb patch to grow legendary Starwort.", "RARE", 75000, { isSeed: true, levelRequirement: 85, farmingXp: 199.5, iconEmoji: "🌱" }));
 register(item("magic_seed", "Magic Tree Seed", "Plant in a tree patch to cultivate a mystical Magic Tree.", "RARE", 120000, { isSeed: true, levelRequirement: 75, farmingXp: 500.0, iconEmoji: "🌰" }));
 
 // Herbs (Grimy & Clean)
-register(item("grimy_ranarr", "Grimy Ranarr Weed", "A grimy herb. Clean to reveal pure Ranarr.", "UNCOMMON", 8500, { isHerb: true, herbloreXp: 7.5, levelRequirement: 32, iconEmoji: "🌿" }));
-register(item("clean_ranarr", "Clean Ranarr Weed", "A freshly cleaned potent medicinal herb.", "UNCOMMON", 9200, { isHerb: true, levelRequirement: 32, iconEmoji: "🍃" }));
-register(item("grimy_toadflax", "Grimy Toadflax", "A grimy herb. Clean to reveal Toadflax.", "UNCOMMON", 3200, { isHerb: true, herbloreXp: 8.0, levelRequirement: 38, iconEmoji: "🌿" }));
-register(item("clean_toadflax", "Clean Toadflax", "A freshly cleaned soothing herb.", "UNCOMMON", 3800, { isHerb: true, levelRequirement: 38, iconEmoji: "🍃" }));
-register(item("grimy_torstol", "Grimy Torstol", "A grimy legendary herb. Clean to reveal Torstol.", "RARE", 35000, { isHerb: true, herbloreXp: 15.0, levelRequirement: 85, iconEmoji: "🌿" }));
-register(item("clean_torstol", "Clean Torstol", "The purest and rarest of all known herbs.", "RARE", 40000, { isHerb: true, levelRequirement: 85, iconEmoji: "🍃" }));
+register(item("grimy_moonleaf", "Grimy Moonleaf Weed", "A grimy herb. Clean to reveal pure Moonleaf.", "UNCOMMON", 8500, { isHerb: true, herbalismXp: 7.5, levelRequirement: 32, iconEmoji: "🌿" }));
+register(item("clean_moonleaf", "Clean Moonleaf Weed", "A freshly cleaned potent medicinal herb.", "UNCOMMON", 9200, { isHerb: true, levelRequirement: 32, iconEmoji: "🍃" }));
+register(item("grimy_frogflax", "Grimy Frogflax", "A grimy herb. Clean to reveal Frogflax.", "UNCOMMON", 3200, { isHerb: true, herbalismXp: 8.0, levelRequirement: 38, iconEmoji: "🌿" }));
+register(item("clean_frogflax", "Clean Frogflax", "A freshly cleaned soothing herb.", "UNCOMMON", 3800, { isHerb: true, levelRequirement: 38, iconEmoji: "🍃" }));
+register(item("grimy_starwort", "Grimy Starwort", "A grimy legendary herb. Clean to reveal Starwort.", "RARE", 35000, { isHerb: true, herbalismXp: 15.0, levelRequirement: 85, iconEmoji: "🌿" }));
+register(item("clean_starwort", "Clean Starwort", "The purest and rarest of all known herbs.", "RARE", 40000, { isHerb: true, levelRequirement: 85, iconEmoji: "🍃" }));
 
-// Herblore Secondaries & Materials
+// Herbalism Secondaries & Materials
 register(item("vial_of_water", "Vial of Water", "A glass vial filled with crystal clear water.", "COMMON", 10, { isStackable: true, iconEmoji: "🧪" }));
 register(item("eye_of_newt", "Eye of Newt", "A popular potion secondary ingredient.", "COMMON", 15, { isStackable: true, iconEmoji: "👁️" }));
-register(item("limpwurt_root", "Limpwurt Root", "A strong root used in strength potions.", "COMMON", 150, { isStackable: true, iconEmoji: "🥕" }));
+register(item("sweetroot_root", "Sweetroot Root", "A strong root used in strength potions.", "COMMON", 150, { isStackable: true, iconEmoji: "🥕" }));
 register(item("crushed_nest", "Crushed Bird Nest", "Finely crushed bird nest powder for brews.", "UNCOMMON", 2500, { isStackable: true, iconEmoji: "🪺" }));
 register(item("magic_logs", "Magic Logs", "Logs infused with pulsating arcane energy.", "RARE", 1500, { iconEmoji: "🪵" }));
 
 // Extended Potions
 register(item("super_attack_potion", "Super Attack (4)", "Boosts Attack by +5 above your current level!", "UNCOMMON", 6000, { isConsumable: true, boostStat: "ATTACK", iconEmoji: "🧪" }));
 register(item("super_strength_potion", "Super Strength (4)", "Boosts Strength by +5 above your current level!", "UNCOMMON", 7500, { isConsumable: true, boostStat: "STRENGTH", iconEmoji: "🧪" }));
-register(item("saradomin_brew_4", "Saradomin Brew (4)", "Restores +16 HP and fortifies Defence by +20%!", "RARE", 18000, { isConsumable: true, healAmount: 16, boostStat: "DEFENCE", iconEmoji: "🍵" }));
+register(item("dawnlight_brew_4", "Dawnlight Brew (4)", "Restores +16 HP and fortifies Defence by +20%!", "RARE", 18000, { isConsumable: true, healAmount: 16, boostStat: "DEFENCE", iconEmoji: "🍵" }));
 
 // Slayer Items
 register(item("slayer_gem", "Slayer Gem", "Gives status on your active Slayer monster bounty.", "COMMON", 100, { isConsumable: true, iconEmoji: "💎" }));
@@ -188,22 +190,22 @@ register(item("slayer_ring", "Slayer Ring (8)", "Teleports directly to Slayer Ma
 register(item("herb_sack", "Herb Sack", "Stores up to 400 grimy herbs safely.", "RARE", 500000, { iconEmoji: "🎒" }));
 register(item("slayer_helmet", "Slayer Helmet", "Grants +15% damage bonus against assigned Slayer targets!", "RARE", 1250000, { slot: "HEAD", defenceBonus: 30, defenceMelee: 30, defenceRanged: 30, defenceMagic: 30, levelRequirement: 20, skillRequirement: "Defence", iconEmoji: "🪖" }));
 
-// TzHaar Minigame & Tokkul Shop
-register(item("tokkul", "Tokkul", "The volcanic obsidian currency of the TzHaar.", "RARE", 10, { isStackable: true, iconEmoji: "🌋" }));
-register(item("fire_cape", "Fire Cape", "The legendary mantle of victory from TzTok-Jad in the Fight Caves!", "MYTHIC", 50000000, { slot: "CAPE", strengthBonus: 4, defenceBonus: 11, defenceMelee: 11, defenceRanged: 11, defenceMagic: 11, prayerBonus: 2, iconEmoji: "🔥" }));
+// Emberkin Minigame & Ember Tokens Shop
+register(item("ember_tokens", "Ember Tokens", "The volcanic obsidian currency of the Emberkin.", "RARE", 10, { isStackable: true, iconEmoji: "🌋" }));
+register(item("ember_cape", "Ember Cape", "The legendary mantle of victory from Magmaw the Titan in the Ember Caves!", "MYTHIC", 50000000, { slot: "CAPE", strengthBonus: 4, defenceBonus: 11, defenceMelee: 11, defenceRanged: 11, defenceMagic: 11, prayerBonus: 2, iconEmoji: "🔥" }));
 register(item("obsidian_cape", "Obsidian Cape", "A thick cape forged from molten volcanic glass.", "RARE", 120000, { slot: "CAPE", defenceBonus: 9, defenceMelee: 9, defenceRanged: 9, defenceMagic: 9, prayerBonus: 1, iconEmoji: "🧣" }));
-register(item("obsidian_shield", "Toktz-Ket-Xil (Obsidian Shield)", "An obsidian kiteshield providing great defense and +5 strength.", "RARE", 450000, { slot: "SHIELD", defenceBonus: 42, defenceMelee: 42, strengthBonus: 5, iconEmoji: "🛡️" }));
-register(item("tzhaar_ket_om", "TzHaar-Ket-Om (Obsidian Maul)", "A massive volcanic hammer capable of devastating crushed hits!", "RARE", 650000, { slot: "WEAPON", attackCrush: 85, strengthBonus: 85, attackSpeedTicks: 5, levelRequirement: 30, skillRequirement: "Strength", iconEmoji: "🔨" }));
+register(item("obsidian_shield", "Emberkin Shield (Obsidian)", "An obsidian kite shield providing great defense and +5 strength.", "RARE", 450000, { slot: "SHIELD", defenceBonus: 42, defenceMelee: 42, strengthBonus: 5, iconEmoji: "🛡️" }));
+register(item("emberkin_maul", "Emberkin Maul (Obsidian)", "A massive volcanic hammer capable of devastating crushed hits!", "RARE", 650000, { slot: "WEAPON", attackCrush: 85, strengthBonus: 85, attackSpeedTicks: 5, levelRequirement: 30, skillRequirement: "Strength", iconEmoji: "🔨" }));
 
 // Pets
 register(item("pet_baby_dragon", "Pet Baby Dragon", "A tiny green dragon companion following your footsteps! (Click to summon/dismiss)", "MYTHIC", 10000000, { isPet: true, isConsumable: true, iconEmoji: "🐲" }));
-register(item("pet_tztok_jad", "Pet TzTok-Jad", "A miniature lava-spewing Jad following you! (Click to summon/dismiss)", "MYTHIC", 50000000, { isPet: true, isConsumable: true, iconEmoji: "🌋" }));
+register(item("pet_magmaw", "Pet Magmaw the Titan", "A miniature lava-spewing titan following you! (Click to summon/dismiss)", "MYTHIC", 50000000, { isPet: true, isConsumable: true, iconEmoji: "🌋" }));
 register(item("pet_skeleton", "Pet Tiny Skeleton", "A cute animated miniature skeleton! (Click to summon/dismiss)", "MYTHIC", 5000000, { isPet: true, isConsumable: true, iconEmoji: "💀" }));
 register(item("pet_goblin", "Pet Mini Grimjaw", "A baby goblin warlord cheering you on! (Click to summon/dismiss)", "MYTHIC", 2500000, { isPet: true, isConsumable: true, iconEmoji: "👺" }));
-register(item("pet_olmlet", "Pet Olmlet", "A mythical tiny baby Olm from the Chambers of Xeric! (Click to summon/dismiss)", "MYTHIC", 100000000, { isPet: true, isConsumable: true, iconEmoji: "🐉" }));
-register(item("pet_chaos_elemental", "Pet Chaos Elemental", "A floating orb of pure chaotic energy! (Click to summon/dismiss)", "MYTHIC", 40000000, { isPet: true, isConsumable: true, iconEmoji: "🌌" }));
-register(item("pet_venenatis", "Pet Venenatis Spiderling", "A deadly poisonous baby spider! (Click to summon/dismiss)", "MYTHIC", 45000000, { isPet: true, isConsumable: true, iconEmoji: "🕷️" }));
-register(item("pet_callisto", "Pet Callisto Cub", "A ferocious miniature bear cub! (Click to summon/dismiss)", "MYTHIC", 45000000, { isPet: true, isConsumable: true, iconEmoji: "🐻" }));
+register(item("pet_ulmlet", "Pet Ulmlet", "A mythical tiny baby Ulm from the Chambers of the Deep! (Click to summon/dismiss)", "MYTHIC", 100000000, { isPet: true, isConsumable: true, iconEmoji: "🐉" }));
+register(item("pet_chaos_wisp", "Pet Chaos Wisp", "A floating orb of pure chaotic energy! (Click to summon/dismiss)", "MYTHIC", 40000000, { isPet: true, isConsumable: true, iconEmoji: "🌌" }));
+register(item("pet_venomara", "Pet Venomara Spiderling", "A deadly poisonous baby spider! (Click to summon/dismiss)", "MYTHIC", 45000000, { isPet: true, isConsumable: true, iconEmoji: "🕷️" }));
+register(item("pet_ursalor", "Pet Ursalor Cub", "A ferocious miniature bear cub! (Click to summon/dismiss)", "MYTHIC", 45000000, { isPet: true, isConsumable: true, iconEmoji: "🐻" }));
 
 // === Construction & Housing Materials ===
 register(item("saw", "Saw", "Essential tool for cutting wood planks for construction.", "COMMON", 25, { iconEmoji: "🪚" }));
@@ -215,99 +217,90 @@ register(item("plank_mahogany", "Mahogany Plank", "Exotic mahogany timber for gi
 register(item("bolt_of_cloth", "Bolt of Cloth", "Woven fabric for comfortable chairs and canopy beds.", "COMMON", 250, { isStackable: true, iconEmoji: "🧵" }));
 register(item("marble_block", "Marble Block", "Solid white marble for grand portal teleports and statue pedestals.", "LEGENDARY", 50000, { iconEmoji: "🏛️" }));
 register(item("gold_leaf", "Gold Leaf", "Pure hammered gold sheet for gilding sacred chapel altars.", "LEGENDARY", 130000, { iconEmoji: "✨" }));
-register(item("house_teleport_tab", "House Teleport Tablet", "Instantly teleports you directly to your Player-Owned House.", "UNCOMMON", 800, { isConsumable: true, isStackable: true, iconEmoji: "🏠" }));
+register(item("house_teleport_tab", "House Teleport Tablet", "Instantly teleports you directly to your Hero's Cottage.", "UNCOMMON", 800, { isConsumable: true, isStackable: true, iconEmoji: "🏠" }));
 
-// === Treasure Trails: Clues, Caskets, & Rewards ===
-register(item("clue_scroll_easy", "Clue Scroll (Easy)", "An easy-tier treasure trail scroll. Read to reveal your riddle!", "UNCOMMON", 500, { isConsumable: true, iconEmoji: "📜" }));
-register(item("clue_scroll_medium", "Clue Scroll (Medium)", "A medium-tier treasure trail scroll. Follow the hints!", "RARE", 2500, { isConsumable: true, iconEmoji: "📜" }));
-register(item("clue_scroll_hard", "Clue Scroll (Hard)", "A challenging treasure trail clue scroll with crypts & bosses.", "LEGENDARY", 15000, { isConsumable: true, iconEmoji: "📜" }));
-register(item("clue_scroll_master", "Clue Scroll (Master)", "A masterwork cryptic clue requiring elite mastery!", "MYTHIC", 100000, { isConsumable: true, iconEmoji: "📜" }));
+// === Treasure Riddles: Caskets, & Rewards ===
+register(item("riddle_scroll_easy", "Riddle Scroll (Easy)", "An easy-tier treasure trail scroll. Read to reveal your riddle!", "UNCOMMON", 500, { isConsumable: true, iconEmoji: "📜" }));
+register(item("riddle_scroll_medium", "Riddle Scroll (Medium)", "A medium-tier treasure trail scroll. Follow the hints!", "RARE", 2500, { isConsumable: true, iconEmoji: "📜" }));
+register(item("riddle_scroll_hard", "Riddle Scroll (Hard)", "A challenging treasure trail riddle scroll with crypts & bosses.", "LEGENDARY", 15000, { isConsumable: true, iconEmoji: "📜" }));
+register(item("riddle_scroll_master", "Riddle Scroll (Master)", "A masterwork cryptic riddle requiring elite mastery!", "MYTHIC", 100000, { isConsumable: true, iconEmoji: "📜" }));
 
 register(item("reward_casket_easy", "Reward Casket (Easy)", "Open for gold, runes, and trimmed cosmetic armors!", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_medium", "Reward Casket (Medium)", "Open for valuable loot and potential Ranger Boots!", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_hard", "Reward Casket (Hard)", "Open for God trimmed plates, bows, and 3rd Age relics!", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
-register(item("reward_casket_master", "Reward Casket (Master)", "Open for the rarest 3rd Age artifacts in the game!", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
+register(item("reward_casket_medium", "Reward Casket (Medium)", "Open for valuable loot and potential Trailblazer Boots!", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_hard", "Reward Casket (Hard)", "Open for deity-trimmed plates, bows, and First Age relics!", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
+register(item("reward_casket_master", "Reward Casket (Master)", "Open for the rarest First Age artifacts in the game!", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
 
-// Clue Unique Rewards
-register(item("ranger_boots", "Ranger Boots", "The most coveted ranged footwear, granting +8 Ranged attack!", "LEGENDARY", 35000000, { slot: "BOOTS", attackRanged: 8, defenceRanged: 2, iconEmoji: "🥾" }));
-register(item("saradomin_rune_plate", "Saradomin Rune Platebody", "A holy blue-trimmed Rune Platebody blessed by Saradomin.", "RARE", 180000, { slot: "BODY", defenceBonus: 82, defenceMelee: 82, prayerBonus: 1, levelRequirement: 40, iconEmoji: "🛡️" }));
-register(item("guthix_rune_plate", "Guthix Rune Platebody", "A balanced green-trimmed Rune Platebody blessed by Guthix.", "RARE", 180000, { slot: "BODY", defenceBonus: 82, defenceMelee: 82, prayerBonus: 1, levelRequirement: 40, iconEmoji: "🛡️" }));
-register(item("zamorak_rune_plate", "Zamorak Rune Platebody", "A fiery crimson-trimmed Rune Platebody blessed by Zamorak.", "RARE", 180000, { slot: "BODY", defenceBonus: 82, defenceMelee: 82, prayerBonus: 1, levelRequirement: 40, iconEmoji: "🛡️" }));
+// Riddle unique rewards
+register(item("trailblazer_boots", "Trailblazer Boots", "The most coveted ranged footwear, granting +8 Ranged attack!", "LEGENDARY", 35000000, { slot: "BOOTS", attackRanged: 8, defenceRanged: 2, iconEmoji: "🥾" }));
+register(item("dawnlight_rune_plate", "Dawnlight Rune Plate Armor", "A holy blue-trimmed Rune Plate Armor blessed by Dawnlight.", "RARE", 180000, { slot: "BODY", defenceBonus: 82, defenceMelee: 82, prayerBonus: 1, levelRequirement: 40, iconEmoji: "🛡️" }));
+register(item("wildheart_rune_plate", "Wildheart Rune Plate Armor", "A balanced green-trimmed Rune Plate Armor blessed by Wildheart.", "RARE", 180000, { slot: "BODY", defenceBonus: 82, defenceMelee: 82, prayerBonus: 1, levelRequirement: 40, iconEmoji: "🛡️" }));
+register(item("duskfire_rune_plate", "Duskfire Rune Plate Armor", "A fiery crimson-trimmed Rune Plate Armor blessed by Duskfire.", "RARE", 180000, { slot: "BODY", defenceBonus: 82, defenceMelee: 82, prayerBonus: 1, levelRequirement: 40, iconEmoji: "🛡️" }));
 
-register(item("third_age_platebody", "3rd Age Platebody", "Ancient ceremonial relic platebody of immense prestige.", "MYTHIC", 150000000, { slot: "BODY", defenceBonus: 95, defenceMelee: 95, defenceRanged: 90, prayerBonus: 3, levelRequirement: 65, iconEmoji: "🥋" }));
-register(item("third_age_platelegs", "3rd Age Platelegs", "Ancient ceremonial relic platelegs offering superior defense.", "MYTHIC", 120000000, { slot: "LEGS", defenceBonus: 72, defenceMelee: 72, defenceRanged: 68, prayerBonus: 2, levelRequirement: 65, iconEmoji: "👖" }));
-register(item("third_age_full_helmet", "3rd Age Full Helmet", "Ancient warrior's pristine visor helmet.", "MYTHIC", 90000000, { slot: "HEAD", defenceBonus: 40, defenceMelee: 40, prayerBonus: 2, levelRequirement: 65, iconEmoji: "🪖" }));
-register(item("third_age_bow", "3rd Age Bow", "Ancient longbow imbued with lost aerodynamic archery arts (+80 Ranged).", "MYTHIC", 200000000, { slot: "WEAPON", attackRanged: 80, rangedStrengthBonus: 65, attackSpeedTicks: 4, levelRequirement: 65, iconEmoji: "🏹" }));
+register(item("first_age_plate_armor", "First Age Plate Armor", "Ancient ceremonial relic plate armor of immense prestige.", "MYTHIC", 150000000, { slot: "BODY", defenceBonus: 95, defenceMelee: 95, defenceRanged: 90, prayerBonus: 3, levelRequirement: 65, iconEmoji: "🥋" }));
+register(item("first_age_plate_leggings", "First Age Plate Leggings", "Ancient ceremonial relic plate leggings offering superior defense.", "MYTHIC", 120000000, { slot: "LEGS", defenceBonus: 72, defenceMelee: 72, defenceRanged: 68, prayerBonus: 2, levelRequirement: 65, iconEmoji: "👖" }));
+register(item("first_age_full_helmet", "First Age Great Helmet", "Ancient warrior's pristine visor helmet.", "MYTHIC", 90000000, { slot: "HEAD", defenceBonus: 40, defenceMelee: 40, prayerBonus: 2, levelRequirement: 65, iconEmoji: "🪖" }));
+register(item("first_age_bow", "First Age Bow", "Ancient longbow imbued with lost aerodynamic archery arts (+80 Ranged).", "MYTHIC", 200000000, { slot: "WEAPON", attackRanged: 80, rangedStrengthBonus: 65, attackSpeedTicks: 4, levelRequirement: 65, iconEmoji: "🏹" }));
 
-// === Chambers of Xeric Raid Relics ===
-register(item("twisted_bow", "Twisted Bow", "The pinnacle of archery. Its power scales massively against high-magic foes!", "MYTHIC", 1200000000, { slot: "WEAPON", attackRanged: 95, rangedStrengthBonus: 88, attackSpeedTicks: 4, levelRequirement: 75, skillRequirement: "Ranged", iconEmoji: "🏹", specialAttackCost: 50, specialAttackName: "Twisted Volley", specialAttackDescription: "Double strike dealing up to 250% damage against magical foes!" }));
-register(item("elder_maul", "Elder Maul", "A colossal primordial warhammer with crushing blunt force (+135 Crush).", "MYTHIC", 350000000, { slot: "WEAPON", attackCrush: 135, strengthBonus: 147, attackSpeedTicks: 6, levelRequirement: 75, skillRequirement: "Attack", iconEmoji: "🔨", specialAttackCost: 50, specialAttackName: "Sundering Bash", specialAttackDescription: "Crushes enemy defence by 35% and guarantees a heavy hit." }));
-register(item("ancestral_hat", "Ancestral Hat", "Ancient mage hat (+8 Magic Atk, +2% Magic Dmg).", "MYTHIC", 140000000, { slot: "HEAD", attackMagic: 8, magicDamageBonusPercent: 2, defenceMagic: 8, levelRequirement: 75, iconEmoji: "🧙" }));
-register(item("ancestral_robe_top", "Ancestral Robe Top", "Pristine mystic robe infused with archaic arcane power (+35 Magic Atk, +4% Magic Dmg).", "MYTHIC", 250000000, { slot: "BODY", attackMagic: 35, magicDamageBonusPercent: 4, defenceMagic: 35, levelRequirement: 75, iconEmoji: "🥋" }));
-register(item("ancestral_robe_bottom", "Ancestral Robe Bottom", "Ancient mage robe bottoms (+26 Magic Atk, +3% Magic Dmg).", "MYTHIC", 210000000, { slot: "LEGS", attackMagic: 26, magicDamageBonusPercent: 3, defenceMagic: 26, levelRequirement: 75, iconEmoji: "👖" }));
-register(item("dexterous_prayer_scroll", "Dexterous Prayer Scroll", "Teaches the Rigour ranged piety prayer (+20% Ranged Atk & Dmg).", "LEGENDARY", 65000000, { isConsumable: true, iconEmoji: "📜" }));
-register(item("arcane_prayer_scroll", "Arcane Prayer Scroll", "Teaches the Augury magic piety prayer (+25% Magic Atk & Def).", "LEGENDARY", 25000000, { isConsumable: true, iconEmoji: "📜" }));
+// === Chambers of the Deep Raid Relics ===
+register(item("warpwood_bow", "Warpwood Bow", "The pinnacle of archery. Its power scales massively against high-magic foes!", "MYTHIC", 1200000000, { slot: "WEAPON", attackRanged: 95, rangedStrengthBonus: 88, attackSpeedTicks: 4, levelRequirement: 75, skillRequirement: "Ranged", iconEmoji: "🏹", specialAttackCost: 50, specialAttackName: "Warpwood Volley", specialAttackDescription: "Double strike dealing up to 250% damage against magical foes!" }));
+register(item("primordial_maul", "Primordial Maul", "A colossal primordial warhammer with crushing blunt force (+135 Crush).", "MYTHIC", 350000000, { slot: "WEAPON", attackCrush: 135, strengthBonus: 147, attackSpeedTicks: 6, levelRequirement: 75, skillRequirement: "Attack", iconEmoji: "🔨", specialAttackCost: 50, specialAttackName: "Sundering Bash", specialAttackDescription: "Crushes enemy defence by 35% and guarantees a heavy hit." }));
+register(item("starwoven_hat", "Starwoven Hat", "Ancient mage hat (+8 Magic Atk, +2% Magic Dmg).", "MYTHIC", 140000000, { slot: "HEAD", attackMagic: 8, magicDamageBonusPercent: 2, defenceMagic: 8, levelRequirement: 75, iconEmoji: "🧙" }));
+register(item("starwoven_robe_top", "Starwoven Robe Top", "Pristine mystic robe infused with archaic arcane power (+35 Magic Atk, +4% Magic Dmg).", "MYTHIC", 250000000, { slot: "BODY", attackMagic: 35, magicDamageBonusPercent: 4, defenceMagic: 35, levelRequirement: 75, iconEmoji: "🥋" }));
+register(item("starwoven_robe_bottom", "Starwoven Robe Bottom", "Ancient mage robe bottoms (+26 Magic Atk, +3% Magic Dmg).", "MYTHIC", 210000000, { slot: "LEGS", attackMagic: 26, magicDamageBonusPercent: 3, defenceMagic: 26, levelRequirement: 75, iconEmoji: "👖" }));
+register(item("swift_prayer_scroll", "Swift Prayer Scroll", "Teaches the Keeneye ranged piety prayer (+20% Ranged Atk & Dmg).", "LEGENDARY", 65000000, { isConsumable: true, iconEmoji: "📜" }));
+register(item("mystic_prayer_scroll", "Mystic Prayer Scroll", "Teaches the Starsight magic piety prayer (+25% Magic Atk & Def).", "LEGENDARY", 25000000, { isConsumable: true, iconEmoji: "📜" }));
 
-// === Agility & Graceful Weight-Reducing Set ===
-register(item("mark_of_grace", "Mark of Grace", "Earned from completing rooftop agility laps. Trade to Grace for outfits!", "UNCOMMON", 1000, { isStackable: true, iconEmoji: "🌟" }));
-register(item("graceful_hood", "Graceful Hood", "Lightweight hood that restores run energy 5% faster.", "RARE", 35000, { slot: "HEAD", defenceBonus: 3, iconEmoji: "🪖" }));
-register(item("graceful_top", "Graceful Top", "Lightweight tunic that restores run energy 10% faster.", "RARE", 55000, { slot: "BODY", defenceBonus: 5, iconEmoji: "🥋" }));
-register(item("graceful_legs", "Graceful Legs", "Lightweight trousers that restore run energy 10% faster.", "RARE", 50000, { slot: "LEGS", defenceBonus: 4, iconEmoji: "👖" }));
-register(item("graceful_gloves", "Graceful Gloves", "Lightweight gloves that restore run energy 5% faster.", "RARE", 30000, { slot: "GLOVES", defenceBonus: 2, iconEmoji: "🧤" }));
-register(item("graceful_boots", "Graceful Boots", "Lightweight featherweight boots that restore run energy 5% faster.", "RARE", 35000, { slot: "BOOTS", defenceBonus: 2, iconEmoji: "🥾" }));
-register(item("graceful_cape", "Graceful Cape", "Aerodynamic cape that restores run energy 5% faster.", "RARE", 40000, { slot: "CAPE", defenceBonus: 3, iconEmoji: "🧣" }));
+// === Agility & Featherstep Weight-Reducing Set ===
+register(item("rooftop_token", "Rooftop Token", "Earned from completing rooftop agility laps. Trade to Wren for outfits!", "UNCOMMON", 1000, { isStackable: true, iconEmoji: "🌟" }));
+register(item("featherstep_hood", "Featherstep Hood", "Lightweight hood that restores run energy 5% faster.", "RARE", 35000, { slot: "HEAD", defenceBonus: 3, iconEmoji: "🪖" }));
+register(item("featherstep_top", "Featherstep Top", "Lightweight tunic that restores run energy 10% faster.", "RARE", 55000, { slot: "BODY", defenceBonus: 5, iconEmoji: "🥋" }));
+register(item("featherstep_legs", "Featherstep Legs", "Lightweight trousers that restore run energy 10% faster.", "RARE", 50000, { slot: "LEGS", defenceBonus: 4, iconEmoji: "👖" }));
+register(item("featherstep_gloves", "Featherstep Gloves", "Lightweight gloves that restore run energy 5% faster.", "RARE", 30000, { slot: "GLOVES", defenceBonus: 2, iconEmoji: "🧤" }));
+register(item("featherstep_boots", "Featherstep Boots", "Lightweight featherweight boots that restore run energy 5% faster.", "RARE", 35000, { slot: "BOOTS", defenceBonus: 2, iconEmoji: "🥾" }));
+register(item("featherstep_cape", "Featherstep Cape", "Aerodynamic cape that restores run energy 5% faster.", "RARE", 40000, { slot: "CAPE", defenceBonus: 3, iconEmoji: "🧣" }));
 register(item("stamina_potion", "Stamina Potion (4)", "Restores 40% Run Energy and reduces energy drain by 70% for 2 minutes.", "RARE", 12000, { isConsumable: true, boostStat: "runEnergy", iconEmoji: "🧪" }));
 
-// === Wilderness & High-Risk Drops ===
-register(item("dragon_pickaxe", "Dragon Pickaxe", "The mightiest mining pickaxe in Eldara (+61 Mining Power).", "LEGENDARY", 18000000, { slot: "WEAPON", attackSlash: 38, attackCrush: 42, strengthBonus: 48, levelRequirement: 60, iconEmoji: "⛏️", specialAttackCost: 100, specialAttackName: "Smash", specialAttackDescription: "Boosts your Mining level by +3 temporarily!" }));
-register(item("ring_of_the_gods", "Ring of the Gods", "Imbued with divine essence (+8 Prayer Bonus, +5 Defenses).", "LEGENDARY", 22000000, { slot: "RING", defenceBonus: 5, prayerBonus: 8, iconEmoji: "💍" }));
-register(item("saradomin_cape", "God Cape (Saradomin)", "Imbued in the Mage Arena II. Boosts Magic attack by +15!", "LEGENDARY", 2500000, { slot: "CAPE", attackMagic: 15, defenceMagic: 15, prayerBonus: 2, iconEmoji: "🧣" }));
-register(item("zamorak_cape", "God Cape (Zamorak)", "Imbued in the Mage Arena II. Boosts Magic attack by +15!", "LEGENDARY", 2500000, { slot: "CAPE", attackMagic: 15, defenceMagic: 15, prayerBonus: 2, iconEmoji: "🧣" }));
-register(item("guthix_cape", "God Cape (Guthix)", "Imbued in the Mage Arena II. Boosts Magic attack by +15!", "LEGENDARY", 2500000, { slot: "CAPE", attackMagic: 15, defenceMagic: 15, prayerBonus: 2, iconEmoji: "🧣" }));
-register(item("wilderness_loot_key", "Wilderness Loot Key", "Contains high-value spoils seized from slain wilderness combatants!", "RARE", 150000, { isConsumable: true, iconEmoji: "🗝️" }));
-register(item("blood_money", "Blood Money", "The illicit currency of the Wilderness depths.", "RARE", 50, { isStackable: true, iconEmoji: "🩸" }));
+// === Emberwilds & High-Risk Drops ===
+register(item("dragon_pickaxe", "Dragon Pickaxe", "The mightiest mining pickaxe in Eldmere (+61 Mining Power).", "LEGENDARY", 18000000, { slot: "WEAPON", attackSlash: 38, attackCrush: 42, strengthBonus: 48, levelRequirement: 60, skillRequirement: "Mining", iconEmoji: "⛏️", specialAttackCost: 100, specialAttackName: "Smash", specialAttackDescription: "Boosts your Mining level by +3 temporarily!" }));
+register(item("ring_of_the_deities", "Ring of the Deities", "Imbued with divine essence (+8 Prayer Bonus, +5 Defenses).", "LEGENDARY", 22000000, { slot: "RING", defenceBonus: 5, prayerBonus: 8, iconEmoji: "💍" }));
+register(item("dawnlight_cape", "Deity Cape (Dawnlight)", "Imbued in the Emberwilds Sanctum. Boosts Magic attack by +15!", "LEGENDARY", 2500000, { slot: "CAPE", attackMagic: 15, defenceMagic: 15, prayerBonus: 2, iconEmoji: "🧣" }));
+register(item("duskfire_cape", "Deity Cape (Duskfire)", "Imbued in the Emberwilds Sanctum. Boosts Magic attack by +15!", "LEGENDARY", 2500000, { slot: "CAPE", attackMagic: 15, defenceMagic: 15, prayerBonus: 2, iconEmoji: "🧣" }));
+register(item("wildheart_cape", "Deity Cape (Wildheart)", "Imbued in the Emberwilds Sanctum. Boosts Magic attack by +15!", "LEGENDARY", 2500000, { slot: "CAPE", attackMagic: 15, defenceMagic: 15, prayerBonus: 2, iconEmoji: "🧣" }));
+register(item("emberwilds_loot_key", "Emberwilds Loot Key", "Contains high-value spoils seized from slain Emberwilds combatants!", "RARE", 150000, { isConsumable: true, iconEmoji: "🗝️" }));
+register(item("bounty_tokens", "Bounty Tokens", "Tokens earned from dangerous Emberwilds bosses.", "RARE", 50, { isStackable: true, iconEmoji: "🩸" }));
 register(item("pet_treat", "Gourmet Pet Treat", "Feed to your follower pet to trigger cheerful trick animations!", "UNCOMMON", 150, { isConsumable: true, isStackable: true, iconEmoji: "🍖" }));
 
-// === Barrows Brothers Crypt Armors ===
-register(item("dharoks_helm", "Dharok's Helm", "Ancient rusted helmet of Dharok the Wretched.", "RARE", 250000, { slot: "HEAD", defenceBonus: 45, levelRequirement: 70, skillRequirement: "Defence", iconEmoji: "🪖" }));
-register(item("dharoks_platebody", "Dharok's Platebody", "Barrows platebody of Dharok. Grants immense damage boost as HP drops when set is worn!", "RARE", 850000, { slot: "BODY", defenceBonus: 92, defenceMelee: 92, levelRequirement: 70, skillRequirement: "Defence", iconEmoji: "🥋" }));
-register(item("dharoks_greataxe", "Dharok's Greataxe", "Colossal rusted waraxe (+105 Strength). Deals devastating low-HP damage hits!", "RARE", 1200000, { slot: "WEAPON", attackSlash: 95, strengthBonus: 105, attackSpeedTicks: 5, levelRequirement: 70, skillRequirement: "Attack", iconEmoji: "🪓", specialAttackCost: 50, specialAttackName: "Wretched Cleave", specialAttackDescription: "Double damage strike scaling with lost HP!" }));
+// === Crypt Wardens Crypt Armors ===
 
-register(item("guthans_helm", "Guthan's Helm", "Ancient horned helm of Guthan the Infested.", "RARE", 250000, { slot: "HEAD", defenceBonus: 45, levelRequirement: 70, skillRequirement: "Defence", iconEmoji: "🪖" }));
-register(item("guthans_platebody", "Guthan's Platebody", "Barrows platebody of Guthan.", "RARE", 850000, { slot: "BODY", defenceBonus: 92, defenceMelee: 92, levelRequirement: 70, skillRequirement: "Defence", iconEmoji: "🥋" }));
-register(item("guthans_spear", "Guthan's Warspear", "A spear infused with vampiric life drain (+75 Stab, +75 Str). Heals player on hit!", "RARE", 1500000, { slot: "WEAPON", attackStab: 75, strengthBonus: 75, attackSpeedTicks: 4, levelRequirement: 70, skillRequirement: "Attack", iconEmoji: "🗡️" }));
+register(item("garrans_helm", "Garran's Helm", "Ancient horned helm of Garran the Infested.", "RARE", 250000, { slot: "HEAD", defenceBonus: 45, levelRequirement: 70, skillRequirement: "Defence", iconEmoji: "🪖" }));
+register(item("garrans_plate_armor", "Garran's Plate Armor", "Crypt Warden plate armor of Garran.", "RARE", 850000, { slot: "BODY", defenceBonus: 92, defenceMelee: 92, levelRequirement: 70, skillRequirement: "Defence", iconEmoji: "🥋" }));
+register(item("garrans_spear", "Garran's Warspear", "A spear infused with vampiric life drain (+75 Stab, +75 Str). Heals player on hit!", "RARE", 1500000, { slot: "WEAPON", attackStab: 75, strengthBonus: 75, attackSpeedTicks: 4, levelRequirement: 70, skillRequirement: "Attack", iconEmoji: "🗡️" }));
 
-register(item("ahrims_robetop", "Ahrim's Robetop", "Corrupted mage robe top (+30 Magic Atk, +30 Magic Def).", "RARE", 1100000, { slot: "BODY", attackMagic: 30, defenceMagic: 30, levelRequirement: 70, skillRequirement: "Magic", iconEmoji: "🥋" }));
-register(item("karils_leathertop", "Karil's Leathertop", "Corrupted ranger tunic (+30 Ranged Atk, +35 Ranged Def).", "RARE", 1100000, { slot: "BODY", attackRanged: 30, defenceRanged: 35, levelRequirement: 70, skillRequirement: "Ranged", iconEmoji: "🥋" }));
+register(item("morvains_robetop", "Morvain's Robetop", "Corrupted mage robe top (+30 Magic Atk, +30 Magic Def).", "RARE", 1100000, { slot: "BODY", attackMagic: 30, defenceMagic: 30, levelRequirement: 70, skillRequirement: "Magic", iconEmoji: "🥋" }));
+register(item("kestrels_leathertop", "Kestrel's Leathertop", "Corrupted ranger tunic (+30 Ranged Atk, +35 Ranged Def).", "RARE", 1100000, { slot: "BODY", attackRanged: 30, defenceRanged: 35, levelRequirement: 70, skillRequirement: "Ranged", iconEmoji: "🥋" }));
 
-// === God Wars Dungeon (GWD) Relics ===
-register(item("bandos_chestplate", "Bandos Chestplate", "Mighty platebody forged in war (+15 Str, +98 Def).", "LEGENDARY", 28000000, { slot: "BODY", strengthBonus: 15, defenceBonus: 98, defenceMelee: 98, levelRequirement: 65, iconEmoji: "🥋" }));
-register(item("bandos_tassets", "Bandos Tassets", "Primordial war tassets (+10 Str, +71 Def).", "LEGENDARY", 24000000, { slot: "LEGS", strengthBonus: 10, defenceBonus: 71, defenceMelee: 71, levelRequirement: 65, iconEmoji: "👖" }));
-register(item("armadyl_crossbow", "Armadyl Crossbow", "Holy avian crossbow firing precision bolts (+100 Ranged Atk).", "LEGENDARY", 32000000, { slot: "WEAPON", attackRanged: 100, rangedStrengthBonus: 70, attackSpeedTicks: 4, levelRequirement: 70, iconEmoji: "🏹", specialAttackCost: 40, specialAttackName: "Avian Eye", specialAttackDescription: "Doubles accuracy and guarantees a critical hit!" }));
-register(item("saradomin_sword", "Saradomin Sword", "Holy double-handed broadsword delivering lightning strikes (+82 Atk, +82 Str).", "RARE", 4500000, { slot: "WEAPON", attackSlash: 82, strengthBonus: 82, attackSpeedTicks: 4, levelRequirement: 70, iconEmoji: "⚔️" }));
-register(item("zamorakian_spear", "Zamorakian Spear", "Unholy barbed lance (+85 Atk, +75 Str).", "RARE", 6800000, { slot: "WEAPON", attackStab: 85, strengthBonus: 75, attackSpeedTicks: 4, levelRequirement: 70, iconEmoji: "🔱" }));
-register(item("staff_of_the_dead", "Staff of the Dead", "Unholy necromancer staff (+17 Magic Atk, +15% Magic Dmg).", "LEGENDARY", 14000000, { slot: "WEAPON", attackMagic: 17, magicDamageBonusPercent: 15, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🪄" }));
+// === Shattered Gods Dungeon Relics ===
+register(item("skywarden_crossbow", "Skywarden Crossbow", "Holy avian crossbow firing precision bolts (+100 Ranged Atk).", "LEGENDARY", 32000000, { slot: "WEAPON", attackRanged: 100, rangedStrengthBonus: 70, attackSpeedTicks: 4, levelRequirement: 70, iconEmoji: "🏹", specialAttackCost: 40, specialAttackName: "Avian Eye", specialAttackDescription: "Doubles accuracy and guarantees a critical hit!" }));
+register(item("dawnlight_sword", "Dawnlight Sword", "Holy double-handed broadsword delivering lightning strikes (+82 Atk, +82 Str).", "RARE", 4500000, { slot: "WEAPON", attackSlash: 82, strengthBonus: 82, attackSpeedTicks: 4, levelRequirement: 70, iconEmoji: "⚔️" }));
+register(item("duskfire_spear", "Duskfire Spear", "Unholy barbed lance (+85 Atk, +75 Str).", "RARE", 6800000, { slot: "WEAPON", attackStab: 85, strengthBonus: 75, attackSpeedTicks: 4, levelRequirement: 70, iconEmoji: "🔱" }));
+register(item("staff_of_the_hollow", "Staff of the Hollow", "Unholy necromancer staff (+17 Magic Atk, +15% Magic Dmg).", "LEGENDARY", 14000000, { slot: "WEAPON", attackMagic: 17, magicDamageBonusPercent: 15, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🪄" }));
 
-// === Theatre of Blood (ToB Raid II) Mythics ===
-register(item("scythe_of_vitur", "Scythe of Vitur", "Colossal vampyric scythe swinging a wide arc across 3 target squares!", "MYTHIC", 1500000000, { slot: "WEAPON", attackSlash: 110, strengthBonus: 125, attackSpeedTicks: 5, levelRequirement: 80, skillRequirement: "Attack", iconEmoji: "🪓", specialAttackCost: 50, specialAttackName: "Vampyric Harvest", specialAttackDescription: "Sweeping triple-hit slice dealing massive AOE damage!" }));
-register(item("ghrazi_rapier", "Ghrazi Rapier", "Lightweight deadly vampyric foil (+94 Stab Atk, +89 Str).", "MYTHIC", 450000000, { slot: "WEAPON", attackStab: 94, strengthBonus: 89, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🗡️" }));
-register(item("sanguinesti_staff", "Sanguinesti Staff", "Ancient blood staff healing 1/6th of damage dealt to player HP!", "MYTHIC", 380000000, { slot: "WEAPON", attackMagic: 25, magicDamageBonusPercent: 10, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🪄" }));
-register(item("avernic_defender", "Avernic Defender", "The ultimate off-hand defender (+30 Slash/Stab Atk, +8 Str Bonus).", "MYTHIC", 120000000, { slot: "SHIELD", attackSlash: 30, attackStab: 30, strengthBonus: 8, defenceBonus: 30, levelRequirement: 70, iconEmoji: "🛡️" }));
-register(item("pet_lil_zik", "Pet Lil' Zik", "A cute miniature mutated spider lord from Verzik's chamber!", "MYTHIC", 200000000, { isPet: true, isConsumable: true, iconEmoji: "🕷️" }));
+// === Theatre of Thorns Mythics ===
+register(item("gilded_rapier", "Gilded Rapier", "Lightweight deadly vampyric foil (+94 Stab Atk, +89 Str).", "MYTHIC", 450000000, { slot: "WEAPON", attackStab: 94, strengthBonus: 89, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🗡️" }));
+register(item("pet_lil_thorn", "Pet Lil' Thorn", "A cute miniature mutated spider lord from Verza's chamber!", "MYTHIC", 200000000, { isPet: true, isConsumable: true, iconEmoji: "🕷️" }));
 
 // === Fletching & Crafting Production Materials ===
-register(item("bow_string", "Bowstring", "Spun flax thread for stringing wooden longbows and shortbows.", "COMMON", 100, { isStackable: true, iconEmoji: "🧵" }));
 register(item("unstrung_yew_bow", "Unstrung Yew Shortbow", "Carved yew timber ready for bowstringing.", "UNCOMMON", 400, { iconEmoji: "🏹" }));
 register(item("yew_shortbow", "Yew Shortbow", "A sturdy high-tier yew shortbow (+48 Ranged Atk).", "UNCOMMON", 1200, { slot: "WEAPON", attackRanged: 48, attackSpeedTicks: 4, levelRequirement: 50, iconEmoji: "🏹" }));
 register(item("arrow_shaft", "Arrow Shafts", "Wooden shafts cut for arrowmaking.", "COMMON", 2, { isStackable: true, iconEmoji: "🥢" }));
 register(item("feather", "Feather", "Feathers for fletching arrows.", "COMMON", 2, { isStackable: true, iconEmoji: "🪶" }));
-register(item("rune_arrowtips", "Rune Arrowtips", "Forged runite heads for arrows.", "RARE", 120, { isStackable: true, iconEmoji: "🗡️" }));
-register(item("rune_arrow", "Rune Arrow", "Deadly runite-tipped arrow (+49 Ranged Str).", "RARE", 250, { slot: "AMMO", rangedStrengthBonus: 49, isStackable: true, iconEmoji: "🏹" }));
+register(item("rune_arrowtips", "Rune Arrowtips", "Forged rune-metal heads for arrows.", "RARE", 120, { isStackable: true, iconEmoji: "🗡️" }));
+register(item("rune_arrow", "Rune Arrow", "Deadly rune-metal-tipped arrow (+49 Ranged Str).", "RARE", 250, { slot: "AMMO", rangedStrengthBonus: 49, isStackable: true, iconEmoji: "🏹" }));
 
 register(item("dragonstone", "Cut Dragonstone", "Flawless sparkling purple gemstone.", "RARE", 12000, { iconEmoji: "💎" }));
 register(item("onyx", "Cut Onyx", "Deep pitch-black volcanic gem of immense latent power.", "LEGENDARY", 3000000, { iconEmoji: "🖤" }));
-register(item("amulet_of_glory", "Amulet of Glory", "Enchanted Dragonstone amulet granting +10 to all attack stats & +3 Prayer!", "LEGENDARY", 45000, { slot: "AMULET", attackSlash: 10, attackCrush: 10, attackStab: 10, attackRanged: 10, attackMagic: 10, prayerBonus: 3, iconEmoji: "📿" }));
-register(item("amulet_of_fury", "Amulet of Fury", "Enchanted Onyx amulet providing supreme defense (+15) and +8 Strength!", "MYTHIC", 3500000, { slot: "AMULET", defenceBonus: 15, strengthBonus: 8, prayerBonus: 5, iconEmoji: "📿" }));
+register(item("amulet_of_radiance", "Amulet of Radiance", "Enchanted Dragonstone amulet granting +10 to all attack stats & +3 Prayer!", "LEGENDARY", 45000, { slot: "AMULET", attackSlash: 10, attackCrush: 10, attackStab: 10, attackRanged: 10, attackMagic: 10, prayerBonus: 3, iconEmoji: "📿" }));
+register(item("amulet_of_wrath", "Amulet of Wrath", "Enchanted Onyx amulet providing supreme defense (+15) and +8 Strength!", "MYTHIC", 3500000, { slot: "AMULET", defenceBonus: 15, strengthBonus: 8, prayerBonus: 5, iconEmoji: "📿" }));
 
 // === Thieving Equipment & Loot ===
 register(item("lockpick", "Lockpick", "Essential tool for cracking lockboxes and chest mechanisms.", "COMMON", 150, { isStackable: true, iconEmoji: "🔑" }));
@@ -316,57 +309,57 @@ register(item("stolen_gem", "Stolen Ruby Gem", "Uncut ruby taken from market gem
 register(item("rogue_mask", "Rogue Mask", "Stealth camouflage mask doubling loot from pickpocketing!", "RARE", 25000, { slot: "HEAD", defenceBonus: 2, iconEmoji: "🥷" }));
 
 // Special & Mystery
-register(item("clue_scroll", "Clue Scroll (Elite)", "An elite clue scroll!", "LEGENDARY", 2500000, { iconEmoji: "📜" }));
-register(item("eldorath_mystery_box", "Eldorath Mystery Box", "A custom mythic mystery box!", "LEGENDARY", 25000000, { isMysteryBox: true, iconEmoji: "🎁" }));
+register(item("riddle_scroll", "Riddle Scroll (Elite)", "An elite riddle scroll!", "LEGENDARY", 2500000, { iconEmoji: "📜" }));
+register(item("eldorath_surprise_chest", "Eldorath Surprise Chest", "Random contents, equal odds (1 in 7 each): Skywarden Godblade, Hollow Godblade, Voidlash Whip, Venomed Dragon Dagger, Dragon Scimitar, 500 Bounty Tokens, or 100 Sharks. No real-money purchase.", "LEGENDARY", 25000000, { isSurpriseChest: true, iconEmoji: "🎁" }));
 
-// === Dragon Slayer Quest & Dragonfire Armor ===
-register(item("anti_dragon_shield", "Anti-Dragon Shield", "Ancient runic shield protecting against Elvarg's incinerating dragonfire!", "RARE", 2500, { slot: "SHIELD", defenceBonus: 18, levelRequirement: 32, iconEmoji: "🛡️" }));
-register(item("rune_platebody", "Rune Platebody", "Forged runite chest armor requiring Dragon Slayer completion (+82 Def).", "RARE", 65000, { slot: "BODY", defenceBonus: 82, levelRequirement: 40, iconEmoji: "🛡️" }));
-register(item("map_piece_1", "Melzar's Map Piece", "First piece of Ned's ancient Crandor sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
-register(item("map_piece_2", "Thalzar's Map Piece", "Second piece of Ned's ancient Crandor sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
-register(item("map_piece_3", "Lozar's Map Piece", "Third piece of Ned's ancient Crandor sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
-register(item("crandor_ticket", "Crandor Ship Pass", "Boarding pass for Captain Ned's vessel Lady Lumbridge.", "UNCOMMON", 1000, { iconEmoji: "🎟️" }));
+// === Embermaw's Fall & Dragonfire Armor ===
+register(item("dragonscale_shield", "Dragonscale Shield", "Ancient runic shield protecting against Embermaw's incinerating dragonfire!", "RARE", 2500, { slot: "SHIELD", defenceBonus: 18, levelRequirement: 32, iconEmoji: "🛡️" }));
+register(item("rune_plate_armor", "Rune Plate Armor", "Forged rune-metal chest armor requiring Embermaw's Fall completion (+82 Def).", "RARE", 65000, { slot: "BODY", defenceBonus: 82, levelRequirement: 40, iconEmoji: "🛡️" }));
+register(item("map_piece_1", "Sella's Map Piece", "First piece of Bram's ancient Cindervale sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
+register(item("map_piece_2", "Corvin's Map Piece", "Second piece of Bram's ancient Cindervale sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
+register(item("map_piece_3", "Mira's Map Piece", "Third piece of Bram's ancient Cindervale sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
+register(item("cindervale_ticket", "Cindervale Ship Pass", "Boarding pass for Captain Bram's vessel Lady Brindle.", "UNCOMMON", 1000, { iconEmoji: "🎟️" }));
 
 // === Farming Guild & Supplies ===
 register(item("compost", "Compost", "Organic plant fertilizer increasing crop yields by +25%.", "COMMON", 35, { isStackable: true, iconEmoji: "🟤" }));
 register(item("supercompost", "Supercompost", "Rich pine ash compost increasing crop yields by +60% and preventing disease!", "UNCOMMON", 250, { isStackable: true, iconEmoji: "✨" }));
 register(item("plant_cure", "Plant Cure", "Medicinal potion spray restoring diseased plants to health.", "COMMON", 40, { isStackable: true, iconEmoji: "🧪" }));
 register(item("watermelon_seed", "Watermelon Seed", "Seed for juicy watermelons (Level 47 Farming).", "UNCOMMON", 150, { isStackable: true, iconEmoji: "🌱" }));
-register(item("snape_grass_seed", "Snape Grass Seed", "Seed for Snape Grass herb secondary (Level 61 Farming).", "RARE", 800, { isStackable: true, iconEmoji: "🌱" }));
+register(item("moon_grass_seed", "Moon Grass Seed", "Seed for Moon Grass herb secondary (Level 61 Farming).", "RARE", 800, { isStackable: true, iconEmoji: "🌱" }));
 register(item("papaya_seed", "Papaya Tree Seed", "Seed for sweet papaya fruit trees (Level 57 Farming).", "RARE", 3500, { isStackable: true, iconEmoji: "🌱" }));
 register(item("watermelon", "Watermelon", "Juicy fresh watermelon slice healing 12 HP.", "UNCOMMON", 120, { isConsumable: true, healAmount: 12, iconEmoji: "🍉" }));
-register(item("snape_grass", "Snape Grass", "Vital potion herb secondary used for Prayer Potions.", "UNCOMMON", 450, { isStackable: true, iconEmoji: "🌿" }));
+register(item("moon_grass", "Moon Grass", "Vital potion herb secondary used for Prayer Potions.", "UNCOMMON", 450, { isStackable: true, iconEmoji: "🌿" }));
 register(item("papaya", "Papaya Fruit", "Delicious tropical papaya fruit restoring 18 HP.", "RARE", 1200, { isConsumable: true, healAmount: 18, iconEmoji: "🥭" }));
 
-// === Combat Achievements & Clan & Completionist ===
-register(item("combat_hilt", "Ghalak's Combat Hilt", "Awarded for completing Combat Achievements! Grants +5 All Atk & +4 Str.", "LEGENDARY", 500000, { slot: "WEAPON", attackSlash: 15, attackCrush: 15, attackStab: 15, strengthBonus: 8, iconEmoji: "⚔️" }));
-register(item("clan_charter", "Clan Charter Scroll", "Official charter scroll to establish a registered Clan in Brindle Realm.", "RARE", 100000, { iconEmoji: "📜" }));
-register(item("comp_cape", "Completionist Cape", "The pinnacle achievement cape awarded for completing 100% of all content!", "MYTHIC", 10000000, { slot: "CAPE", defenceBonus: 30, attackSlash: 12, attackCrush: 12, attackStab: 12, attackRanged: 12, attackMagic: 12, strengthBonus: 10, prayerBonus: 10, iconEmoji: "👑" }));
+// (renamed for originality; see POLICY notes)
+register(item("combat_hilt", "Ghalak's Combat Hilt", "Awarded for completing Battle Honours! Grants +5 All Atk & +4 Str.", "LEGENDARY", 500000, { slot: "WEAPON", attackSlash: 15, attackCrush: 15, attackStab: 15, strengthBonus: 8, iconEmoji: "⚔️" }));
+register(item("guild_charter", "Guild Charter Scroll", "Official charter scroll to establish a registered Guild in Brindle Realm.", "RARE", 100000, { iconEmoji: "📜" }));
+register(item("grandmaster_cape", "Grandmaster Cape", "The pinnacle achievement cape awarded for completing 100% of all content!", "MYTHIC", 10000000, { slot: "CAPE", defenceBonus: 30, attackSlash: 12, attackCrush: 12, attackStab: 12, attackRanged: 12, attackMagic: 12, strengthBonus: 10, prayerBonus: 10, iconEmoji: "👑" }));
 
-// === Theatre of Blood (ToB) Raids Uniques ===
-register(item("scythe_of_vitur", "Scythe of Vitur", "Massive triple-hitting sanguine scythe from Verzik Vitur (+110 Slash, +15 Str)!", "MYTHIC", 120000000, { slot: "WEAPON", attackSlash: 110, strengthBonus: 15, attackSpeedTicks: 5, levelRequirement: 75, iconEmoji: "🩸" }));
-register(item("sanguinesti_staff", "Sanguinesti Staff", "Ancient blood staff draining HP on hit to heal the wielder (+28 Magic Atk)!", "LEGENDARY", 45000000, { slot: "WEAPON", attackMagic: 28, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🪄" }));
-register(item("avernic_defender", "Avernic Defender", "The ultimate off-hand defender offering unmatched melee accuracy (+29) & strength (+8)!", "LEGENDARY", 60000000, { slot: "SHIELD", attackSlash: 29, attackCrush: 29, attackStab: 29, strengthBonus: 8, levelRequirement: 70, iconEmoji: "🛡️" }));
+// === Theatre of Thorns Expeditions Uniques ===
+register(item("scythe_of_thorne", "Scythe of Thorne", "Massive triple-hitting sanguine scythe from Verza Thorne (+110 Slash, +15 Str)!", "MYTHIC", 120000000, { slot: "WEAPON", attackSlash: 110, strengthBonus: 15, attackSpeedTicks: 5, levelRequirement: 75, iconEmoji: "🩸" }));
+register(item("sanguine_staff", "Sanguine Staff", "Ancient blood staff draining HP on hit to heal the wielder (+28 Magic Atk)!", "LEGENDARY", 45000000, { slot: "WEAPON", attackMagic: 28, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🪄" }));
+register(item("ember_defender", "Ember Defender", "The ultimate off-hand defender offering unmatched melee accuracy (+29) & strength (+8)!", "LEGENDARY", 60000000, { slot: "SHIELD", attackSlash: 29, attackCrush: 29, attackStab: 29, strengthBonus: 8, levelRequirement: 70, iconEmoji: "🛡️" }));
 
-// === Barrows Armor & Weapons ===
-register(item("dharoks_greataxe", "Dharok's Greataxe", "Massive 2H greataxe. Deals scaling damage as your HP drops!", "RARE", 3500000, { slot: "WEAPON", attackSlash: 95, attackCrush: 105, strengthBonus: 105, attackSpeedTicks: 6, levelRequirement: 70, iconEmoji: "🪓" }));
-register(item("dharoks_helm", "Dharok's Helm", "Corrupted Barrows helmet (+45 Def).", "RARE", 1200000, { slot: "HEAD", defenceBonus: 45, levelRequirement: 70, iconEmoji: "🪖" }));
-register(item("dharoks_platebody", "Dharok's Platebody", "Heavy Barrows platebody (+122 Def).", "RARE", 2500000, { slot: "BODY", defenceBonus: 122, levelRequirement: 70, iconEmoji: "🛡️" }));
-register(item("dharoks_platelegs", "Dharok's Platelegs", "Heavy Barrows platelegs (+85 Def).", "RARE", 2200000, { slot: "LEGS", defenceBonus: 85, levelRequirement: 70, iconEmoji: "👖" }));
-register(item("guthans_warspear", "Guthan's Warspear", "Ancient Barrows spear. Chance to drain enemy HP on hit!", "RARE", 2800000, { slot: "WEAPON", attackStab: 75, attackSlash: 75, strengthBonus: 75, attackSpeedTicks: 5, levelRequirement: 70, iconEmoji: "🗡️" }));
+// === Sunken Crypts Armor & Weapons ===
+register(item("durgans_greataxe", "Durgan's Greataxe", "Massive 2H greataxe. Deals scaling damage as your HP drops!", "RARE", 3500000, { slot: "WEAPON", attackSlash: 95, attackCrush: 105, strengthBonus: 105, attackSpeedTicks: 6, levelRequirement: 70, iconEmoji: "🪓" }));
+register(item("durgans_helm", "Durgan's Helm", "Corrupted Crypt Warden helmet (+45 Def).", "RARE", 1200000, { slot: "HEAD", defenceBonus: 45, levelRequirement: 70, iconEmoji: "🪖" }));
+register(item("durgans_plate_armor", "Durgan's Plate Armor", "Heavy Crypt Warden plate armor (+122 Def).", "RARE", 2500000, { slot: "BODY", defenceBonus: 122, levelRequirement: 70, iconEmoji: "🛡️" }));
+register(item("durgans_plate_leggings", "Durgan's Plate Leggings", "Heavy Crypt Warden plate leggings (+85 Def).", "RARE", 2200000, { slot: "LEGS", defenceBonus: 85, levelRequirement: 70, iconEmoji: "👖" }));
+register(item("garrans_warspear", "Garran's Warspear", "Ancient Crypt Warden spear. Chance to drain enemy HP on hit!", "RARE", 2800000, { slot: "WEAPON", attackStab: 75, attackSlash: 75, strengthBonus: 75, attackSpeedTicks: 5, levelRequirement: 70, iconEmoji: "🗡️" }));
 
-// === God Wars Dungeon (GWD) Armors & Godswords ===
-register(item("bandos_godsword", "Bandos Godsword", "Mighty 2H Godsword! Special attack drains enemy defense levels (+132 Slash, +132 Str)!", "LEGENDARY", 28000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, attackSpeedTicks: 6, levelRequirement: 75, iconEmoji: "🗡️" }));
-register(item("saradomin_godsword", "Saradomin Godsword", "Mighty 2H Godsword! Special attack restores HP & Prayer points (+132 Slash, +132 Str)!", "LEGENDARY", 32000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, attackSpeedTicks: 6, levelRequirement: 75, iconEmoji: "🗡️" }));
-register(item("armadyl_godsword", "Armadyl Godsword", "Mighty 2H Godsword! Special attack deals +25% increased damage (+132 Slash, +132 Str)!", "LEGENDARY", 45000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, attackSpeedTicks: 6, levelRequirement: 75, iconEmoji: "🗡️" }));
-register(item("bandos_chestplate", "Bandos Chestplate", "Ancient war platebody worn by General Graardor (+126 Def, +4 Str)!", "LEGENDARY", 18000000, { slot: "BODY", defenceBonus: 126, strengthBonus: 4, levelRequirement: 65, iconEmoji: "🛡️" }));
-register(item("bandos_tassets", "Bandos Tassets", "Ancient war tassets worn by General Graardor (+71 Def, +2 Str)!", "LEGENDARY", 22000000, { slot: "LEGS", defenceBonus: 71, strengthBonus: 2, levelRequirement: 65, iconEmoji: "👖" }));
+// === Shattered Gods Dungeon Armors & Godblades ===
+register(item("warbringer_godblade", "Warbringer Godblade", "Mighty 2H Godblade! Special attack drains enemy defense levels (+132 Slash, +132 Str)!", "LEGENDARY", 28000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, attackSpeedTicks: 6, levelRequirement: 75, iconEmoji: "🗡️" }));
+register(item("dawnlight_godblade", "Dawnlight Godblade", "Mighty 2H Godblade! Special attack restores HP & Prayer points (+132 Slash, +132 Str)!", "LEGENDARY", 32000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, attackSpeedTicks: 6, levelRequirement: 75, iconEmoji: "🗡️" }));
+register(item("skywarden_godblade", "Skywarden Godblade", "Mighty 2H Godblade! Special attack deals +25% increased damage (+132 Slash, +132 Str)!", "LEGENDARY", 45000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, attackSpeedTicks: 6, levelRequirement: 75, iconEmoji: "🗡️" }));
+register(item("warbringer_chestplate", "Warbringer Chestplate", "Ancient war plate armor worn by General Graalor (+126 Def, +4 Str)!", "LEGENDARY", 18000000, { slot: "BODY", defenceBonus: 126, strengthBonus: 4, levelRequirement: 65, iconEmoji: "🛡️" }));
+register(item("warbringer_tassets", "Warbringer Tassets", "Ancient war tassets worn by General Graalor (+71 Def, +2 Str)!", "LEGENDARY", 22000000, { slot: "LEGS", defenceBonus: 71, strengthBonus: 2, levelRequirement: 65, iconEmoji: "👖" }));
 
 // === Crafting & Fletching Materials ===
 register(item("bow_string", "Bow String", "Spun flax used to string shortbows and longbows.", "COMMON", 10, { isStackable: true, iconEmoji: "🧵" }));
 register(item("flax", "Flax", "Raw flax plant harvested from field allotments.", "COMMON", 5, { isStackable: true, iconEmoji: "🌾" }));
-register(item("green_dhide_body", "Green D'hide Body", "Tough dragonhide body armor (+40 Ranged Def).", "UNCOMMON", 12000, { slot: "BODY", defenceBonus: 40, levelRequirement: 40, iconEmoji: "🥋" }));
-register(item("black_dhide_body", "Black D'hide Body", "Supreme dragonhide body armor (+70 Ranged Def).", "RARE", 45000, { slot: "BODY", defenceBonus: 70, levelRequirement: 70, iconEmoji: "🥋" }));
+register(item("green_dragonhide_body", "Green Dragonhide Body", "Tough dragonhide body armor (+40 Ranged Def).", "UNCOMMON", 12000, { slot: "BODY", defenceBonus: 40, levelRequirement: 40, iconEmoji: "🥋" }));
+register(item("black_dragonhide_body", "Black Dragonhide Body", "Supreme dragonhide body armor (+70 Ranged Def).", "RARE", 45000, { slot: "BODY", defenceBonus: 70, levelRequirement: 70, iconEmoji: "🥋" }));
 
 export function getItem(id: string): ItemDefinition {
   return ITEMS[id] ?? {
