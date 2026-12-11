@@ -1,5 +1,8 @@
 // Browser smoke test: the built game boots, ENTER REALM starts it, a save
-// is written, and nothing errors. Run after `npm run build`:
+// is written, and nothing errors. It also checks the phone layouts: at
+// 640x360 and 860x400 the objective banner, the enemy panel, the quest toast,
+// the chat and the tab bar must not overlap, the goal text must be whole, and
+// every word in the Options quality row must fit. Run after `npm run build`:
 //   npm run test:smoke
 // Playwright is test-only tooling (Apache-2.0); CI installs it pinned
 // (see .github/workflows/ci.yml). Locally: npm i -D playwright &&
@@ -136,6 +139,104 @@ try {
   check("no failed asset responses", badResponses.length === 0, badResponses.join(" | "));
 
   await ctx.close();
+
+  // --- Phone layout checks ---------------------------------------------
+  // The HUD stacks three cards: objective banner, enemy panel, quest toast.
+  // "More > HUD test" shows the panel and the toast on demand. A fresh game
+  // starts with the guide card, so the probe closes it first.
+  for (const [w, h] of [[640, 360], [860, 400]]) {
+    const label = `${w}x${h}`;
+    const lc = await browser.newContext({
+      viewport: { width: w, height: h },
+      reducedMotion: "reduce",
+    });
+    // Turn on the test row before any game code runs.
+    await lc.addInitScript(() => {
+      try {
+        localStorage.setItem("dungeon_quest_settings", JSON.stringify({ debugHud: true }));
+      } catch (_e) { /* storage off: the test row stays hidden and the check fails */ }
+    });
+    const lp = await lc.newPage();
+    lp.setDefaultTimeout(15_000);
+    const layoutErrors = [];
+    lp.on("pageerror", (e) => layoutErrors.push(String(e).slice(0, 200)));
+    try {
+      await lp.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      await lp.getByText(/ENTER REALM/i).first().click();
+      await lp.waitForSelector('[data-hud="banner"]', { timeout: 20_000 });
+      const guide = lp.getByRole("button", { name: /Let's play/i });
+      if (await guide.count()) await guide.first().click().catch(() => {});
+
+      await lp.locator('button[title="More actions"]').first().click();
+      await lp.getByRole("button", { name: /HUD test/i }).first().click();
+      await lp.waitForSelector('[data-hud="toast"]', { timeout: 5_000 });
+
+      const boxes = await lp.evaluate(() => {
+        const pick = (name) => {
+          const el = document.querySelector(`[data-hud="${name}"]`);
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return {
+            x: r.x, y: r.y, right: r.right, bottom: r.bottom,
+            scrollW: el.scrollWidth, clientW: el.clientWidth,
+            scrollH: el.scrollHeight, clientH: el.clientHeight,
+          };
+        };
+        return {
+          banner: pick("banner"), goal: pick("goal"), target: pick("target"),
+          toast: pick("toast"), chat: pick("chat"), tabbar: pick("tabbar"),
+        };
+      });
+      const missing = Object.entries(boxes).filter(([, b]) => !b).map(([k]) => k);
+      check(`${label} HUD boxes found`, missing.length === 0, missing.join(", "));
+
+      const ov = (a, b) =>
+        !!a && !!b && a.x < b.right - 1 && b.x < a.right - 1 &&
+        a.y < b.bottom - 1 && b.y < a.bottom - 1;
+      const gap = (a, b) => (a && b ? Math.round(b.y - a.bottom) : NaN);
+      check(`${label} enemy panel under banner`,
+        !!boxes.banner && !!boxes.target && boxes.target.y >= boxes.banner.bottom - 1,
+        `gap ${gap(boxes.banner, boxes.target)}px`);
+      check(`${label} toast under enemy panel`,
+        !!boxes.target && !!boxes.toast && boxes.toast.y >= boxes.target.bottom - 1,
+        `gap ${gap(boxes.target, boxes.toast)}px`);
+      check(`${label} toast clear of the tab bar`,
+        !!boxes.toast && !!boxes.tabbar && boxes.toast.bottom <= boxes.tabbar.y + 1,
+        `gap ${gap(boxes.toast, boxes.tabbar)}px`);
+      check(`${label} toast clear of the chat`,
+        !!boxes.toast && !ov(boxes.toast, boxes.chat),
+        boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");
+      check(`${label} banner clear of the tab bar`, !ov(boxes.banner, boxes.tabbar));
+      check(`${label} toast inside the screen`,
+        !!boxes.toast && boxes.toast.x >= -1 && boxes.toast.right <= w + 1,
+        boxes.toast ? `${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)} of ${w}` : "box missing");
+      check(`${label} goal text not cut`,
+        !!boxes.goal && boxes.goal.scrollW <= boxes.goal.clientW + 1 && boxes.goal.scrollH <= boxes.goal.clientH + 1,
+        boxes.goal ? `needs ${boxes.goal.scrollW}x${boxes.goal.scrollH}, box ${boxes.goal.clientW}x${boxes.goal.clientH}` : "box missing");
+
+      // Options > Video quality: every word whole, even in a narrow pane.
+      await lp.getByRole("button", { name: /Options/i }).first().click();
+      await lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first().click();
+      const quality = await lp.evaluate(() =>
+        [...document.querySelectorAll("[data-quality]")].map((el) => {
+          const r = el.getBoundingClientRect();
+          return {
+            text: (el.textContent || "").trim(),
+            scrollW: el.scrollWidth, clientW: el.clientWidth, right: r.right,
+          };
+        }));
+      const cut = quality.filter((q) => q.scrollW > q.clientW + 1);
+      check(`${label} quality words whole`,
+        quality.length === 4 && cut.length === 0 && quality.every((q) => q.right <= w + 1),
+        quality.length !== 4 ? `${quality.length} buttons` : cut.map((q) => q.text).join(", "));
+
+      check(`${label} no page errors`, layoutErrors.length === 0, layoutErrors.join(" | "));
+    } catch (e) {
+      check(`${label} layout run completes`, false, String(e).slice(0, 300));
+    } finally {
+      await lc.close().catch(() => {});
+    }
+  }
 } catch (e) {
   check("smoke run completes", false, String(e).slice(0, 300));
 } finally {

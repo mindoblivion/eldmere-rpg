@@ -1,6 +1,7 @@
 // Engine/combat regression suite (2026-12-11 swarm audit).
-// Deterministic: Math.random is stubbed per check. Run via `npm test`
-// (chained after playthrough) or directly with bun/esbuild.
+// Deterministic: Math.random is stubbed per check. NOT in the gate yet: 35 of
+// 42 checks fail against the shipped engine (see RELEASE.md, "Suites not in
+// the gate"). Repair the checks before you add this file to CI.
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,

@@ -84,24 +84,48 @@ const QuestToast: React.FC<{
   short: boolean;
   fs: (n: number) => number;
   guildLabel?: string | null;
-}> = ({ toast, top, compact, short, fs, guildLabel }) => (
-  <div style={{
+  rightAlign: boolean;
+}> = ({ toast, top, compact, short, fs, guildLabel, rightAlign }) => {
+  // A 640x360 screen has no free centre: banner and enemy panel take the top
+  // band, the chat owns the bottom left and the tab bar the bottom right. The
+  // card docks just above the tab bar on the right, as one title row plus one
+  // badge row, so it covers no button and no chat line.
+  const tight = rightAlign;
+  return (
+  <div data-hud="toast" style={{
     position: "absolute",
     // Under the banner, and under the target panel when a fight is on.
-    // The top band is the only free strip on a 640x360 screen.
-    top,
-    left: "50%", transform: "translateX(-50%)", zIndex: 60,
+    top: tight ? undefined : top,
+    bottom: tight ? "calc(104px + env(safe-area-inset-bottom))" : undefined,
+    // Right of the chat, which ends near 240px on the narrow layouts.
+    left: tight ? "auto" : "50%",
+    right: tight ? 8 : "auto",
+    transform: tight ? "none" : "translateX(-50%)",
+    zIndex: 60,
     background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
     border: "2px solid #FFD700", borderRadius: 10,
-    // A short screen has one free band, so the card is tighter there.
-    padding: compact || short ? "7px 10px" : "12px 20px", textAlign: "center",
+    padding: tight ? "4px 8px" : (compact || short ? "7px 10px" : "12px 20px"),
+    textAlign: "center",
     boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
-    maxWidth: compact || short ? "min(94%, 520px)" : "92%",
-    animation: "eld-pop 220ms ease-out",
+    maxWidth: tight ? "calc(100vw - 268px)" : (compact || short ? "min(94%, 520px)" : "92%"),
+    // The centred card pops in from the middle. The docked card is anchored
+    // on its right edge, so the same keyframes would throw it half its width
+    // to the left for a moment and put it over the chat.
+    animation: tight ? "eld-pop-right 220ms ease-out" : "eld-pop 220ms ease-out",
   }}>
-    <div style={{ color: "#00FF80", fontSize: fs(compact || short ? 13 : 16), fontWeight: 900, letterSpacing: 0.5 }}>🎉 Quest Complete!</div>
-    <div style={{ color: "#FFD700", fontSize: fs(compact || short ? 11 : 13), fontWeight: "bold", marginTop: 1 }}>{toast.title}</div>
-    <div style={{ display: "flex", gap: compact || short ? 3 : 6, justifyContent: "center", flexWrap: "wrap", marginTop: compact || short ? 3 : 4 }}>
+    <div style={{
+      color: "#00FF80", fontSize: fs(tight ? 10 : (compact || short ? 13 : 16)),
+      fontWeight: 900, letterSpacing: 0.5,
+      whiteSpace: tight ? "nowrap" : undefined,
+      overflow: tight ? "hidden" : undefined,
+      textOverflow: tight ? "ellipsis" : undefined,
+    }}>
+      🎉 Quest Complete!{tight && <span style={{ color: "#FFD700" }}> {toast.title}</span>}
+    </div>
+    {!tight && (
+      <div style={{ color: "#FFD700", fontSize: fs(compact || short ? 11 : 13), fontWeight: "bold", marginTop: 1 }}>{toast.title}</div>
+    )}
+    <div style={{ display: "flex", gap: compact || short ? 3 : 6, justifyContent: "center", flexWrap: "wrap", marginTop: tight ? 2 : (compact || short ? 3 : 4) }}>
       {typeof toast.qp === "number" && (
         <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
       )}
@@ -115,11 +139,12 @@ const QuestToast: React.FC<{
         <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
       )}
     </div>
-    {guildLabel && (
+    {guildLabel && !tight && (
       <div style={{ color: "#E040FB", fontSize: fs(9), marginTop: compact || short ? 2 : 4 }}>Guild rank: {guildLabel}</div>
     )}
   </div>
-);
+  );
+};
 
 export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, setActiveTab, settings, onSettingsChanged }) => {
   const player = state.player;
@@ -160,6 +185,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Larger text makes it taller, so the estimate grows with it and the toast
   // keeps its gap below the panel instead of covering it.
   const targetPanelHeight = 46 + Math.round((textMul - 1) * 30);
+  // A short landscape screen (640x360) holds the goal text on two rows. One
+  // row with an ellipsis cut the title ("Speak to Starter ..."), and the
+  // player lost the rest of the instruction. On a narrow portrait screen the
+  // walk and oath buttons take the banner width, so the text keeps one row
+  // with its ellipsis there. The banner reports its height below.
+  const wrapGoal = short && !compact;
   const [showHerbalismLab, setShowHerbalismLab] = useState(false);
   const [showRiddleDialog, setShowRiddleDialog] = useState(false);
   const [showHouseBuilder, setShowHouseBuilder] = useState(false);
@@ -193,18 +224,29 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerBottom, setBannerBottom] = useState(144);
   useEffect(() => {
+    const el = bannerRef.current;
+    if (!el) return;
     const measure = () => {
-      const el = bannerRef.current;
-      if (!el) return;
       const bottom = Math.round(el.getBoundingClientRect().bottom);
       setBannerBottom(prev => (Math.abs(prev - bottom) > 1 ? bottom : prev));
     };
     measure();
     window.addEventListener("resize", measure);
+    // The banner grows when the goal wraps or a button appears. A size
+    // observer reports that at once, so the panel and toast never sit on the
+    // banner for the first half second. The poll stays as a fallback.
+    let ro: ResizeObserver | null = null;
+    try {
+      if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(measure);
+        ro.observe(el);
+      }
+    } catch (_e) { ro = null; }
     const id = window.setInterval(measure, 500);
     return () => {
       window.removeEventListener("resize", measure);
       window.clearInterval(id);
+      ro?.disconnect();
     };
   }, []);
   const [showGuide, setShowGuide] = useState<boolean>(() => {
@@ -536,6 +578,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           from { transform: translate(-50%, -10px) scale(0.92); opacity: 0; }
           to { transform: translate(-50%, 0) scale(1); opacity: 1; }
         }
+        @keyframes eld-pop-right {
+          from { transform: translateY(-10px) scale(0.92); opacity: 0; }
+          to { transform: translateY(0) scale(1); opacity: 1; }
+        }
         .hud-tab-btn { position: relative; }
         .hud-touch-tabs .hud-tab-btn::after {
           content: ""; position: absolute; left: 0; right: 0; top: 50%;
@@ -594,7 +640,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>
       )}
       {/* === TOP-CENTER: Direct On-Boarding & Active Goal Banner === */}
-      <div ref={bannerRef} style={{
+      <div ref={bannerRef} data-hud="banner" style={{
         position: "absolute",
         // Below the top-left toolbar: at top:6 this banner covered the quick
         // tabs (Honours, Log, ...) and swallowed their clicks.
@@ -631,7 +677,16 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
             OBJECTIVE
           </span>
-          <span style={{ color: "#EAF8FF", fontSize: fs(10), fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span data-hud="goal" style={{
+            color: "#EAF8FF", fontSize: fs(10), fontWeight: "bold",
+            textShadow: "0 1px 2px rgba(0,0,0,0.8)",
+            whiteSpace: wrapGoal ? "normal" : "nowrap",
+            overflow: "hidden", textOverflow: "ellipsis",
+            lineHeight: wrapGoal ? 1.2 : undefined,
+            display: wrapGoal ? "-webkit-box" : undefined,
+            WebkitLineClamp: wrapGoal ? 2 : undefined,
+            WebkitBoxOrient: wrapGoal ? "vertical" : undefined,
+          }}>
             {currentGoalText}
           </span>
           {goalProgress && (
@@ -703,7 +758,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         )}
       </div>
       {targetView && (
-        <div style={{
+        <div data-hud="target" style={{
           position: "absolute",
           top: bannerBottom + (compact ? 12 : 6),
           left: compact ? 8 : "50%",
@@ -1091,7 +1146,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       </div>
 
       {/* === BOTTOM-RIGHT: Unified Non-Overlapping HUD Panel & Tab Bar === */}
-      <div style={{
+      <div data-hud="tabbar" style={{
         position: "absolute",
         // Clear of the screen edge: at bottom 6 the tab labels were clipped.
         bottom: "calc(10px + env(safe-area-inset-bottom))",
@@ -1987,6 +2042,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             : bannerBottom + 8}
           compact={compact}
           short={short}
+          rightAlign={short}
           fs={fs}
           guildLabel={guildRank(player).current ? rankName(guildRank(player).current) : null}
         />

@@ -43,7 +43,7 @@ export const Chatbox: React.FC<Props> = ({ messages, width = "74%", showFilters 
     : messages.filter(m => channelOf(String(m?.message ?? "")) === filter);
 
   return (
-    <div style={{
+    <div data-hud="chat" style={{
       width, maxWidth: 330, position: "absolute",
       bottom: "env(safe-area-inset-bottom)", left: "env(safe-area-inset-left)", zIndex: 5,
       background: "linear-gradient(180deg, rgba(34,27,21,0.92) 0%, rgba(16,13,10,0.92) 100%)",
