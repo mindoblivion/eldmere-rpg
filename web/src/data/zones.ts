@@ -75,7 +75,7 @@ function createStarterIsle(): ZoneDefinition {
   return {
     id: "starter_isle", name: "Starter Isle", width: 20, height: 20,
     spawnTileX: 9, spawnTileY: 12, musicTrack: "First Steps",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
 
@@ -165,7 +165,9 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "brindle_agility_start", entityType: "agility_start_wall", name: "Rough Wall (Agility)", emoji: "🧗", tileX: 12, tileY: 14, examineText: "Climb the rough wall to begin the Brindle Rooftop Agility Course!", isInteractiveObject: true },
     // Housing & Raids & Emberwilds Portals
     { id: "house_portal_mainland", entityType: "house_portal", name: "House Portal", emoji: "🏠", tileX: 8, tileY: 20, examineText: "Enter your Hero's Cottage !", isInteractiveObject: true, isBlocked: true },
-    { id: "raid_deep_portal", entityType: "raid_portal", name: "Chambers of the Deep Portal", emoji: "🐉", tileX: 34, tileY: 28, examineText: "Form a raid expedition and face Ferron, Mossasaur, and the Great Ulm!", isInteractiveObject: true, isBlocked: true },
+    // raid_deep_portal was at 34,28 (inside the river, no reachable adjacent
+    // tile; only reachable by wall-clipping). Moved beside the other portals.
+    { id: "raid_deep_portal", entityType: "raid_portal", name: "Chambers of the Deep Portal", emoji: "🐉", tileX: 32, tileY: 27, examineText: "Form a raid expedition and face Ferron, Mossasaur, and the Great Ulm!", isInteractiveObject: true, isBlocked: true },
     { id: "raid_thorns_portal", entityType: "thorns_portal", name: "Theatre of Thorns Portal", emoji: "🩸", tileX: 32, tileY: 28, examineText: "Enter the sanguine raid against Verza Thorne!", isInteractiveObject: true, isBlocked: true },
     { id: "crypts_portal", entityType: "crypts_portal", name: "Sunken Crypts Mound Portal", emoji: "⚰️", tileX: 6, tileY: 28, examineText: "Descend into the tombs of the six Crypt Wardens!", isInteractiveObject: true, isBlocked: true },
     { id: "gwd_entrance_portal", entityType: "gwd_portal", name: "Shattered Gods Dungeon Entrance", emoji: "⚔️", tileX: 2, tileY: 28, examineText: "Enter the frozen battleground of General Graalor & Commander Zilvara!", isInteractiveObject: true, isBlocked: true },
@@ -695,7 +697,15 @@ function createSunkenCrypts(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "crypt_chest", entityType: "crypt_chest", name: "Sunken Crypt Rewards Chest", emoji: "⚰️", tileX: 12, tileY: 12, examineText: "Open to claim Crypt Warden armor and death runes!", isInteractiveObject: true, isBlocked: true },
+    // Six Crypt Wardens guard the chest; openCryptChest requires all six
+    // defeated (tracked in player.cryptState.wardensDefeated).
+    { id: "crypt_warden_1", entityType: "skeleton", name: "Crypt Warden I", emoji: "💀", tileX: 6, tileY: 6, examineText: "One of the six Crypt Wardens.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
+    { id: "crypt_warden_2", entityType: "skeleton", name: "Crypt Warden II", emoji: "💀", tileX: 17, tileY: 6, examineText: "One of the six Crypt Wardens.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
+    { id: "crypt_warden_3", entityType: "bloodfiend", name: "Crypt Warden III", emoji: "👅", tileX: 6, tileY: 11, examineText: "One of the six Crypt Wardens.", combatLevel: 76, wanderRadius: 2, isCombatNpc: true },
+    { id: "crypt_warden_4", entityType: "bloodfiend", name: "Crypt Warden IV", emoji: "👅", tileX: 17, tileY: 11, examineText: "One of the six Crypt Wardens.", combatLevel: 76, wanderRadius: 2, isCombatNpc: true },
+    { id: "crypt_warden_5", entityType: "dark_beast", name: "Crypt Warden V", emoji: "🐂", tileX: 8, tileY: 16, examineText: "One of the six Crypt Wardens.", combatLevel: 182, wanderRadius: 2, isCombatNpc: true },
+    { id: "crypt_warden_6", entityType: "dark_beast", name: "Crypt Warden VI", emoji: "🐂", tileX: 15, tileY: 16, examineText: "One of the six Crypt Wardens.", combatLevel: 182, wanderRadius: 2, isCombatNpc: true },
+    { id: "crypt_chest", entityType: "crypt_chest", name: "Sunken Crypt Rewards Chest", emoji: "⚰️", tileX: 12, tileY: 12, examineText: "Defeat the six Crypt Wardens, then search: equal 1/8 odds each for Durgan/Garran gear, 100 death runes, 100 blood runes, or 50,000 coins.", isInteractiveObject: true, isBlocked: true },
     { id: "crypts_exit", entityType: "crypts_exit", name: "Crypt Stairs Exit", emoji: "🪜", tileX: 12, tileY: 22, examineText: "Exit the Sunken Crypts.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));

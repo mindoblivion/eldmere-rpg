@@ -196,6 +196,7 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
       { itemId: "death_rune", qtyMin: 30, qtyMax: 80, chance: 0.8 },
       { itemId: "torstol_seed", qtyMin: 1, qtyMax: 2, chance: 0.2 },
       { itemId: "abyssal_whip_blood", qtyMin: 1, qtyMax: 1, chance: 0.05, isRare: true },
+      { itemId: "black_dhide", qtyMin: 1, qtyMax: 2, chance: 0.5 },
     ],
   },
   // Emberkin Ember Cave Monsters
@@ -710,6 +711,7 @@ export const THIEVING_TARGETS = [
 // === Production Recipes ===
 export const CRAFTING_RECIPES = [
   { id: "craft_green_body", name: "Green D'hide Body", skillName: "Crafting" as const, reqLevel: 63, xp: 186, emoji: "🥋", inputs: [{ itemId: "green_dragonhide", qty: 3 }], outputItemId: "green_dhide_body", outputQty: 1 },
+  { id: "craft_black_body", name: "Black Dragonhide Body", skillName: "Crafting" as const, reqLevel: 84, xp: 258, emoji: "🥋", inputs: [{ itemId: "black_dhide", qty: 3 }], outputItemId: "black_dhide_body", outputQty: 1 },
 ];
 
 // === Battle Honours (combat achievements) ===
@@ -750,7 +752,9 @@ export const TREASURE_ALBUM_CATEGORIES: TreasureAlbumCategory[] = [
 ];
 
 export const RIDDLE_STEPS_DATABASE = CLUE_STEPS_DATABASE;
-export const FLETCHING_RECIPES = [];
+export const FLETCHING_RECIPES = [
+  { id: "fletch_yew_shortbow", name: "Yew Shortbow", skillName: "Fletching" as const, reqLevel: 65, xp: 135, emoji: "🏹", inputs: [{ itemId: "unstrung_yew_bow", qty: 1 }, { itemId: "bow_string", qty: 1 }], outputItemId: "yew_shortbow", outputQty: 1 },
+];
 export const HERBALISM_RECIPES = HERBLORE_RECIPES;
 
 

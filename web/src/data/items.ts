@@ -353,6 +353,7 @@ register(item("guthans_warspear", "Vashek's Warspear", "Ancient crypt spear. Cha
 // === Crafting & Fletching Materials ===
 register(item("flax", "Flax", "Raw flax plant harvested from field allotments.", "COMMON", 5, { isStackable: true, iconEmoji: "🌾" }));
 register(item("green_dhide_body", "Cinderhide Body", "Tough dragonhide body armor (+40 Ranged Def).", "UNCOMMON", 12000, { slot: "BODY", defenceBonus: 40, levelRequirement: 40, iconEmoji: "🥋" }));
+register(item("black_dhide", "Black Dragonhide", "Tough black dragonhide, ready for master Crafting.", "RARE", 6000, { iconEmoji: "🐉" }));
 register(item("black_dhide_body", "Umbrahide Body", "Supreme dragonhide body armor (+70 Ranged Def).", "RARE", 45000, { slot: "BODY", defenceBonus: 70, levelRequirement: 70, iconEmoji: "🥋" }));
 
 // === Shop, reward and quest items that had no definition ===
