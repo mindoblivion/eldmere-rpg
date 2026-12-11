@@ -93,8 +93,31 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
 
+      # Run every command inside web/, like ci.yml does, so npm resolves the
+      # same package root. One step used to chain four commands with --prefix;
+      # when it failed, the run gave only "exit code 1" and no clue which
+      # command broke. Each failure now names its command and shows its tail.
       - name: Build web game + all suites
-        run: npm ci --prefix web && npm run typecheck --prefix web && npm run build --prefix web && npm run test:all --prefix web
+        working-directory: web
+        shell: bash
+        run: |
+          set -euo pipefail
+          log=$(mktemp)
+          step=""
+          fail() {
+            msg=$(tail -n 4 "$log" 2>/dev/null | tr '\n' ' ' | tr -d '\r' | cut -c1-900)
+            msg=${msg//'%'/'%25'}
+            echo "::error::The '$step' step failed: $msg"
+          }
+          step="npm ci"
+          npm ci > "$log" 2>&1 || { fail; exit 1; }
+          step="typecheck"
+          npm run typecheck > "$log" 2>&1 || { fail; exit 1; }
+          step="build"
+          npm run build > "$log" 2>&1 || { fail; exit 1; }
+          step="test:all"
+          npm run test:all > "$log" 2>&1 || { fail; exit 1; }
+          echo "Web build and every suite passed."
 
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
