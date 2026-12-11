@@ -16,6 +16,7 @@ import * as engine from "../src/engine";
 import * as story from "../src/storyEngine";
 import * as tick from "../src/tick";
 import { loadSettings } from "../src/settings";
+import { saveToFile } from "../src/saveSlots";
 
 const ROOT = join(import.meta.dirname ?? ".", "..", "..");
 const HUD = readFileSync(join(ROOT, "web", "src", "Hud.tsx"), "utf8");
@@ -43,6 +44,24 @@ if (isFn(story, "claimDailyBlessing") && isFn(story, "dailyBlessingDue")) {
   check("the daily oath cannot be claimed twice in one day", second === false);
   check("the daily oath records the day", (state.player as any).dailyBlessingOn === "2026-06-01",
     String((state.player as any).dailyBlessingOn));
+}
+
+// ---- Save export on the phone. A WebView drops the blob download, so the
+// web layer must hand the file to the Android bridge when it is there.
+{
+  const state = engine.createInitialState();
+  engine.saveGameState(state);
+  const calls: { name: string; text: string }[] = [];
+  (globalThis as any).EldmereAndroid = {
+    exportSave: (name: string, text: string) => { calls.push({ name, text }); },
+  };
+  let exported = false;
+  try { exported = saveToFile(); } catch (_e) { exported = false; }
+  delete (globalThis as any).EldmereAndroid;
+  check("save export uses the Android bridge", exported && calls.length === 1 && calls[0].text.length > 100,
+    `${calls.length} call(s), ${calls[0]?.text.length ?? 0} chars`);
+  check("save file name ends in .json", /^eldmere-save-\d{4}-\d{2}-\d{2}\.json$/.test(calls[0]?.name ?? ""),
+    calls[0]?.name ?? "none");
 }
 
 // ---- Engine: bag helpers and the quest toast rewards.

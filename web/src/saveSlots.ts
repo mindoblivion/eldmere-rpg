@@ -62,16 +62,34 @@ function looksLikeSave(text: string): boolean {
       Array.isArray(data.inventory) || (!!data.skills && typeof data.skills === "object"));
 }
 
+/**
+ * The Android app adds this bridge to its WebView (MainActivity.kt). A browser
+ * does not have it. A plain WebView has no download listener, so the blob
+ * download below is dropped without a word; the bridge opens the system save
+ * dialog instead and the player picks a folder.
+ */
+interface EldmereAndroidBridge {
+  exportSave?: (filename: string, text: string) => void;
+}
+
 /** Write the hero save to a file on the device. False when there is no save. */
 export function saveToFile(): boolean {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (!raw) return false;
+    const name = saveFileName();
+    const bridge = (typeof window !== "undefined"
+      ? (window as unknown as { EldmereAndroid?: EldmereAndroidBridge }).EldmereAndroid
+      : undefined);
+    if (bridge && typeof bridge.exportSave === "function") {
+      bridge.exportSave(name, raw);
+      return true;
+    }
     const blob = new Blob([raw], { type: "application/json" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = saveFileName();
+    a.download = name;
     a.style.display = "none";
     document.body.appendChild(a);
     a.click();
