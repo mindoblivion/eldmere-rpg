@@ -344,7 +344,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     <>
       {/* Tab labels must not shrink into the next button: at 9px the row is
           wider than the space, and flex shrink was cutting the last letters. */}
-      <style>{`.hud-quick-actions > button { flex: 0 0 auto; white-space: nowrap; }`}</style>
+      <style>{`.hud-quick-actions > button { flex: 0 0 auto; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }`}</style>
       {/* === TOP-CENTER: Direct On-Boarding & Active Goal Banner === */}
       <div style={{
         position: "absolute",
@@ -375,7 +375,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           fontSize: 10,
         }}>🎯</span>
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-          <span style={{ color: "#FFD700", fontSize: 6.5, fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
+          <span style={{ color: "#FFD700", fontSize: 9, fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
             OBJECTIVE
           </span>
           <span style={{ color: "#EAF8FF", fontSize: 9.5, fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
@@ -961,7 +961,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                             {isAutocasting ? "AUTOCASTING" : spell.max}
                           </span>
                         </div>
-                        <div style={{ color: "#888", fontSize: 6.5 }}>{spell.desc}</div>
+                        <div style={{ color: "#888", fontSize: 9 }}>{spell.desc}</div>
                       </div>
                     );
                   })}
@@ -1038,11 +1038,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                             <span style={{ color: isActive ? sigil.color : "#FFF", fontSize: 9, fontWeight: "bold" }}>
                               {sigil.name}
                             </span>
-                            <span style={{ color: isUnlocked ? (isActive ? "#00FF80" : "#888") : "#FF4444", fontSize: 6.5, fontWeight: "bold" }}>
+                            <span style={{ color: isUnlocked ? (isActive ? "#00FF80" : "#888") : "#FF4444", fontSize: 9, fontWeight: "bold" }}>
                               {isUnlocked ? (isActive ? "ACTIVE" : `Lvl ${sigil.levelReq}`) : `Lvl ${sigil.levelReq}`}
                             </span>
                           </div>
-                          <div style={{ color: "#AAA", fontSize: 6.5, lineHeight: 1.2, marginTop: 1 }}>
+                          <div style={{ color: "#AAA", fontSize: 9, lineHeight: 1.2, marginTop: 1 }}>
                             {sigil.desc}
                           </div>
                         </div>
@@ -1100,9 +1100,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       <div key={row.quest.id} style={{ background: "linear-gradient(90deg, rgba(28,22,16,0.98), rgba(18,14,10,0.98))", padding: "3px 5px 3px 6px", borderRadius: 4, border: "1px solid #4A3A2A", borderLeft: `3px solid ${color}` }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                           <span style={{ color, fontSize: 9, fontWeight: "bold" }}>{row.quest.main ? "⭐" : "📜"} {row.quest.title}</span>
-                          <span style={{ color, fontSize: 6.5, fontWeight: "bold" }}>{label}</span>
+                          <span style={{ color, fontSize: 9, fontWeight: "bold" }}>{label}</span>
                         </div>
-                        <div style={{ color: "#888", fontSize: 6.5 }}>{row.rewards}</div>
+                        <div style={{ color: "#888", fontSize: 9 }}>{row.rewards}</div>
                       </div>
                     );
                   })}
@@ -1398,7 +1398,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           {t.name}
                         </span>
                       </div>
-                      <span style={{ color: "#888", fontSize: 6.5 }}>{t.area}</span>
+                      <span style={{ color: "#888", fontSize: 9 }}>{t.area}</span>
                     </div>
                   );
                 })}

@@ -60,7 +60,7 @@ against a mid-range Android phone, not a desktop browser.
   The action row no longer wraps over the world, and its text is 9 px there.
   The bottom tab row still clips its last tab at 640 wide (it scrolls).
 - HUD text is small (7 px) and the palette is low contrast in daylight.
-- The riddle scroll has never been opened with real data in a browser.
+- The riddle scroll dialog was opened in the browser with a real scroll; the riddle text, hint, target area and search button all render.
 - The endgame oath line and the journal "Oaths Beyond the Story" need a
   finished save.
 - The listing documents counts that must keep matching the data.

@@ -205,6 +205,12 @@ for (const q of STORY_QUESTS) {
       rec.recommendedCombatLevel > 0 && rec.recommendedCombatLevel <= (conf?.combatLevel ?? 0),
       `advised ${rec.recommendedCombatLevel} of ${conf?.combatLevel ?? "?"}`,
     );
+    // Advice must fit one row on a 640-wide phone at 9px.
+    check(
+      `boss tip fits one row: ${id}`,
+      rec.tips.length <= 60,
+      `${rec.tips.length} chars`,
+    );
   }
 }
 
