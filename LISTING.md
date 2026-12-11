@@ -23,7 +23,7 @@ out and the dead are restless.
   found a solo guild hall, collect pets and fill your Treasure Album
 • Trade with Brindle's market merchants and gear up at your own pace
 
-The world: 16 regions, 282 items, 21 skills + 3 oath skills, 8 story quests,
+The world: 16 regions, 283 items, 21 skills + 3 oath skills, 8 story quests,
 7 bounties, 8 pets.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
