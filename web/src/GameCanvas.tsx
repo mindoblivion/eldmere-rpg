@@ -5,31 +5,35 @@ import { findPath } from "./engine";
 import { getItem } from "./data/items";
 import type { ZoneTileType } from "./types";
 import type { GameSettings } from "./settings";
-import barrelUrl from "./assets/props/barrel.png";
-import crateWoodenUrl from "./assets/props/crate_wooden.png";
-import chestWoodUrl from "./assets/props/chest_wood.png";
-import stallEmptyUrl from "./assets/props/stall_empty.png";
-import anvilUrl from "./assets/props/anvil.png";
-import weaponStandUrl from "./assets/props/weapon_stand.png";
-import workbenchUrl from "./assets/props/workbench.png";
-import benchUrl from "./assets/props/bench.png";
-import tableLargeUrl from "./assets/props/table_large.png";
-import bookcaseUrl from "./assets/props/bookcase.png";
-import cauldronUrl from "./assets/props/cauldron.png";
-import dummyUrl from "./assets/props/dummy.png";
-import coinPileUrl from "./assets/props/coin_pile.png";
-import potionUrl from "./assets/props/potion.png";
+import barrelUrl from "./assets/props/barrel.webp";
+import crateWoodenUrl from "./assets/props/crate_wooden.webp";
+import chestWoodUrl from "./assets/props/chest_wood.webp";
+import stallEmptyUrl from "./assets/props/stall_empty.webp";
+import anvilUrl from "./assets/props/anvil.webp";
+import weaponStandUrl from "./assets/props/weapon_stand.webp";
+import workbenchUrl from "./assets/props/workbench.webp";
+import benchUrl from "./assets/props/bench.webp";
+import tableLargeUrl from "./assets/props/table_large.webp";
+import bookcaseUrl from "./assets/props/bookcase.webp";
+import cauldronUrl from "./assets/props/cauldron.webp";
+import dummyUrl from "./assets/props/dummy.webp";
+import coinPileUrl from "./assets/props/coin_pile.webp";
+import potionUrl from "./assets/props/potion.webp";
 // Rendered with Blender (art/blender/render_prop.py). Anchors are measured
 // from the rendered alpha, not hand-placed.
-import streetLampUrl from "./assets/props/street_lamp.png";
-import wellStoneUrl from "./assets/props/well_stone.png";
+import streetLampUrl from "./assets/props/street_lamp.webp";
+import wellStoneUrl from "./assets/props/well_stone.webp";
+import handCartUrl from "./assets/props/hand_cart.webp";
+import signpostUrl from "./assets/props/signpost.webp";
+import campfireUrl from "./assets/props/campfire.webp";
 
 
 
 // CC0 prop sprites (Quaternius Fantasy Props MegaKit, CC0 1.0 — see LICENSES.md).
 // Pre-rendered isometric; anchor = footprint centre at ground level (fraction of
 // sprite), drawWidthTiles restores true relative size (1 model unit = 1 tile).
-interface PropDef { url: string; anchorX: number; anchorY: number; drawWidthTiles: number; }
+// `glow` (in tiles) adds a warm pool of light on the ground: lit lamps and fires.
+interface PropDef { url: string; anchorX: number; anchorY: number; drawWidthTiles: number; glow?: number; }
 const PROP_DEFS: Record<string, PropDef> = {
   barrel: { url: barrelUrl, anchorX: 0.4993, anchorY: 0.8876, drawWidthTiles: 0.497 },
   crate_wooden: { url: crateWoodenUrl, anchorX: 0.4982, anchorY: 0.8248, drawWidthTiles: 0.825 },
@@ -45,8 +49,11 @@ const PROP_DEFS: Record<string, PropDef> = {
   dummy: { url: dummyUrl, anchorX: 0.4953, anchorY: 0.9382, drawWidthTiles: 0.487 },
   coin_pile: { url: coinPileUrl, anchorX: 0.5092, anchorY: 0.6873, drawWidthTiles: 0.639 },
   potion: { url: potionUrl, anchorX: 0.501, anchorY: 0.9255, drawWidthTiles: 0.324 },
-  street_lamp: { url: streetLampUrl, anchorX: 0.5, anchorY: 0.9287, drawWidthTiles: 0.614 },
+  street_lamp: { url: streetLampUrl, anchorX: 0.5, anchorY: 0.9287, drawWidthTiles: 0.614, glow: 1.05 },
   well_stone: { url: wellStoneUrl, anchorX: 0.5, anchorY: 0.9033, drawWidthTiles: 1.091 },
+  hand_cart: { url: handCartUrl, anchorX: 0.5, anchorY: 0.8291, drawWidthTiles: 1.474 },
+  signpost: { url: signpostUrl, anchorX: 0.5, anchorY: 0.9189, drawWidthTiles: 1.117 },
+  campfire: { url: campfireUrl, anchorX: 0.5, anchorY: 0.7939, drawWidthTiles: 1.009, glow: 0.75 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
@@ -650,6 +657,7 @@ interface Props {
 
 export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEntityClick, onGroundItemClick, settings }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const perfRef = useRef<HTMLDivElement>(null);
   const prevWasActiveRef = useRef(false);
   const [showIdleFlash, setShowIdleFlash] = useState(false);
   const [zoom, setZoom] = useState<number>(() => {
@@ -1256,6 +1264,21 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         if (def && img) {
           const dw = def.drawWidthTiles * TILE_W;
           const dh = dw * (img.naturalHeight / img.naturalWidth);
+          // A lit lamp lays a soft pool of amber on the road. This makes the
+          // lamp a guide at night instead of only a decoration.
+          if (def.glow) {
+            const gr = def.glow * TILE_W;
+            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr);
+            grad.addColorStop(0, "rgba(255, 196, 104, 0.30)");
+            grad.addColorStop(0.55, "rgba(255, 176, 74, 0.13)");
+            grad.addColorStop(1, "rgba(255, 170, 60, 0)");
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, gr, gr * 0.55, 0, 0, Math.PI * 2);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.restore();
+          }
           drawShadow(ctx, cx, cy + 2 * zoom, dw * 0.32, TILE_H * 0.22);
           ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
         }
@@ -1590,10 +1613,46 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     ctx.fillText(timeLabel, 44, 19);
   }, [state, settings, TILE_W, TILE_H, WALL_H, FENCE_H, zoom, activeTargetId]);
 
-  // Animation loop
+  // Animation loop. The same loop records frame time so the frame rate can be
+  // measured on a real screen instead of guessed. Add ?perf=1 to see it.
   useEffect(() => {
     let raf: number;
-    const loop = () => { draw(); raf = requestAnimationFrame(loop); };
+    let last = performance.now();
+    const N = 120;
+    const buf = new Float32Array(N);
+    let filled = 0;
+    let cursor = 0;
+    let seen = 0;
+    const showPerf = typeof window !== "undefined" && /(^|[?&])perf=1/.test(window.location.search);
+    const loop = () => {
+      const now = performance.now();
+      const dt = now - last;
+      last = now;
+      if (dt > 0 && dt < 2000) {
+        buf[cursor] = dt;
+        cursor = (cursor + 1) % N;
+        if (filled < N) filled++;
+      }
+      seen++;
+      if (filled === N && seen % 30 === 0) {
+        // Sort a copy only every 30 frames, not every frame.
+        const sorted = Array.from(buf).sort((a, b) => a - b);
+        let sum = 0;
+        for (let i = 0; i < N; i++) sum += buf[i];
+        const avg = sum / N;
+        const stats = {
+          fps: Math.round(1000 / avg),
+          avgMs: Math.round(avg * 100) / 100,
+          p95Ms: Math.round(sorted[Math.floor(N * 0.95)] * 100) / 100,
+          worstMs: Math.round(sorted[N - 1] * 100) / 100,
+          at: Math.round(now),
+        };
+        (window as any).__eldmerePerf = stats;
+        if (perfRef.current) perfRef.current.textContent = `${stats.fps} fps · ${stats.avgMs} ms · p95 ${stats.p95Ms}`;
+      }
+      draw();
+      raf = requestAnimationFrame(loop);
+    };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [draw]);
@@ -1663,6 +1722,19 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         onClick={handleClick}
         style={{ width: "100%", height: "100%", display: "block", cursor: "pointer", touchAction: "none" }}
       />
+
+      {/* Frame-time readout, on only with ?perf=1. */}
+      {/(^|[?&])perf=1/.test(typeof window !== "undefined" ? window.location.search : "") && (
+        <div
+          ref={perfRef}
+          style={{
+            position: "absolute", bottom: 6, left: 8, zIndex: 60,
+            font: "bold 10px monospace", color: "#9CFF9C",
+            background: "rgba(0,0,0,0.6)", padding: "2px 5px", borderRadius: 3,
+            pointerEvents: "none",
+          }}
+        >…</div>
+      )}
 
       {/* Interactive Zoom Controls HUD: sits under the minimap and orbs so it
           never covers the top-left status strip (title, coins, combat level). */}

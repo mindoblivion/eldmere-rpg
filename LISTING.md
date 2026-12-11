@@ -1,4 +1,4 @@
-# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-10)
+# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-11)
 
 Title (23/30): Eldmere: The Ninth Oath
 Short description (75/80): Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
@@ -14,7 +14,7 @@ out and the dead are restless.
 • 21 skills to train at your own pace, plus three oath skills (Oathkeeping,
   Wardcraft, Cartography): combat, mining, fishing, cooking, smithing, farming,
   herbalism, thieving, agility, construction and more
-• Side content: five repeatable bounties, riddle scrolls, treasure caskets,
+• Side content: seven repeatable bounties, riddle scrolls, treasure caskets,
   a bestiary, a treasure album and combat achievements (Battle Honours)
 • Bosses, loot and expeditions: the Sunken Crypts, the Ember Caves, the
   Chambers of the Deep and the Theatre of Thorns
@@ -24,7 +24,7 @@ out and the dead are restless.
 • Trade with Brindle's market merchants and gear up at your own pace
 
 The world: 16 regions, 282 items, 21 skills + 3 oath skills, 8 story quests,
-5 bounties, 8 pets.
+7 bounties, 8 pets.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
 There are no accounts, no ads, and no in-app purchases. Your hero and progress
@@ -33,12 +33,16 @@ options in Settings > Save.
 
 Category: Role Playing. Tags: offline, single player, fantasy, cute.
 Assets: icon 512x512 (store-assets/store-icon-512.png), feature graphic
-1024x500 (store-assets/feature-graphic-1024x500.png), >=2 phone screenshots — must be real device
-captures of this build (Walter gate; do not use rendered/mock shots).
-Spanish: core UI strings only (252-entry dictionary; the rest of the game text
-renders in English) — never claim full Spanish localization.
+1024x500 (store-assets/feature-graphic-1024x500.png), >=2 phone screenshots
+(store-assets/screenshots/) captured from the signed build on a real device.
+Language: English only. The store page is English only too; never claim a
+second language.
+`npm run test:release` checks the lengths, the counts, the art sizes and these
+claims against the code, so the page cannot drift from the game.
 Never claim: multiplayer, online, MMORPG, cloud save, leaderboards with other
 players, twelve chapters, faction endings, or any other game's name/content.
+Also keep out of the page: Spanish, or any count that `test:release` cannot
+find in the data.
 The guild hall, market and records in-game are solo/offline features and are
 described that way in the app.
 Unshipped, do not list until the data exists: faction choices and multiple

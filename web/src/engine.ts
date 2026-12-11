@@ -478,12 +478,15 @@ export function createInitialState(): GameState {
     if (!skills[s.id]) skills[s.id] = { xp: 0, level: 1 };
   }
 
-  // Restore skills if saved
-  if (saved?.skills) {
-    for (const [k, v] of Object.entries(saved.skills)) {
-      if (skills[k]) {
-        skills[k] = { xp: v.xp, level: v.level };
-      }
+  // Restore skills if saved. A cut-off or half-written save can hold null or
+  // text here; keep the default skill instead of crashing the whole game.
+  if (saved?.skills && typeof saved.skills === "object") {
+    for (const [k, v] of Object.entries(saved.skills as Record<string, any>)) {
+      if (!skills[k] || !v || typeof v !== "object") continue;
+      const xp = Number(v.xp);
+      const level = Number(v.level);
+      if (!Number.isFinite(xp) || !Number.isFinite(level)) continue;
+      skills[k] = { xp: Math.max(0, xp), level: Math.max(1, Math.min(99, Math.floor(level))) };
     }
   }
 

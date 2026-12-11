@@ -1,6 +1,12 @@
-# Blender toolchain (installed without root, ~1.5 GB, never committed)
+# Build outputs and demo archives do not belong in git.
+# They are kept on disk, but a fresh clone should only hold source.
+/*.apk
+/*.zip
+/*.part-*
+
+# Toolchain and scratch renders (rebuildable: art/blender/setup.sh)
 tools/
-# Blender scratch renders
 art/blender/out/
-# Review screenshots are scratch files, not assets
+
+# Local screenshots used for review are large and not shipped.
 review/*.png

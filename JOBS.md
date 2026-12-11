@@ -36,17 +36,26 @@ Render with `art/blender/render_prop.py`. It writes to `art/blender/out/` by
 default; add `--out web/src/assets/props` only for a render that is ready to
 ship. A test render once overwrote the shipped barrel, so this guard is real.
 
-### Shipped with Blender (this wave)
+### Shipped with Blender
 
-- `street_lamp.png` and `well_stone.png` are real renders. Their `PROP_DEFS`
-  anchors come from `measure()` in `render_prop.py`, not from hand tuning.
-- Placed on Starter Isle and Brindle Mainland beside the roads.
+- `street_lamp`, `well_stone`, `hand_cart`, `signpost` and `campfire` are real
+  renders. Their `PROP_DEFS` anchors come from `measure()` in
+  `render_prop.py`, not from hand tuning.
+- Starter Isle: lamp (10,9), lamp (8,15), well (12,16), signpost (8,13),
+  hand cart (11,17), campfire (12,14). Brindle: lamp (18,13), lamp (22,13),
+  well (18,20), signpost (18,18), hand cart (22,17), campfire (11,9).
+- Lamps and the campfire carry a `glow` value: a warm pool of light on the
+  ground, so the lamp reads as a guide and not only a decoration.
+- `add_box()` in `render_prop.py` takes the FULL size, but a cube is scaled by
+  half of it, so the visible box is half the number you pass. Check the render
+  before you trust a measurement.
 - The game is **English only**. `i18n.ts` returns the English string, the
   Spanish dictionary is gone, and an old save that still says `"es"` loads as
   English. The Language row is removed from the settings screen.
 
-Next Blender jobs: a cart, a signpost, a campfire, then the 8-way rotations
-that the current billboard drawing cannot use yet.
+Next Blender job: the 8-way rotations. The drawing code is a single billboard,
+so rotations need a sprite sheet and a facing pick before the art is worth
+rendering.
 
 Blender files go in `art/blender/` (new folder) and stay out of `web/dist`.
 
@@ -119,7 +128,14 @@ Blender files go in `art/blender/` (new folder) and stay out of `web/dist`.
 
 - New painted title art, `web/src/assets/title_bg.jpg`, shown at 0.5 opacity
   with `objectPosition: center 70%` so a tall phone keeps the village in frame.
-  **Open:** the file is 1.2 MB. Compress it below 300 KB before the store build.
+  **Done:** re-encoded at 1200 px wide, 1.2 MB to 93 KB.
+- All props are WebP now: 1.1 MB of PNG became 250 KB. Total game art is 365 KB,
+  and `npm run test:release` fails if it passes 1.5 MB.
+- Opening measured with the real tick loop: first item at 0.1 min, tutorial done
+  at 0.7 min, first story quest at 0.7 min, combat level 10 at 63.6 min. The
+  level 10 wall is the one pacing fact to act on.
+- Frame time measured at 860x400: 59-60 fps, 16.7 ms average, p95 17-18 ms on
+  Starter Isle. Brindle was not measured.
 - Landscape title card: at 860x400 the card now scrolls and the play button
   sticks to its bottom edge, so the first screen always shows a way in.
 - **Open:** at 640x360 the card still starts below the fold on this machine.
@@ -127,5 +143,18 @@ Blender files go in `art/blender/` (new folder) and stay out of `web/dist`.
 
 ## Order for the next three waves
 
-Wave A: jobs 3, 5, 16. Wave B: jobs 1, 4, 10. Wave C: jobs 6, 7, 8 (Blender
-sprites first, then code).
+Wave A: jobs 3, 5, 16. Wave B: jobs 1, 4, 10. Wave C: jobs 7, 8, then the
+rotation sprite sheet. Job 6 (props) is done for cart, signpost, campfire, well
+and lamp; a fence, hay bale, sack, pot and log pile remain.
+
+## Checks that cover the release
+
+| script | what it proves |
+|---|---|
+| `npm test` | quests, saves, old saves, data guards |
+| `npm run test:balance` | boss tips and pacing numbers |
+| `npm run test:first-ten` | opening milestones in real tick time |
+| `npm run test:release` | listing counts, store art, Android settings, size |
+
+`RELEASE.md` holds the steps no script can check: the phone, the signed bundle
+and the Play Console forms.

@@ -1,0 +1,134 @@
+// Release gate: the facts the Play Store checks, tested against the repo.
+// It compares the store listing with the game data, checks the store art size
+// and the Android settings, and fails on any claim the game cannot back up.
+// Run with `npm run test:release`.
+import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const store: Record<string, string> = {};
+(globalThis as any).localStorage = {
+  getItem: (k: string) => store[k] ?? null,
+  setItem: (k: string, v: string) => { store[k] = v; },
+  removeItem: (k: string) => { delete store[k]; },
+};
+(globalThis as any).window = globalThis;
+
+import { ITEMS } from "../src/data/items";
+import { ZONES } from "../src/data/zones";
+import { STORY_QUESTS } from "../src/storyEngine";
+import { PETS_DATABASE, SLAYER_BOUNTY_OPTIONS } from "../src/data/gameConfig";
+
+const ROOT = join(import.meta.dirname ?? ".", "..", "..");
+const LISTING = readFileSync(join(ROOT, "LISTING.md"), "utf8");
+const GRADLE = readFileSync(join(ROOT, "app", "build.gradle.kts"), "utf8");
+const MANIFEST = readFileSync(join(ROOT, "app", "src", "main", "AndroidManifest.xml"), "utf8");
+
+let failures = 0;
+function check(name: string, ok: boolean, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+  if (!ok) failures++;
+}
+function pngSize(path: string): [number, number] | null {
+  if (!existsSync(path)) return null;
+  const b = readFileSync(path);
+  if (b.subarray(0, 8).toString("latin1") !== "\x89PNG\r\n\x1a\n") return null;
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+}
+
+// ---- Listing lengths. Google Play rejects a long title or short description.
+const title = LISTING.match(/^Title \((\d+)\/30\): (.+)$/m);
+check("listing has a title line", !!title);
+if (title) {
+  check("title is 30 characters or fewer", title[2].length <= 30, `${title[2].length}`);
+}
+const short = LISTING.match(/^Short description \((\d+)\/80\): (.+)$/m);
+check("listing has a short description line", !!short);
+if (short) {
+  check("short description is 80 characters or fewer", short[2].length <= 80, `${short[2].length}`);
+}
+
+// ---- The counts in the listing must equal the data, or the page is a lie.
+const counts = {
+  regions: Object.keys(ZONES).length,
+  items: Object.keys(ITEMS).length,
+  quests: STORY_QUESTS.length,
+  bounties: SLAYER_BOUNTY_OPTIONS.length,
+  pets: Object.keys(PETS_DATABASE).length,
+};
+console.log("data counts:", JSON.stringify(counts));
+// "8 story quests" and "4 quests" both count: allow one word between the number and the noun.
+for (const [name, value] of Object.entries(counts)) {
+  const re = new RegExp(`\\b${value}\\s+(?:\\w+\\s+)?${name}\\b`);
+  check(`listing states "${value} ${name}"`, re.test(LISTING),
+    LISTING.match(new RegExp(`\\d+\\s+(?:\\w+\\s+)?${name}`))?.[0] ?? "missing");
+}
+const skillLine = LISTING.match(/(\d+) skills \+ (\d+) oath skills/);
+check("listing states the skill counts", !!skillLine, skillLine?.[0] ?? "missing");
+
+// ---- English only. Any Spanish sentence in the listing is now wrong.
+const SPANISH = /\b(el|la|los|las|con|para|pero|tu héroe|mundo|sin conexión|compras|partida)\b/i;
+const spanishLine = LISTING.split("\n").find(line => SPANISH.test(line) && /[áéíóúñ¿¡]/i.test(line));
+check("listing has no Spanish text", !spanishLine, spanishLine?.slice(0, 60) ?? "");
+
+// ---- No claim the offline single-player game cannot keep.
+// "no accounts" is a denial, not a claim, so it must not fail the gate.
+const FORBIDDEN = /\b(multiplayer|multijugador|online play|MMORPG|cloud saves?|leaderboards? with other players|accounts)\b/i;
+const forbidden = LISTING.split("\n").find(line => {
+  if (/never claim/i.test(line)) return false;
+  const bare = line.replace(/\b(no|never|not|without)\s+(accounts?|multiplayer|online play|cloud saves?)\b/gi, "");
+  return FORBIDDEN.test(bare);
+});
+check("listing makes no unshipped claim", !forbidden, forbidden?.slice(0, 60) ?? "");
+
+// ---- Store art must exist at the size Play asks for.
+const icon = pngSize(join(ROOT, "store-assets", "store-icon-512.png"));
+check("store icon is 512x512", !!icon && icon[0] === 512 && icon[1] === 512, icon ? `${icon[0]}x${icon[1]}` : "missing");
+const feature = pngSize(join(ROOT, "store-assets", "feature-graphic-1024x500.png"));
+check("feature graphic is 1024x500", !!feature && feature[0] === 1024 && feature[1] === 500, feature ? `${feature[0]}x${feature[1]}` : "missing");
+const shotDir = join(ROOT, "store-assets", "screenshots");
+const shots = existsSync(shotDir) ? readdirSync(shotDir).filter(f => /\.(png|jpg|jpeg)$/i.test(f)) : [];
+check("two phone screenshots are ready for upload", shots.length >= 2, `${shots.length} in store-assets/screenshots`);
+if (shots.length > 0) {
+  const sizes = shots.map(f => pngSize(join(shotDir, f)));
+  // Play wants the short side at least 320 px and the long side at most 3840.
+  const bad = sizes.filter(s => !s || Math.min(...s) < 320 || Math.max(...s) > 3840);
+  check("every screenshot is a supported size", bad.length === 0, `${bad.length} bad`);
+}
+
+// ---- Android: the store checks the target SDK and the 16 KB page rule.
+const target = GRADLE.match(/targetSdk = (\d+)/)?.[1];
+check("targetSdk is 36 (Play requirement for 2026)", target === "36", target ?? "missing");
+const minSdk = GRADLE.match(/minSdk = (\d+)/)?.[1];
+check("minSdk is 24", minSdk === "24", minSdk ?? "missing");
+check("the app is landscape locked", /android:screenOrientation="landscape"/.test(MANIFEST));
+check("the app asks for no network permission", !/uses-permission/.test(MANIFEST));
+
+// 16 KB page support only matters when the app ships native code.
+const nativeLibs: string[] = [];
+function walk(dir: string) {
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (entry.name.endsWith(".so")) nativeLibs.push(full);
+  }
+}
+walk(join(ROOT, "app", "src"));
+check("no native .so files, so the 16 KB page rule does not apply", nativeLibs.length === 0, nativeLibs.join(", "));
+
+// ---- Download size: the WebView payload is what the player installs.
+const assetDir = join(ROOT, "web", "src", "assets");
+let bytes = 0;
+function sumAssets(dir: string) {
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) sumAssets(full);
+    else bytes += statSync(full).size;
+  }
+}
+sumAssets(assetDir);
+check("game art is under 1.5 MB", bytes < 1.5 * 1024 * 1024, `${(bytes / 1024).toFixed(0)} KB`);
+
+console.log(failures === 0 ? "\nRelease gate passed." : `\n${failures} check(s) failed.`);
+process.exit(failures === 0 ? 0 : 1);

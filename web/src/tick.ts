@@ -32,9 +32,10 @@ export function gameTick(state: GameState): string | null {
   state.tick++;
   const player = state.player;
 
-  // Background music track management
+  // Background music and ambience track management (both are idempotent).
   if (state.zone?.musicTrack) {
     soundEngine.startBackgroundMusic(state.zone.musicTrack);
+    soundEngine.startAmbient(state.zone.musicTrack);
   }
 
   // Farming Crop Growth Ticks (every 12 ticks / 7.2 seconds)

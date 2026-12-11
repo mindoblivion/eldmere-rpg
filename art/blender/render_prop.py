@@ -115,6 +115,7 @@ def build_street_lamp():
     bevel(0.005)
 
 
+
 def build_well_stone():
     """Round stone well with a timber frame, a bucket and a shingled roof."""
     stone = material("well_stone", (0.38, 0.37, 0.34), 0.9)
@@ -139,10 +140,102 @@ def build_well_stone():
     bevel(0.006)
 
 
+def build_hand_cart():
+    """Two-wheel timber cart with iron rims, a draw bar and a load of sacks."""
+    wood = material("cart_wood", (0.40, 0.25, 0.13), 0.75)
+    dark = material("cart_dark", (0.27, 0.16, 0.09), 0.8)
+    iron = material("cart_iron", (0.16, 0.16, 0.18), 0.45, 0.8)
+    sack = material("cart_sack", (0.62, 0.53, 0.36), 0.95)
+
+    # add_box takes full size, so these numbers are twice the visible size.
+    add_box((2.00, 1.24, 0.16), (0, 0, 0.50), wood)                 # bed
+    for dx in (-0.47, 0.47):
+        add_box((0.12, 1.28, 0.48), (dx, 0, 0.62), wood)            # side rails
+    add_box((2.00, 0.12, 0.48), (0, 0.31, 0.62), dark)              # front board
+    add_box((2.00, 0.12, 0.48), (0, -0.31, 0.62), dark)             # back board
+    for dx in (-0.42, 0.42):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=18, radius=0.24, depth=0.06,
+                                           location=(dx, 0, 0.24), rotation=(math.pi / 2, 0, 0))
+        bpy.context.object.data.materials.append(wood)              # wheel
+        bpy.ops.mesh.primitive_torus_add(major_radius=0.24, minor_radius=0.020,
+                                        location=(dx, 0, 0.24), rotation=(math.pi / 2, 0, 0))
+        bpy.context.object.data.materials.append(iron)              # rim
+    bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=0.032, depth=0.88,
+                                        location=(0, 0, 0.24), rotation=(0, math.pi / 2, 0))
+    bpy.context.object.data.materials.append(iron)                  # axle
+    for dx in (-0.32, 0.32):
+        add_box((0.10, 1.24, 0.10), (dx, 0.58, 0.47), dark)         # draw shaft
+    add_box((1.40, 0.10, 0.10), (0, 0.90, 0.47), dark)              # crossbar
+    for cx, cy, cz, r in ((-0.17, 0.02, 0.60, 0.16), (0.19, -0.04, 0.59, 0.14), (0.02, 0.10, 0.72, 0.11)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=r, location=(cx, cy, cz))
+        obj = bpy.context.object
+        obj.scale = (1.0, 1.0, 0.82)
+        bpy.ops.object.transform_apply(scale=True)
+        obj.data.materials.append(sack)
+    bevel(0.006)
+
+
+def build_signpost():
+    """One post with two arrow boards that point left and right."""
+    wood = material("sign_wood", (0.32, 0.21, 0.12), 0.8)
+    board = material("sign_board", (0.55, 0.40, 0.22), 0.7)
+    iron = material("sign_iron", (0.18, 0.18, 0.20), 0.5, 0.7)
+
+    add_cylinder(0.11, 0.08, (0, 0, 0.04), iron, vertices=8)         # base
+    add_cylinder(0.050, 1.15, (0, 0, 0.62), wood, vertices=10)       # post
+    # The boards sit just in front of the post so they read as painted signs.
+    # add_box takes full size, so these numbers are twice the visible size.
+    add_box((1.24, 0.10, 0.36), (0.31, -0.05, 1.00), board)
+    add_box((1.24, 0.10, 0.36), (-0.31, -0.05, 0.76), board)        # left board
+    for cx, sign in ((0.70, 1), (-0.70, -1)):
+        bpy.ops.mesh.primitive_cone_add(vertices=4, radius1=0.115, radius2=0.0, depth=0.20,
+                                       location=(cx, -0.05, 1.00 if sign > 0 else 0.76),
+                                       rotation=(0, sign * math.pi / 2, 0))
+        bpy.context.object.data.materials.append(board)              # arrow tip
+    bpy.ops.mesh.primitive_cone_add(vertices=6, radius1=0.085, radius2=0.0, depth=0.13,
+                                   location=(0, 0, 1.26))
+    bpy.context.object.data.materials.append(iron)                   # cap
+    bevel(0.005)
+
+
+def build_campfire():
+    """Ring of low stones, crossed logs and a low ember glow."""
+    stone = material("fire_stone", (0.34, 0.33, 0.31), 0.9)
+    bark = material("fire_bark", (0.24, 0.15, 0.09), 0.9)
+    ash = material("fire_ash", (0.10, 0.09, 0.08), 0.95)
+    ember = material("fire_ember", (1.0, 0.38, 0.06), 0.4, 0.0, emission=1.8)
+
+    add_cylinder(0.30, 0.02, (0, 0, 0.02), ash, vertices=12)         # ash bed
+    for i in range(9):
+        a = (i + 0.25) / 9 * math.tau
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=0.105,
+                                             location=(math.cos(a) * 0.42, math.sin(a) * 0.42, 0.06))
+        obj = bpy.context.object
+        obj.scale = (1.05, 0.9, 0.62)
+        bpy.ops.object.transform_apply(scale=True)
+        obj.data.materials.append(stone)
+    for i in range(4):
+        a = i / 4 * math.pi + 0.25
+        bpy.ops.mesh.primitive_cylinder_add(vertices=8, radius=0.050, depth=0.70,
+                                           location=(math.cos(a) * 0.10, math.sin(a) * 0.10, 0.15),
+                                           rotation=(math.radians(72), 0, a))
+        bpy.context.object.data.materials.append(bark)
+    for cx, cy, r in ((-0.04, 0.02, 0.085), (0.07, -0.03, 0.065), (-0.01, -0.08, 0.05)):
+        bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1, radius=r, location=(cx, cy, 0.10))
+        obj = bpy.context.object
+        obj.scale = (1.0, 1.0, 0.55)
+        bpy.ops.object.transform_apply(scale=True)
+        obj.data.materials.append(ember)
+    bevel(0.004)
+
+
 BUILDERS = {
     "barrel": build_barrel,
     "street_lamp": build_street_lamp,
     "well_stone": build_well_stone,
+    "hand_cart": build_hand_cart,
+    "signpost": build_signpost,
+    "campfire": build_campfire,
 }
 
 
