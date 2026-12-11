@@ -1,8 +1,13 @@
 import React, { useState } from "react";
 import { loadSettings, saveSettings, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
 import { t, setLanguage } from "../i18n";
-import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, restoreSaveBackup, saveHealthText } from "../saveSlots";
+import {
+  MAX_SAVE_CHARS, deleteSave, hasSaveBackup, importSaveText, readQuarantinedSave,
+  readSaveText, restoreSaveBackup, saveBackupAt, saveExportFilename, storageUsageBytes,
+  suspendAutosave, validateSaveText, type SaveProblem,
+} from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
+import { syncNpcVoiceSettings } from "../npcVoice";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -24,7 +29,59 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
     setLanguage(copy.language);
     saveSettings(copy);
     onSettingsChanged(copy);
+    // Voice toggle / SFX volume apply to a line already playing, not just
+    // the next dialogue.
+    syncNpcVoiceSettings();
   };
+
+  // Import / delete / restore replace the stored hero, then reload. The
+  // pagehide autosave must be suspended first or it writes the in-memory
+  // hero straight back over the replacement (the old import/delete bug).
+  const reloadWithStoredSave = () => {
+    suspendAutosave();
+    location.reload();
+  };
+  const importProblemText = (problem: SaveProblem): string => {
+    switch (problem) {
+      case "future-version":
+        return t("That save was written by a newer version of Eldmere. Update the game first; your current hero was not changed.");
+      case "too-large":
+        return t("That file is too large to be an Eldmere save. Your current hero was not changed.");
+      case "storage-full":
+        return t("This device has no room to store that save. Free some space and try again; your current hero was not changed.");
+      default:
+        return t("That file is not a valid Eldmere save. Your current hero was not changed.");
+    }
+  };
+  // In the Android app a blob download goes nowhere; the native bridge
+  // opens the system "create document" picker instead (no permission).
+  const exportTextFile = (filename: string, text: string) => {
+    const bridge = (window as any).EldmereAndroid;
+    if (bridge && typeof bridge.exportSave === "function") {
+      bridge.exportSave(filename, text);
+      return;
+    }
+    const blob = new Blob([text], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  };
+  const storedSave = readSaveText();
+  const storedCheck = storedSave ? validateSaveText(storedSave, true) : null;
+  const backupAt = saveBackupAt();
+  const saveInfo = storedCheck?.ok
+    ? `${t("Hero")}: ${typeof storedCheck.save.name === "string" ? storedCheck.save.name : "?"} · ` +
+      `${t("save version")} ${storedCheck.save.saveVersion ?? 1} · ` +
+      `${Math.max(1, Math.round((storedSave?.length ?? 0) / 1024))} KB` +
+      (typeof storedCheck.save.savedAt === "number"
+        ? ` · ${t("saved")} ${new Date(storedCheck.save.savedAt).toLocaleString()}` : "") +
+      (backupAt ? ` · ${t("backup")} ${new Date(backupAt).toLocaleString()}` : "") +
+      ` · ${t("device storage used by the game")}: ${Math.max(1, Math.round(storageUsageBytes() / 1024))} KB`
+    : storedSave
+      ? t("The stored save could not be read. Export it below for recovery, restore the last backup, or delete it to start fresh.")
+      : t("No hero save on this device yet.");
 
   const tabs = [
     { id: "video", label: "Display", emoji: "📺" },
@@ -35,7 +92,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
   return (
     <div style={overlayStyle}>
-      <div style={modalStyle}>
+      <div style={modalStyle} role="dialog" aria-modal="true" aria-label={t("Game Options")}>
         {/* Header */}
         <div style={headerStyle}>
           <span style={{ fontSize: 18 }}>⚙️ {t("Game Options")}</span>
@@ -50,6 +107,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
               <button
                 key={tab.id}
                 onClick={() => setActiveTab(tab.id)}
+                aria-pressed={activeTab === tab.id}
                 style={{
                   ...tabButtonStyle,
                   background: activeTab === tab.id ? "#5A4833" : "#28211A",
@@ -125,64 +183,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </div>
                 </div>
 
-                <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Reduce Motion:")}</label>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      onClick={() => updateSetting(s => { s.reduceMotion = true; })}
-                      style={{
-                        ...buttonStyle,
-                        background: settings.reduceMotion ? "#4caf50" : "#2e251f",
-                        borderColor: settings.reduceMotion ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("ON")}
-                    </button>
-                    <button
-                      onClick={() => updateSetting(s => { s.reduceMotion = false; })}
-                      style={{
-                        ...buttonStyle,
-                        background: !settings.reduceMotion ? "#2196F3" : "#2e251f",
-                        borderColor: !settings.reduceMotion ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("OFF")}
-                    </button>
-                  </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
-                    {t("Stops bobbing, drifting sparks and rising damage numbers. The phone setting is used on first load.")}
-                  </p>
-                </div>
-
-                <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Show FPS:")}</label>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      onClick={() => updateSetting(s => { s.showFps = true; })}
-                      style={{
-                        ...buttonStyle,
-                        background: settings.showFps ? "#4caf50" : "#2e251f",
-                        borderColor: settings.showFps ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("ON")}
-                    </button>
-                    <button
-                      onClick={() => updateSetting(s => { s.showFps = false; })}
-                      style={{
-                        ...buttonStyle,
-                        background: !settings.showFps ? "#2196F3" : "#2e251f",
-                        borderColor: !settings.showFps ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("OFF")}
-                    </button>
-                  </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
-                    {t("Small frame-rate readout at the bottom left. Use it to report a slow phone.")}
-                  </p>
-                </div>
-
                 <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 12 }}>
                   {t("💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.")}
                 </p>
@@ -195,8 +195,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   <button
                     onClick={() => {
                       if (confirm(t("Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!"))) {
-                        localStorage.removeItem("dungeon_quest_player_save");
-                        window.location.reload();
+                        // The rollback copy must go too, or it could bring
+                        // the hero back; suspend autosave so the reload
+                        // does not re-save the in-memory hero.
+                        deleteSave();
+                        reloadWithStoredSave();
                       }
                     }}
                     style={{
@@ -223,6 +226,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </div>
                   <input
                     type="range"
+                    aria-label={t("Music Volume")}
                     min="0"
                     max="100"
                     value={settings.volumeMusic}
@@ -238,6 +242,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </div>
                   <input
                     type="range"
+                    aria-label={t("SFX Volume")}
                     min="0"
                     max="100"
                     value={settings.volumeSfx}
@@ -251,6 +256,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     <span>🗣️ {t("NPC Voices")}</span>
                     <input
                       type="checkbox"
+                      style={{ width: 22, height: 22, flexShrink: 0 }}
                       checked={settings.npcVoice !== false}
                       onChange={(e) => updateSetting(s => { s.npcVoice = e.target.checked; })}
                     />
@@ -266,73 +272,65 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
             {activeTab === "social" && (
               <div>
                 <h3 style={sectionTitleStyle}>{t("Your Save (on this device only)")}</h3>
-                <p style={{ fontSize: 10, color: "#aaa", marginBottom: 12 }}>
+                <p style={{ fontSize: 10, color: "#aaa", marginBottom: 6 }}>
                   {t("Eldmere: The Ninth Oath is offline with no accounts. Your hero is stored only on this device. Export a backup file before switching devices or clearing app data.")}
                 </p>
-                <p style={{ fontSize: 9, color: "#8a7a6a", marginBottom: 8 }}>
-                  {saveHealthText()}
-                </p>
+                <p style={{ fontSize: 10, color: "#c9b896", marginBottom: 12 }}>{saveInfo}</p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <button style={socialLinkBtnStyle} onClick={() => {
-                    const data = localStorage.getItem("dungeon_quest_player_save") || "";
-                    const blob = new Blob([data], { type: "application/json" });
-                    const a = document.createElement("a");
-                    a.href = URL.createObjectURL(blob); a.download = "dungeon-quest-save.json"; a.click();
-                    URL.revokeObjectURL(a.href);
+                    const data = readSaveText() ?? readQuarantinedSave();
+                    if (!data) {
+                      alert(t("There is no hero save to export yet."));
+                      return;
+                    }
+                    const readable = validateSaveText(data, true).ok;
+                    exportTextFile(
+                      readable ? saveExportFilename() : "eldmere-save-unreadable.json",
+                      data,
+                    );
+                    if (!readable) {
+                      alert(t("The stored save could not be read, so the raw file was exported for recovery. It cannot be imported until it is repaired."));
+                    }
                   }}>⬇️ {t("Export save backup")}</button>
                   <label style={{ ...socialLinkBtnStyle, textAlign: "center", cursor: "pointer" }}>
                     ⬆️ {t("Import save backup")}
-                    <input type="file" accept="application/json" style={{ display: "none" }} onChange={e => {
-                      const f = e.target.files?.[0]; if (!f) return;
+                    <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={e => {
+                      const f = e.target.files?.[0];
+                      e.target.value = "";
+                      if (!f) return;
+                      if (f.size > MAX_SAVE_CHARS) {
+                        alert(importProblemText("too-large"));
+                        return;
+                      }
                       f.text().then(text => {
-                        const data = JSON.parse(text);
-                        // A hero save is an object with a name, a zone or a pack.
-                        const isSave = !!data && typeof data === "object" && !Array.isArray(data) &&
-                          (typeof data.name === "string" || typeof data.zoneId === "string" ||
-                            Array.isArray(data.inventory) || (!!data.skills && typeof data.skills === "object"));
-                        if (!isSave) throw new Error("not a save");
-                        // Keep the current hero as a rollback before replacing it.
-                        const current = localStorage.getItem(SAVE_KEY);
-                        if (current) localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), data: current }));
-                        localStorage.setItem(SAVE_KEY, text);
-                        location.reload();
-                      }).catch(() => alert(t("That file is not a valid Eldmere save.")));
+                        const result = importSaveText(text);
+                        if (result.ok === false) {
+                          alert(importProblemText(result.problem));
+                          return;
+                        }
+                        reloadWithStoredSave();
+                      }).catch(() => alert(t("That file could not be read. Your current hero was not changed.")));
                     }} />
                   </label>
                   {hasSaveBackup() && (
                     <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227" }} onClick={() => {
                       if (confirm(t("Restore the last backup? Your current save is kept as the new backup."))) {
-                        if (restoreSaveBackup()) location.reload();
+                        if (restoreSaveBackup()) reloadWithStoredSave();
                         else alert(t("There is no backup to restore."));
                       }
                     }}>↩️ {t("Restore last backup")}</button>
                   )}
                   <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                     if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
-                      // The rollback copy must go too, or it could bring the hero back.
-                      localStorage.removeItem(SAVE_KEY);
-                      localStorage.removeItem(BACKUP_KEY);
-                      location.reload();
+                      deleteSave();
+                      reloadWithStoredSave();
                     }
                   }}>🗑️ {t("Delete save")}</button>
                   {/* The game sends nothing, so a crash report is only possible
                       if the player can export this file. */}
                   <button style={{ ...socialLinkBtnStyle }} onClick={() => {
-                    const blob = new Blob([errorLogText()], { type: "text/plain" });
-                    const a = document.createElement("a");
-                    a.href = URL.createObjectURL(blob); a.download = "eldmere-error-log.txt"; a.click();
-                    URL.revokeObjectURL(a.href);
+                    exportTextFile("eldmere-error-log.txt", errorLogText());
                   }}>🩺 {t("Export error log")}</button>
-                  <button style={{ ...socialLinkBtnStyle, borderColor: "#4CAF50" }} onClick={async () => {
-                    // Save health plus the error log, in one paste-able block.
-                    const text = `${saveHealthText()}\n\n${errorLogText()}`;
-                    try {
-                      await navigator.clipboard.writeText(text);
-                      alert(t("Diagnostics copied. Paste them into your bug report."));
-                    } catch (_e) {
-                      alert(text);
-                    }
-                  }}>📋 {t("Copy diagnostics")}</button>
                   {readErrorLog().length > 0 && (
                     <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                       clearErrorLog();
@@ -349,35 +347,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 <p style={{ fontSize: 10, color: "#aaa", marginBottom: 10 }}>
                   {t("Customize your Eldmere experience.")}
                 </p>
-
-                <div style={{ ...controlRowStyle, marginBottom: 10 }}>
-                  <label style={labelStyle}>{t("Auto-eat:")}</label>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      onClick={() => updateSetting(s => { s.autoEat = true; })}
-                      style={{
-                        ...buttonStyle,
-                        background: settings.autoEat ? "#4caf50" : "#2e251f",
-                        borderColor: settings.autoEat ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("ON")}
-                    </button>
-                    <button
-                      onClick={() => updateSetting(s => { s.autoEat = false; })}
-                      style={{
-                        ...buttonStyle,
-                        background: !settings.autoEat ? "#2196F3" : "#2e251f",
-                        borderColor: !settings.autoEat ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("OFF")}
-                    </button>
-                  </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
-                    {t("Eats the best plain food in your bag under half health. Potions stay yours to use.")}
-                  </p>
-                </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 180, overflowY: "auto" }}>
                   {[
@@ -462,9 +431,8 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  width: "90%",
-  maxWidth: 580,
-  height: 350,
+  width: "min(580px, calc(100vw - 16px))",
+  height: "min(350px, calc(100dvh - 16px))",
   background: "#1E1813",
   border: "2px solid #6B583E",
   borderRadius: 8,
@@ -493,10 +461,13 @@ const closeButtonStyle: React.CSSProperties = {
   fontSize: 16,
   cursor: "pointer",
   padding: 4,
+  minWidth: 36,
+  minHeight: 36,
 };
 
 const sidebarStyle: React.CSSProperties = {
-  width: 140,
+  width: "min(140px, 34vw)",
+  flexShrink: 0,
   background: "#15100C",
   borderRight: "1.5px solid #6B583E",
   display: "flex",

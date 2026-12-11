@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from "react";
-import { loadSettings, type GameSettings } from "../settings";
+import { loadSettings, saveSettings, type GameSettings } from "../settings";
 // Lazy: settings is only needed if the player opens Options on the title
 // screen; in-game it arrives with the GameApp chunk via Hud.
 const SettingsModal = lazy(() =>
@@ -328,11 +328,12 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                 value={settings.playerName}
                 onChange={(e) => {
                   const name = e.target.value.substring(0, 15);
-                  setSettings((prev) => {
-                    const updated = { ...prev, playerName: name };
-                    localStorage.setItem("dungeon_quest_settings", JSON.stringify(updated));
-                    return updated;
-                  });
+                  // Persist outside the updater: updaters must stay pure
+                  // (StrictMode may run them twice) and a storage error
+                  // must not throw during render.
+                  const updated = { ...settings, playerName: name };
+                  setSettings(updated);
+                  saveSettings(updated);
                 }}
                 style={inputStyle}
                 placeholder={t("Enter character name...")}
