@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState, useEffect, useRef } from "react";
+import React, { Suspense, lazy, useState, useEffect, useRef, useCallback } from "react";
 import { loadSettings, type GameSettings } from "../settings";
 // Lazy: settings is only needed if the player opens Options on the title
 // screen; in-game it arrives with the GameApp chunk via Hud.
@@ -130,12 +130,83 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
     setSettings(newSettings);
   };
 
-  const handlePlayNow = () => {
+  const handlePlayNow = useCallback(() => {
     onPlay(settings.playerName, selectedClass, selectedEmoji);
-  };
+  }, [onPlay, settings.playerName, selectedClass, selectedEmoji]);
+
+  // Enter starts the game, except while the player is typing a name.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (document.activeElement?.tagName ?? "").toLowerCase();
+      if (tag === "input" || tag === "textarea") return;
+      if (e.key === "Enter" && !showSettings) {
+        e.preventDefault();
+        handlePlayNow();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handlePlayNow, showSettings]);
+
+  const selectedAvatar = AVATAR_OPTIONS.find(a => a.emoji === selectedEmoji) ?? AVATAR_OPTIONS[0];
+  const selectedClassDef = CLASS_OPTIONS.find(c => c.id === selectedClass) ?? CLASS_OPTIONS[0];
 
   return (
     <div style={startupContainerStyle}>
+      {/* Scoped motion + hover styles (kept local: no global CSS file) */}
+      <style>{`
+        @keyframes eldShimmer { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
+        @keyframes eldFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+        @keyframes eldGlow { 0%,100% { box-shadow: 0 6px 20px rgba(255,143,0,0.42), inset 0 1px 0 rgba(255,255,255,0.45); }
+                             50% { box-shadow: 0 8px 30px rgba(255,143,0,0.75), inset 0 1px 0 rgba(255,255,255,0.55); } }
+        @keyframes eldEmberPulse { 0%,100% { opacity: .35; transform: scale(1); } 50% { opacity: .6; transform: scale(1.04); } }
+        .eld-title {
+          background-image: linear-gradient(100deg,#FFF6C9 0%,#FFD700 25%,#FFF2B0 40%,#FFB300 55%,#FFD700 70%,#FFF6C9 100%);
+          background-size: 200% 100%;
+          -webkit-background-clip: text; background-clip: text;
+          -webkit-text-fill-color: transparent; color: transparent;
+          animation: eldShimmer 9s linear infinite;
+        }
+        .eld-crest:hover { transform: translateY(-2px); border-color: #FFD700 !important; }
+        .eld-class:hover { transform: translateX(2px); border-color: #8D6E63; }
+        .eld-play { animation: eldGlow 3.6s ease-in-out infinite; }
+        .eld-play:hover { filter: brightness(1.08); transform: translateY(-1px); }
+        .eld-play:active { transform: translateY(1px) scale(.995); }
+        .eld-emblem { animation: eldFloat 6s ease-in-out infinite; }
+        .eld-aurora { animation: eldEmberPulse 7s ease-in-out infinite; }
+        @media (prefers-reduced-motion: reduce) {
+          .eld-title, .eld-play, .eld-emblem, .eld-aurora { animation: none !important; }
+        }
+        @media (max-width: 780px) {
+          .eld-grid { flex-direction: column !important; gap: 12px !important; }
+          .eld-left, .eld-creator { max-width: 100% !important; width: 100% !important; }
+          .eld-lore { display: none; }
+        }
+        /* Landscape phones (the shipped Android shape) are wide but short:
+           400px of height cannot hold the whole card, so the card scrolls and
+           the play button sticks to its bottom edge instead of hiding. */
+        @media (max-height: 560px) {
+          .eld-creator {
+            max-height: calc(100vh - 84px) !important;
+            overflow-y: auto !important;
+            padding: 10px 12px !important;
+          }
+          .eld-play {
+            position: sticky !important;
+            bottom: 2px !important;
+            margin-top: 8px !important;
+          }
+        }
+        /* At 640x360 the column rule stacked the card under the title, which
+           pushed the play button off screen. Keep two columns, drop the lore. */
+        @media (max-height: 560px) and (min-width: 560px) {
+          .eld-grid { flex-direction: row !important; gap: 10px !important; align-items: stretch !important; }
+          .eld-left { flex: 0 0 38% !important; max-width: 38% !important; }
+          .eld-lore { display: none !important; }
+          .eld-creator { flex: 1 1 62% !important; max-width: 62% !important; }
+        }
+      `}</style>
+
       {/* Background Cinematic Art Layer */}
       <img
         src={titleBg}
@@ -144,6 +215,9 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         loading="eager"
         style={bgImageStyle}
       />
+
+      {/* Warm aura behind the title, so the art reads as lit from the hearth */}
+      <div className="eld-aurora" style={auroraStyle} />
 
       {/* Dynamic Animated Ember Canvas */}
       <canvas
@@ -173,37 +247,46 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           style={cogButtonStyle}
           onClick={() => setShowSettings(true)}
           title="Open Options & Audio"
+          aria-label="Open Options and Audio settings"
         >
           ⚙️ Options & Audio
         </button>
       </div>
 
       {/* Main Content Area */}
-      <div style={mainContentGridStyle}>
+      <div className="eld-grid" style={mainContentGridStyle}>
         {/* Left Column: Epic Game Brand, Lore & Live Preview */}
-        <div style={leftColStyle}>
+        <div className="eld-left" style={leftColStyle}>
           {/* Logo Banner */}
           <div style={logoCrestStyle}>
-            <div style={emblemRowStyle}>
-              <span style={{ fontSize: 26, filter: "drop-shadow(0 0 10px #FF9800)" }}>🔥</span>
-              <span style={{ fontSize: 44, margin: "0 8px", filter: "drop-shadow(0 0 16px #FFD700)" }}>🐲</span>
-              <span style={{ fontSize: 26, filter: "drop-shadow(0 0 10px #FF9800)" }}>🔥</span>
+            <div className="eld-emblem" style={emblemRowStyle}>
+              <span style={{ fontSize: 24, filter: "drop-shadow(0 0 12px #FF9800)", opacity: 0.9 }}>🔥</span>
+              <span style={{ fontSize: 46, margin: "0 10px", filter: "drop-shadow(0 0 18px #FFD700)" }}>🐲</span>
+              <span style={{ fontSize: 24, filter: "drop-shadow(0 0 12px #FF9800)", opacity: 0.9 }}>🔥</span>
             </div>
-            <h1 style={logoTitleStyle}>ELDMERE</h1>
-            <div style={goldenDividerStyle} />
+            <h1 className="eld-title" style={logoTitleStyle}>ELDMERE</h1>
+            {/* Gold rule with a centre diamond */}
+            <div style={goldenDividerRowStyle}>
+              <span style={dividerLineStyle} />
+              <span style={dividerGemStyle}>◆</span>
+              <span style={dividerLineStyle} />
+            </div>
             <div style={logoSubtitleStyle}>
               THE NINTH OATH
             </div>
+            <p style={taglineStyle}>
+              Swear the oath. Kindle the last lantern.
+            </p>
           </div>
 
           {/* Lore / Highlights Card */}
-          <div style={featuresCardStyle}>
+          <div className="eld-lore" style={featuresCardStyle}>
             <div style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold", marginBottom: 6, display: "flex", alignItems: "center", gap: 6 }}>
               <span>⚔️</span>
               <span>{t("CHRONICLES OF ELDMERE")}</span>
             </div>
             <p style={{ fontSize: 9.5, color: "#D7CCC8", lineHeight: 1.5, margin: "0 0 8px 0" }}>
-              Explore Starter Isle, conquer deep cavern dungeons, and master 27 gathering and combat skills in a cosy single-player realm.
+              Explore Starter Isle, conquer deep cavern dungeons, and master 24 gathering and combat skills in a cosy single-player realm.
             </p>
             <div style={tagsRowStyle}>
               <span style={tagStyle}>🛡️  HUD</span>
@@ -215,7 +298,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         </div>
 
         {/* Right Column: Ornate Stone Character Creator */}
-        <div style={creatorBoxStyle}>
+        <div className="eld-creator" style={creatorBoxStyle}>
           <div style={creatorHeaderStyle}>
             <span style={{ fontSize: 16 }}>📜</span>
             <span style={creatorTitleStyle}>{t("CREATE YOUR HERO")}</span>
@@ -224,9 +307,10 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
 
           {/* Adventurer Name input */}
           <div style={{ marginBottom: 10 }}>
-            <label style={labelStyle}>{t("ADVENTURER NAME:")}</label>
+            <label style={labelStyle} htmlFor="eld-hero-name">{t("ADVENTURER NAME:")}</label>
             <div style={{ position: "relative" }}>
               <input
+                id="eld-hero-name"
                 type="text"
                 value={settings.playerName}
                 onChange={(e) => {
@@ -239,6 +323,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                 }}
                 style={inputStyle}
                 placeholder={t("Enter character name...")}
+                maxLength={15}
+                autoComplete="off"
               />
               <span style={{ position: "absolute", right: 10, top: "50%", transform: "translateY(-50%)", color: "#FFD700", fontSize: 12 }}>
                 ✍️
@@ -256,18 +342,27 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                   <button
                     key={opt.emoji}
                     onClick={() => setSelectedEmoji(opt.emoji)}
+                    className="eld-crest"
+                    aria-pressed={isSelected}
                     style={{
                       ...avatarBtnStyle,
-                      background: isSelected ? "linear-gradient(180deg, #5A442E 0%, #2D2015 100%)" : "#140F0B",
+                      background: isSelected ? "linear-gradient(180deg, #6B4F31 0%, #2D2015 100%)" : "#140F0B",
                       borderColor: isSelected ? "#FFD700" : "#4A3A2A",
-                      boxShadow: isSelected ? "0 0 10px rgba(255, 215, 0, 0.45)" : "none",
+                      boxShadow: isSelected ? "0 0 12px rgba(255, 215, 0, 0.5), inset 0 0 10px rgba(255, 193, 7, 0.15)" : "none",
+                      position: "relative",
                     }}
                     title={`${t(opt.label)} - ${t(opt.title)}`}
                   >
                     <span style={{ fontSize: 20 }}>{opt.emoji}</span>
+                    {isSelected && (
+                      <span style={crestCheckStyle}>✓</span>
+                    )}
                   </button>
                 );
               })}
+            </div>
+            <div style={{ marginTop: 4, fontSize: 8, color: "#A1887F", textAlign: "right" }}>
+              {selectedEmoji} {t(selectedAvatar.label)} · {t(selectedAvatar.title)}
             </div>
           </div>
 
@@ -286,22 +381,37 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                       else if (opt.id === "Ranger") setSelectedEmoji("🥷");
                       else if (opt.id === "Wizard") setSelectedEmoji("🧙‍♂️");
                     }}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setSelectedClass(opt.id);
+                      }
+                    }}
+                    className="eld-class"
                     style={{
                       ...classCardStyle,
-                      background: isSelected ? "linear-gradient(90deg, rgba(85, 60, 35, 0.7) 0%, rgba(35, 25, 15, 0.8) 100%)" : "rgba(20, 15, 11, 0.85)",
+                      background: isSelected
+                        ? `linear-gradient(90deg, ${opt.color}22 0%, rgba(35, 25, 15, 0.9) 45%, rgba(20, 15, 11, 0.92) 100%)`
+                        : "rgba(20, 15, 11, 0.85)",
                       borderColor: isSelected ? "#FFD700" : "#4A3A2A",
-                      boxShadow: isSelected ? "0 0 12px rgba(255, 215, 0, 0.25)" : "none",
+                      boxShadow: isSelected ? "0 0 14px rgba(255, 215, 0, 0.25), inset 3px 0 0 " + opt.color : "inset 3px 0 0 #2A2118",
                     }}
                   >
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                       <span style={{ ...classTitleStyle, color: isSelected ? "#FFD700" : "#E0D5C1" }}>
                         {opt.icon} {t(opt.name)}
                       </span>
-                      <span style={{ fontSize: 7.5, color: opt.color, fontWeight: "bold", background: "rgba(0,0,0,0.5)", padding: "2px 6px", borderRadius: 3 }}>
-                        {t(opt.bonus)}
+                      <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
+                        <span style={{ fontSize: 7.5, color: opt.color, fontWeight: "bold", background: "rgba(0,0,0,0.5)", padding: "2px 6px", borderRadius: 3 }}>
+                          {t(opt.bonus)}
+                        </span>
                       </span>
                     </div>
                     <div style={classDescStyle}>{t(opt.desc)}</div>
+                    {isSelected && <div style={selectedPillStyle}>✓ SELECTED</div>}
                   </div>
                 );
               })}
@@ -309,10 +419,21 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           </div>
 
           {/* Primary Action Play Button */}
-          <button type="button" onClick={handlePlayNow} onMouseEnter={onPrefetch} onFocus={onPrefetch} style={playButtonStyle}>
+          <button
+            type="button"
+            onClick={handlePlayNow}
+            onMouseEnter={onPrefetch}
+            onFocus={onPrefetch}
+            className="eld-play"
+            style={playButtonStyle}
+            title="Enter Eldmere (Enter)"
+          >
             <span style={{ letterSpacing: 2 }}>{t("ENTER REALM")}</span>
             <span style={{ fontSize: 16 }}>⚔️</span>
           </button>
+          <div style={playHintStyle}>
+            {selectedClassDef.icon} {t(selectedClassDef.name)} ready · press <strong style={{ color: "#E0D5C1" }}>Enter ↵</strong>
+          </div>
 
           {/* Quick Config Badges */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
@@ -354,14 +475,16 @@ const startupContainerStyle: React.CSSProperties = {
   left: 0,
   right: 0,
   bottom: 0,
-  background: "#140E0A",
+  background: "radial-gradient(120% 90% at 50% 8%, #2A1A10 0%, #140E0A 55%, #0B0705 100%)",
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
   zIndex: 2000,
   fontFamily: "'Segoe UI', Tahoma, sans-serif",
+  // Vertical scroll only: a wide child used to add a sideways scrollbar.
   overflowY: "auto",
+  overflowX: "hidden",
   color: "#FFF",
   padding: "16px 20px",
   boxSizing: "border-box",
@@ -374,9 +497,27 @@ const bgImageStyle: React.CSSProperties = {
   width: "100%",
   height: "100%",
   objectFit: "cover",
-  opacity: 0.35,
+  // A 16:9 painting on a tall phone crops to empty sky, so keep the village
+  // (the lower third) in frame.
+  objectPosition: "center 70%",
+  // The new key art carries the mood; at 0.32 it read as a smudge.
+  opacity: 0.5,
   zIndex: 0,
   pointerEvents: "none",
+  filter: "saturate(1.05) contrast(1.03)",
+};
+
+const auroraStyle: React.CSSProperties = {
+  position: "absolute",
+  top: "-18%",
+  left: "50%",
+  width: "min(900px, 120vw)",
+  height: "70%",
+  transform: "translateX(-50%)",
+  background: "radial-gradient(closest-side, rgba(255,152,0,0.28), rgba(255,87,34,0.10) 55%, transparent 78%)",
+  pointerEvents: "none",
+  zIndex: 1,
+  filter: "blur(6px)",
 };
 
 const vignetteOverlayStyle: React.CSSProperties = {
@@ -385,7 +526,9 @@ const vignetteOverlayStyle: React.CSSProperties = {
   left: 0,
   right: 0,
   bottom: 0,
-  background: "radial-gradient(circle at center, transparent 40%, rgba(0, 0, 0, 0.85) 100%)",
+  background:
+    "radial-gradient(circle at 50% 42%, transparent 38%, rgba(0, 0, 0, 0.86) 100%)," +
+    "linear-gradient(180deg, rgba(0,0,0,0.45) 0%, transparent 22%, transparent 74%, rgba(0,0,0,0.62) 100%)",
   pointerEvents: "none",
   zIndex: 2,
 };
@@ -404,13 +547,14 @@ const topBarStyle: React.CSSProperties = {
 const offlineBadgeStyle: React.CSSProperties = {
   background: "rgba(18, 14, 10, 0.85)",
   border: "1px solid #5A442E",
-  borderRadius: 4,
-  padding: "4px 10px",
+  borderRadius: 999,
+  padding: "4px 11px",
   fontSize: 9,
   color: "#D7CCC8",
   display: "flex",
   alignItems: "center",
   boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
+  backdropFilter: "blur(3px)",
 };
 
 const cogButtonStyle: React.CSSProperties = {
@@ -420,7 +564,7 @@ const cogButtonStyle: React.CSSProperties = {
   fontWeight: "bold",
   fontSize: 10,
   padding: "5px 12px",
-  borderRadius: 4,
+  borderRadius: 999,
   cursor: "pointer",
   boxShadow: "0 2px 8px rgba(0,0,0,0.6)",
   textTransform: "uppercase",
@@ -432,16 +576,17 @@ const mainContentGridStyle: React.CSSProperties = {
   flexDirection: "row",
   alignItems: "center",
   justifyContent: "center",
-  gap: 28,
+  gap: 30,
   width: "100%",
-  maxWidth: 820,
+  maxWidth: 840,
   zIndex: 10,
   flexWrap: "wrap",
+  paddingBottom: 18,
 };
 
 const leftColStyle: React.CSSProperties = {
   flex: "1 1 320px",
-  maxWidth: 380,
+  maxWidth: 390,
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
@@ -456,51 +601,73 @@ const emblemRowStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  marginBottom: 4,
+  marginBottom: 2,
 };
 
 const logoTitleStyle: React.CSSProperties = {
-  fontSize: 32,
+  fontSize: 38,
   fontWeight: 900,
-  letterSpacing: 3,
+  letterSpacing: 5,
   margin: 0,
-  background: "linear-gradient(180deg, #FFF59D 0%, #FFD700 45%, #FF8F00 80%, #795548 100%)",
-  WebkitBackgroundClip: "text",
-  WebkitTextFillColor: "transparent",
-  filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.9)) drop-shadow(0 0 10px rgba(255, 193, 7, 0.4))",
+  lineHeight: 1,
+  filter: "drop-shadow(0 4px 14px rgba(0,0,0,0.95)) drop-shadow(0 0 18px rgba(255, 193, 7, 0.35))",
   textTransform: "uppercase",
 };
 
-const goldenDividerStyle: React.CSSProperties = {
-  height: 2,
-  width: 180,
-  margin: "6px auto",
-  background: "linear-gradient(90deg, transparent, #FFD700, transparent)",
+const goldenDividerRowStyle: React.CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 8,
+  margin: "8px auto 6px",
+};
+
+const dividerLineStyle: React.CSSProperties = {
+  height: 1,
+  width: 96,
+  background: "linear-gradient(90deg, transparent, #FFD700)",
+};
+
+const dividerGemStyle: React.CSSProperties = {
+  color: "#FFD700",
+  fontSize: 8,
+  lineHeight: 1,
+  textShadow: "0 0 8px rgba(255, 215, 0, 0.8)",
 };
 
 const logoSubtitleStyle: React.CSSProperties = {
-  fontSize: 8.5,
+  fontSize: 9.5,
   color: "#FFD54F",
-  letterSpacing: 2,
+  letterSpacing: 4,
   fontWeight: "bold",
   textTransform: "uppercase",
   textShadow: "0 2px 4px rgba(0,0,0,0.9)",
 };
 
+const taglineStyle: React.CSSProperties = {
+  margin: "6px 0 0",
+  fontSize: 9.5,
+  color: "#BFAAA0",
+  letterSpacing: 0.4,
+  fontStyle: "italic",
+};
+
 const featuresCardStyle: React.CSSProperties = {
-  background: "rgba(18, 13, 9, 0.85)",
+  background: "rgba(18, 13, 9, 0.82)",
   border: "1.5px solid #5A442E",
-  borderRadius: 6,
+  borderTopColor: "#8D6E63",
+  borderRadius: 8,
   padding: "10px 14px",
   width: "100%",
   boxSizing: "border-box",
   boxShadow: "0 8px 24px rgba(0,0,0,0.8)",
+  backdropFilter: "blur(3px)",
 };
 
 const tagsRowStyle: React.CSSProperties = {
   display: "flex",
   flexWrap: "wrap",
-  gap: 4,
+  gap: 5,
 };
 
 const tagStyle: React.CSSProperties = {
@@ -508,20 +675,21 @@ const tagStyle: React.CSSProperties = {
   border: "1px solid #4A3A2A",
   color: "#D7CCC8",
   fontSize: 7.5,
-  padding: "2px 6px",
-  borderRadius: 3,
+  padding: "3px 7px",
+  borderRadius: 999,
 };
 
 const creatorBoxStyle: React.CSSProperties = {
   flex: "1 1 330px",
-  maxWidth: 370,
-  background: "linear-gradient(180deg, rgba(28, 20, 14, 0.94) 0%, rgba(18, 13, 9, 0.96) 100%)",
+  maxWidth: 372,
+  background: "linear-gradient(180deg, rgba(30, 21, 15, 0.96) 0%, rgba(18, 13, 9, 0.97) 100%)",
   border: "2px solid #8D6E63",
   borderTopColor: "#FFD700",
-  borderRadius: 8,
+  borderRadius: 10,
   padding: "14px 18px",
   boxSizing: "border-box",
-  boxShadow: "0 16px 40px rgba(0,0,0,0.9), 0 0 20px rgba(255, 152, 0, 0.15)",
+  boxShadow: "0 18px 48px rgba(0,0,0,0.92), 0 0 26px rgba(255, 152, 0, 0.14), inset 0 1px 0 rgba(255,255,255,0.05)",
+  backdropFilter: "blur(4px)",
 };
 
 const creatorHeaderStyle: React.CSSProperties = {
@@ -557,12 +725,13 @@ const inputStyle: React.CSSProperties = {
   background: "#140F0B",
   border: "1.5px solid #5A442E",
   color: "#FFF",
-  padding: "7px 12px",
-  borderRadius: 4,
+  padding: "8px 12px",
+  borderRadius: 6,
   fontSize: 11,
   fontFamily: "monospace",
   outline: "none",
   textAlign: "left",
+  boxShadow: "inset 0 2px 6px rgba(0,0,0,0.6)",
 };
 
 const avatarRowStyle: React.CSSProperties = {
@@ -573,23 +742,41 @@ const avatarRowStyle: React.CSSProperties = {
 
 const avatarBtnStyle: React.CSSProperties = {
   flex: 1,
-  height: 38,
+  height: 40,
   border: "1.5px solid #4A3A2A",
-  borderRadius: 4,
+  borderRadius: 6,
   cursor: "pointer",
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   outline: "none",
-  transition: "all 0.15s ease",
+  transition: "transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease",
+};
+
+const crestCheckStyle: React.CSSProperties = {
+  position: "absolute",
+  top: 1,
+  right: 3,
+  fontSize: 8,
+  color: "#211406",
+  background: "#FFD700",
+  borderRadius: 999,
+  width: 11,
+  height: 11,
+  lineHeight: "11px",
+  textAlign: "center",
+  fontWeight: 900,
+  boxShadow: "0 0 6px rgba(255,215,0,0.9)",
 };
 
 const classCardStyle: React.CSSProperties = {
   border: "1.5px solid #4A3A2A",
-  borderRadius: 4,
-  padding: "6px 9px",
+  borderRadius: 6,
+  padding: "7px 10px",
   cursor: "pointer",
-  transition: "all 0.15s ease",
+  transition: "transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease",
+  position: "relative",
+  outline: "none",
 };
 
 const classTitleStyle: React.CSSProperties = {
@@ -604,24 +791,44 @@ const classDescStyle: React.CSSProperties = {
   lineHeight: 1.25,
 };
 
+const selectedPillStyle: React.CSSProperties = {
+  marginTop: 4,
+  display: "inline-block",
+  fontSize: 7,
+  fontWeight: 900,
+  letterSpacing: 1,
+  color: "#211406",
+  background: "#FFD700",
+  borderRadius: 999,
+  padding: "1px 7px",
+};
+
 const playButtonStyle: React.CSSProperties = {
   width: "100%",
-  background: "linear-gradient(180deg, #FFB300 0%, #FF8F00 50%, #E65100 100%)",
+  background: "linear-gradient(180deg, #FFC233 0%, #FF9800 48%, #E65100 100%)",
   border: "1.5px solid #FFE082",
   color: "#211406",
   fontWeight: 900,
-  fontSize: 14,
-  padding: "10px 14px",
-  borderRadius: 4,
+  fontSize: 15,
+  padding: "11px 14px",
+  borderRadius: 6,
   cursor: "pointer",
   marginTop: 8,
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
   gap: 8,
+  letterSpacing: 1,
   textShadow: "0 1px 1px rgba(255, 255, 255, 0.4)",
-  boxShadow: "0 6px 18px rgba(255, 143, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4)",
   transition: "transform 0.1s ease, filter 0.1s ease",
+};
+
+const playHintStyle: React.CSSProperties = {
+  marginTop: 6,
+  textAlign: "center",
+  fontSize: 8,
+  color: "#8D7A6E",
+  letterSpacing: 0.3,
 };
 
 const bottomBannerStyle: React.CSSProperties = {

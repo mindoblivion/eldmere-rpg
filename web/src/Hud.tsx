@@ -1,7 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import type { GameState } from "./engine";
-import { combinedObjective } from "./quests";
-import { worldFlavor, guildRank, rankName } from "./storyEngine";
+import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal } from "./storyEngine";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { LootUI } from "./components/LootUI";
 import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
@@ -9,12 +8,13 @@ import { equipmentBonusAccessor, newSkillDefs } from "./engine";
 import { getLevelForXp, getXpForLevel, SKILLS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat } from "./engine";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
+import { t } from "./i18n";
 import { Chatbox } from "./components/Chatbox";
 import { SettingsModal } from "./components/SettingsModal";
-import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, EmbermawQuestDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog } from "./Dialogs";
+import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog } from "./Dialogs";
 import { soundEngine } from "./audio";
 import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
@@ -62,7 +62,7 @@ const EQUIP_SLOTS: { slot: EquipmentSlot; label: string; emoji: string }[] = [
 const MUSIC_TRACKS = [
   { id: "Harmony", name: "Harmony", area: "Brindle Mainland", emoji: "🏰" },
   { id: "FirstSteps", name: "First Steps", area: "Starter Isle", emoji: "🏝️" },
-  { id: "Inferno", name: "Inferno (Ember Caves)", area: "Emberkin Wave Arena", emoji: "🌋" },
+  { id: "Caldera", name: "Caldera (Ember Caves)", area: "Emberkin Wave Arena", emoji: "🌋" },
   { id: "Dragonfire", name: "Dragonfire", area: "Cindervale Volcano Crypt", emoji: "🐲" },
   { id: "Warpath", name: "Warpath", area: "Slayer Crypt & Grimjaw Den", emoji: "⚔️" },
   { id: "Spooky", name: "Spooky", area: "Restless Graveyard Crypt", emoji: "💀" },
@@ -78,13 +78,29 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const isMainTabOpen = MAIN_TABS.some(t => t.id === activeTab);
   const isUtilityTabOpen = UTILITY_TABS.some(t => t.id === activeTab);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  // Phone layout: below this width the toolbar, banner and bottom bar need
+  // less room, or they overlap each other.
+  const [vw, setVw] = useState<number>(() => (typeof window !== "undefined" ? window.innerWidth : 1024));
+  const [vh, setVh] = useState<number>(() => (typeof window !== "undefined" ? window.innerHeight : 768));
+  useEffect(() => {
+    const onResize = () => { setVw(window.innerWidth); setVh(window.innerHeight); };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  const compact = vw < 560;
+  // The shipped Android build is landscape-locked, so a phone is often WIDE
+  // but shallow (860x400). Width alone cannot see that: the action row wrapped
+  // to three lines and covered the world.
+  const short = vh < 520;
+  // Narrowest phones: the 7-tab row reaches the chat's filter buttons, so the
+  // chat has to start above it (see the BOTTOM-LEFT block below).
+  const tiny = vw < 420;
   const [showHerbalismLab, setShowHerbalismLab] = useState(false);
   const [showRiddleDialog, setShowRiddleDialog] = useState(false);
   const [showHouseBuilder, setShowHouseBuilder] = useState(false);
   const [showExpeditionDialog, setShowExpeditionDialog] = useState(false);
   const [showPetDialog, setShowPetDialog] = useState(false);
   const [showMarket, setShowMarket] = useState(false);
-  const [showEmbermawQuest, setShowEmbermawQuest] = useState(false);
   const [showHonours, setShowHonours] = useState(false);
   const [showAlbum, setShowAlbum] = useState(false);
   const [showGuild, setShowGuild] = useState(false);
@@ -96,16 +112,44 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showCharacter, setShowCharacter] = useState(false);
   const [showLoot, setShowLoot] = useState(false);
   const [casketPrompt, setCasketPrompt] = useState<string | null>(null);
-  const [musicVol, setMusicVol] = useState(0.5);
-  const [sfxVol, setSfxVol] = useState(0.7);
-  const [isMuted, setIsMuted] = useState(false);
+  // Start from the saved Options volumes, so the Music panel and Options
+  // cannot show two different levels.
+  const [musicVol, setMusicVol] = useState<number>(() => Math.min(1, Math.max(0, (settings.volumeMusic ?? 70) / 100)));
+  const [sfxVol, setSfxVol] = useState<number>(() => Math.min(1, Math.max(0, (settings.volumeSfx ?? 80) / 100)));
+  const [isMuted, setIsMuted] = useState<boolean>(!!settings.muted);
   const [currentTrackPlaying, setCurrentTrackPlaying] = useState<string>("Harmony");
+
+  // === XP Tracker widget (Settings > Helpers) ===
+  // Session gains come from diffing the player's skill XP between renders.
+  // The panel keeps no engine state and writes nothing to storage.
+  const [xpCollapsed, setXpCollapsed] = useState(false);
+  const [, setXpTick] = useState(0);
+  const xpSessionRef = useRef({
+    startedAt: Date.now(),
+    prevTotal: 0,
+    prevBySkill: {} as Record<string, number>,
+    gained: 0,
+    gainBySkill: {} as Record<string, number>,
+    lastSkill: "",
+  });
+  useEffect(() => {
+    if (!settings.plugins.xpTracker) return;
+    // One slow tick keeps the XP/hour figure moving without an animation loop.
+    const t = setInterval(() => setXpTick(n => n + 1), 1000);
+    return () => clearInterval(t);
+  }, [settings.plugins.xpTracker]);
 
   useEffect(() => {
     if (state.zone?.musicTrack) {
       setCurrentTrackPlaying(state.zone.musicTrack);
     }
   }, [state.zoneId]);
+
+  // Options can change the volumes while the Music panel is open.
+  useEffect(() => {
+    setMusicVol(Math.min(1, Math.max(0, (settings.volumeMusic ?? 70) / 100)));
+    setSfxVol(Math.min(1, Math.max(0, (settings.volumeSfx ?? 80) / 100)));
+  }, [settings.volumeMusic, settings.volumeSfx]);
 
   // Determine current active objective and target entity
   let currentGoalText = "Explore the realm of Eldmere!";
@@ -154,36 +198,56 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     currentGoalText = "Slay Bloodfiends (👅) & Dark Beasts (🐂) in the Slayer Dungeon!";
     targetLocationHint = "Dungeon Depths";
   } else if (state.zoneId === "brindle_mainland") {
-    const objective = combinedObjective(player);
-    currentGoalText = objective.text;
-    targetEntityId = objective.targetEntityId;
-    targetLocationHint = objective.hint;
-    if (player.slayerTask && !player.storyTrackedQuestId) {
-      // Slayer task stays visible in chat/journal; tracker keeps quest priority.
+    const objective = activeObjective(state);
+    if (objective) {
+      currentGoalText = objective.text;
+      targetEntityId = objective.targetEntityId;
+      targetLocationHint = objective.hint;
+    } else {
+      currentGoalText = "No main quest is open. Take a bounty or explore a dungeon!";
+      targetLocationHint = "Anywhere";
     }
-  } else if (state.zoneId === "skeleton_crypt") {
-    currentGoalText = "Defeat Skeleton Warlord Malakor (💀) & loot Golden Skull!";
-    targetEntityId = "boss_malakor_1";
-    targetLocationHint = "Crypt Sanctum";
-  } else if (state.zoneId === "dragon_crypt") {
-    currentGoalText = "Slay Embermaw the Green Dragon (🐲)! (Use Dragonscale Shield)";
-    targetEntityId = "boss_embermaw_1";
-    targetLocationHint = "Volcanic Heart";
+  } else if (state.zoneId === "skeleton_crypt" || state.zoneId === "dragon_crypt") {
+    // Inside the boss dungeon the banner follows the story: once the boss is
+    // down it points at the hand-in NPC, not at a dead boss.
+    const objective = activeObjective(state);
+    if (objective && objective.hint === "Quest ready") {
+      currentGoalText = objective.text;
+      targetEntityId = objective.targetEntityId;
+      targetLocationHint = objective.hint;
+    } else if (state.zoneId === "skeleton_crypt") {
+      currentGoalText = "Slay Skeleton Warlord Malakor (💀) in the Crypt Sanctum!";
+      targetEntityId = "boss_malakor_1";
+      targetLocationHint = "Crypt Sanctum";
+    } else {
+      currentGoalText = "Slay Embermaw the Cinderwyrm (🐲)! (Wear the Dragonscale Shield)";
+      targetEntityId = "boss_embermaw_1";
+      targetLocationHint = "Volcanic Heart";
+    }
   } else if (state.zoneId === "grimjaw_lair") {
     currentGoalText = "Defeat Goblin Warlord Grimjaw (👺)! Dodge Ground Slams!";
     targetEntityId = "boss_grimjaw_1";
     targetLocationHint = "Goblin Den";
   }
 
+  // Once every story quest is done, the tracker carries the next long-term goal.
+  const storyDone = storyComplete(player);
+  const endgame = storyDone ? nextEndgameGoal(player) : null;
+
   const handleWalkToGoal = () => {
     if (!targetEntityId) return;
     const target = state.entities.find(e => e.id === targetEntityId || e.type === targetEntityId);
-    if (target) {
-      setState(s => {
-        s.path = findPath(s, s.player.tileX, s.player.tileY, target.tileX, target.tileY);
-      });
+    if (!target) {
+      // The goal is in another zone (a quest giver on the mainland, for
+      // example). Say so instead of leaving a dead button.
+      addChat(state, "That goal is in another area. Check the Journal for the next step.", "#FF9800");
       forceUpdate();
+      return;
     }
+    setState(s => {
+      s.path = findPath(s, s.player.tileX, s.player.tileY, target.tileX, target.tileY);
+    });
+    forceUpdate();
   };
 
   const handleInvClick = (slotIndex: number) => {
@@ -191,7 +255,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     if (!slot) return;
     const def = getItem(slot.itemId);
 
-    if (slot.itemId.startsWith("riddle_scroll")) {
+    if (slot.itemId.startsWith("riddle_scroll") || slot.itemId.startsWith("clue_scroll")) {
       setState(s => { openRiddleScroll(s, slot.itemId); });
       setShowRiddleDialog(true);
     } else if (isCasketItem(slot.itemId)) {
@@ -199,8 +263,15 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     } else if (slot.itemId.startsWith("reward_casket")) {
       setState(s => { openRewardCasket(s, slot.itemId); });
     } else if (slot.itemId === "house_teleport_tab") {
+      // A teleport tablet is used up when it works, like any other consumable.
       setState(s => {
-        changeZone(s, "hero_cottage");
+        if (!changeZone(s, "hero_cottage")) return;
+        const idx = s.player.inventory.findIndex(x => x && x.itemId === "house_teleport_tab");
+        if (idx >= 0) {
+          const stack = s.player.inventory[idx]!;
+          stack.amount -= 1;
+          if (stack.amount <= 0) s.player.inventory[idx] = null;
+        }
       });
     } else if (def.isPet) {
       setState(s => { summonPet(s, slot.itemId); });
@@ -233,38 +304,95 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   };
 
   const weaponDef = player.equipment.WEAPON ? getItem(player.equipment.WEAPON) : null;
+  // One quest list for the HUD tab and the Journal dialog.
+  const questVm = journalViewModel(state);
+  const questRows = [...questVm.main, ...questVm.side];
+
+  // Totals and session diff for the XP Tracker panel.
+  const skillRows = Object.entries(player.skills ?? {}) as [string, { level?: number; xp?: number } | undefined][];
+  const xpTotalLevel = skillRows.reduce((n, [, s]) => n + (s?.level ?? 1), 0);
+  const xpTotal = skillRows.reduce((n, [, s]) => n + (s?.xp ?? 0), 0);
+  const xpSess = xpSessionRef.current;
+  if (settings.plugins.xpTracker) {
+    if (xpSess.prevTotal === 0) xpSess.prevTotal = xpTotal;
+    if (xpTotal > xpSess.prevTotal) {
+      xpSess.gained += xpTotal - xpSess.prevTotal;
+      for (const [id, s] of skillRows) {
+        const before = xpSess.prevBySkill[id];
+        const now = s?.xp ?? 0;
+        if (before != null && now > before) {
+          xpSess.gainBySkill[id] = (xpSess.gainBySkill[id] ?? 0) + (now - before);
+          xpSess.lastSkill = id;
+        }
+      }
+    }
+    xpSess.prevTotal = xpTotal;
+    for (const [id, s] of skillRows) xpSess.prevBySkill[id] = s?.xp ?? 0;
+  }
+  const xpElapsedHours = (Date.now() - xpSess.startedAt) / 3_600_000;
+  const xpRate = xpSess.gained > 0 && xpElapsedHours > 1 / 120 ? Math.floor(xpSess.gained / xpElapsedHours) : null;
+  const lastSkillId = xpSess.lastSkill;
+  const lastSkillDef = SKILLS.find(s => s.id === lastSkillId);
+  const lastSkillRow = lastSkillId ? (player.skills as any)?.[lastSkillId] : null;
+  const lastSkillName = lastSkillDef?.name ?? (lastSkillId ? lastSkillId : "None yet");
+  const lastSkillIcon = lastSkillDef?.iconEmoji ?? "✨";
+  const lastSkillLevel = lastSkillRow?.level ?? 1;
+  const lastSkillGain = Math.floor(xpSess.gainBySkill[lastSkillId] ?? 0);
+  const fmtXp = (n: number) => Math.floor(n).toLocaleString();
 
   return (
     <>
       {/* === TOP-CENTER: Direct On-Boarding & Active Goal Banner === */}
       <div style={{
         position: "absolute",
-        top: 6,
-        left: "50%",
-        transform: "translateX(-50%)",
+        // Below the top-left toolbar: at top:6 this banner covered the quick
+        // tabs (Honours, Log, ...) and swallowed their clicks.
+        top: compact ? 104 : 62,
+        // On a phone the banner sits left of the zoom buttons.
+        left: compact ? 8 : "50%",
+        transform: compact ? "none" : "translateX(-50%)",
         zIndex: 25,
         display: "flex",
         alignItems: "center",
         gap: 6,
-        background: "linear-gradient(180deg, rgba(32, 22, 14, 0.96) 0%, rgba(18, 12, 8, 0.98) 100%)",
-        border: "1.5px solid #FFD700",
-        borderRadius: 6,
-        padding: "4px 10px",
-        boxShadow: "0 4px 14px rgba(0,0,0,0.8), 0 0 10px rgba(255, 215, 0, 0.25)",
-        maxWidth: "92%",
+        background: "linear-gradient(180deg, rgba(38, 26, 16, 0.96) 0%, rgba(16, 11, 7, 0.98) 100%)",
+        border: "1px solid #C9A227",
+        borderRadius: 8,
+        padding: "4px 9px 4px 6px",
+        boxShadow: "0 6px 18px rgba(0,0,0,0.75), 0 0 16px rgba(255, 200, 60, 0.22), inset 0 1px 0 rgba(255,236,180,0.16)",
+        // The banner stops short of the right column (XP Tracker at 126 wide
+        // plus its margin). 62% of a 320px screen still touched that panel.
+        maxWidth: compact ? "calc(100vw - 148px)" : "58%",
       }}>
-        <div style={{ display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-            <span style={{ color: "#FFD700", fontSize: 9, fontWeight: 900, letterSpacing: 0.5 }}>
-              🎯 OBJECTIVE:
-            </span>
-            <span style={{ color: "#00E5FF", fontSize: 9, fontWeight: "bold" }}>
-              {currentGoalText}
-            </span>
-          </div>
+        <span style={{
+          display: "flex", alignItems: "center", justifyContent: "center",
+          width: 20, height: 20, borderRadius: "50%", flex: "0 0 auto",
+          background: "radial-gradient(circle at 32% 28%, #FFE9A3 0%, #E0A106 55%, #7A4B00 100%)",
+          boxShadow: "0 0 10px rgba(255, 205, 60, 0.55), inset 0 0 5px rgba(0,0,0,0.35)",
+          fontSize: 10,
+        }}>🎯</span>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+          <span style={{ color: "#FFD700", fontSize: 6.5, fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
+            OBJECTIVE
+          </span>
+          <span style={{ color: "#EAF8FF", fontSize: 9.5, fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {currentGoalText}
+          </span>
           {targetLocationHint && (
-            <span style={{ color: "#D7CCC8", fontSize: 7.5, opacity: 0.85 }}>
-              📍 Hint: {targetLocationHint}
+            <span style={{ color: "#C8B5A2", fontSize: 7.2, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              📍 {targetLocationHint}
+            </span>
+          )}
+          {storyDone && (
+            <span
+              title={endgame
+                ? `${endgame.goal.description} — ${endgame.progress}/${endgame.goal.target} ${endgame.goal.unit}`
+                : "Every long-term goal is met."}
+              style={{ color: "#FFD700", fontSize: 7.2, fontWeight: "bold", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+            >
+              🕯️ {endgame
+                ? `${endgame.goal.title} ${endgame.progress}/${endgame.goal.target}: ${endgame.goal.description}`
+                : "Every long-term oath is kept. Eldmere is yours."}
             </span>
           )}
         </div>
@@ -293,13 +421,18 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
       {/* === TOP-LEFT: Status strip & Utility Toolbar === */}
       <div style={{
-        position: "absolute", top: 4, left: 4, zIndex: 20,
+        // Safe-area insets keep the strip clear of a notch or rounded corner.
+        position: "absolute", top: "calc(4px + env(safe-area-inset-top))", left: "calc(4px + env(safe-area-inset-left))", zIndex: 20,
         display: "flex", flexDirection: "column", gap: 3,
       }}>
         <div style={{
           display: "flex", alignItems: "center", gap: 6,
           background: "rgba(27,22,17,0.92)", border: "1px solid #423525",
           borderRadius: 4, padding: "2px 6px",
+          // Long zone names and the flavour line used to run past the screen
+          // edge and under the toolbar buttons.
+          maxWidth: compact ? "calc(100vw - 16px)" : "calc(100vw - 360px)", minWidth: 0, overflow: "hidden",
+          whiteSpace: "nowrap",
         }}>
           <span style={{ color: "#FFEE33", fontSize: 9, fontWeight: "bold", textShadow: "1px 1px 1px #000" }}>⚔️ Eldmere</span>
           <span style={{ color: "#FFF", fontSize: 8, textShadow: "1px 1px 1px #000" }}>{state.zone.name}</span>
@@ -312,49 +445,61 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {player.activeTitle && (
             <span style={{ color: "#FFD700", fontSize: 8, textShadow: "1px 1px 1px #000" }}>👑 {player.activeTitle}</span>
           )}
-          <span style={{ color: "#B0BEC5", fontSize: 8, textShadow: "1px 1px 1px #000" }}>{worldFlavor(state).label}</span>
+          {!compact && !short && <span style={{
+            color: "#B0BEC5", fontSize: 8, textShadow: "1px 1px 1px #000",
+            overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0,
+          }}>{worldFlavor(state).label}</span>}
         </div>
 
-        {/* Quick System Action Buttons */}
-        <div style={{ display: "flex", gap: 3, flexWrap: "wrap" }}>
+        {/* Quick System Action Buttons. On a phone the row scrolls sideways
+            and stops before the minimap instead of running under it. */}
+        <div style={{
+          display: "flex", gap: 3,
+          flexWrap: compact || short ? "nowrap" : "wrap",
+          overflowX: compact || short ? "auto" : "visible",
+          // A fixed width clips and scrolls; maxWidth alone still let a long
+          // row run under the minimap at 640 wide.
+          width: compact || short ? "calc(100vw - 140px)" : undefined,
+          scrollbarWidth: "none",
+        }}>
           <button
             onClick={() => setShowCharacter(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Character sheet: attributes, derived stats, all skills"
           >
             🧑 Character
           </button>
           <button
             onClick={() => setShowJournal(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Quest journal, codex, factions, titles"
           >
             📜 Journal
           </button>
           <button
             onClick={() => setShowBounties(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Bounty board (also at the Town Guard)"
           >
             🏹 Bounties
           </button>
           <button
             onClick={() => setShowLoot(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Bestiary drop tables with printed odds + collection log"
           >
             🐲 Bestiary
           </button>
           <button
             onClick={() => setShowHouseBuilder(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Hero's Cottage Builder"
           >
             🏠 POH Estate
           </button>
           <button
             onClick={() => setShowExpeditionDialog(true)}
-            style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#E040FB", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#E040FB", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Chambers of the Deep Raid"
           >
             🐉 CoX Raid
@@ -362,7 +507,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {player.activeRiddle && (
             <button
               onClick={() => setShowRiddleDialog(true)}
-              style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+              style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
               title="View Active Riddle Scroll Step"
             >
               📜 Riddle Step {player.activeRiddle.stepNumber}/{player.activeRiddle.totalSteps}
@@ -370,62 +515,55 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           )}
           <button
             onClick={() => setShowMarket(true)}
-            style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Brindle Grand Market"
           >
             ⚖️ Market
           </button>
           <button
-            onClick={() => setShowEmbermawQuest(true)}
-            style={{ background: "#B71C1C", border: "1px solid #FF5252", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
-            title="Embermaw's Fall"
-          >
-            🐉 Quest
-          </button>
-          <button
             onClick={() => setShowHonours(true)}
-            style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Battle Honours"
           >
             🏆 Honours
           </button>
           <button
             onClick={() => setShowAlbum(true)}
-            style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Treasure Album"
           >
             📖 Log
           </button>
           <button
             onClick={() => setShowGuild(true)}
-            style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Guild Hall"
           >
             🚩 Guild
           </button>
           <button
             onClick={() => setShowThorns(true)}
-            style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Theatre of Thorns Expedition"
           >
             🩸 Thorns
           </button>
           <button
             onClick={() => setShowCrypts(true)}
-            style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Sunken Crypts"
           >
             ⚰️ Crypts
           </button>
           <button
             onClick={() => setShowRecords(true)}
-            style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Your Records"
           >
             🥇 Records
           </button>
           {state.zoneId === "deep_emberwilds" && (
-            <span style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3 }}>
+            <span style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 6px" : "1px 5px", borderRadius: 3 }}>
               ⚠️ EMBERWILDS LVL 45 (MARKED)
             </span>
           )}
@@ -447,10 +585,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 borderRadius: 3, padding: "1px 4px", cursor: "pointer",
                 display: "flex", alignItems: "center", gap: 2,
               }}
-              title={tab.label}
+              title={t(tab.label)}
             >
               <span style={{ fontSize: 10 }}>{tab.icon}</span>
-              <span style={{ color: activeTab === tab.id ? "#FFD700" : "#AAA", fontSize: 7, fontWeight: "bold" }}>{tab.label}</span>
+              <span style={{ color: activeTab === tab.id ? "#FFD700" : "#AAA", fontSize: 7, fontWeight: "bold" }}>{t(tab.label)}</span>
             </button>
           ))}
         </div>
@@ -529,14 +667,97 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>
       </div>
 
+      {/* === RIGHT SIDE: XP Tracker widget (Settings > Helpers) ===
+          Sits under the minimap and the zoom buttons, above the tab bar, so it
+          never covers the status orbs, the chat or the action tabs. */}
+      {settings.plugins.xpTracker && (
+        <div style={{
+          position: "absolute",
+          top: 146,
+          right: "calc(6px + env(safe-area-inset-right))",
+          width: compact ? 126 : 148,
+          zIndex: 16,
+          background: "linear-gradient(180deg, rgba(28,20,14,0.94) 0%, rgba(16,12,8,0.96) 100%)",
+          border: "1px solid #5A442E",
+          borderRadius: 4,
+          boxShadow: "0 2px 8px rgba(0,0,0,0.6)",
+          color: "#D7CCC8",
+          fontSize: 7.5,
+        }}>
+          <div
+            onClick={() => setXpCollapsed(c => !c)}
+            title="XP Tracker (Settings > Helpers)"
+            style={{
+              display: "flex", justifyContent: "space-between", alignItems: "center",
+              padding: "2px 5px", cursor: "pointer",
+              borderBottom: xpCollapsed ? "none" : "1px solid #3A2C1F",
+            }}
+          >
+            <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 8 }}>📊 XP Tracker</span>
+            <span style={{ color: "#8D6E63", fontSize: 8 }}>{xpCollapsed ? "▸" : "▾"}</span>
+          </div>
+          {!xpCollapsed && (
+            <div style={{ padding: "3px 5px 4px", display: "flex", flexDirection: "column", gap: 1 }}>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#AAA" }}>Total lv</span>
+                <span style={{ color: "#FFF", fontWeight: "bold" }}>{xpTotalLevel}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#AAA" }}>XP</span>
+                <span style={{ color: "#EAF8FF" }}>{fmtXp(xpTotal)}</span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#AAA" }}>Session</span>
+                <span style={{ color: xpSess.gained > 0 ? "#00FF80" : "#777", fontWeight: xpSess.gained > 0 ? "bold" : "normal" }}>
+                  +{fmtXp(xpSess.gained)}
+                </span>
+              </div>
+              <div style={{ display: "flex", justifyContent: "space-between" }}>
+                <span style={{ color: "#AAA" }}>Rate</span>
+                <span style={{ color: "#00E5FF" }}>{xpRate == null ? "—" : `${fmtXp(xpRate)}/h`}</span>
+              </div>
+              <div style={{
+                marginTop: 2, paddingTop: 2, borderTop: "1px solid #33271C",
+                whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+              }}>
+                <span style={{ color: "#FFD700" }}>{lastSkillIcon}</span>{" "}
+                <span style={{ color: "#FFF" }}>{lastSkillName}</span>{" "}
+                <span style={{ color: "#AAA" }}>Lv {lastSkillLevel}</span>
+                {lastSkillGain > 0 && <span style={{ color: "#00FF80" }}> +{fmtXp(lastSkillGain)}</span>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* === BOTTOM-LEFT: Chatbox === */}
-      <Chatbox messages={state.chatLogs} width="240px" />
+      {/* Narrower on a phone: at 48vw the chat still touched the tab bar. On
+          the narrowest screens the tab row would sit on the chat's filter
+          buttons, so the chat starts above that row. It also moves right of
+          the joystick, which owns the bottom-left corner. */}
+      <div style={{
+        position: "absolute", left: tiny ? 150 : 0, right: 0,
+        // The tab bar is ~50px tall. Only the narrowest phones put the chat
+        // over it; at 430 the two sit side by side and the chat keeps the
+        // floor (raising it hit the joystick label).
+        bottom: tiny ? 52 : 0,
+        height: 0, zIndex: 5, pointerEvents: "none",
+      }}>
+        <div style={{ pointerEvents: "auto" }}>
+          <Chatbox
+            messages={state.chatLogs}
+            showFilters={!tiny}
+            width={compact ? (tiny ? "calc(100vw - 158px)" : "44vw") : "240px"}
+          />
+        </div>
+      </div>
 
       {/* === BOTTOM-RIGHT: Unified Non-Overlapping HUD Panel & Tab Bar === */}
       <div style={{
         position: "absolute",
-        bottom: 6,
-        right: 6,
+        // Clear of the screen edge: at bottom 6 the tab labels were clipped.
+        bottom: "calc(10px + env(safe-area-inset-bottom))",
+        right: "calc(6px + env(safe-area-inset-right))",
         zIndex: 30,
         display: "flex",
         flexDirection: "column",
@@ -545,7 +766,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         {/* Content Drawer (sits cleanly ABOVE the tab bar) */}
         {isMainTabOpen && (
           <div style={{
-            width: 228,
+            // 228 leaves 96px of the chat visible on a 320px screen.
+            width: compact ? "min(228px, calc(100vw - 140px))" : 228,
             maxHeight: 275,
             background: "linear-gradient(180deg, rgba(28, 20, 14, 0.98) 0%, rgba(16, 12, 8, 0.99) 100%)",
             border: "1.5px solid #8D6E63",
@@ -559,7 +781,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Tab Header with Close Button */}
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, paddingBottom: 2, borderBottom: "1px solid #4A3A2A" }}>
               <span style={{ color: "#FFD700", fontSize: 8.5, fontWeight: "bold" }}>
-                {MAIN_TABS.find(t => t.id === activeTab)?.icon} {MAIN_TABS.find(t => t.id === activeTab)?.label}
+                {MAIN_TABS.find(tab => tab.id === activeTab)?.icon} {t(MAIN_TABS.find(tab => tab.id === activeTab)?.label ?? "")}
               </span>
               <button
                 onClick={() => setActiveTab("")}
@@ -831,15 +1053,23 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Stats Tab */}
             {activeTab === "skills" && (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "2px 4px" }}>
-                {[...SKILLS, ...newSkillDefs()].map(skill => {
+                                  {[...SKILLS, ...newSkillDefs()].map(skill => {
                   const s = player.skills[skill.id];
                   if (!s) return null;
                   const level = getLevelForXp(s.xp);
+                  const floorXp = getXpForLevel(level);
+                  const nextXp = getXpForLevel(level + 1);
+                  const pct = nextXp > floorXp ? Math.min(100, Math.max(0, ((s.xp - floorXp) / (nextXp - floorXp)) * 100)) : 100;
                   return (
-                    <div key={skill.id} style={{ display: "flex", alignItems: "center", gap: 2, padding: "1px 0" }} title={`${skill.name}: ${s.xp.toLocaleString()} XP`}>
-                      <span style={{ fontSize: 9 }}>{skill.iconEmoji}</span>
-                      <span style={{ color: "#FFF", fontSize: 7, width: 42, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
-                      <span style={{ color: "#FFEE33", fontSize: 7.5, fontWeight: "bold" }}>{level}</span>
+                    <div key={skill.id} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "1px 0 2px" }} title={`${skill.name}: ${s.xp.toLocaleString()} XP (next level at ${nextXp.toLocaleString()})`}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                        <span style={{ fontSize: 9 }}>{skill.iconEmoji}</span>
+                        <span style={{ color: "#FFF", fontSize: 7, width: 42, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
+                        <span style={{ color: "#FFEE33", fontSize: 7.5, fontWeight: "bold", marginLeft: "auto" }}>{level}</span>
+                      </div>
+                      <div style={{ height: 1.5, background: "rgba(0,0,0,0.5)", borderRadius: 2, overflow: "hidden", opacity: 0.8 }}>
+                        <div style={{ width: `${pct}%`, height: "100%", background: "linear-gradient(90deg, #7A5C14, #D9B94A)" }} />
+                      </div>
                     </div>
                   );
                 })}
@@ -860,52 +1090,28 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                  {[
-                    {
-                      id: "starter_isle",
-                      name: "🗺️ Starter Isle",
-                      status: (player.tutorialStep ?? 0) >= 8 || player.quests.starter_isle === 100 ? "Completed" : "In Progress",
-                      color: (player.tutorialStep ?? 0) >= 8 ? "#4CAF50" : "#FF9800",
-                      reward: "Access to Mainland",
-                    },
-                    {
-                      id: "cooks_errand",
-                      name: "👨‍🍳 The Cook's Errand",
-                      status: player.quests.cooks_errand === 100 ? "Completed" : player.quests.cooks_errand === 1 ? "In Progress" : "Not Started",
-                      color: player.quests.cooks_errand === 100 ? "#4CAF50" : player.quests.cooks_errand === 1 ? "#FF9800" : "#FF4444",
-                      reward: "+1 QP • 500 Cooking XP • Coins",
-                    },
-                    {
-                      id: "restless_spirit",
-                      name: "👻 The Restless Spirit",
-                      status: player.quests.restless_spirit === 100 ? "Completed" : player.quests.restless_spirit === 1 ? "In Progress" : "Not Started",
-                      color: player.quests.restless_spirit === 100 ? "#4CAF50" : player.quests.restless_spirit === 1 ? "#FF9800" : "#FF4444",
-                      reward: "+1 QP • 1,125 Prayer XP • Amulet",
-                    },
-                    {
-                      id: "embermaw_quest",
-                      name: "🐲 Embermaw's Fall",
-                      status: player.quests.embermaw_quest === 100 ? "Completed" : player.quests.embermaw_quest >= 1 ? "In Progress" : "Not Started",
-                      color: player.quests.embermaw_quest === 100 ? "#4CAF50" : player.quests.embermaw_quest >= 1 ? "#FF9800" : "#FF4444",
-                      reward: "+2 QP • Dragon Scimitar & Armor",
-                    },
-                  ].map(q => (
-                    <div key={q.id} style={{ background: "#1C1610", padding: "3px 5px", borderRadius: 3, border: "1px solid #4A3A2A" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                        <span style={{ color: q.color, fontSize: 7.5, fontWeight: "bold" }}>{q.name}</span>
-                        <span style={{ color: q.color, fontSize: 6.5, fontWeight: "bold" }}>{q.status}</span>
+                  {questRows.map(row => {
+                    const color = row.status === "done" ? "#4CAF50" : row.status === "ready" ? "#00FF80" : row.status === "active" ? "#FF9800" : row.status === "locked" ? "#666" : "#00E5FF";
+                    const label = row.status === "done" ? "Completed" : row.status === "ready" ? "Ready" : row.status === "active" ? "In Progress" : row.status === "locked" ? "Locked" : "Available";
+                    return (
+                      <div key={row.quest.id} style={{ background: "linear-gradient(90deg, rgba(28,22,16,0.98), rgba(18,14,10,0.98))", padding: "3px 5px 3px 6px", borderRadius: 4, border: "1px solid #4A3A2A", borderLeft: `3px solid ${color}` }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <span style={{ color, fontSize: 7.5, fontWeight: "bold" }}>{row.quest.main ? "⭐" : "📜"} {row.quest.title}</span>
+                          <span style={{ color, fontSize: 6.5, fontWeight: "bold" }}>{label}</span>
+                        </div>
+                        <div style={{ color: "#888", fontSize: 6.5 }}>{row.rewards}</div>
                       </div>
-                      <div style={{ color: "#888", fontSize: 6.5 }}>{q.reward}</div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
           </div>
         )}
 
-        {/* Mobile Quick Combat Action Belt */}
-        <div style={{
+        {/* Mobile Quick Combat Action Belt. Hidden on phones: it crowded the
+            chat window and the tab bar. The same actions live in the pack. */}
+        {!compact && <div style={{
           display: "flex",
           gap: 4,
           marginBottom: 3,
@@ -927,6 +1133,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               if (idx >= 0) {
                 setState(s => { consumeItem(s, idx); });
                 if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+                forceUpdate();
+              } else {
+                addChat(state, "You have no food in your pack.", "#FF9800");
                 forceUpdate();
               }
             }}
@@ -961,6 +1170,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               if (idx >= 0) {
                 setState(s => { consumeItem(s, idx); });
                 if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+                forceUpdate();
+              } else {
+                addChat(state, "You have no potion in your pack.", "#FF9800");
                 forceUpdate();
               }
             }}
@@ -1013,17 +1225,23 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <span>⚡</span>
             <span>Spec {player.specEnergy ?? 100}%</span>
           </button>
-        </div>
+        </div>}
 
         {/* Permanently Visible Main Gameplay Tab Buttons Row */}
         <div style={{
           display: "flex",
-          gap: 2,
+          gap: compact ? 1 : 2,
           background: "rgba(20, 16, 12, 0.96)",
           border: "1.5px solid #5A442E",
           borderRadius: isMainTabOpen ? "0 0 6px 6px" : "6px",
-          padding: "2px 3px",
+          padding: compact ? "2px 2px" : "2px 3px",
           boxShadow: "0 4px 12px rgba(0,0,0,0.75)",
+          // Never run off the left edge on a very narrow screen: the row
+          // scrolls instead of losing its first tabs. Landscape phones are
+          // wide but shallow, so their larger labels need the same guard.
+          maxWidth: compact || short ? "calc(100vw - 12px)" : undefined,
+          overflowX: compact || short ? "auto" : "visible",
+          scrollbarWidth: "none",
         }}>
           {MAIN_TABS.map(tab => {
             const isActive = activeTab === tab.id;
@@ -1032,22 +1250,25 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 key={tab.id}
                 onClick={() => toggleTab(tab.id)}
                 style={{
-                  background: isActive ? "linear-gradient(180deg, #5A442E 0%, #2D2015 100%)" : "transparent",
-                  border: isActive ? "1.5px solid #FFD700" : "1.5px solid transparent",
-                  borderRadius: 4,
-                  padding: "3px 4px",
+                  background: isActive ? "linear-gradient(180deg, #6B502F 0%, #2D2015 100%)" : "transparent",
+                  border: isActive ? "1px solid #FFD700" : "1px solid transparent",
+                  borderRadius: 5,
+                  padding: "3px 4px 4px",
                   cursor: "pointer",
                   display: "flex",
                   flexDirection: "column",
                   alignItems: "center",
                   gap: 1,
                   minWidth: 26,
-                  boxShadow: isActive ? "0 0 6px rgba(255, 215, 0, 0.4)" : "none",
+                  boxShadow: isActive
+                    ? "0 0 10px rgba(255, 215, 0, 0.45), inset 0 1px 0 rgba(255, 245, 200, 0.25), inset 0 -6px 8px rgba(0,0,0,0.35)"
+                    : "none",
+                  transform: isActive ? "translateY(-1px)" : "none",
                 }}
-                title={tab.label}
+                title={t(tab.label)}
               >
                 <span style={{ fontSize: 13 }}>{tab.icon}</span>
-                <span style={{ color: isActive ? "#FFD700" : "#AAA", fontSize: 6.5, fontWeight: "bold" }}>{tab.label}</span>
+                <span style={{ color: isActive ? "#FFD700" : "#AAA", fontSize: short ? 8 : 6.5, fontWeight: "bold" }}>{t(tab.label)}</span>
               </button>
             );
           })}
@@ -1060,17 +1281,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           position: "absolute",
           top: 36,
           left: 6,
-          width: 235,
+          // On a 320px screen 235 wide covered the minimap and its orbs.
+          width: compact ? "min(235px, calc(100vw - 150px))" : 235,
           background: "linear-gradient(180deg, rgba(28, 20, 14, 0.98) 0%, rgba(16, 12, 8, 0.99) 100%)",
-          border: "1.5px solid #8D6E63",
+          border: "1px solid #8D6E63",
+          borderTop: "2px solid #FFD700",
           borderRadius: 6,
           padding: 8,
           zIndex: 35,
-          boxShadow: "0 8px 24px rgba(0,0,0,0.85)",
+          boxShadow: "0 10px 28px rgba(0,0,0,0.85), 0 0 12px rgba(255,205,60,0.12)",
         }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, borderBottom: "1px solid #4A3A2A", paddingBottom: 2 }}>
             <span style={{ color: "#FFD700", fontSize: 8.5, fontWeight: "bold" }}>
-              {UTILITY_TABS.find(t => t.id === activeTab)?.icon} {UTILITY_TABS.find(t => t.id === activeTab)?.label}
+              {UTILITY_TABS.find(tab => tab.id === activeTab)?.icon} {t(UTILITY_TABS.find(tab => tab.id === activeTab)?.label ?? "")}
             </span>
             <button aria-label="Close" onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF4444", cursor: "pointer", fontSize: 10, fontWeight: "bold" }}>✕</button>
           </div>
@@ -1087,6 +1310,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     const newMute = !isMuted;
                     setIsMuted(newMute);
                     soundEngine.setMuted(newMute);
+                    // Remember the choice: the game was loud again after a reload.
+                    onSettingsChanged({ ...settings, muted: newMute });
                   }}
                   style={{
                     background: isMuted ? "#B71C1C" : "#2E7D32",
@@ -1117,6 +1342,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       const v = parseFloat(e.target.value);
                       setMusicVol(v);
                       soundEngine.setMusicVolume(v);
+                      // Save it, so Options and this panel show one number.
+                      onSettingsChanged({ ...settings, volumeMusic: Math.round(v * 100) });
                     }}
                     style={{ width: 110, accentColor: "#FFD700" }}
                   />
@@ -1133,6 +1360,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       const v = parseFloat(e.target.value);
                       setSfxVol(v);
                       soundEngine.setSfxVolume(v);
+                      onSettingsChanged({ ...settings, volumeSfx: Math.round(v * 100) });
                     }}
                     style={{ width: 110, accentColor: "#00E5FF" }}
                   />
@@ -1278,15 +1506,6 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         />
       )}
 
-      {showEmbermawQuest && (
-        <EmbermawQuestDialog
-          state={state}
-          setState={setState}
-          forceUpdate={forceUpdate}
-          onClose={() => setShowEmbermawQuest(false)}
-        />
-      )}
-
       {showHonours && (
         <BattleHonoursDialog
           state={state}
@@ -1415,20 +1634,25 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 };
 
 const invSlotStyle: React.CSSProperties = {
-  width: "100%", aspectRatio: "1", background: "rgba(20,15,10,0.85)",
-  border: "1px solid #423525", borderRadius: 3,
+  width: "100%", aspectRatio: "1",
+  background: "linear-gradient(160deg, rgba(40,30,20,0.95) 0%, rgba(16,12,8,0.95) 100%)",
+  border: "1px solid #4E3D2A", borderRadius: 4,
+  boxShadow: "inset 0 1px 0 rgba(255,235,190,0.07), inset 0 -6px 10px rgba(0,0,0,0.35)",
   display: "flex", alignItems: "center", justifyContent: "center",
   position: "relative", cursor: "pointer",
 };
 
 const equipSlotStyle: React.CSSProperties = {
-  width: "100%", aspectRatio: "1", background: "rgba(20,15,10,0.85)",
-  border: "1px solid #423525", borderRadius: 3,
+  width: "100%", aspectRatio: "1",
+  background: "linear-gradient(160deg, rgba(46,34,22,0.95) 0%, rgba(18,13,9,0.95) 100%)",
+  border: "1px solid #6B5535", borderRadius: 4,
+  boxShadow: "inset 0 1px 0 rgba(255,225,160,0.10), inset 0 -6px 10px rgba(0,0,0,0.38)",
   display: "flex", alignItems: "center", justifyContent: "center",
   cursor: "pointer",
 };
 
 const stackCountStyle: React.CSSProperties = {
   position: "absolute", top: 1, left: 2, color: "#FFD700",
-  fontSize: 7, fontWeight: "bold", textShadow: "1px 1px 1px #000",
+  fontSize: 7, fontWeight: "bold", textShadow: "1px 1px 2px #000",
+  background: "rgba(0,0,0,0.6)", padding: "0 2px", borderRadius: 3,
 };

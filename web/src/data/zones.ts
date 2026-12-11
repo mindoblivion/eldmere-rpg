@@ -1,4 +1,4 @@
-import type { ZoneDefinition, ZoneTileType, ZoneEntitySpawn, ZonePropPlacement } from "../types";
+import type { ZoneDefinition, ZoneTileType, ZoneEntitySpawn, ZonePropPlacement, ZoneBuilding, ZoneField } from "../types";
 
 function key(x: number, y: number): string { return `${x},${y}`; }
 
@@ -63,6 +63,9 @@ function createStarterIsle(): ZoneDefinition {
     { id: "crate_wooden", tileX: 11, tileY: 15 },
     { id: "coin_pile", tileX: 10, tileY: 15, blocks: false },
     { id: "stall_empty", tileX: 15, tileY: 15 },
+    { id: "street_lamp", tileX: 10, tileY: 9 },
+    { id: "street_lamp", tileX: 8, tileY: 15 },
+    { id: "well_stone", tileX: 12, tileY: 16 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -115,10 +118,11 @@ function createBrindleMainland(): ZoneDefinition {
         } else { customTiles.set(key(x, y), "FLOOR_WOOD"); }
       }
   }
-  buildHouse(23, 14, 5, 5, 23, 17); // Bank
-  buildHouse(13, 14, 5, 5, 17, 17); // Kitchen
-  buildHouse(13, 22, 5, 5, 17, 23); // General Store
-  buildHouse(23, 22, 5, 5, 23, 23); // Weapon Shop
+  // Doors sit in the middle of the south wall, where the drawn door is.
+  buildHouse(23, 14, 5, 5, 25, 18); // Bank
+  buildHouse(13, 14, 5, 5, 15, 18); // Kitchen
+  buildHouse(13, 22, 5, 5, 15, 26); // General Store
+  buildHouse(23, 22, 5, 5, 25, 26); // Weapon Shop
   buildHouse(13, 8, 5, 5, 15, 12); // Church
   buildHouse(23, 8, 5, 5, 25, 12); // Champions Guildhall
 
@@ -140,7 +144,7 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "brindle_banker", entityType: "npc_banker", name: "Banker", emoji: "🧑‍💼", tileX: 25, tileY: 16, examineText: "A trustworthy banker.", isNpc: true },
     { id: "brindle_ge_clerk", entityType: "npc_ge_clerk", name: "Grand Market Clerk", emoji: "⚖️", tileX: 21, tileY: 16, examineText: "Operates the global market trading board.", isNpc: true },
     { id: "brindle_captain_bram", entityType: "npc_captain_bram", name: "Captain Bram", emoji: "👨‍✈️", tileX: 32, tileY: 9, examineText: "Experienced sea captain who offers the Embermaw voyage to Cindervale Isle!", isNpc: true },
-    { id: "brindle_guild_clerk", entityType: "npc_guild_clerk", name: "Guild Registrar", emoji: "📜", tileX: 27, tileY: 8, examineText: "Registers new Guild Charters and manages Guild Halls.", isNpc: true },
+    { id: "brindle_guild_clerk", entityType: "npc_guild_clerk", name: "Guild Registrar", emoji: "📜", tileX: 25, tileY: 13, examineText: "Registers new Guild Charters and manages Guild Halls.", isNpc: true },
     { id: "brindle_seed_master", entityType: "npc_seed_master", name: "Seed Master Martin", emoji: "🌾", tileX: 11, tileY: 8, examineText: "Sells seeds, compost, plant cure, and grants access to the Farming Guild.", isNpc: true },
     { id: "brindle_bank_booth_1", entityType: "bank_booth", name: "Bank Booth", emoji: "🏦", tileX: 24, tileY: 15, examineText: "A secure bank counter.", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_bank_booth_2", entityType: "bank_booth", name: "Bank Booth", emoji: "🏦", tileX: 26, tileY: 15, examineText: "A secure bank counter.", isInteractiveObject: true, isBlocked: true },
@@ -154,7 +158,7 @@ function createBrindleMainland(): ZoneDefinition {
     // Slayer Master
     { id: "npc_slayer_master", entityType: "npc_slayer_master", name: "Slayer Master Vannor", emoji: "🗡️", tileX: 26, tileY: 9, examineText: "Assigns dangerous monster hunting bounties and trades Slayer rewards.", isNpc: true },
     // Agility Master Grace & Rooftop Wall
-    { id: "npc_grace", entityType: "npc_grace", name: "Wren (Agility Master)", emoji: "🏃", tileX: 13, tileY: 15, examineText: "Exchanges Rooftop Tokens for lightweight Featherstep outfits.", isNpc: true },
+    { id: "npc_grace", entityType: "npc_grace", name: "Wren (Agility Master)", emoji: "🏃", tileX: 12, tileY: 17, examineText: "Sells lightweight Featherstep outfits for coins.", isNpc: true },
     { id: "brindle_agility_start", entityType: "agility_start_wall", name: "Rough Wall (Agility)", emoji: "🧗", tileX: 12, tileY: 14, examineText: "Climb the rough wall to begin the Brindle Rooftop Agility Course!", isInteractiveObject: true },
     // Housing & Raids & Emberwilds Portals
     { id: "house_portal_mainland", entityType: "house_portal", name: "House Portal", emoji: "🏠", tileX: 8, tileY: 20, examineText: "Enter your Hero's Cottage !", isInteractiveObject: true, isBlocked: true },
@@ -204,7 +208,7 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "grimjaw_cave_entrance", entityType: "grimjaw_cave_entrance", name: "Grimjaw's Lair", emoji: "🕳️", tileX: 21, tileY: 38, examineText: "Enter Grimjaw's Lair (Goblin Warlord Boss).", isInteractiveObject: true, isBlocked: true },
     // Villagers
     { id: "brindle_villager_1", entityType: "npc_villager", name: "Brindle Villager", emoji: "🧑", tileX: 19, tileY: 19, examineText: "A citizen of Brindle.", wanderRadius: 3, isNpc: true, chatterLines: ["Did you hear the Chef is preparing a royal banquet?", "The graveyard crypt has been cursed recently..."] },
-    { id: "brindle_villager_2", entityType: "npc_villager", name: "Brindle Villager", emoji: "👩", tileX: 21, tileY: 21, examineText: "A local townsperson.", wanderRadius: 3, isNpc: true, chatterLines: ["Only true heroes dare venture to Cindervale to slay Embermaw!", "Equip an Dragonscale shield before facing dragons!"] },
+    { id: "brindle_villager_2", entityType: "npc_villager", name: "Brindle Villager", emoji: "👩", tileX: 21, tileY: 21, examineText: "A local townsperson.", wanderRadius: 3, isNpc: true, chatterLines: ["Only true heroes dare venture to Cindervale to slay Embermaw!", "Equip a Dragonscale Shield before facing dragons!"] },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
@@ -226,13 +230,67 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "coin_pile", tileX: 26, tileY: 17, blocks: false },
     { id: "barrel", tileX: 31, tileY: 10 },
     { id: "crate_wooden", tileX: 31, tileY: 11 },
+    { id: "street_lamp", tileX: 18, tileY: 13 },
+    { id: "street_lamp", tileX: 22, tileY: 13 },
+    { id: "well_stone", tileX: 18, tileY: 20 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
+
+  // Castle Brindle: a walled keep on the west side of town.
+  for (let x = 2; x <= 7; x++)
+    for (let y = 13; y <= 18; y++) {
+      const edge = x === 2 || x === 7 || y === 13 || y === 18;
+      if (edge) {
+        if (y === 18 && x === 4) { customTiles.set(key(x, y), "PATH_COBBLE"); } // gate
+        else { customTiles.set(key(x, y), "WALL_STONE"); blocked.add(key(x, y)); }
+      } else {
+        customTiles.set(key(x, y), "MARBLE_STONE");
+      }
+    }
+
+  // Farm land south-west of town: a barn, a mill and two ploughed fields.
+  for (let x = 1; x <= 4; x++)
+    for (let y = 30; y <= 32; y++) {
+      const edge = x === 1 || x === 4 || y === 30 || y === 32;
+      if (edge) {
+        if (y === 32 && x === 2) { customTiles.set(key(x, y), "DIRT"); } // barn door
+        else { customTiles.set(key(x, y), "WALL_WOOD"); blocked.add(key(x, y)); }
+      } else {
+        customTiles.set(key(x, y), "FLOOR_WOOD");
+      }
+    }
+  for (let x = 6; x <= 8; x++)
+    for (let y = 22; y <= 24; y++) {
+      const edge = x === 6 || x === 8 || y === 22 || y === 24;
+      if (edge) {
+        if (y === 24 && x === 7) { customTiles.set(key(x, y), "DIRT"); } // mill door
+        else { customTiles.set(key(x, y), "WALL_STONE"); blocked.add(key(x, y)); }
+      } else {
+        customTiles.set(key(x, y), "FLOOR_STONE");
+      }
+    }
+
+  const fields: ZoneField[] = [
+    { x: 1, y: 34, w: 6, h: 4, crop: "wheat" },
+    { x: 30, y: 31, w: 4, h: 3, crop: "veg" },
+  ];
+
+  const buildings: ZoneBuilding[] = [
+    { x: 1, y: 30, w: 4, h: 3, style: "barn", name: "Brindle Barn" },
+    { x: 6, y: 22, w: 3, h: 3, style: "mill", name: "Brindle Windmill" },
+    { x: 23, y: 14, w: 5, h: 5, style: "bank", name: "Bank of Brindle" },
+    { x: 13, y: 14, w: 5, h: 5, style: "tavern", name: "The Copper Kettle" },
+    { x: 13, y: 22, w: 5, h: 5, style: "shop", name: "General Store" },
+    { x: 23, y: 22, w: 5, h: 5, style: "smithy", name: "Weapon Shop" },
+    { x: 13, y: 8, w: 5, h: 5, style: "chapel", name: "Chapel of the Ninth Oath" },
+    { x: 23, y: 8, w: 5, h: 5, style: "guild", name: "Champions Guildhall" },
+    { x: 2, y: 13, w: 6, h: 6, style: "castle", name: "Castle Brindle" },
+  ];
 
   return {
     id: "brindle_mainland", name: "Brindle (Mainland)", width, height,
     spawnTileX: 20, spawnTileY: 21, musicTrack: "Harmony",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props, buildings, fields,
   };
 }
 
@@ -284,7 +342,7 @@ function createSkeletonCrypt(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "boss_malakor_1", entityType: "boss_malakor", name: "Malakor, the Skeletal Warlord", emoji: "💀", tileX: 12, tileY: 9, examineText: "Ancient fallen warlord cursed to guard the crypt.", combatLevel: 35, wanderRadius: 2, isCombatNpc: true },
+    { id: "boss_malakor_1", entityType: "boss_malakor", name: "Malakor, the Skeletal Warlord", emoji: "💀", tileX: 12, tileY: 9, examineText: "Ancient fallen warlord cursed to guard the crypt.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
     { id: "crypt_skel_1", entityType: "skeleton", name: "Restless Skeleton", emoji: "💀", tileX: 9, tileY: 12, examineText: "A crypt guardian.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
     { id: "crypt_skel_2", entityType: "skeleton", name: "Restless Skeleton", emoji: "💀", tileX: 15, tileY: 12, examineText: "A crypt guardian.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
     { id: "crypt_altar_skull", entityType: "crypt_altar", name: "Dark Skull Altar", emoji: "✨", tileX: 12, tileY: 6, examineText: "Contains the stolen Golden Skull of the restless spirit.", isInteractiveObject: true, isBlocked: true },
@@ -321,7 +379,7 @@ function createDragonCrypt(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "boss_embermaw_1", entityType: "boss_embermaw", name: "Embermaw the Green Dragon", emoji: "🐲", tileX: 14, tileY: 10, examineText: "The legendary fire-breathing dragon of Cindervale!", combatLevel: 83, wanderRadius: 3, isCombatNpc: true },
+    { id: "boss_embermaw_1", entityType: "boss_embermaw", name: "Embermaw the Cinderwyrm", emoji: "🐲", tileX: 14, tileY: 10, examineText: "The legendary fire-breathing dragon of Cindervale!", combatLevel: 60, wanderRadius: 3, isCombatNpc: true },
     { id: "dragon_exit_portal", entityType: "dragon_exit", name: "Escape Portal", emoji: "🌀", tileX: 14, tileY: 24, examineText: "Teleport safely back to Brindle Harbor.", isInteractiveObject: true, isBlocked: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
@@ -372,7 +430,7 @@ function createEmberCaves(): ZoneDefinition {
 
   return {
     id: "ember_caves", name: "Emberkin Ember Caves", width, height,
-    spawnTileX: 13, spawnTileY: 21, musicTrack: "Inferno",
+    spawnTileX: 13, spawnTileY: 21, musicTrack: "Caldera",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
@@ -432,7 +490,7 @@ function createPlayerHouse(): ZoneDefinition {
     { id: "poh_exit_portal", entityType: "house_exit_portal", name: "House Exit Portal", emoji: "🌀", tileX: 12, tileY: 20, examineText: "Exit your house to Brindle Mainland.", isInteractiveObject: true, isBlocked: true },
     { id: "poh_estate_agent", entityType: "npc_estate_agent", name: "Estate Butler", emoji: "🤵", tileX: 10, tileY: 18, examineText: "Helps you construct rooms and manage your estate furniture.", isNpc: true },
     { id: "poh_altar_chapel", entityType: "poh_altar", name: "Sacred Chapel Altar", emoji: "✨", tileX: 12, tileY: 6, examineText: "Offer bones here for massive bonus Prayer XP!", isInteractiveObject: true, isBlocked: true },
-    { id: "cottage_portal_mainland", entityType: "cottage_teleport_portal", name: "Mainland Nexus Portal", emoji: "🔮", tileX: 6, tileY: 8, examineText: "Teleport to Brindle Town.", isInteractiveObject: true, isBlocked: true },
+    { id: "cottage_portal_mainland", entityType: "poh_teleport_portal", name: "Mainland Nexus Portal", emoji: "🔮", tileX: 6, tileY: 8, examineText: "Teleport to Brindle Town.", isInteractiveObject: true, isBlocked: true },
     { id: "poh_combat_dummy", entityType: "poh_dummy", name: "Undead Combat Dummy", emoji: "🎯", tileX: 18, tileY: 8, examineText: "Attack to test weapon hits and recharge special attack energy!", isCombatNpc: true, combatLevel: 1 },
     { id: "poh_pet_menagerie", entityType: "poh_menagerie_bed", name: "Pet Menagerie Cushion", emoji: "🛋️", tileX: 16, tileY: 16, examineText: "Manage your pet collection and house companions.", isInteractiveObject: true },
   ];
@@ -481,7 +539,7 @@ function createDeepChambers(): ZoneDefinition {
 
   return {
     id: "chambers_of_the_deep", name: "Chambers of the Deep", width, height,
-    spawnTileX: 14, spawnTileY: 22, musicTrack: "DeepChambers",
+    spawnTileX: 14, spawnTileY: 21, musicTrack: "DeepChambers",
     blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
   };
 }
@@ -505,9 +563,9 @@ function createDeepEmberwilds(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "emberwilds_chaos_wisp", entityType: "boss_chaos_wisp", name: "Chaos Wisp (Lvl 50 Emberwilds)", emoji: "🌌", tileX: 16, tileY: 6, examineText: "Floating cosmic terror of the deep Emberwilds.", combatLevel: 305, wanderRadius: 3, isCombatNpc: true },
-    { id: "emberwilds_venomara", entityType: "boss_venomara", name: "Venomara (Lvl 38 Emberwilds)", emoji: "🕷️", tileX: 24, tileY: 12, examineText: "Giant deadly spider queen.", combatLevel: 464, wanderRadius: 3, isCombatNpc: true },
-    { id: "emberwilds_ursalor", entityType: "boss_ursalor", name: "Ursalor (Lvl 42 Emberwilds)", emoji: "🐻", tileX: 8, tileY: 12, examineText: "Ancient raging elder bear.", combatLevel: 470, wanderRadius: 3, isCombatNpc: true },
+    { id: "emberwilds_chaos_wisp", entityType: "boss_chaos_wisp", name: "Chaos Wisp", emoji: "🌌", tileX: 16, tileY: 6, examineText: "Floating cosmic terror of the deep Emberwilds.", combatLevel: 305, wanderRadius: 3, isCombatNpc: true },
+    { id: "emberwilds_venomara", entityType: "boss_venomara", name: "Venomara the Spider Queen", emoji: "🕷️", tileX: 24, tileY: 12, examineText: "Giant deadly spider queen.", combatLevel: 464, wanderRadius: 3, isCombatNpc: true },
+    { id: "emberwilds_ursalor", entityType: "boss_ursalor", name: "Ursalor the Elder Bear", emoji: "🐻", tileX: 8, tileY: 12, examineText: "Ancient raging elder bear.", combatLevel: 470, wanderRadius: 3, isCombatNpc: true },
     { id: "emberwilds_sanctum_kolvar", entityType: "npc_kolvar", name: "Kolvar (Emberwilds Sanctum)", emoji: "🧙", tileX: 16, tileY: 16, examineText: "Imbues Deity Capes and teaches sacred God Spells.", isNpc: true },
     { id: "emberwilds_return_boundary", entityType: "emberwilds_return_boundary", name: "Emberwilds Boundary (Return to Safety)", emoji: "🚧", tileX: 16, tileY: 30, examineText: "Step south to return safely to Brindle Mainland.", isInteractiveObject: true },
   ];
@@ -539,7 +597,7 @@ function createCindervaleIsle(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "embermaw_dragon", entityType: "boss_embermaw", name: "Embermaw the Green Dragon", emoji: "🐉", tileX: 12, tileY: 12, examineText: "The legendary dragon of Cindervale Isle!", combatLevel: 280, wanderRadius: 2, isCombatNpc: true },
+    { id: "embermaw_dragon", entityType: "boss_embermaw", name: "Embermaw the Cinderwyrm", emoji: "🐉", tileX: 12, tileY: 12, examineText: "The legendary dragon of Cindervale Isle!", combatLevel: 60, wanderRadius: 2, isCombatNpc: true },
     { id: "cindervale_return_ship", entityType: "cindervale_return_ship", name: "Lady Brindle Ship (Return to Port)", emoji: "⛵", tileX: 12, tileY: 22, examineText: "Board Captain Bram's ship to return to Brindle Port.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));

@@ -1,0 +1,6 @@
+# Blender toolchain (installed without root, ~1.5 GB, never committed)
+tools/
+# Blender scratch renders
+art/blender/out/
+# Review screenshots are scratch files, not assets
+review/*.png

@@ -1,0 +1,131 @@
+# Job board — visual appeal and the road to Google Play
+
+The user asked for a sharper-looking game: assets, meshes, buildings, UI and HUD.
+This file gives every specialist real jobs. Take one job per wave. Each job has
+a done-check, so nobody guesses when it is finished.
+
+## Tools on this machine (checked 2026-12-11)
+
+| tool | available | note |
+|---|---|---|
+| Blender | **yes** | 5.3.1 headless, as the `bpy` module. See `tools/README-blender.md`. |
+| ImageMagick, ffmpeg, Python PIL | **no** | not installed |
+| Node 24 | yes | can bundle, can write PNG bytes with `zlib` |
+| Vite dev server | yes | `npx vite --host 0.0.0.0 --port 3000` |
+| `generate_image` | yes | gives JPEG only, so no transparency |
+| existing prop sprites | yes | `web/src/assets/props/*.png`, painted 3D style |
+
+### What this means for Blender work
+
+Blender runs here now, headless on the CPU. `apt-get` still fails (no root), so
+it was installed as the `bpy` module with a standalone Python 3.13 and local X
+libraries. A 512 px prop renders in about 10 seconds. The game already has the
+receiving end: `PROP_DEFS` in `GameCanvas.tsx` loads a PNG, takes an anchor and
+a width in tiles, and draws a contact shadow. The pipeline is:
+
+1. Model the prop or building in Blender (low poly, bevels, one 2-tone palette).
+2. Camera: orthographic, looking down at about 55 degrees, no perspective.
+3. Render 512x512 PNG with a transparent film, Filmic off, studio 3-point light.
+4. Trim the alpha, then record `anchorX`, `anchorY` (the ground contact point as
+   a fraction of the image) and `drawWidthTiles`.
+5. Save to `web/src/assets/props/<name>.png`, add the entry to `PROP_DEFS`.
+6. Done-check: the prop sits on the tile with its shadow, at 100 % and 50 % zoom,
+   in landscape and portrait.
+
+Render with `art/blender/render_prop.py`. It writes to `art/blender/out/` by
+default; add `--out web/src/assets/props` only for a render that is ready to
+ship. A test render once overwrote the shipped barrel, so this guard is real.
+
+### Shipped with Blender (this wave)
+
+- `street_lamp.png` and `well_stone.png` are real renders. Their `PROP_DEFS`
+  anchors come from `measure()` in `render_prop.py`, not from hand tuning.
+- Placed on Starter Isle and Brindle Mainland beside the roads.
+- The game is **English only**. `i18n.ts` returns the English string, the
+  Spanish dictionary is gone, and an old save that still says `"es"` loads as
+  English. The Language row is removed from the settings screen.
+
+Next Blender jobs: a cart, a signpost, a campfire, then the 8-way rotations
+that the current billboard drawing cannot use yet.
+
+Blender files go in `art/blender/` (new folder) and stay out of `web/dist`.
+
+## Jobs by specialist
+
+### hud — the frame the player lives in
+
+1. **Panel set.** Nine-slice a parchment-and-gold frame as CSS gradients plus
+   one small PNG corner ornament. Apply it to every drawer, dialog and tooltip.
+   Done: no panel uses a plain flat fill; text contrast is measured at 4.5:1.
+2. **Icon set.** Replace emoji tab icons with one 24 px stroke icon set (sword,
+   bag, book, star). Done: every tab has an icon, all the same stroke weight.
+3. **Text floor.** No HUD text below 9 px on any screen. Done: a screenshot at
+   640x360 and 360x640 shows every label readable.
+
+### canvas — the world
+
+4. **Building pass.** Give every building a 3-tone roof, a wall shadow and a
+   chimney. Done: a town screenshot shows five buildings that read as different.
+5. **Ground detail.** Scatter grass tufts, stones and flowers with a seeded
+   random, cheap and once per tile. Done: no visible repeating checker.
+6. **Prop sprites.** Render 8 new props in Blender (well, fence, cart, signpost,
+   hay bale, lamppost, sack, pot, log pile) through the pipeline above.
+
+### systems — what makes the world feel alive
+
+7. **Ambient life.** Birds, chimney smoke, a cat that walks a path. Done: three
+   ambient actors run with no frame cost when off screen.
+8. **Arrival beats.** First entry into a zone: name card, one line of mood, one
+   sound. Done: all 5 zones have a card.
+9. **Interaction feedback.** Hover and tap highlight on every interactable,
+   plus a footstep puff. Done: every NPC and prop reacts on touch.
+
+### balance — feel, not just numbers
+
+10. **Fight feel.** Hit stop, screen shake capped at 3 px, damage number scale by
+    hit size. Done: a fight records 3 distinct feel beats.
+11. **Reward pacing.** First hour gives one visible upgrade every 4 minutes.
+    Done: a seeded path test prints the upgrade times.
+12. **Threat read.** One short advice line per boss, 40 characters or fewer.
+    Done: the balance test fails on a longer line.
+
+### locale — the words on screen
+
+13. **Spanish visual pass.** Every dialog, tooltip and button checked at 640x360.
+    Done: no clipped word in the Spanish screenshots.
+14. **Name fit.** Item and NPC names get a short ES form where the long one
+    breaks a card. Done: no ellipsis inside a card body.
+15. **Listing copy.** Store title, short description and 3 feature lines, ES and
+    EN. Done: `LISTING.md` holds both languages.
+
+### qa — the gate
+
+16. **Visual regression set.** 6 fixed screenshots (title, town, fight, dialog,
+    shop, landscape HUD) with a size and a hash. Done: a diff script reports a
+    changed screen.
+17. **Device matrix.** 640x360, 860x400, 360x640, 320x568, 430x860, tablet.
+    Done: a checklist row per size, all green.
+18. **Release gate.** One script that runs typecheck, build, both tests and the
+    screenshot set. Done: one command, one exit code.
+
+## Do these first (no Blender needed)
+
+- Job 3 (text floor) and job 1 (panel set) — pure CSS, big perceived jump.
+- Job 5 (ground detail) — seeded scatter, no assets.
+- Job 10 (fight feel) — hit stop is a few lines in the render loop.
+- Job 16 (visual regression) — gives the team eyes for every later job.
+
+## Shipped in this wave (head dev)
+
+- New painted title art, `web/src/assets/title_bg.jpg`, shown at 0.5 opacity
+  with `objectPosition: center 70%` so a tall phone keeps the village in frame.
+  **Open:** the file is 1.2 MB. Compress it below 300 KB before the store build.
+- Landscape title card: at 860x400 the card now scrolls and the play button
+  sticks to its bottom edge, so the first screen always shows a way in.
+- **Open:** at 640x360 the card still starts below the fold on this machine.
+  The media query did not match there; check it again on a real device.
+
+## Order for the next three waves
+
+Wave A: jobs 3, 5, 16. Wave B: jobs 1, 4, 10. Wave C: jobs 6, 7, 8 (Blender
+sprites first, then code).

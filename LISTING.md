@@ -1,43 +1,46 @@
-# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-09)
+# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-10)
 
 Title (23/30): Eldmere: The Ninth Oath
 Short description (75/80): Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
 
 Full description:
-Create your hero — Warrior, Ranger, or Wizard — an oathbound squire of the
-Ninth Oath, the oath with no lantern. Nine sworn orders hold the kingdom of
-Eldmere together, and three of their oaths burn as lanterns in every town.
-Learn the ropes on friendly Starter Isle, then set out into Eldmere, where
-the lanterns are going out and the dead are restless.
+Create your hero — Warrior, Ranger, or Wizard — and train on friendly Starter
+Isle, then set out into the kingdom of Eldmere, where the lanterns are going
+out and the dead are restless.
 
-• A three-act story: twelve chapters from a cold kitchen hearth in Brindle
-  to the last lantern on Cindervale, with nine sworn orders, faction
-  choices and three endings
-• 21 skills to train and grind at your own pace: combat, mining, fishing,
-  cooking, smithing, farming, herbalism, thieving, agility, construction
-  and more
-• Quests including The Cook's Errand, The Restless Spirit and Embermaw's
-  Fall, plus riddle scrolls, treasure caskets and repeatable bounties
-• Bosses, loot and expeditions: the Sunken Crypts, Ember Caves, Chambers
-  of the Deep and the Theatre of Thorns
-• Earn your knighthood: rise from Squire of the Ninth Oath through Knight
-  of the Ninth Watch to Grandmaster of Eldmere, build
-  your own hero's cottage, found a solo guild hall, collect pets and fill
-  your Treasure Album
+• A five-act story: eight story quests from a cold kitchen hearth in Brindle
+  to the Ninth Oath at the broken halls of the Emberwilds, with three factions
+  that track your standing
+• 21 skills to train at your own pace, plus three oath skills (Oathkeeping,
+  Wardcraft, Cartography): combat, mining, fishing, cooking, smithing, farming,
+  herbalism, thieving, agility, construction and more
+• Side content: five repeatable bounties, riddle scrolls, treasure caskets,
+  a bestiary, a treasure album and combat achievements (Battle Honours)
+• Bosses, loot and expeditions: the Sunken Crypts, the Ember Caves, the
+  Chambers of the Deep and the Theatre of Thorns
+• Earn your knighthood: rise from Squire of the Ninth Oath through Knight of
+  the Lantern Watch to Grandmaster of Eldmere, build your own hero's cottage,
+  found a solo guild hall, collect pets and fill your Treasure Album
 • Trade with Brindle's market merchants and gear up at your own pace
 
+The world: 16 regions, 282 items, 21 skills + 3 oath skills, 8 story quests,
+5 bounties, 8 pets.
+
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
-There are no
-accounts, no ads, and no in-app purchases. Your hero and progress are saved
-only on your device, with in-game export/import backup and delete options in
-Settings > Save.
+There are no accounts, no ads, and no in-app purchases. Your hero and progress
+are saved only on your device, with in-game export/import backup and delete
+options in Settings > Save.
 
 Category: Role Playing. Tags: offline, single player, fantasy, cute.
 Assets: icon 512x512 (store-assets/store-icon-512.png), feature graphic
 1024x500 (store-assets/feature-graphic-1024x500.png), >=2 phone screenshots — must be real device
 captures of this build (Walter gate; do not use rendered/mock shots).
-Spanish: core UI strings only (~139-entry dictionary; ~1,600 strings still
-render in English) — never claim full Spanish localization.
+Spanish: core UI strings only (252-entry dictionary; the rest of the game text
+renders in English) — never claim full Spanish localization.
 Never claim: multiplayer, online, MMORPG, cloud save, leaderboards with other
-players, or any other game's name/content. The guild hall, market and records
-in-game are solo/offline features and are described that way in the app.
+players, twelve chapters, faction endings, or any other game's name/content.
+The guild hall, market and records in-game are solo/offline features and are
+described that way in the app.
+Unshipped, do not list until the data exists: faction choices and multiple
+endings (the choice hooks in storyEngine are wired but no quest uses them yet),
+fletching recipes, and the Emberwilds world bosses' unique art.

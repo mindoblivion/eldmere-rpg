@@ -1,5 +1,6 @@
 // Progression & World Gating Engine for Eldmere: The Ninth Oath
 import type { GameState, PlayerState } from "./engine";
+import { COMBAT_NPCS } from "./data/gameConfig";
 
 export interface Gravestone {
   items: { itemId: string; amount: number }[];
@@ -30,7 +31,7 @@ export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; m
 
   // Starter Isle gate
   if (state.zoneId === "starter_isle" && zoneId === "brindle_mainland") {
-    if ((p.quests.starter_isle ?? 0) < 6 && (p.tutorialStep ?? 0) < 6) {
+    if ((p.tutorialStep ?? 0) < 7) {
       return {
         ok: false,
         message: "Speak with the Starter Isle instructors and defeat the cellar pest before boarding the ferry!",
@@ -50,25 +51,48 @@ export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; m
     }
   }
 
-  // Sunken Crypt / Skeleton Crypt
+  // Restless Graveyard Crypt: Malakor guards the story finale, so a weak
+  // squire is turned away before the fight starts.
   if (zoneId === "skeleton_crypt") {
-    if (combatLvl < 8) {
+    if (combatLvl < 10) {
+      return {
+        ok: false,
+        message: "⚠️ The crypt wardens bar your way. Finish the Act 1 quests first (Combat 10+ required).",
+      };
+    }
+    if (combatLvl < 18) {
       return {
         ok: true,
-        message: "⚠️ Warning: The crypt air is freezing cold and bone wardens roam within (Combat 8+ recommended).",
+        message: "⚠️ Warning: Malakor is a Combat 22 warlord (Combat 18+ advised). Bring food.",
       };
     }
   }
 
   // Deep Wilderness
-  if (zoneId === "deep_wilderness") {
+  if (zoneId === "deep_emberwilds") {
     return {
       ok: true,
       message: "⚠️ Entering Deep Wilderness: Bosses strike with ferocious intensity!",
     };
   }
 
-  // Chambers of the Deep / Xeric
+  // Ember Caves survival arena (Act 3)
+  if (zoneId === "ember_caves") {
+    if (combatLvl < 20) {
+      return {
+        ok: false,
+        message: "⚠️ The Emberkin Champion turns you away. The waves start at Combat 20 (35+ advised).",
+      };
+    }
+    if (combatLvl < 35) {
+      return {
+        ok: true,
+        message: "⚠️ Warning: The Ember Caves waves climb fast (Combat 35+ advised). Bring food and a shield.",
+      };
+    }
+  }
+
+  // Chambers of the Deep
   if (zoneId === "chambers_of_xeric") {
     if (combatLvl < 40) {
       return {
@@ -89,50 +113,76 @@ function countItem(player: PlayerState, itemId: string): number {
   return count;
 }
 
+// Advice that the stat block does not hold. `advised` is a level a normal
+// player has won at in the balance probe, so it stays at or below the block's
+// own combat level. Names and levels come from COMBAT_NPCS: the journal used to
+// carry a second hand-typed copy and drifted from the real data.
+interface BossAdvice {
+  advised: number;
+  weakness: string;
+  tips: string;
+}
+
+const BOSS_ADVICE: Record<string, BossAdvice> = {
+  boss_grimjaw: {
+    advised: 40,
+    weakness: "Magic spells & Slash attacks",
+    tips: "Avoid standing directly in his ground-stomp path. Bring Cooked Trout or Salmon.",
+  },
+  boss_malakor: {
+    advised: 22,
+    weakness: "Crush weapons (Warhammers & Maces)",
+    tips: "Wear the Ghostspeak Amulet to pierce his spectral shroud. Use Prayer / Oath Radiance.",
+  },
+  boss_elvarg: {
+    advised: 50,
+    weakness: "Stab & Ice / Water elemental surges",
+    tips: "MANDATORY: Equip the Dragonscale Shield to deflect fatal dragon breath blasts!",
+  },
+  boss_tztok_jad: {
+    advised: 70,
+    weakness: "Ranged & precision prayer switches",
+    tips: "Watch his animation: slam indicates ranged rockfalls; head tilt signals volcanic fireblasts.",
+  },
+  boss_magmaw: {
+    advised: 45,
+    weakness: "Water spells, crush and ranged attacks",
+    tips: "Stay off the lava vents and keep food in your quick-action belt.",
+  },
+};
+
+/** Zone aliases reuse an advice entry; Verza keeps the generic advice. */
+const BOSS_ADVICE_ALIASES: Record<string, string> = {
+  boss_embermaw: "boss_elvarg",
+};
+
 export function bossRecommendation(bossId: string): {
   name: string;
   recommendedCombatLevel: number;
   weakness: string;
   tips: string;
 } {
-  switch (bossId) {
-    case "boss_grimjaw":
-      return {
-        name: "Grimjaw the Warlord",
-        recommendedCombatLevel: 20,
-        weakness: "Magic spells & Slash attacks",
-        tips: "Avoid standing directly in his ground-stomp path. Bring Cooked Trout or Salmon.",
-      };
-    case "boss_malakor":
-      return {
-        name: "Malakor the Deathless",
-        recommendedCombatLevel: 25,
-        weakness: "Crush weapons (Warhammers & Maces)",
-        tips: "Equip Ghostspeak or Spirit-Tongue Amulet to pierce his spectral shroud. Use Prayer / Oath Radiance.",
-      };
-    case "boss_elvarg":
-    case "boss_embermaw":
-      return {
-        name: "Cinderwyrm Embermaw",
-        recommendedCombatLevel: 45,
-        weakness: "Stab & Ice / Water elemental surges",
-        tips: "MANDATORY: Equip Anti-Dragon Shield to deflect fatal dragon breath blasts!",
-      };
-    case "boss_tztok_jad":
-      return {
-        name: "Titan Ignis (Ember Caves Master)",
-        recommendedCombatLevel: 65,
-        weakness: "Ranged & precision prayer switches",
-        tips: "Watch his animation: slam indicates ranged rockfalls; head tilt signals volcanic fireblasts.",
-      };
-    default:
-      return {
-        name: "Warden of Eldmere",
-        recommendedCombatLevel: 15,
-        weakness: "Balanced combat style",
-        tips: "Keep food in your quick-action belt and retreat if health drops below 30%.",
-      };
+  // COMBAT_NPCS also holds the zone aliases (boss_embermaw -> boss_elvarg),
+  // so one lookup covers every id the quests use.
+  const block = COMBAT_NPCS[bossId];
+  const advice = BOSS_ADVICE[bossId] ?? BOSS_ADVICE[BOSS_ADVICE_ALIASES[bossId] ?? ""];
+
+  if (!block) {
+    return {
+      name: "Warden of Eldmere",
+      recommendedCombatLevel: 15,
+      weakness: "Balanced combat style",
+      tips: "Keep food in your quick-action belt and retreat if health drops below 30%.",
+    };
   }
+
+  const combatLevel = block.combatLevel ?? 1;
+  return {
+    name: block.name,
+    recommendedCombatLevel: advice ? advice.advised : Math.max(1, Math.round(combatLevel * 0.8)),
+    weakness: advice ? advice.weakness : "Balanced combat style",
+    tips: advice ? advice.tips : "Keep food in your quick-action belt and retreat if health drops below 30%.",
+  };
 }
 
 export function checkProgression(_player: PlayerState) {}

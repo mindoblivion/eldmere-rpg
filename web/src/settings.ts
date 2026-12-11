@@ -2,16 +2,19 @@
 
 export type VideoQuality = "low" | "medium" | "high" | "ultra";
 export type ScreenFilter = "none" | "retro" | "vintage" | "crt";
-export type Language = "en" | "es";
+// The game ships in English only. The type keeps one value so old saves that
+// still hold "es" load as English instead of showing Spanish text.
+export type Language = "en";
 
 export interface GameSettings {
   videoQuality: VideoQuality;
   volumeMusic: number;
   volumeSfx: number;
   npcVoice: boolean; // Piper NPC lines, default on
+  muted: boolean; // master mute, remembered between sessions
   screenFilter: ScreenFilter;
   playerName: string;
-  language: Language; // default "en"; Spanish toggle in Settings > Display
+  language: Language; // always "en"
   socialAccounts: {
     gmail: boolean;
     apple: boolean;
@@ -34,6 +37,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   volumeMusic: 70,
   volumeSfx: 80,
   npcVoice: true,
+  muted: false,
   screenFilter: "none",
   playerName: "Adventurer",
   language: "en",
@@ -62,7 +66,7 @@ export function loadSettings(): GameSettings {
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
-        language: parsed.language === "es" ? "es" : "en",
+        language: "en",
         socialAccounts: { ...DEFAULT_SETTINGS.socialAccounts, ...parsed.socialAccounts },
         plugins: { ...DEFAULT_SETTINGS.plugins, ...parsed.plugins },
       };
