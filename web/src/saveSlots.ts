@@ -15,6 +15,23 @@ export function hasSaveBackup(): boolean {
 }
 
 /** Put the last backup save back and keep the current one as a new backup. */
+/** One line about the save on this device, for a bug report. */
+export function saveHealthText(): string {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    const backup = localStorage.getItem(BACKUP_KEY);
+    if (!raw) return "No save on this device.";
+    const save = JSON.parse(raw);
+    const name = typeof save?.name === "string" ? save.name : "?";
+    const level = save?.combatLevel ?? "?";
+    const qp = save?.questPoints ?? 0;
+    const version = save?.saveVersion ?? 1;
+    return `Eldmere save: ${name} · combat ${level} · QP ${qp} · save v${version} · ${raw.length} bytes · backup ${backup ? "yes" : "no"}`;
+  } catch (_e) {
+    return "Save could not be read.";
+  }
+}
+
 export function restoreSaveBackup(): boolean {
   try {
     const raw = localStorage.getItem(BACKUP_KEY);

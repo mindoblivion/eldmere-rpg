@@ -1,13 +1,31 @@
-# hud — wave 3 note (solo, subagents unavailable)
+# hud — wave 5 note (swarm)
 
-## What I changed
-- `web/src/Hud.tsx`: raised all remaining 6.5 px labels to 9 px (OBJECTIVE label, spell desc, sigil level/desc, quest rows, music track area).
-- Added `text-shadow` to `.hud-quick-actions > button` for contrast on phone screens in daylight.
-- Moved the seven secondary actions (Market, Honours, Log, Guild, Thorns, Crypts, Records) behind a "More" drawer on phone screens (compact/short), so the row no longer scrolls or clips; they stay inline on wider screens. Verified at 640x360: "More" opens the dropdown with all seven.
+## What I changed (`web/src/Hud.tsx` only)
+- **44x44 px tap targets on phones.** The quick-action row and the bottom tab
+  row now carry a `hud-touch` / `hud-touch-tabs` class when `short` or `compact`.
+  A transparent `::after` overlay gives every button a 44 px tall hit area.
+  The buttons keep their visible size. The quick-action row keeps its width
+  (`calc(100vw - 140px)`), so the 860x400 one-row fit (718/718 px) does not
+  change; only the row height grows, and it is 44 px so the overlay is not
+  clipped by the row's `overflow-x: auto`.
+- **Bottom tabs.** `minWidth: 44` when `short` (was 26), so each tab is 44 wide
+  too. Tab bar `minHeight: 48` and `alignItems: center`, so the 44 px overlay
+  fits inside the scroll box. Icons stay 13 px.
+- **"More" drawer.** The 7 secondary actions now stack in a column with 44 px
+  rows, full width, left-aligned. The panel has `maxHeight: calc(100vh - 72px)`
+  and `overflow-y: auto`, so it stays reachable on a 640x360 screen. Outside
+  click and Escape still close it.
+- **Text floor.** Removed the last `7.5` and `6.5` sizes in the quick actions and
+  tab labels; every HUD label is now 9 px or more.
 
-## What I saw in peer areas
-- systems: Dialogs already use a 9 px floor and consistent dark-brown/gold theme.
-- balance: boss tip line now stays on one row.
+## Checks
+- `cd web && npx tsc --noEmit` passes. I did not run the build or start a
+  server (the head dev runs the visual pass).
+
+## What I did not check
+- Visual fit at 860x400 and 640x360 in a browser. The 44 px row height and the
+  44 px tab width need one look there; a real phone is still the true test.
 
 ## One thing blocking a Play Store release
-- The drawer is in place, but it has not been tried on a real phone; touch targets and outside-click dismissal still need a device check.
+- Touch targets are now the right size, but daylight contrast and thumb reach
+  still need a real Android phone.

@@ -1,0 +1,59 @@
+# Device test — the steps that need a real phone
+
+These steps cannot run in the build machine. Do them on one mid-range Android
+phone and one small phone. Write the result next to each line.
+
+## Install
+
+1. Build the signed AAB from CI, or install the release APK with `adb install`.
+2. Open the app. The screen must stay in landscape.
+3. Check the version in Play Console matches the build (`1.1.0 (103)`).
+
+## Speed and heat
+
+4. Turn on **Options → Display → Show FPS: ON**.
+5. Walk around Starter Isle, then Brindle, then the Ember Caves.
+6. Write the fps and the p95 ms at each place. Target is 60 fps, p95 under 18 ms.
+7. Touch the back of the phone after 10 minutes. It must not feel hot.
+
+## Read and reach
+
+8. In daylight, read the smallest labels: OBJECTIVE, quest rows, tab labels.
+9. Tap every top action, every bottom tab, and every row in the "More" drawer.
+10. Check that no button sits under another button at 640x360.
+
+## Save safety
+
+11. Play for 2 minutes, then press Home. Open the app again. Progress must stay.
+12. Open **Settings → Save**. Read the save line (name, combat, size, backup).
+13. Press **Copy diagnostics** and paste it into a note. It must paste.
+14. Swipe the app away from the task switcher. Open the app again. Progress must stay.
+15. Export the save file, delete the save, then import the file. The hero must return.
+
+## Sound
+
+16. Tap once on the title screen. Music must start.
+17. Mute, close the app, reopen. The game must stay muted.
+18. Check that NPC voices play only when **NPC Voices** is on.
+
+## Motion and colour
+
+19. Set **Reduce Motion: ON**. Tree sway, bobbing and rising damage numbers must stop.
+20. Open the Treasure Album. Rarity shows a colour and a word (COMMON, RARE, ...).
+
+## Record
+
+| check | phone 1 | phone 2 |
+|---|---|---|
+| landscape locked | | |
+| fps Starter Isle / Brindle / Ember Caves | | |
+| p95 ms | | |
+| heat after 10 min | | |
+| smallest label readable in daylight | | |
+| every button tappable | | |
+| save after Home | | |
+| save after task kill | | |
+| export and import save | | |
+| music starts on first tap | | |
+| mute remembered | | |
+| reduce motion works | | |

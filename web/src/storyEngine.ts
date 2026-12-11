@@ -1099,12 +1099,25 @@ function albumCount(player: PlayerState): number {
   return Object.values(album).filter(n => (n || 0) > 0).length;
 }
 
+function coinTotal(player: PlayerState): number {
+  const inv = (player.inventory ?? []) as ({ itemId?: string; amount?: number } | null)[];
+  return inv.reduce((sum, slot) => sum + (slot && slot.itemId === "coins" ? (slot.amount || 0) : 0), 0);
+}
+
+function codexTotal(player: PlayerState): number {
+  const codex = (player.codexUnlocked ?? []) as string[];
+  return codex.length;
+}
+
 /** Long-term goals for a hero who has finished the story. */
 export const ENDGAME_GOALS: EndgameGoal[] = [
   { id: "oath_warden", title: "Warden of the Nine", description: "Reach combat level 70.", unit: "combat", target: 70, progress: p => p.combatLevel ?? 1 },
   { id: "oath_trades", title: "Master of Many Trades", description: "Reach total level 500 across all skills.", unit: "levels", target: 500, progress: totalSkillLevels },
   { id: "oath_hunter", title: "Bane of the Deep", description: "Defeat 50 named monsters and bosses.", unit: "kills", target: 50, progress: namedKills },
   { id: "oath_relics", title: "Keeper of Relics", description: "Collect 20 different treasures for the album.", unit: "relics", target: 20, progress: albumCount },
+  { id: "oath_fortune", title: "Oathsworn Fortune", description: "Hold 100,000 coins at once.", unit: "coins", target: 100000, progress: coinTotal },
+  { id: "oath_huntmaster", title: "Huntmaster of the Nine", description: "Earn 100 slayer points from the Slayer Master.", unit: "points", target: 100, progress: p => p.slayerPoints ?? 0 },
+  { id: "oath_lorekeeper", title: "Keeper of the Codex", description: `Unlock all ${CODEX_ENTRIES.length} codex entries.`, unit: "entries", target: CODEX_ENTRIES.length, progress: codexTotal },
 ];
 
 export function endgameGoalsFor(player: PlayerState): { goal: EndgameGoal; progress: number; done: boolean }[] {
@@ -1118,4 +1131,30 @@ export function endgameGoalsFor(player: PlayerState): { goal: EndgameGoal; progr
 export function nextEndgameGoal(player: PlayerState): { goal: EndgameGoal; progress: number } | null {
   const next = endgameGoalsFor(player).find(row => !row.done);
   return next ? { goal: next.goal, progress: next.progress } : null;
+}
+
+// === Daily oath ============================================================
+// One small reward per local day. It gives a finished or mid-story player a
+// reason to open the game again. The date is stored, so a clock change cannot
+// stack rewards, and the claim needs no network.
+
+function localDayKey(now: Date): string {
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${now.getFullYear()}-${m}-${d}`;
+}
+
+export function dailyBlessingDue(player: PlayerState, now: Date = new Date()): boolean {
+  return (player.dailyBlessingOn ?? "") !== localDayKey(now);
+}
+
+/** Grant today's coins once. Returns false when it was already claimed. */
+export function claimDailyBlessing(state: GameState, now: Date = new Date()): boolean {
+  const p = state.player;
+  if (!dailyBlessingDue(p, now)) return false;
+  p.dailyBlessingOn = localDayKey(now);
+  addToInventory(p, "coins", 250);
+  soundEngine.playLevelUpJingle();
+  addChat(state, "🕯️ Daily oath kept: +250 coins. Return tomorrow for another.", "#00FF80");
+  return true;
 }
