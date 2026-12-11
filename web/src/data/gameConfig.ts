@@ -68,17 +68,13 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     alwaysDrops: ["bones"],
     dropTable: [{ itemId: "raw_rat_meat", qtyMin: 1, qtyMax: 1, chance: 0.5 }],
   },
-  // A safe practice target on Starter Isle. maxHit 0 means it cannot hurt the
-  // hero, and the health pool is far above the damage a new hero can deal, so
-  // it never dies and never has to respawn during practice. It drops nothing
-  // and no quest or bounty points at its type.
+  // Safe practice target: maxHit 0, huge HP, no drops, no XP (engine-guarded).
   practice_dummy: {
     id: "practice_dummy", name: "Practice Dummy", combatLevel: 1, hp: 120, attackSpeed: 4, maxHit: 0,
     attackLevel: 1, strengthLevel: 1, defenceLevel: 1, defBonus: 0,
     aggressive: false, aggroRange: 0, wanderRange: 0, respawnTicks: 20,
     emoji: "🎯", examineText: "A straw dummy for safe practice. It cannot hurt you.",
-    alwaysDrops: [],
-    dropTable: [],
+    alwaysDrops: [], dropTable: [],
   },
   goblin: {
     id: "goblin", name: "Goblin", combatLevel: 5, hp: 5, attackSpeed: 4, maxHit: 2,
@@ -762,7 +758,9 @@ export const TREASURE_ALBUM_CATEGORIES: TreasureAlbumCategory[] = [
 ];
 
 export const RIDDLE_STEPS_DATABASE = CLUE_STEPS_DATABASE;
-export const FLETCHING_RECIPES = [];
+export const FLETCHING_RECIPES = [
+  { id: "fletch_yew_shortbow", name: "Yew Shortbow", skillName: "Fletching" as const, reqLevel: 60, xp: 75, emoji: "🏹", inputs: [{ itemId: "unstrung_yew_bow", qty: 1 }, { itemId: "bow_string", qty: 1 }], outputItemId: "yew_shortbow", outputQty: 1 },
+];
 export const HERBALISM_RECIPES = HERBLORE_RECIPES;
 
 

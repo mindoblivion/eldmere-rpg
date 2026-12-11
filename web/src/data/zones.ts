@@ -42,7 +42,6 @@ function createStarterIsle(): ZoneDefinition {
     { id: "tut_anvil", entityType: "anvil", name: "Anvil", emoji: "⚒️", tileX: 7, tileY: 12, examineText: "An anvil for smithing.", isInteractiveObject: true, isBlocked: true },
     { id: "tut_rat_1", entityType: "giant_rat", name: "Giant rat", emoji: "🐀", tileX: 5, tileY: 8, examineText: "A vicious rodent.", combatLevel: 3, wanderRadius: 1, isCombatNpc: true },
     // Safe practice target in the combat pit, one tile from the instructor.
-    // Hit it as often as you like: it cannot hit back and never dies.
     { id: "tut_practice_dummy", entityType: "practice_dummy", name: "Practice Dummy", emoji: "🎯", tileX: 7, tileY: 8, examineText: "A straw dummy for safe practice. It cannot hurt you.", combatLevel: 1, wanderRadius: 0, isCombatNpc: true },
     { id: "tut_chicken_1", entityType: "chicken", name: "Chicken", emoji: "🐔", tileX: 12, tileY: 14, examineText: "A feathery bird.", combatLevel: 1, wanderRadius: 2, isCombatNpc: true },
     { id: "tut_altar", entityType: "altar", name: "Altar", emoji: "✨", tileX: 13, tileY: 5, examineText: "Pray here to recharge prayer.", isInteractiveObject: true, isBlocked: true },
@@ -698,6 +697,7 @@ function createSunkenCrypts(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
+    ...[1,2,3,4,5,6].map(i => ({ id: `crypt_warden_${i}`, entityType: "skeleton", name: "Crypt Warden", emoji: "💀", tileX: 4 + i * 3, tileY: 6 + (i % 2) * 8, examineText: "A warden of the Sunken Crypts. Defeat all six to open the chest.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true })),
     { id: "crypt_chest", entityType: "crypt_chest", name: "Sunken Crypt Rewards Chest", emoji: "⚰️", tileX: 12, tileY: 12, examineText: "Open to claim Crypt Warden armor and death runes!", isInteractiveObject: true, isBlocked: true },
     { id: "crypts_exit", entityType: "crypts_exit", name: "Crypt Stairs Exit", emoji: "🪜", tileX: 12, tileY: 22, examineText: "Exit the Sunken Crypts.", isInteractiveObject: true },
   ];
