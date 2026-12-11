@@ -42,5 +42,12 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run build
-      - run: npx playwright install --with-deps chromium
+      # playwright is a pinned devDependency (web/package.json); --no-install
+      # makes CI fail loudly instead of npx silently fetching an unpinned
+      # latest into its cache, which tests/smoke.mjs cannot import.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
+      - run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:smoke
