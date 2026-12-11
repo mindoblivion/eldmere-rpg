@@ -58,6 +58,23 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
   const [showSettings, setShowSettings] = useState(false);
   const [selectedClass, setSelectedClass] = useState<"Warrior" | "Ranger" | "Wizard">("Wizard");
   const [selectedEmoji, setSelectedEmoji] = useState("🧙‍♂️");
+  // A returning hero must see that the save is safe before any tap.
+  const [savedHero] = useState(() => {
+    try {
+      const raw = localStorage.getItem("dungeon_quest_player_save");
+      if (!raw) return null;
+      const s = JSON.parse(raw);
+      if (!s || typeof s.name !== "string") return null;
+      return {
+        name: s.name as string,
+        level: typeof s.combatLevel === "number" ? s.combatLevel : 1,
+        className: typeof s.class === "string" ? s.class : "Warrior",
+        emoji: typeof s.emoji === "string" ? s.emoji : "🧙‍♂️",
+      };
+    } catch (_e) {
+      return null;
+    }
+  });
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Floating golden ember particles animation
@@ -433,6 +450,21 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
 
           </div>
 
+          {savedHero && (
+            <button
+              type="button"
+              onClick={() => onPlay(savedHero.name, savedHero.className, savedHero.emoji)}
+              onMouseEnter={onPrefetch}
+              onFocus={onPrefetch}
+              className="eld-play"
+              style={{ ...playButtonStyle, background: "linear-gradient(180deg, #2E7D32 0%, #173F1A 100%)", borderColor: "#66BB6A", marginBottom: 8 }}
+              title="Continue your saved hero"
+            >
+              <span style={{ letterSpacing: 1 }}>{t("CONTINUE")} · {savedHero.name}</span>
+              <span style={{ fontSize: 12 }}>Lv {savedHero.level} ▶</span>
+            </button>
+          )}
+
           {/* Primary Action Play Button */}
           <button
             type="button"
@@ -447,7 +479,9 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
             <span style={{ fontSize: 16 }}>⚔️</span>
           </button>
           <div style={playHintStyle}>
-            {selectedClassDef.icon} {t(selectedClassDef.name)} ready · press <strong style={{ color: "#E0D5C1" }}>Enter ↵</strong>
+            {savedHero
+              ? <>Your hero is saved on this device. Options → Save keeps a backup.</>
+              : <>{selectedClassDef.icon} {t(selectedClassDef.name)} ready · press <strong style={{ color: "#E0D5C1" }}>Enter ↵</strong></>}
           </div>
 
           {/* Quick Config Badges */}

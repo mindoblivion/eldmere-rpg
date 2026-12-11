@@ -5,7 +5,7 @@ import { CharacterSheet } from "./components/CharacterSheet";
 import { LootUI } from "./components/LootUI";
 import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
 import { equipmentBonusAccessor, newSkillDefs } from "./engine";
-import { getLevelForXp, getXpForLevel, SKILLS } from "./data/gameConfig";
+import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
 import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood } from "./engine";
@@ -108,6 +108,26 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showThorns, setShowThorns] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
+  // The objective banner grows when the goal text wraps. The enemy panel and
+  // the quest toast sit under it, so they follow its real bottom edge instead
+  // of a guessed number.
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const [bannerBottom, setBannerBottom] = useState(144);
+  useEffect(() => {
+    const measure = () => {
+      const el = bannerRef.current;
+      if (!el) return;
+      const bottom = Math.round(el.getBoundingClientRect().bottom);
+      setBannerBottom(prev => (Math.abs(prev - bottom) > 1 ? bottom : prev));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const id = window.setInterval(measure, 500);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.clearInterval(id);
+    };
+  }, []);
   const [showGuide, setShowGuide] = useState<boolean>(() => {
     // Only a brand-new hero sees the guide. An older save already knows how to
     // play, so the card must not cover the world on the first load after an
@@ -275,6 +295,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     if (!objective || typeof objective.current !== "number" || !objective.needed || objective.needed <= 1) return null;
     return { current: objective.current, needed: objective.needed };
   })();
+  // Target panel: one fixed place to read the fight. Labels in the world
+  // stack up on a small screen, so the numbers belong in the HUD.
+  const targetEntity = state.combatTargetId ? state.entities.find(e => e.id === state.combatTargetId) : undefined;
+  const targetDefurable = targetEntity ? (COMBAT_NPCS as any)[targetEntity.type] : undefined;
+  const targetInfo = targetEntity && !targetEntity.isDead && targetDefurable ? {
+    name: (targetEntity as any).name ?? targetDefurable.name,
+    level: targetDefurable.combatLevel ?? 1,
+    hp: Math.max(0, Math.round((targetEntity as any).currentHp ?? targetDefurable.hp)),
+    max: Math.max(1, Math.round((targetEntity as any).maxHp ?? targetDefurable.hp)),
+    weakness: (targetDefurable.magicDefBonus ?? 0) < 0
+      ? "Weak: magic"
+      : (targetDefurable.rangedDefBonus ?? 0) < 0 ? "Weak: ranged" : "Weak: melee",
+  } : null;
 
   const handleWalkToGoal = () => {
     if (!targetEntityId) return;
@@ -396,6 +429,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           content: ""; position: absolute; left: 0; right: 0; top: 50%;
           height: 44px; transform: translateY(-50%);
         }
+        @keyframes eld-pop {
+          from { transform: translate(-50%, -10px) scale(0.92); opacity: 0; }
+          to { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        }
         .hud-tab-btn { position: relative; }
         .hud-touch-tabs .hud-tab-btn::after {
           content: ""; position: absolute; left: 0; right: 0; top: 50%;
@@ -454,7 +491,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>
       )}
       {/* === TOP-CENTER: Direct On-Boarding & Active Goal Banner === */}
-      <div style={{
+      <div ref={bannerRef} style={{
         position: "absolute",
         // Below the top-left toolbar: at top:6 this banner covered the quick
         // tabs (Honours, Log, ...) and swallowed their clicks.
@@ -562,6 +599,37 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </button>
         )}
       </div>
+      {targetInfo && (
+        <div style={{
+          position: "absolute",
+          top: bannerBottom + (compact ? 12 : 6),
+          left: compact ? 8 : "50%",
+          transform: compact ? "none" : "translateX(-50%)",
+          zIndex: 24, pointerEvents: "none",
+          width: compact ? "calc(100vw - 148px)" : 250,
+          background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
+          borderRadius: 6, padding: "4px 8px",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+            <span style={{ color: "#FFF", fontSize: 10, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              ⚔️ {targetInfo.name}
+            </span>
+            <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold", flex: "0 0 auto" }}>Lv {targetInfo.level}</span>
+          </div>
+          <div style={{ height: 5, borderRadius: 3, background: "#3A2B20", overflow: "hidden", marginTop: 2 }}>
+            <div style={{
+              width: `${Math.min(100, (targetInfo.hp / targetInfo.max) * 100)}%`,
+              height: "100%",
+              background: "linear-gradient(90deg, #C62828 0%, #FF5252 100%)",
+            }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginTop: 1 }}>
+            <span style={{ color: "#FFAB91", fontSize: 9, fontWeight: "bold" }}>{targetInfo.hp}/{targetInfo.max}</span>
+            <span style={{ color: "#B0BEC5", fontSize: 9 }}>{targetInfo.weakness}</span>
+          </div>
+        </div>
+      )}
 
       {/* === TOP-LEFT: Status strip & Utility Toolbar === */}
       <div style={{
@@ -1778,17 +1846,40 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </div>
         </div>
       )}
-      {player.storyToast && Date.now() - player.storyToast.at < 6000 && (
+      {player.storyToast && Date.now() - player.storyToast.at < 7000 && (
         <div style={{
-          position: "absolute", top: "18%", left: "50%", transform: "translateX(-50%)", zIndex: 60,
+          position: "absolute",
+          // Under the banner, and under the target panel when a fight is on.
+          // The top band is the only free strip on a 640x360 screen.
+          top: targetInfo
+            ? bannerBottom + (compact ? 12 : 6) + 42 + 6
+            : bannerBottom + 8,
+          left: "50%", transform: "translateX(-50%)", zIndex: 60,
           background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
-          border: "2px solid #FFD700", borderRadius: 8, padding: "10px 18px", textAlign: "center",
-          boxShadow: "0 8px 30px rgba(0,0,0,0.85)", pointerEvents: "none", maxWidth: "92%",
+          border: "2px solid #FFD700", borderRadius: 10,
+          padding: compact ? "7px 10px" : "12px 20px", textAlign: "center",
+          boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
+          maxWidth: compact || short ? "min(94%, 520px)" : "92%",
+          animation: "eld-pop 220ms ease-out",
         }}>
-          <div style={{ color: "#00FF80", fontSize: 13, fontWeight: 900 }}>🎉 Quest Complete!</div>
-          <div style={{ color: "#FFD700", fontSize: 12, fontWeight: "bold" }}>{player.storyToast.title}</div>
+          <div style={{ color: "#00FF80", fontSize: compact || short ? 13 : 16, fontWeight: 900, letterSpacing: 0.5 }}>🎉 Quest Complete!</div>
+          <div style={{ color: "#FFD700", fontSize: compact || short ? 11 : 13, fontWeight: "bold", marginTop: 1 }}>{player.storyToast.title}</div>
+          <div style={{ display: "flex", gap: compact || short ? 4 : 6, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }}>
+            {typeof player.storyToast.qp === "number" && (
+              <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>⭐ +{player.storyToast.qp} QP</span>
+            )}
+            {!!player.storyToast.coins && (
+              <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🪙 +{player.storyToast.coins}</span>
+            )}
+            {player.storyToast.item && (
+              <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🎁 {player.storyToast.item}</span>
+            )}
+            {player.storyToast.titleUnlocked && (
+              <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>👑 {player.storyToast.titleUnlocked}</span>
+            )}
+          </div>
           {guildRank(player).current && (
-            <div style={{ color: "#E040FB", fontSize: 9 }}>Guild rank: {rankName(guildRank(player).current)}</div>
+            <div style={{ color: "#E040FB", fontSize: 9, marginTop: 4 }}>Guild rank: {rankName(guildRank(player).current)}</div>
           )}
         </div>
       )}

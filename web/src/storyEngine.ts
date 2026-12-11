@@ -6,6 +6,7 @@
 import type { GameState, PlayerState } from "./engine";
 import { addChat, addToInventory, addXp, countItem } from "./engine";
 import { soundEngine } from "./audio";
+import { getItem } from "./data/items";
 
 export const INN_REST_COST = 10;
 
@@ -633,7 +634,14 @@ export function completeQuest(state: GameState, questId: string): boolean {
   if (!player.factionRep) player.factionRep = {};
   player.factionRep["lantern_keepers"] = (player.factionRep["lantern_keepers"] ?? 0) + 150;
 
-  player.storyToast = { title: q.title, at: Date.now() };
+  player.storyToast = {
+    title: q.title,
+    at: Date.now(),
+    qp: q.qp,
+    coins: q.rewardCoins,
+    item: q.rewardItem ? getItem(q.rewardItem).name : undefined,
+    titleUnlocked: q.rewardTitle,
+  };
 
   soundEngine.playLevelUpJingle();
   addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} QP)`, "#00FF80");
