@@ -188,14 +188,24 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         @media (max-height: 560px) {
           .eld-creator {
             max-height: calc(100vh - 84px) !important;
-            overflow-y: auto !important;
             padding: 10px 12px !important;
           }
-          .eld-play {
-            position: sticky !important;
-            bottom: 2px !important;
-            margin-top: 8px !important;
+          /* A fixed button measured 17px below the fold on a real 640x360
+             viewport, so the fields scroll instead and the button stays in
+             flow at the bottom of the card. */
+          .eld-creator {
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+            padding: 8px 10px !important;
           }
+          .eld-fields {
+            flex: 1 1 auto !important;
+            min-height: 0 !important;
+            overflow-y: auto !important;
+            padding-right: 4px;
+          }
+          .eld-play { flex: 0 0 auto !important; margin-top: 8px !important; }
         }
         /* At 640x360 the column rule stacked the card under the title, which
            pushed the play button off screen. Keep two columns, drop the lore. */
@@ -305,6 +315,9 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
             <span style={{ fontSize: 16 }}>🗡️</span>
           </div>
 
+          {/* Fields scroll on a short screen; the play button stays in flow
+              below them, so the way in is never below the fold. */}
+          <div className="eld-fields">
           {/* Adventurer Name input */}
           <div style={{ marginBottom: 10 }}>
             <label style={labelStyle} htmlFor="eld-hero-name">{t("ADVENTURER NAME:")}</label>
@@ -361,7 +374,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                 );
               })}
             </div>
-            <div style={{ marginTop: 4, fontSize: 8, color: "#A1887F", textAlign: "right" }}>
+            <div style={{ marginTop: 4, fontSize: 9, color: "#A1887F", textAlign: "right" }}>
               {selectedEmoji} {t(selectedAvatar.label)} · {t(selectedAvatar.title)}
             </div>
           </div>
@@ -405,7 +418,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                         {opt.icon} {t(opt.name)}
                       </span>
                       <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <span style={{ fontSize: 7.5, color: opt.color, fontWeight: "bold", background: "rgba(0,0,0,0.5)", padding: "2px 6px", borderRadius: 3 }}>
+                        <span style={{ fontSize: 9, color: opt.color, fontWeight: "bold", background: "rgba(0,0,0,0.5)", padding: "2px 6px", borderRadius: 3 }}>
                           {t(opt.bonus)}
                         </span>
                       </span>
@@ -416,6 +429,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                 );
               })}
             </div>
+          </div>
+
           </div>
 
           {/* Primary Action Play Button */}
@@ -437,13 +452,13 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
 
           {/* Quick Config Badges */}
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
-            <span style={{ fontSize: 8, color: "#A1887F" }}>
+            <span style={{ fontSize: 9, color: "#A1887F" }}>
               DISPLAY: <strong style={{ color: "#4CAF50" }}>{settings.videoQuality.toUpperCase()}</strong>
             </span>
-            <span style={{ fontSize: 8, color: "#A1887F" }}>
+            <span style={{ fontSize: 9, color: "#A1887F" }}>
               AUDIO: <strong style={{ color: "#FFD54F" }}>{settings.volumeMusic > 0 ? t("ENABLED") : t("MUTED")}</strong>
             </span>
-            <span style={{ fontSize: 8, color: "#A1887F" }}>
+            <span style={{ fontSize: 9, color: "#A1887F" }}>
               FILTER: <strong style={{ color: "#81D4FA" }}>{settings.screenFilter.toUpperCase()}</strong>
             </span>
           </div>
@@ -630,7 +645,7 @@ const dividerLineStyle: React.CSSProperties = {
 
 const dividerGemStyle: React.CSSProperties = {
   color: "#FFD700",
-  fontSize: 8,
+  fontSize: 9,
   lineHeight: 1,
   textShadow: "0 0 8px rgba(255, 215, 0, 0.8)",
 };
@@ -674,7 +689,7 @@ const tagStyle: React.CSSProperties = {
   background: "rgba(35, 25, 17, 0.85)",
   border: "1px solid #4A3A2A",
   color: "#D7CCC8",
-  fontSize: 7.5,
+  fontSize: 9,
   padding: "3px 7px",
   borderRadius: 999,
 };
@@ -712,7 +727,7 @@ const creatorTitleStyle: React.CSSProperties = {
 
 const labelStyle: React.CSSProperties = {
   color: "#D7CCC8",
-  fontSize: 8.5,
+  fontSize: 9,
   fontWeight: "bold",
   letterSpacing: 1,
   display: "block",
@@ -757,7 +772,7 @@ const crestCheckStyle: React.CSSProperties = {
   position: "absolute",
   top: 1,
   right: 3,
-  fontSize: 8,
+  fontSize: 9,
   color: "#211406",
   background: "#FFD700",
   borderRadius: 999,
@@ -786,7 +801,7 @@ const classTitleStyle: React.CSSProperties = {
 
 const classDescStyle: React.CSSProperties = {
   color: "#A1887F",
-  fontSize: 8,
+  fontSize: 9,
   marginTop: 2,
   lineHeight: 1.25,
 };
@@ -794,7 +809,7 @@ const classDescStyle: React.CSSProperties = {
 const selectedPillStyle: React.CSSProperties = {
   marginTop: 4,
   display: "inline-block",
-  fontSize: 7,
+  fontSize: 9,
   fontWeight: 900,
   letterSpacing: 1,
   color: "#211406",
@@ -826,7 +841,7 @@ const playButtonStyle: React.CSSProperties = {
 const playHintStyle: React.CSSProperties = {
   marginTop: 6,
   textAlign: "center",
-  fontSize: 8,
+  fontSize: 9,
   color: "#8D7A6E",
   letterSpacing: 0.3,
 };
@@ -834,7 +849,7 @@ const playHintStyle: React.CSSProperties = {
 const bottomBannerStyle: React.CSSProperties = {
   position: "absolute",
   bottom: 8,
-  fontSize: 7.5,
+  fontSize: 9,
   color: "#8D6E63",
   textAlign: "center",
   letterSpacing: 1,

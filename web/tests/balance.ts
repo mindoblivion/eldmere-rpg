@@ -18,7 +18,7 @@ import {
 import { gameTick } from "../src/tick";
 import { canEnterZone, bossRecommendation } from "../src/progressionEngine";
 import {
-  startQuest, completeQuest, canComplete, storyOnWave, STORY_QUESTS,
+  startQuest, completeQuest, canComplete, storyOnWave, chooseOption, STORY_QUESTS,
 } from "../src/storyEngine";
 import { COMBAT_NPCS, getXpForLevel } from "../src/data/gameConfig";
 
@@ -135,6 +135,9 @@ check("wave progress can be recorded", true);
 changeZone(s, "skeleton_crypt");
 const malakorAgain = fight("boss_malakor_1", 6000);
 check("Act 3 close-out fight is winnable", malakorAgain);
+// Act 3 now asks how the lantern is lit. A branch is required before hand-in,
+// so pick one before checking that the quest can be closed.
+check("Act 3 asks for a branch", chooseOption(s, "act3_the_ninth_lantern", "relight_with_steel"));
 check("Act 3 is ready to hand in", canComplete(s, "act3_the_ninth_lantern"));
 check("Act 3 completes", completeQuest(s, "act3_the_ninth_lantern"));
 console.log(`  Combat after Act 3: ${p.combatLevel}`);

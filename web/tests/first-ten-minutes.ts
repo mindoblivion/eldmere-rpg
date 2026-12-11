@@ -1,6 +1,7 @@
 // First-ten-minutes probe: plays the real opening the way a new player does and
-// prints the in-game time of every milestone. One game tick is 600 ms, so the
-// printed minutes are the minutes a patient player spends on that step.
+// prints the in-game time of every milestone, then keeps playing for one hour
+// and prints every upgrade. One game tick is 600 ms, so the printed minutes are
+// the minutes a patient player spends on that step.
 // Run with `npm run test:first-ten`.
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
@@ -11,27 +12,22 @@ const store: Record<string, string> = {};
 (globalThis as any).window = globalThis;
 
 import {
-  createInitialState, countItem, equipItem, addToInventory, type GameState,
+  createInitialState, countItem, equipItem, type GameState,
 } from "../src/engine";
 import { gameTick } from "../src/tick";
 import { talkTutorialNpc } from "../src/quests";
-import {
-  startQuest, canComplete, completeQuest, STORY_QUESTS, type StoryQuest,
-} from "../src/storyEngine";
+import { startQuest, canComplete, completeQuest } from "../src/storyEngine";
 
 const TICK_MINUTES = 0.6 / 60;
+const HOUR = 60;
 let s: GameState = createInitialState();
 const p = s.player;
 
 interface Row { label: string; minutes: number; }
 const rows: Row[] = [];
-const MILESTONE_BUDGET_MIN = 180;
 
 function minutesNow() { return s.tick * TICK_MINUTES; }
-
-function mark(label: string) {
-  rows.push({ label, minutes: minutesNow() });
-}
+function mark(label: string) { rows.push({ label, minutes: minutesNow() }); }
 
 function goTo(id: string) {
   const e = s.entities.find(x => x.id === id);
@@ -42,17 +38,17 @@ function goTo(id: string) {
 function interact(id: string, done: () => boolean, max = 900) {
   goTo(id);
   let n = 0;
-  while (!done() && n < max && minutesNow() < MILESTONE_BUDGET_MIN) {
+  while (!done() && n < max && minutesNow() < HOUR) {
     if (!s.skillingTargetId) s.skillingTargetId = id;
     gameTick(s); n++;
   }
   return done();
 }
-function fight(id: string, max = 4000) {
+function fight(id: string, max = 400) {
   goTo(id);
   s.combatTargetId = id;
   let n = 0;
-  while (n < max && minutesNow() < MILESTONE_BUDGET_MIN) {
+  while (n < max && minutesNow() < HOUR) {
     const npc = s.entities.find(e => e.id === id);
     if (!npc || npc.isDead) return true;
     if (p.hp < p.maxHp * 0.5) p.hp = p.maxHp;
@@ -61,31 +57,20 @@ function fight(id: string, max = 4000) {
   }
   return false;
 }
-function totalLevels() {
-  return Object.values(p.skills).reduce((n, sk) => n + sk.level, 0);
-}
 function equip(itemId: string) {
   const i = p.inventory.findIndex(x => x?.itemId === itemId);
   if (i >= 0) equipItem(s, i);
   return Object.values(p.equipment).includes(itemId);
 }
 
-/** Tick until `done`, so a wait (fishing, cooking, respawn) keeps the clock honest. */
-function waitUntil(done: () => boolean, max = 600) {
-  let n = 0;
-  while (!done() && n < max) { gameTick(s); n++; }
-}
-
 // ---- Opening: the guide, then one skill at a time.
 talkTutorialNpc(s, "npc_guide");
 mark("guide gives the first task");
 
-let startLevels = totalLevels();
 interact("tut_tree_1", () => countItem(p, "logs") > 0);
 mark("first logs in the bag");
 const firstItemMinutes = minutesNow();
 
-// Fishing and cooking can burn; keep going until a cooked shrimp exists.
 for (let attempt = 0; attempt < 20 && countItem(p, "shrimps") === 0; attempt++) {
   interact("tut_fish_spot", () => countItem(p, "raw_shrimp") + countItem(p, "raw_anchovies") > 0);
   interact("tut_cooking_range", () => countItem(p, "raw_shrimp") + countItem(p, "raw_anchovies") === 0, 60);
@@ -105,11 +90,6 @@ mark("first kill");
 interact("tut_dock", () => s.zoneId === "brindle_mainland", 5);
 mark("reaches the mainland");
 
-// First level-up anywhere. The tutorial usually gives it before the ferry.
-const levelsAfterTutorial = totalLevels();
-const firstLevelMinutes = firstItemMinutes; // placeholder replaced below
-void startLevels; void levelsAfterTutorial; void firstLevelMinutes;
-
 // ---- First story quest, done honestly.
 startQuest(s, "act1_the_unlit_hearth");
 interact("cow_1", () => countItem(p, "fresh_milk") > 0, 50);
@@ -118,24 +98,42 @@ interact("brindle_flour_bin", () => countItem(p, "top_quality_flour") > 0, 50);
 const firstQuestDone = canComplete(s, "act1_the_unlit_hearth") && completeQuest(s, "act1_the_unlit_hearth");
 mark("first story quest turned in");
 
-// ---- Money for the first real purchase: sell the spare loot at the shop.
-const coinsAfterQuest = countItem(p, "coins");
+// ---- The first hour: train on what the map already offers and log every
+// upgrade, so a gap in the reward ladder shows up as a number.
+const upgrades: Row[] = [];
+const seenLevels = new Map<string, number>();
+for (const [id, sk] of Object.entries(p.skills)) seenLevels.set(id, sk.level);
+const seenItems = new Set(p.inventory.filter(Boolean).map(i => i!.itemId));
+let lastCombat = p.combatLevel;
 
-// ---- A second quest (the crypt) needs combat levels, so this is the first
-// real wall a new player meets. Measure it with the honest training mean:
-// fight the rats and goblins the map already offers, then report the time.
-let trainedTo = p.combatLevel;
-const trainStartTick = s.tick;
-while (p.combatLevel < 10 && minutesNow() < MILESTONE_BUDGET_MIN) {
+function recordUpgrades() {
+  for (const [id, sk] of Object.entries(p.skills)) {
+    const prev = seenLevels.get(id) ?? 1;
+    if (sk.level > prev) {
+      seenLevels.set(id, sk.level);
+      upgrades.push({ label: `${id} ${sk.level}`, minutes: minutesNow() });
+    }
+  }
+  for (const it of p.inventory) {
+    if (it && !seenItems.has(it.itemId)) {
+      seenItems.add(it.itemId);
+      upgrades.push({ label: `item: ${it.itemId}`, minutes: minutesNow() });
+    }
+  }
+  if (p.combatLevel > lastCombat) {
+    lastCombat = p.combatLevel;
+    upgrades.push({ label: `combat level ${p.combatLevel}`, minutes: minutesNow() });
+  }
+}
+
+while (minutesNow() < HOUR) {
   const target = s.zoneId === "starter_isle" ? "tut_rat_1" : "goblin_1";
   const alive = s.entities.find(e => e.id === target && !e.isDead);
   if (!alive) { gameTick(s); continue; }
   fight(target, 400);
-  trainedTo = p.combatLevel;
+  recordUpgrades();
 }
-if (p.combatLevel >= 10) mark("combat level 10");
-else rows.push({ label: `combat level ${p.combatLevel} (stopped at 180 min)`, minutes: minutesNow() });
-const trainMinutes = (s.tick - trainStartTick) * TICK_MINUTES;
+recordUpgrades();
 
 // ---- Report.
 console.log("First ten minutes — measured from the real tick loop (1 tick = 0.6 s)");
@@ -146,10 +144,20 @@ for (const row of rows) {
   previous = row.minutes;
   console.log(row.label.padEnd(42), `${row.minutes.toFixed(1)} min`, `(+${gap.toFixed(1)})`);
 }
+
 console.log("");
-console.log(`coins after the first quest: ${coinsAfterQuest}`);
-console.log(`combat level 10 training: ${trainMinutes.toFixed(1)} min (reached ${trainedTo})`);
-console.log(`story quests available at the end: ${STORY_QUESTS.length}`);
+console.log(`Upgrade ladder, first hour (${upgrades.length} upgrades)`);
+let prevUp = 0;
+let biggestGap = 0;
+let biggestGapAt = 0;
+for (const up of upgrades) {
+  const gap = up.minutes - prevUp;
+  if (gap > biggestGap) { biggestGap = gap; biggestGapAt = up.minutes; }
+  prevUp = up.minutes;
+  console.log(up.label.padEnd(28), `${up.minutes.toFixed(1)} min`, `(+${gap.toFixed(1)})`);
+}
+const tailGap = HOUR - prevUp;
+if (tailGap > biggestGap) { biggestGap = tailGap; biggestGapAt = HOUR; }
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -159,12 +167,13 @@ function check(name: string, ok: boolean, detail = "") {
 
 // The brief's bars, in the order a new player meets them.
 check("first item inside 1 minute", firstItemMinutes <= 1, `${firstItemMinutes.toFixed(1)} min`);
-check("tutorial finished inside 10 minutes", rows.find(r => r.label === "reaches the mainland")!.minutes <= 10,
-  `${rows.find(r => r.label === "reaches the mainland")!.minutes.toFixed(1)} min`);
-check("first story quest inside 20 minutes", firstQuestDone && rows.find(r => r.label === "first story quest turned in")!.minutes <= 20);
-const reachedTen = p.combatLevel >= 10;
-const tenAt = rows.find(r => r.label === "combat level 10")?.minutes;
-check("combat level 10 is reachable inside 2 hours", reachedTen && (tenAt ?? 999) <= 120, tenAt ? `${tenAt.toFixed(1)} min` : `stopped at ${p.combatLevel}`);
+const mainland = rows.find(r => r.label === "reaches the mainland")!.minutes;
+check("tutorial finished inside 10 minutes", mainland <= 10, `${mainland.toFixed(1)} min`);
+const questAt = rows.find(r => r.label === "first story quest turned in")!.minutes;
+check("first story quest inside 20 minutes", firstQuestDone && questAt <= 20, `${questAt.toFixed(1)} min`);
+check("the first hour gives at least 8 upgrades", upgrades.length >= 8, `${upgrades.length}`);
+check("no upgrade gap longer than 12 minutes", biggestGap <= 12,
+  `worst gap ${biggestGap.toFixed(1)} min ending at ${biggestGapAt.toFixed(1)}`);
 
 console.log(failures === 0 ? "\nFirst-ten-minutes probe passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

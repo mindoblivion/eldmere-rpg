@@ -9,8 +9,8 @@ Isle, then set out into the kingdom of Eldmere, where the lanterns are going
 out and the dead are restless.
 
 • A five-act story: eight story quests from a cold kitchen hearth in Brindle
-  to the Ninth Oath at the broken halls of the Emberwilds, with three factions
-  that track your standing
+  to the Ninth Oath at the broken halls of the Emberwilds, with one real branch
+  and three factions that track your standing
 • 21 skills to train at your own pace, plus three oath skills (Oathkeeping,
   Wardcraft, Cartography): combat, mining, fishing, cooking, smithing, farming,
   herbalism, thieving, agility, construction and more
@@ -45,6 +45,6 @@ Also keep out of the page: Spanish, or any count that `test:release` cannot
 find in the data.
 The guild hall, market and records in-game are solo/offline features and are
 described that way in the app.
-Unshipped, do not list until the data exists: faction choices and multiple
-endings (the choice hooks in storyEngine are wired but no quest uses them yet),
-fletching recipes, and the Emberwilds world bosses' unique art.
+Unshipped, do not list until the data exists: multiple endings (Act 3 has one
+branch, but it does not change the ending yet), fletching recipes, and the
+Emberwilds world bosses' unique art.
