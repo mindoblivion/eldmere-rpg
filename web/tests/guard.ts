@@ -54,6 +54,20 @@ if (isFn(engine, "eatBestFood")) {
   try { ate = engine.eatBestFood(state); } catch (_e) { ate = true; }
   check("eatBestFood returns false with an empty bag", ate === false, String(ate));
 }
+// A non-stackable food can sit in one slot as a pile. Eating one must leave
+// the rest: this shipped broken once, and the hero lost four breads.
+if (isFn(engine, "consumeItem")) {
+  const state = engine.createInitialState();
+  const player = state.player;
+  const before = engine.countItem(player, "bread");
+  const slot = player.inventory.findIndex(x => x?.itemId === "bread");
+  player.hp = 1;
+  engine.consumeItem(state, slot);
+  const after = engine.countItem(player, "bread");
+  check("starting bread stack is five", before === 5, String(before));
+  check("eating one bread leaves four", after === 4, `${before} -> ${after}`);
+}
+
 if (isFn(engine, "equipBestGear")) {
   const state = engine.createInitialState();
   engine.addToInventory(state.player, "bronze_sword", 1);
