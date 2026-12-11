@@ -14,12 +14,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   createInitialState, countItem, equipItem, changeZone, addXp, addToInventory,
-  handlePlayerDeath, saveGameState, type GameState,
+  handlePlayerDeath, saveGameState, equipBestGear, eatBestFood, type GameState,
 } from "../src/engine";
 import { hasSaveBackup, restoreSaveBackup } from "../src/saveSlots";
 import { loadSavedPlayerState } from "../src/engine";
 import { loadSettings } from "../src/settings";
-import { gameTick } from "../src/tick";
+import { gameTick, maybeAutoEat, setAutoEatEnabled } from "../src/tick";
 import { talkTutorialNpc } from "../src/quests";
 import {
   questsForNpc, startQuest, canComplete, completeQuest, objectiveRows,
@@ -474,6 +474,42 @@ const maxedPlayer = {
   slayerPoints: 100,
   codexUnlocked: CODEX_ENTRIES.map(e => e.id),
 } as any;
+// One-tap gear and food: the two phone-quality buttons in the bag.
+const gearState = createInitialState();
+addToInventory(gearState.player, "bronze_dagger", 1);
+const gearChanged = equipBestGear(gearState);
+check("equip best wears the only weapon", gearState.player.equipment.WEAPON === "bronze_dagger", `${gearState.player.equipment.WEAPON}`);
+check("equip best reports one changed slot", gearChanged === 1, `${gearChanged}`);
+const gearAgain = equipBestGear(gearState);
+check("equip best does nothing on a second press", gearAgain === 0, `${gearAgain}`);
+const foodState = createInitialState();
+// Clear the starting food, so the pick is easy to predict.
+foodState.player.inventory = foodState.player.inventory.map(() => null);
+foodState.player.hp = 1;
+foodState.player.inventory[0] = { itemId: "shrimps", amount: 1 };
+foodState.player.inventory[1] = { itemId: "shrimps", amount: 1 };
+const ate = eatBestFood(foodState, 1);
+check("eat best eats one food", ate === true && foodState.player.hp > 1, `hp ${foodState.player.hp}`);
+check("eat best leaves the other food", countItem(foodState.player, "shrimps") === 1, `${countItem(foodState.player, "shrimps")}`);
+check("eat best leaves a full hero alone", eatBestFood(createInitialState(), 1) === false);
+
+// Auto-eat: the Options switch must work at once, not after a restart.
+const autoState = createInitialState();
+autoState.player.inventory = autoState.player.inventory.map(() => null);
+autoState.player.hp = 1;
+autoState.player.inventory[0] = { itemId: "shrimps", amount: 1 };
+autoState.player.inventory[1] = { itemId: "shrimps", amount: 1 };
+setAutoEatEnabled(true);
+const autoFirst = maybeAutoEat(autoState);
+const autoBlocked = maybeAutoEat(autoState);
+const autoAfterCooldown = [maybeAutoEat(autoState), maybeAutoEat(autoState), maybeAutoEat(autoState)].some(Boolean);
+setAutoEatEnabled(false);
+const autoOff = maybeAutoEat(autoState);
+check("auto-eat eats at once when switched on", autoFirst === true);
+check("auto-eat waits out its cooldown", autoBlocked === false);
+check("auto-eat eats again after the cooldown", autoAfterCooldown === true);
+check("auto-eat stops at once when switched off", autoOff === false);
+
 const maxedGoals = endgameGoalsFor(maxedPlayer);
 check("every endgame goal is met by a maxed hero", maxedGoals.every(g => g.done));
 check("endgame progress is clamped to the target", maxedGoals.every(g => g.progress >= 0 && g.progress <= g.goal.target));

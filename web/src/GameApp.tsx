@@ -1,7 +1,7 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
-import { startGameLoop } from "./tick";
+import { startGameLoop, setAutoEatEnabled } from "./tick";
 import { GameCanvas } from "./GameCanvas";
 import { Hud } from "./Hud";
 import { NpcDialog } from "./Dialogs";
@@ -90,6 +90,11 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     });
     return stop;
   }, [forceUpdate]);
+
+  // The Options switch must work at once, not after a restart.
+  useEffect(() => {
+    setAutoEatEnabled(!!settings.autoEat);
+  }, [settings.autoEat]);
 
   // Apply the saved mute and volume once on entry: after a reload the music
   // used to come back at the engine defaults, not the player's levels.

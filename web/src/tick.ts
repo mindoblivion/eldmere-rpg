@@ -5,8 +5,9 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
   doAgilityObstacle, crossWildernessDitch, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill
+  addToCollectionLog, recordNpcKill, eatBestFood
 } from "./engine";
+import { loadSettings } from "./settings";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, BRINDLE_AGILITY_OBSTACLES } from "./data/gameConfig";
 import { getItem } from "./data/items";
@@ -825,10 +826,34 @@ function countItemInInventory(player: any, itemId: string): number {
   return player.inventory.reduce((sum: number, s: any) => sum + (s?.itemId === itemId ? s.amount : 0), 0);
 }
 
+// Auto-eat lives outside the loop closure, so the Options switch takes effect
+// at once. Reading the saved settings once per loop meant a restart.
+let autoEatEnabled = false;
+let autoEatCooldown = 0;
+
+export function setAutoEatEnabled(on: boolean): void {
+  autoEatEnabled = on;
+  if (!on) autoEatCooldown = 0;
+}
+
+/**
+ * Eat once when health is under half. A short cooldown stops a whole bag from
+disappearing in one fight. Returns true when food was eaten.
+ */
+export function maybeAutoEat(state: GameState): boolean {
+  if (!autoEatEnabled) return false;
+  if (autoEatCooldown > 0) { autoEatCooldown--; return false; }
+  if (eatBestFood(state, 0.5)) { autoEatCooldown = 3; return true; }
+  return false;
+}
+
 export function startGameLoop(state: GameState, onTick: () => void): () => void {
   let lastSave = 0;
+  // Seed from the saved settings once; live changes arrive through the setter.
+  autoEatEnabled = loadSettings().autoEat === true;
   const interval = setInterval(() => {
     gameTick(state);
+    maybeAutoEat(state);
     onTick();
     // A save on every tick is heavy on a phone. Actions still save at once
     // through setState, so a 5 s safety save is enough here.

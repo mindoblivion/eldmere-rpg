@@ -1674,6 +1674,71 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
 }
 
 // === HERBALISM SKILL SYSTEM ===
+/** One number that ranks gear. Attack and strength count double. */
+function gearScore(def: ReturnType<typeof getItem>): number {
+  const attack = (def.attackBonus ?? 0) + (def.attackSlash ?? 0) + (def.attackCrush ?? 0)
+    + (def.attackStab ?? 0) + (def.attackRanged ?? 0) + (def.attackMagic ?? 0);
+  const strength = (def.strengthBonus ?? 0) + (def.rangedStrengthBonus ?? 0);
+  const defence = (def.defenceBonus ?? 0) + (def.defenceMelee ?? 0)
+    + (def.defenceRanged ?? 0) + (def.defenceMagic ?? 0);
+  return attack * 2 + strength * 2 + defence + (def.prayerBonus ?? 0);
+}
+
+/**
+ * Equip the best item in the bag for every slot that has one. This is the
+ * "Equip best" button every phone RPG needs: comparing stats on a small
+ * screen is tiring. Returns how many slots changed.
+ */
+export function equipBestGear(state: GameState): number {
+  const player = state.player;
+  const slots = new Set<EquipmentSlot>();
+  for (const stack of player.inventory) {
+    if (!stack) continue;
+    const def = getItem(stack.itemId);
+    if (def.slot) slots.add(def.slot);
+  }
+  let changed = 0;
+  for (const slotName of slots) {
+    const currentId = player.equipment[slotName];
+    let bestScore = currentId ? gearScore(getItem(currentId)) : -1;
+    let bestId: string | null = null;
+    for (const stack of player.inventory) {
+      if (!stack) continue;
+      const def = getItem(stack.itemId);
+      if (def.slot !== slotName) continue;
+      if (def.skillRequirement && def.levelRequirement && getSkillLevel(player, def.skillRequirement) < def.levelRequirement) continue;
+      if (def.id.startsWith("dragon_") && !isQuestDone(player, "act2_fall_of_embermaw")) continue;
+      const score = gearScore(def);
+      if (score > bestScore) { bestScore = score; bestId = def.id; }
+    }
+    if (!bestId) continue;
+    const index = player.inventory.findIndex(s => s && s.itemId === bestId);
+    if (index >= 0) { equipItem(state, index); changed++; }
+  }
+  return changed;
+}
+
+/**
+ * Eat the best plain food when health is below the given fraction. Potions
+ * and stat brews are left for the player to choose. Returns true if eaten.
+ */
+export function eatBestFood(state: GameState, belowFraction = 0.5): boolean {
+  const player = state.player;
+  if (player.hp <= 0 || player.hp >= player.maxHp * belowFraction) return false;
+  let bestIndex = -1;
+  let bestHeal = 0;
+  player.inventory.forEach((stack, i) => {
+    if (!stack) return;
+    const def = getItem(stack.itemId);
+    if (!def.isConsumable || !def.healAmount) return;
+    if (def.isPotion || def.boostStat) return;
+    if (def.healAmount > bestHeal) { bestHeal = def.healAmount; bestIndex = i; }
+  });
+  if (bestIndex < 0) return false;
+  consumeItem(state, bestIndex);
+  return true;
+}
+
 export function cleanHerb(state: GameState, slotIndex: number): boolean {
   const player = state.player;
   const slot = player.inventory[slotIndex];

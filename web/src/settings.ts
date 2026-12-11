@@ -17,6 +17,7 @@ export interface GameSettings {
   // from the phone's own reduce-motion setting on first load.
   reduceMotion: boolean;
   showFps: boolean; // small frame-rate readout, off by default
+  autoEat: boolean; // eat the best food under half health
   playerName: string;
   language: Language; // always "en"
   socialAccounts: {
@@ -45,6 +46,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   screenFilter: "none",
   reduceMotion: false,
   showFps: false,
+  autoEat: false,
   playerName: "Adventurer",
   language: "en",
   socialAccounts: {

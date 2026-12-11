@@ -350,6 +350,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   {t("Customize your Eldmere experience.")}
                 </p>
 
+                <div style={{ ...controlRowStyle, marginBottom: 10 }}>
+                  <label style={labelStyle}>{t("Auto-eat:")}</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      onClick={() => updateSetting(s => { s.autoEat = true; })}
+                      style={{
+                        ...buttonStyle,
+                        background: settings.autoEat ? "#4caf50" : "#2e251f",
+                        borderColor: settings.autoEat ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("ON")}
+                    </button>
+                    <button
+                      onClick={() => updateSetting(s => { s.autoEat = false; })}
+                      style={{
+                        ...buttonStyle,
+                        background: !settings.autoEat ? "#2196F3" : "#2e251f",
+                        borderColor: !settings.autoEat ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("OFF")}
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                    {t("Eats the best plain food in your bag under half health. Potions stay yours to use.")}
+                  </p>
+                </div>
+
                 <div style={{ display: "flex", flexDirection: "column", gap: 8, maxHeight: 180, overflowY: "auto" }}>
                   {[
                     {
