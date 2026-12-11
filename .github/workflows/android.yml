@@ -1,0 +1,180 @@
+name: Android bundle
+
+# Builds the web game, runs ALL headless suites, bundles web/dist into the
+# Kotlin WebView app, and produces:
+#   - a debug APK (always; throwaway debug key, for device QA)
+#   - a signed release AAB for Google Play (only when upload-key secrets exist)
+# Without secrets the release bundle is still built with a throwaway key to
+# prove R8/minify + bundling, then deleted — it is never uploaded as a release.
+#
+# This workflow was lost from main after Dec 9 (only ci.yml remained), which
+# left app/build.gradle.kts commenting "CI passes -PVERSION_CODE" while no CI
+# did — every local build silently reused versionCode 103. Restored here.
+#
+# Signing secrets (Settings -> Secrets and variables -> Actions), same names
+# as the other games. Keystore never goes in git:
+#   KEYSTORE_BASE64  base64 of the upload keystore (.jks); key alias must be "upload"
+#   STORE_PASSWORD   keystore password
+#   KEY_PASSWORD     password of the "upload" key
+#
+# versionCode: Play requires a strictly increasing integer per upload.
+# Default = max(github.run_number + 100, 104). The floor matters: run_number
+# is per-workflow, so a deleted/recreated workflow restarts at 1 and
+# 1 + 100 = 101 would go BACKWARD past the shipped 103 and Play would
+# reject the upload. An explicit input must also clear the floor.
+# Raise VERSION_CODE_FLOOR whenever a higher code ships outside this
+# workflow (e.g. a manual local upload).
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: "versionCode (integer > 103, must increase every Play upload). Blank = max(run number + 100, 104)"
+        required: false
+        type: string
+      version_name:
+        description: "versionName shown to players (e.g. 1.1.0). Blank = build.gradle.kts default"
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - "app/**"
+      - "web/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle/**"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION_CODE_FLOOR: "104"
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Inputs go through env, never interpolated into the shell script:
+      # a version_name like `1.0"; rm -rf ~ #` must be data, not code.
+      - name: Resolve version
+        id: version
+        env:
+          IN_CODE: ${{ inputs.version_code }}
+          IN_NAME: ${{ inputs.version_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          code="${IN_CODE:-}"
+          if [ -z "$code" ]; then
+            code=$((RUN_NUMBER + 100))
+            if [ "$code" -lt "$VERSION_CODE_FLOOR" ]; then code="$VERSION_CODE_FLOOR"; fi
+          fi
+          case "$code" in (*[!0-9]*|'') echo "version_code must be an integer" >&2; exit 1;; esac
+          if [ "$code" -lt "$VERSION_CODE_FLOOR" ]; then
+            echo "version_code $code is below the floor $VERSION_CODE_FLOOR (103 already shipped); Play would reject it" >&2
+            exit 1
+          fi
+          name="${IN_NAME:-}"
+          case "$name" in (*[!0-9A-Za-z.+-]*)
+            echo "version_name may only contain digits, letters, dot, plus, hyphen" >&2; exit 1;; esac
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "versionCode=$code versionName=${name:-<default>}"
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
+
+      - name: Build web game + all suites
+        run: npm ci --prefix web && npm run typecheck --prefix web && npm run build --prefix web && npm run test:all --prefix web
+
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+
+      - name: Accept Android SDK licenses
+        # ubuntu-latest ships the Android SDK; AGP downloads platform 36 as needed.
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          [ -x "$SDKM" ] || SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
+
+      # Gradle pinned to the version verified locally with AGP 8.7.2.
+      # (gradle-wrapper.properties previously pointed at 9.3.1, which AGP
+      # 8.7.x does not support; the wrapper is pinned to match.)
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.14.3' }
+
+      - name: Build debug APK (device QA)
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          args="-PVERSION_CODE=$VERSION_CODE"
+          if [ -n "$VERSION_NAME" ]; then args="$args -PVERSION_NAME=$VERSION_NAME"; fi
+          gradle :app:assembleDebug --no-daemon $args
+
+      - name: Decode upload keystore
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-key.jks"
+          echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release AAB
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
+        run: |
+          args="-PVERSION_CODE=$VERSION_CODE"
+          if [ -n "$VERSION_NAME" ]; then args="$args -PVERSION_NAME=$VERSION_NAME"; fi
+          gradle :app:bundleRelease --no-daemon $args
+          ls -la app/build/outputs/bundle/release/
+
+      - name: No upload key yet - prove release build with a throwaway key
+        if: env.HAS_KEYSTORE != 'true'
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          echo "::notice::KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD not set - debug APK only. Add the secrets to get a signed release AAB."
+          keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -alias upload \
+            -keypass throwaway -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CI throwaway"
+          KEYSTORE_PATH="$RUNNER_TEMP/throwaway.jks" STORE_PASSWORD=throwaway KEY_PASSWORD=throwaway \
+            gradle :app:bundleRelease --no-daemon -PVERSION_CODE="$VERSION_CODE"
+          ls -la app/build/outputs/bundle/release/
+          rm -f "$RUNNER_TEMP/throwaway.jks" app/build/outputs/bundle/release/*.aab
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldmere-debug-apk-${{ steps.version.outputs.code }}
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload signed release AAB + R8 mapping
+        if: env.HAS_KEYSTORE == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: eldmere-release-aab-${{ steps.version.outputs.code }}
+          path: |
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/mapping/release/mapping.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Clean up keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload-key.jks"
