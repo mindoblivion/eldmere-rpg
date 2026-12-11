@@ -859,16 +859,22 @@ export function removeFromInventory(player: PlayerState, itemId: string, amount 
     }
     return true;
   }
-  // Remove individual non-stackable items
+  // Remove non-stackable items one at a time. A slot can still hold more than
+  // one (the starting bread gives five in one slot), and emptying the whole
+  // slot made the hero lose the pile when they ate one.
+  let have = 0;
+  for (const slot of player.inventory) if (slot?.itemId === itemId) have += slot.amount;
+  if (have < amount) return false;
   let remaining = amount;
-  for (let i = player.inventory.length - 1; i >= 0; i--) {
-    if (player.inventory[i]?.itemId === itemId) {
-      player.inventory[i] = null;
-      remaining--;
-      if (remaining === 0) return true;
-    }
+  for (let i = 0; i < player.inventory.length && remaining > 0; i++) {
+    const slot = player.inventory[i];
+    if (!slot || slot.itemId !== itemId) continue;
+    const take = Math.min(slot.amount, remaining);
+    slot.amount -= take;
+    remaining -= take;
+    if (slot.amount <= 0) player.inventory[i] = null;
   }
-  return remaining === 0;
+  return true;
 }
 
 export function countItem(player: PlayerState, itemId: string): number {

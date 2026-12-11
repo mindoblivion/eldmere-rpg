@@ -86,13 +86,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
                 <div style={controlRowStyle}>
                   <label style={labelStyle}>{t("Video Quality Level:")}</label>
-                  <div style={{ display: "flex", gap: 6 }}>
+                  {/* A narrow pane wraps the row. Four squeezed buttons cut the
+                      word ULTRA in half; a whole button on row two does not. */}
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {(["low", "medium", "high", "ultra"] as const).map(quality => (
                       <button
                         key={quality}
+                        data-quality={quality}
                         onClick={() => updateSetting(s => { s.videoQuality = quality; })}
                         style={{
                           ...buttonStyle,
+                          whiteSpace: "nowrap",
+                          flex: "0 0 auto",
                           background: settings.videoQuality === quality ? "#4caf50" : "#2e251f",
                           borderColor: settings.videoQuality === quality ? "#FFEE33" : "#5a4a3a",
                         }}
