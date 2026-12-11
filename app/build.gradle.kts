@@ -12,8 +12,12 @@ android {
         applicationId = "com.phatass.eldmere"
         minSdk = 24
         targetSdk = 36
-        // CI passes -PVERSION_CODE / -PVERSION_NAME; defaults for local builds.
-        versionCode = (project.findProperty("VERSION_CODE") as String?)?.toInt() ?: 103
+        // CI passes -PVERSION_CODE / -PVERSION_NAME (android.yml, floor 104:
+        // 103 already shipped, Play rejects non-increasing codes). The local
+        // default stays 103 so a hand-built bundle can never masquerade as a
+        // fresh Play upload — bump it deliberately if you upload by hand.
+        versionCode = (project.findProperty("VERSION_CODE") as String?)?.toIntOrNull()
+            ?: 103
         versionName = (project.findProperty("VERSION_NAME") as String?) ?: "1.1.0"
     }
 
@@ -69,7 +73,15 @@ android {
 
 val buildWeb = tasks.register<Exec>("buildWeb") {
     workingDir = rootProject.projectDir
-    commandLine("sh", "-c", "if [ ! -d web/node_modules ]; then npm install --prefix web; fi && npm run build --prefix web")
+    // Declared inputs/outputs: without them Gradle reruns the full web
+    // build on every preBuild (even for lint/test) and can never skip it.
+    inputs.dir("web/src")
+    inputs.dir("web/public")
+    inputs.files("web/index.html", "web/package.json", "web/package-lock.json", "web/vite.config.ts")
+    outputs.dir("web/dist")
+    // npm ci, not npm install: the lockfile is the contract; install can
+    // silently resolve different versions than CI tested.
+    commandLine("sh", "-c", "if [ ! -d web/node_modules ]; then npm ci --prefix web; fi && npm run build --prefix web")
 }
 tasks.named("preBuild") {
     dependsOn(buildWeb)
