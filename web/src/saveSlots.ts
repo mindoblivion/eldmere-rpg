@@ -351,6 +351,13 @@ export function loadSaveFromText(text: string): { ok: boolean; error?: string } 
 export function saveToFile(): boolean {
   const raw = readSaveText();
   if (!raw || !validateSaveText(raw).ok) return false;
+  // Android WebView drops blob downloads: hand the file to the native
+  // bridge (MainActivity SaveBridge, exposed as EldmereAndroid) when present.
+  const bridge = (globalThis as any).EldmereAndroid;
+  if (bridge && typeof bridge.exportSave === "function") {
+    try { bridge.exportSave(saveExportFilename(), raw); return true; }
+    catch (_e) { return false; }
+  }
   try {
     const blob = new Blob([raw], { type: "application/json" });
     const url = URL.createObjectURL(blob);
