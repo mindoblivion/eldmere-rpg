@@ -8,7 +8,7 @@ import { equipmentBonusAccessor, newSkillDefs } from "./engine";
 import { getLevelForXp, getXpForLevel, SKILLS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood } from "./engine";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
 import { t } from "./i18n";
@@ -932,6 +932,35 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Inventory Tab */}
             {activeTab === "inventory" && (
               <div>
+                <div style={{ display: "flex", gap: 2, marginBottom: 4 }}>
+                  <button
+                    onClick={() => {
+                      setState(s => {
+                        const n = equipBestGear(s);
+                        addChat(s, n > 0
+                          ? `⚡ Equipped your best gear (${n} slot${n === 1 ? "" : "s"}).`
+                          : "⚡ You already wear the best gear you carry.", n > 0 ? "#00FF80" : "#FFD700");
+                      });
+                      forceUpdate();
+                    }}
+                    style={{ flex: 1, background: "linear-gradient(180deg, #5A442E 0%, #33261A 100%)", border: "1px solid #C9A227", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
+                    title="Wear the best weapon, armour and shield you carry"
+                  >
+                    ⚡ Equip best
+                  </button>
+                  <button
+                    onClick={() => {
+                      setState(s => {
+                        if (!eatBestFood(s, 1)) addChat(s, "You have no plain food in the bag.", "#FF9800");
+                      });
+                      forceUpdate();
+                    }}
+                    style={{ flex: 1, background: "linear-gradient(180deg, #1B5E20 0%, #0E3A12 100%)", border: "1px solid #4CAF50", color: "#C8F5C8", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
+                    title="Eat the best plain food in the bag"
+                  >
+                    🍗 Eat best
+                  </button>
+                </div>
                 <button
                   onClick={() => setShowHerbalismLab(true)}
                   style={{
