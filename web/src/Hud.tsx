@@ -2192,6 +2192,94 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           })()}
         </div>}
 
+        {/* Mobile Quick Utility Bar (Eat Food, Home Teleport, Auto-Retaliate) */}
+        <div style={{
+          display: "flex",
+          gap: 6,
+          marginBottom: 4,
+          justifyContent: "center",
+          alignItems: "center",
+        }}>
+          <button
+            onClick={() => {
+              setState(s => { eatBestFood(s); });
+              soundEngine.playUiClick();
+              if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+              forceUpdate();
+            }}
+            style={{
+              background: "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)",
+              border: "1px solid #4CAF50",
+              color: "#FFF",
+              borderRadius: 4,
+              padding: "3px 8px",
+              fontSize: 9.5,
+              fontWeight: "bold",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 3,
+              boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
+            }}
+            title="Instantly eat best food in inventory to heal"
+          >
+            <span>🦈</span>
+            <span>Eat Food</span>
+          </button>
+          <button
+            onClick={() => {
+              setState(s => { homeTeleport(s); });
+              soundEngine.playUiClick();
+              if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(30);
+              forceUpdate();
+            }}
+            style={{
+              background: "linear-gradient(180deg, #00838F 0%, #006064 100%)",
+              border: "1px solid #00ACC1",
+              color: "#FFF",
+              borderRadius: 4,
+              padding: "3px 8px",
+              fontSize: 9.5,
+              fontWeight: "bold",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 3,
+              boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
+            }}
+            title="Home Teleport to Brindle Mainland"
+          >
+            <span>⚡</span>
+            <span>Home Tele</span>
+          </button>
+          <button
+            onClick={() => {
+              setState(s => { s.player.autoRetaliate = !s.player.autoRetaliate; });
+              soundEngine.playUiClick();
+              if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);
+              forceUpdate();
+            }}
+            style={{
+              background: player.autoRetaliate ? "linear-gradient(180deg, #E65100 0%, #BF360C 100%)" : "linear-gradient(180deg, #2A2018 0%, #19130E 100%)",
+              border: player.autoRetaliate ? "1px solid #FF9800" : "1px solid #5A442E",
+              color: player.autoRetaliate ? "#FFF" : "#AAA",
+              borderRadius: 4,
+              padding: "3px 8px",
+              fontSize: 9.5,
+              fontWeight: "bold",
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 3,
+              boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
+            }}
+            title="Toggle Auto-Retaliate in Combat"
+          >
+            <span>⚔️</span>
+            <span>Retaliate: {player.autoRetaliate ? "ON" : "OFF"}</span>
+          </button>
+        </div>
+
         {/* Permanently Visible Main Gameplay Tab Buttons Row */}
         <div className={compact || short ? "hud-touch-tabs" : undefined} style={{
           display: "flex",

@@ -67,12 +67,21 @@ export interface WorldEntity {
   frozenTicks?: number;
 }
 
+export interface PlayerAppearance {
+  hairStyle?: "short" | "long" | "ponytail" | "spiky" | "bald";
+  hairColor?: string;
+  skinColor?: string;
+  outfitColor?: string;
+  trimColor?: string;
+}
+
 export interface PlayerState {
   name: string;
   tileX: number;
   tileY: number;
   hp: number;
   maxHp: number;
+  appearance?: PlayerAppearance;
   prayer: number;
   maxPrayer: number;
   specEnergy: number;
@@ -292,7 +301,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
   "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount",
   "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
-  "activeRiddle", "completedRiddles", "raidState", "thornsRaidState",
+  "activeRiddle", "completedRiddles", "raidState", "thornsRaidState", "appearance",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -312,6 +321,7 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       saveVersion: SAVE_VERSION,
       savedAt: now,
       name: state.player.name,
+      appearance: state.player.appearance ?? { hairStyle: "short", hairColor: "#4a3220", skinColor: "#e3b58f", outfitColor: "#a8382f", trimColor: "#e0c56a" },
       tileX: state.player.tileX,
       tileY: state.player.tileY,
       hp: state.player.hp,
@@ -722,6 +732,17 @@ function sanitizeRiddle(v: any): ActiveRiddle | null {
   };
 }
 
+export function sanitizeAppearance(v: any): PlayerAppearance {
+  const validStyles = ["short", "long", "ponytail", "spiky", "bald"];
+  return {
+    hairStyle: (isRecord(v) && validStyles.includes(v.hairStyle)) ? v.hairStyle : "short",
+    hairColor: (isRecord(v) && typeof v.hairColor === "string") ? v.hairColor.slice(0, 32) : "#4a3220",
+    skinColor: (isRecord(v) && typeof v.skinColor === "string") ? v.skinColor.slice(0, 32) : "#e3b58f",
+    outfitColor: (isRecord(v) && typeof v.outfitColor === "string") ? v.outfitColor.slice(0, 32) : "#a8382f",
+    trimColor: (isRecord(v) && typeof v.trimColor === "string") ? v.trimColor.slice(0, 32) : "#e0c56a",
+  };
+}
+
 export function createInitialState(): GameState {
   registerLootItems();
   const saved: any = loadSavedPlayerState();
@@ -872,6 +893,7 @@ export function createInitialState(): GameState {
 
   const player: PlayerState = {
     name: str(saved?.name, "Adventurer", 32),
+    appearance: sanitizeAppearance(saved?.appearance),
     tileX,
     tileY,
     hp: num(saved?.hp, 10, -MAX_AMOUNT, MAX_AMOUNT),
@@ -2497,6 +2519,7 @@ export function burnLog(state: GameState, slotIndex: number): boolean {
   (player as any).firemakingLockUntilTick = state.tick + 3; // 1.8s per log
   removeFromInventory(player, slot.itemId, 1);
   addXp(player, "firemaking", def.xp);
+  soundEngine.playSkillSound("Firemaking");
   addChat(state, `🔥 You burn the ${getItem(slot.itemId).name}. (+${def.xp} Firemaking XP)`, "#FF9800");
   return true;
 }
@@ -2521,6 +2544,7 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
   if (!addToInventory(player, recipe.outputItemId, recipe.outputQty))
     player.bank[recipe.outputItemId] = (player.bank[recipe.outputItemId] ?? 0) + recipe.outputQty;
   addXp(player, skill, recipe.xp);
+  soundEngine.playSkillSound(recipe.skillName);
   addChat(state, `${recipe.emoji} You made ${recipe.name}. (+${recipe.xp} ${recipe.skillName} XP)`, "#00FF80");
   return true;
 }
@@ -2542,6 +2566,7 @@ export function carveYewBow(state: GameState, slotIndex: number): boolean {
   if (!addToInventory(player, "unstrung_yew_bow", 1))
     player.bank["unstrung_yew_bow"] = (player.bank["unstrung_yew_bow"] ?? 0) + 1;
   addXp(player, "fletching", 75);
+  soundEngine.playSkillSound("Fletching");
   addChat(state, "🏹 You carve an Unstrung Yew Shortbow. (+75 Fletching XP) Click it with a Bow String to finish.", "#00FF80");
   return true;
 }
@@ -3421,6 +3446,23 @@ export function crossWildernessDitch(state: GameState) {
 
 export function offerBonesAtPohAltar(state: GameState, boneId: string) {
   offerBonesAtCottageAltar(state, boneId);
+}
+
+export function updatePlayerAppearance(state: GameState, appearance: Partial<PlayerAppearance>) {
+  if (!state.player.appearance) {
+    state.player.appearance = {
+      hairStyle: "short",
+      hairColor: "#4a3220",
+      skinColor: "#e3b58f",
+      outfitColor: "#a8382f",
+      trimColor: "#e0c56a",
+    };
+  }
+  state.player.appearance = {
+    ...state.player.appearance,
+    ...appearance,
+  };
+  saveGameState(state);
 }
 
 

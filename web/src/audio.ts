@@ -308,50 +308,238 @@ class SoundEngine {
     } catch (_e) {}
   }
 
+  public playBossPhaseChange() {
+    try {
+      this.init();
+      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      const now = this.ctx.currentTime;
+      // Low ominous brass war-horn
+      const osc1 = this.ctx.createOscillator();
+      const gain1 = this.ctx.createGain();
+      osc1.type = "sawtooth";
+      osc1.frequency.setValueAtTime(65.41, now); // C2
+      osc1.frequency.linearRampToValueAtTime(82.41, now + 0.3); // E2
+      osc1.frequency.exponentialRampToValueAtTime(49.00, now + 0.9); // G1
+      gain1.gain.setValueAtTime(0.35, now);
+      gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
+      osc1.connect(gain1);
+      gain1.connect(this.sfxGain);
+      osc1.start(now);
+      osc1.stop(now + 0.9);
+
+      // Rising alert shimmer
+      const osc2 = this.ctx.createOscillator();
+      const gain2 = this.ctx.createGain();
+      osc2.type = "triangle";
+      osc2.frequency.setValueAtTime(220, now + 0.1);
+      osc2.frequency.exponentialRampToValueAtTime(880, now + 0.5);
+      gain2.gain.setValueAtTime(0.2, now + 0.1);
+      gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+      osc2.connect(gain2);
+      gain2.connect(this.sfxGain);
+      osc2.start(now + 0.1);
+      osc2.stop(now + 0.5);
+    } catch (_e) {}
+  }
+
   public playSkillSound(skill: string) {
     try {
       this.init();
       if (!this.ctx || !this.sfxGain || this.isMuted) return;
-      const osc = this.ctx.createOscillator();
-      const gain = this.ctx.createGain();
       const now = this.ctx.currentTime;
 
       if (skill === "Woodcutting") {
-        osc.type = "square";
-        osc.frequency.setValueAtTime(120, now);
-        osc.frequency.exponentialRampToValueAtTime(40, now + 0.08);
-      } else if (skill === "Mining" || skill === "Smithing") {
-        osc.type = "triangle";
-        osc.frequency.setValueAtTime(1200, now);
-        osc.frequency.exponentialRampToValueAtTime(300, now + 0.1);
+        // Deep axe thud + splinter crackle
+        const oscThud = this.ctx.createOscillator();
+        const gainThud = this.ctx.createGain();
+        oscThud.type = "triangle";
+        oscThud.frequency.setValueAtTime(140, now);
+        oscThud.frequency.exponentialRampToValueAtTime(45, now + 0.09);
+        gainThud.gain.setValueAtTime(0.26, now);
+        gainThud.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
+        oscThud.connect(gainThud);
+        gainThud.connect(this.sfxGain);
+        oscThud.start(now);
+        oscThud.stop(now + 0.09);
+
+        // Splinter snap
+        const oscSnap = this.ctx.createOscillator();
+        const gainSnap = this.ctx.createGain();
+        oscSnap.type = "square";
+        oscSnap.frequency.setValueAtTime(650, now + 0.02);
+        oscSnap.frequency.exponentialRampToValueAtTime(120, now + 0.07);
+        gainSnap.gain.setValueAtTime(0.12, now + 0.02);
+        gainSnap.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
+        oscSnap.connect(gainSnap);
+        gainSnap.connect(this.sfxGain);
+        oscSnap.start(now + 0.02);
+        oscSnap.stop(now + 0.07);
+      } else if (skill === "Mining") {
+        // Metallic pickaxe chime (high ping + resonant ring)
+        const oscPing = this.ctx.createOscillator();
+        const gainPing = this.ctx.createGain();
+        oscPing.type = "triangle";
+        oscPing.frequency.setValueAtTime(1864, now);
+        oscPing.frequency.exponentialRampToValueAtTime(932, now + 0.14);
+        gainPing.gain.setValueAtTime(0.28, now);
+        gainPing.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
+        oscPing.connect(gainPing);
+        gainPing.connect(this.sfxGain);
+        oscPing.start(now);
+        oscPing.stop(now + 0.14);
+
+        const oscSub = this.ctx.createOscillator();
+        const gainSub = this.ctx.createGain();
+        oscSub.type = "sine";
+        oscSub.frequency.setValueAtTime(466, now);
+        oscSub.frequency.exponentialRampToValueAtTime(160, now + 0.1);
+        gainSub.gain.setValueAtTime(0.18, now);
+        gainSub.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+        oscSub.connect(gainSub);
+        gainSub.connect(this.sfxGain);
+        oscSub.start(now);
+        oscSub.stop(now + 0.1);
+      } else if (skill === "Smithing") {
+        // Ringing anvil chime + hammer strike
+        const oscAnvil = this.ctx.createOscillator();
+        const gainAnvil = this.ctx.createGain();
+        oscAnvil.type = "sine";
+        oscAnvil.frequency.setValueAtTime(1174, now); // D6
+        gainAnvil.gain.setValueAtTime(0.26, now);
+        gainAnvil.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        oscAnvil.connect(gainAnvil);
+        gainAnvil.connect(this.sfxGain);
+        oscAnvil.start(now);
+        oscAnvil.stop(now + 0.22);
+
+        const oscStrike = this.ctx.createOscillator();
+        const gainStrike = this.ctx.createGain();
+        oscStrike.type = "square";
+        oscStrike.frequency.setValueAtTime(320, now);
+        oscStrike.frequency.exponentialRampToValueAtTime(90, now + 0.08);
+        gainStrike.gain.setValueAtTime(0.2, now);
+        gainStrike.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+        oscStrike.connect(gainStrike);
+        gainStrike.connect(this.sfxGain);
+        oscStrike.start(now);
+        oscStrike.stop(now + 0.08);
       } else if (skill === "Fishing") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(400, now);
-        osc.frequency.linearRampToValueAtTime(200, now + 0.15);
+        // Water splash sweep + droplet plop
+        const oscSplash = this.ctx.createOscillator();
+        const gainSplash = this.ctx.createGain();
+        oscSplash.type = "sine";
+        oscSplash.frequency.setValueAtTime(520, now);
+        oscSplash.frequency.linearRampToValueAtTime(220, now + 0.15);
+        gainSplash.gain.setValueAtTime(0.22, now);
+        gainSplash.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        oscSplash.connect(gainSplash);
+        gainSplash.connect(this.sfxGain);
+        oscSplash.start(now);
+        oscSplash.stop(now + 0.15);
+
+        const oscDrop = this.ctx.createOscillator();
+        const gainDrop = this.ctx.createGain();
+        oscDrop.type = "sine";
+        oscDrop.frequency.setValueAtTime(740, now + 0.08);
+        oscDrop.frequency.exponentialRampToValueAtTime(380, now + 0.18);
+        gainDrop.gain.setValueAtTime(0.18, now + 0.08);
+        gainDrop.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+        oscDrop.connect(gainDrop);
+        gainDrop.connect(this.sfxGain);
+        oscDrop.start(now + 0.08);
+        oscDrop.stop(now + 0.18);
+      } else if (skill === "Cooking") {
+        // Sizzling pan crackle
+        [380, 520, 710, 940].forEach((freq, idx) => {
+          if (!this.ctx || !this.sfxGain) return;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+          osc.frequency.exponentialRampToValueAtTime(freq * 0.6, now + idx * 0.04 + 0.06);
+          gain.gain.setValueAtTime(0.12, now + idx * 0.04);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.04 + 0.06);
+          osc.connect(gain);
+          gain.connect(this.sfxGain);
+          osc.start(now + idx * 0.04);
+          osc.stop(now + idx * 0.04 + 0.06);
+        });
+      } else if (skill === "Firemaking") {
+        // Flame whoosh + flare
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(110, now);
+        osc.frequency.linearRampToValueAtTime(320, now + 0.12);
+        osc.frequency.exponentialRampToValueAtTime(60, now + 0.22);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (skill === "Fletching" || skill === "Crafting") {
+        // Wood shave / bowstring twang
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(540, now);
+        osc.frequency.exponentialRampToValueAtTime(260, now + 0.12);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.12);
       } else if (skill === "Herbalism" || skill === "Farming") {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(440, now);
         osc.frequency.linearRampToValueAtTime(880, now + 0.12);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.12);
       } else if (skill === "Construction") {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
         osc.type = "sawtooth";
-        osc.frequency.setValueAtTime(300, now);
-        osc.frequency.exponentialRampToValueAtTime(90, now + 0.15);
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.15);
+        gain.gain.setValueAtTime(0.24, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.15);
       } else if (skill === "Agility") {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(350, now);
         osc.frequency.exponentialRampToValueAtTime(700, now + 0.15);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.15);
       } else {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
         osc.type = "sine";
         osc.frequency.setValueAtTime(500, now);
         osc.frequency.linearRampToValueAtTime(600, now + 0.1);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+        osc.connect(gain);
+        gain.connect(this.sfxGain);
+        osc.start(now);
+        osc.stop(now + 0.12);
       }
-
-      gain.gain.setValueAtTime(0.2, now);
-      gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
-      osc.connect(gain);
-      gain.connect(this.sfxGain);
-      osc.start(now);
-      osc.stop(now + 0.12);
     } catch (_e) {}
   }
 

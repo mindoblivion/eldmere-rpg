@@ -179,6 +179,28 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
       { itemId: "pet_baby_dragon", qtyMin: 1, qtyMax: 1, chance: 0.05, isRare: true },
     ],
   },
+  cinder_whelp: {
+    id: "cinder_whelp", name: "Cinder Whelp", combatLevel: 35, hp: 45, attackSpeed: 4, maxHit: 8,
+    attackLevel: 32, strengthLevel: 34, defenceLevel: 28, defBonus: 15, rangedDefBonus: 15, magicDefBonus: 10,
+    attackStyle: "MELEE", aggressive: true, aggroRange: 6, wanderRange: 2, respawnTicks: 0,
+    emoji: "🦎", examineText: "A fiery dragon hatchling defending Embermaw's nest.",
+    alwaysDrops: ["bones"],
+    dropTable: [
+      { itemId: "coins", qtyMin: 80, qtyMax: 300, chance: 0.9 },
+      { itemId: "fire_rune", qtyMin: 15, qtyMax: 40, chance: 0.7 },
+    ],
+  },
+  goblin_bruiser: {
+    id: "goblin_bruiser", name: "Grimjaw's Bruiser", combatLevel: 30, hp: 50, attackSpeed: 4, maxHit: 7,
+    attackLevel: 28, strengthLevel: 30, defenceLevel: 25, defBonus: 12, rangedDefBonus: 10, magicDefBonus: 5,
+    attackStyle: "MELEE", aggressive: true, aggroRange: 6, wanderRange: 2, respawnTicks: 0,
+    emoji: "👺", examineText: "A burly goblin enforcer loyal to Warlord Grimjaw.",
+    alwaysDrops: ["bones"],
+    dropTable: [
+      { itemId: "coins", qtyMin: 50, qtyMax: 200, chance: 0.9 },
+      { itemId: "iron_dagger", qtyMin: 1, qtyMax: 1, chance: 0.2 },
+    ],
+  },
   // Slayer Monsters
   bloodveld: {
     id: "bloodveld", name: "Bloodveld", combatLevel: 76, hp: 120, attackSpeed: 4, maxHit: 12,
@@ -590,6 +612,8 @@ export const FURNITURE_RECIPES: FurnitureRecipe[] = [
   { id: "teleport_portal_volcano", name: "Volcano Teleport Portal", roomType: "PORTAL_CHAMBER", slotName: "portal_2", levelReq: 70, xp: 350, emoji: "🌋", materials: [{ itemId: "plank_mahogany", qty: 3 }, { itemId: "marble_block", qty: 1 }], bonusDescription: "Free instant teleport straight to the Cindervale Volcano!" },
   { id: "pet_bed_cushion", name: "Luxury Pet Cushion", roomType: "MENAGERIE", slotName: "pet_bed", levelReq: 37, xp: 140, emoji: "🛋️", materials: [{ itemId: "plank_oak", qty: 2 }, { itemId: "bolt_of_cloth", qty: 4 }], bonusDescription: "Houses and feeds your pet companions in comfort." },
   { id: "combat_dummy", name: "Undead Combat Dummy", roomType: "GARDEN", slotName: "dummy", levelReq: 53, xp: 220, emoji: "🎯", materials: [{ itemId: "plank_oak", qty: 3 }, { itemId: "bones", qty: 5 }], bonusDescription: "Practice weapon special attacks with infinite spec energy!" },
+  { id: "wardrobe_carved", name: "Carved Mahogany Wardrobe", roomType: "PARLOUR", slotName: "wardrobe", levelReq: 30, xp: 120, emoji: "🚪", materials: [{ itemId: "plank_oak", qty: 3 }, { itemId: "bolt_of_cloth", qty: 2 }], bonusDescription: "Vanity dressing wardrobe to style hair and outfit dyes." },
+  { id: "trophy_case_dragon", name: "Cinderwyrm Dragon Trophy", roomType: "PARLOUR", slotName: "trophy", levelReq: 40, xp: 210, emoji: "🐲", materials: [{ itemId: "plank_teak", qty: 3 }, { itemId: "gold_leaf", qty: 1 }], bonusDescription: "Displays vanquished dragon head and grants +5% slayer combat bonus!" },
 ];
 
 // === Treasure Trails Clue Steps Pool ===

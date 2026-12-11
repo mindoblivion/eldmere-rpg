@@ -264,29 +264,86 @@ export function gameTick(state: GameState): string | null {
       boss_ursalor: "boss_callisto",
     } as Record<string, string>)[npc.type] ?? npc.type;
     if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
-      if (state.tick % 14 === 0) {
-        // Grimjaw Ground Slam
-        addChat(state, `⚠️ ${npc.name} winds up a seismic Ground Slam! Move away from the red danger zone!`, "#FF9800");
+      // Multi-Phase Boss: Enrage and call bruiser reinforcements at 50% HP
+      if (npc.hp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+        (npc as any).phase2Triggered = true;
+        soundEngine.playBossPhaseChange();
+        addChat(state, `⚠️ ${npc.name.toUpperCase()} ENRAGES! 'Bruisers! Crush this intruder!' Two Goblin Bruisers rush into the lair!`, "#FF3D00");
+        for (let i = 0; i < 2; i++) {
+          const spawnX = Math.max(1, npc.tileX + (i === 0 ? -1 : 1));
+          const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
+          state.entities.push({
+            id: `minion_bruiser_${Date.now()}_${i}`,
+            type: "goblin_bruiser",
+            name: "Grimjaw's Bruiser",
+            emoji: "👺",
+            tileX: spawnX,
+            tileY: spawnY,
+            isCombatNpc: true,
+            examineText: "A burly goblin enforcer loyal to Warlord Grimjaw.",
+            combatLevel: 30,
+            wanderRadius: 2,
+          });
+        }
+      }
+
+      const isPhase2 = !!(npc as any).phase2Triggered;
+      const slamInterval = isPhase2 ? 10 : 14;
+      if (state.tick % slamInterval === 0) {
+        // Grimjaw Ground Slam (expanded 5x5 area in phase 2)
+        addChat(state, `⚠️ ${npc.name} winds up a ${isPhase2 ? "BERSERK" : "seismic"} Ground Slam! Move away from the danger zone!`, "#FF9800");
         soundEngine.playDangerWarning("seismic");
-        for (let dx = -1; dx <= 1; dx++) {
-          for (let dy = -1; dy <= 1; dy++) {
-            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 18, "Ground Slam", npc.name);
+        const radius = isPhase2 ? 2 : 1;
+        for (let dx = -radius; dx <= radius; dx++) {
+          for (let dy = -radius; dy <= radius; dy++) {
+            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, isPhase2 ? 24 : 18, "Ground Slam", npc.name);
           }
         }
       }
     } else if ((bossType === "boss_elvarg" || bossType === "boss_embermaw") && player.hp > 0 && bossNear) {
-      // Every 12 s, not every 6.6 s: the torrent plus claws was killing a
-      // hero who stood still, and the fight is meant to be survivable.
-      if (state.tick % 20 === 0) {
-        // Cinderwyrm Dragonfire Torrent
-        addChat(state, `🔥 ${npc.name} inhales deeply to unleash an incinerating Dragonfire Torrent!`, "#FF1744");
+      // Multi-Phase Boss: Enrage and summon Cinder Whelps at 50% HP
+      if (npc.hp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+        (npc as any).phase2Triggered = true;
+        soundEngine.playBossPhaseChange();
+        addChat(state, `🔥 EMBERMAW TAKES FLIGHT! (Phase 2) The Cinderwyrm unleashes an apocalyptic firestorm and summons 2 Cinder Whelps!`, "#FF1744");
+        for (let i = 0; i < 2; i++) {
+          const spawnX = Math.max(1, npc.tileX + (i === 0 ? -2 : 2));
+          const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
+          state.entities.push({
+            id: `minion_whelp_${Date.now()}_${i}`,
+            type: "cinder_whelp",
+            name: "Cinder Whelp",
+            emoji: "🦎",
+            tileX: spawnX,
+            tileY: spawnY,
+            isCombatNpc: true,
+            examineText: "A fiery dragon hatchling defending Embermaw's nest.",
+            combatLevel: 35,
+            wanderRadius: 2,
+          });
+        }
+      }
+
+      const isPhase2 = !!(npc as any).phase2Triggered;
+      const torrentInterval = isPhase2 ? 10 : 20;
+      if (state.tick % torrentInterval === 0) {
+        // Cinderwyrm Dragonfire Torrent (wider and intensified in phase 2)
+        addChat(state, `🔥 ${npc.name} ${isPhase2 ? "unleashes an APOCALYPTIC INFERNO SURGE" : "inhales deeply to unleash an incinerating Dragonfire Torrent"}!`, "#FF1744");
         soundEngine.playDangerWarning("fire");
         const px = player.tileX, py = player.tileY;
-        addDangerTile(state, px, py, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px + 1, py, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px - 1, py, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px, py + 1, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px, py - 1, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
+        const dmg = isPhase2 ? 26 : 20;
+        addDangerTile(state, px, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
+        addDangerTile(state, px + 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
+        addDangerTile(state, px - 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
+        addDangerTile(state, px, py + 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
+        addDangerTile(state, px, py - 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
+        if (isPhase2) {
+          // Extra molten scorched tiles in Phase 2
+          addDangerTile(state, px + 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name);
+          addDangerTile(state, px - 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name);
+          addDangerTile(state, px + 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name);
+          addDangerTile(state, px - 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name);
+        }
       }
     } else if (bossType === "boss_malakor" && player.hp > 0 && bossNear) {
       if (state.tick % 13 === 0) {
@@ -505,6 +562,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
         addToInventory(player, resConfig.rewardedItem, 1);
         addXp(player, resConfig.skillName, resConfig.xpAwarded);
         addChat(state, `You got some ${getItem(resConfig.rewardedItem).name}.`, "#4CAF50");
+        soundEngine.playSkillSound(resConfig.skillName === "mining" ? "Mining" : "Woodcutting");
 
         if (player.tutorialStep === 1 && resConfig.rewardedItem === "logs") {
           player.tutorialStep = 2;
@@ -545,6 +603,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
         addXp(player, "fishing", fish.xp);
         addXp(player, "survival", fish.xp * 0.25); // companion skill
         addChat(state, `You caught a ${getItem(fish.itemId).name}.`, "#4CAF50");
+        soundEngine.playSkillSound("Fishing");
       }
     }
     return;
@@ -569,6 +628,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
             addXp(player, "cooking", cook.xp);
             addXp(player, "survival", cook.xp * 0.25); // companion skill
             addChat(state, `You successfully cooked the ${getItem(cook.cookedId).name}.`, "#4CAF50");
+            soundEngine.playSkillSound("Cooking");
 
             if (player.tutorialStep === 2 && cook.cookedId === "shrimps") {
               player.tutorialStep = 3;
@@ -603,6 +663,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
           addToInventory(player, smelt.barId, 1);
           addXp(player, "smithing", smelt.xp);
           addChat(state, `You smelted a ${getItem(smelt.barId).name}.`, "#4CAF50");
+          soundEngine.playSkillSound("Smithing");
           if (player.tutorialStep === 3) {
             player.tutorialStep = 4;
             addChat(state, "Tutorial Update: You smelted a Bronze bar! Use the anvil nearby with a hammer.", "#FFD700");
@@ -620,6 +681,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
   if (target.type === "altar") {
     player.prayer = player.maxPrayer;
     addChat(state, "You pray at the altar. Prayer points restored!", "#00E5FF");
+    soundEngine.playPrayerSound();
     state.skillingTargetId = null;
     return;
   }
@@ -645,6 +707,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       addToInventory(player, "bronze_dagger", 1);
       addXp(player, "smithing", 12.5);
       addChat(state, "You hammer the bronze bar on the anvil and forge a Bronze dagger.", "#4CAF50");
+      soundEngine.playSkillSound("Smithing");
       if (player.tutorialStep === 4) {
         player.tutorialStep = 5;
         addChat(state, "Tutorial Update: You forged a Bronze dagger! Equip it and speak to the Combat Instructor.", "#FFD700");
