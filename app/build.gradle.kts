@@ -75,10 +75,20 @@ val buildWeb = tasks.register<Exec>("buildWeb") {
     workingDir = rootProject.projectDir
     // Declared inputs/outputs: without them Gradle reruns the full web
     // build on every preBuild (even for lint/test) and can never skip it.
-    inputs.dir("web/src")
-    inputs.dir("web/public")
-    inputs.files("web/index.html", "web/package.json", "web/package-lock.json", "web/vite.config.ts")
-    outputs.dir("web/dist")
+    // Plain "web/..." paths resolve against this module (app/), so they
+    // pointed at app/web/..., which does not exist: Gradle then failed the
+    // task with "Make sure the directory exists before the task is called"
+    // and the job never built an APK. Ask the root project instead.
+    val root = rootProject.layout.projectDirectory
+    inputs.dir(root.dir("web/src"))
+    inputs.dir(root.dir("web/public"))
+    inputs.files(
+        root.file("web/index.html"),
+        root.file("web/package.json"),
+        root.file("web/package-lock.json"),
+        root.file("web/vite.config.ts"),
+    )
+    outputs.dir(root.dir("web/dist"))
     // npm ci, not npm install: the lockfile is the contract; install can
     // silently resolve different versions than CI tested.
     commandLine("sh", "-c", "if [ ! -d web/node_modules ]; then npm ci --prefix web; fi && npm run build --prefix web")
