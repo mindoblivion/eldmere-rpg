@@ -1,12 +1,18 @@
 # Build outputs and demo archives do not belong in git.
-# They are kept on disk, but a fresh clone should only hold source.
 /*.apk
 /*.zip
 /*.part-*
-
-# Toolchain and scratch renders (rebuildable: art/blender/setup.sh)
 tools/
 art/blender/out/
-
-# Local screenshots used for review are large and not shipped.
 review/*.png
+node_modules/
+web/dist/
+web/dist-test/
+web/smoke-title.png
+.gradle/
+.kotlin/
+local.properties
+app/build/
+build/
+*.jks
+*.keystore
