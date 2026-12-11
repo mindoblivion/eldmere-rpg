@@ -3,6 +3,7 @@
 //   1. How long does the first Giant rat take with the forged bronze dagger?
 //   2. Can the practice dummy hurt the hero, and can the hero kill it?
 // One game tick is 600 ms. Run with `npm run test:first-minute`.
+import "./seed";
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,

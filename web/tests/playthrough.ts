@@ -10,11 +10,12 @@ const store: Record<string, string> = {};
 };
 (globalThis as any).window = globalThis;
 
+import "./seed";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   createInitialState, countItem, equipItem, changeZone, addXp, addToInventory,
-  handlePlayerDeath, saveGameState, equipBestGear, eatBestFood, type GameState,
+  handlePlayerDeath, saveGameState, equipBestGear, eatBestFood, isBlocked, type GameState,
 } from "../src/engine";
 import { hasSaveBackup, restoreSaveBackup } from "../src/saveSlots";
 import { loadSavedPlayerState } from "../src/engine";
@@ -74,7 +75,15 @@ function fight(id: string, max = 4000) {
     if (p.hp < p.maxHp * 0.5) p.hp = p.maxHp; // stand-in for eating food
     // Step off a telegraphed tile, the way a player watches the red squares.
     const danger = s.dangerTiles?.find(d => d.x === p.tileX && d.y === p.tileY && s.tick < d.explodeTick);
-    if (danger) { p.tileX += 1; s.path = []; }
+    if (danger) {
+      // Step to a real, safe tile (a blind +1 walked out of the zone).
+      const step = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]
+        .map(([dx, dy]) => ({ x: p.tileX + dx, y: p.tileY + dy }))
+        .find(t => !isBlocked(s, t.x, t.y)
+          && !s.dangerTiles?.some(d => d.x === t.x && d.y === t.y && s.tick < d.explodeTick));
+      if (step) { p.tileX = step.x; p.tileY = step.y; }
+      s.path = [];
+    }
     s.combatTargetId = id;
     gameTick(s); n++;
   }
@@ -249,8 +258,8 @@ store["dungeon_quest_player_save"] = JSON.stringify({
 const renamed = createInitialState();
 check("old save: zone id is renamed", renamed.zoneId === "starter_isle", renamed.zoneId);
 check("old save: item id is renamed in the bag", countItem(renamed.player, "ghostspeak_amulet") === 1);
-check("old save: item id is renamed in equipment", renamed.player.equipment.amulet === "ghostspeak_amulet");
-check("old save: renamed items still exist in the data", "ghostspeak_amulet" in ITEMS && countItem(renamed.player, "riddle_scroll") === 2);
+check("old save: item id is renamed in equipment", renamed.player.equipment.AMULET === "ghostspeak_amulet");
+check("old save: renamed items still exist in the data", "ghostspeak_amulet" in ITEMS && countItem(renamed.player, "clue_scroll") === 2);
 
 store["dungeon_quest_player_save"] = JSON.stringify({
   name: "Half Saved", zoneId: "brindle_mainland", skills: { attack: null }, storyQuests: { act1_the_unlit_hearth: "done" },
