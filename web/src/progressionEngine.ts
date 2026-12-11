@@ -127,27 +127,27 @@ const BOSS_ADVICE: Record<string, BossAdvice> = {
   boss_grimjaw: {
     advised: 40,
     weakness: "Magic spells & Slash attacks",
-    tips: "Avoid standing directly in his ground-stomp path. Bring Cooked Trout or Salmon.",
+    tips: "Avoid his ground stomp. Bring cooked trout.",
   },
   boss_malakor: {
     advised: 22,
     weakness: "Crush weapons (Warhammers & Maces)",
-    tips: "Wear the Ghostspeak Amulet to pierce his spectral shroud. Use Prayer / Oath Radiance.",
+    tips: "Wear Ghostspeak Amulet; use Prayer.",
   },
   boss_elvarg: {
     advised: 50,
     weakness: "Stab & Ice / Water elemental surges",
-    tips: "MANDATORY: Equip the Dragonscale Shield to deflect fatal dragon breath blasts!",
+    tips: "Equip Dragonscale Shield vs dragon breath.",
   },
   boss_tztok_jad: {
     advised: 70,
     weakness: "Ranged & precision prayer switches",
-    tips: "Watch his animation: slam indicates ranged rockfalls; head tilt signals volcanic fireblasts.",
+    tips: "Watch animations: slam=ranged, tilt=fire.",
   },
   boss_magmaw: {
     advised: 45,
     weakness: "Water spells, crush and ranged attacks",
-    tips: "Stay off the lava vents and keep food in your quick-action belt.",
+    tips: "Avoid lava vents; keep food ready.",
   },
 };
 
