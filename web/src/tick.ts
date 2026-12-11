@@ -5,9 +5,8 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
   doAgilityObstacle, crossWildernessDitch, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill, eatBestFood
+  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage
 } from "./engine";
-import { loadSettings } from "./settings";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, BRINDLE_AGILITY_OBSTACLES } from "./data/gameConfig";
 import { getItem } from "./data/items";
@@ -28,10 +27,22 @@ let lastSkillingTargetId = "";
 const DEPLETION_RESPAWN_TICKS = 10;
 /** Last melee attack tick per creature: one shared timer starved packs. */
 const npcAttackTicks = new Map<string, number>();
+/** Tick of the last state seen; a fresh state (reload/new hero) restarts
+ *  at tick 1, and stale module timers must not silence its NPCs. */
+let lastSeenTick = -1;
 
 export function gameTick(state: GameState): string | null {
   state.tick++;
   const player = state.player;
+  if (state.tick <= lastSeenTick) {
+    npcAttackTicks.clear();
+    skillingCooldown = 0;
+    lastSkillingTargetId = "";
+  }
+  lastSeenTick = state.tick;
+  // Safety net: any damage path that left the hero at 0 HP resolves as a
+  // death here instead of a 0-HP hero who regenerates back to life.
+  if (player.hp <= 0) { handlePlayerDeath(state); return null; }
 
   // Background music and ambience track management (both are idempotent).
   if (state.zone?.musicTrack) {
@@ -54,7 +65,7 @@ export function gameTick(state: GameState): string | null {
   }
 
   // HP/Prayer regen (every 5 ticks for HP, slowly)
-  if (state.tick % 5 === 0 && player.hp < player.maxHp) {
+  if (state.tick % 5 === 0 && player.hp > 0 && player.hp < player.maxHp) {
     player.hp = Math.min(player.maxHp, player.hp + 1);
   }
 
@@ -67,9 +78,10 @@ export function gameTick(state: GameState): string | null {
       } else {
         const drain = Math.min(player.prayer, player.activeSigils.length);
         player.prayer = Math.max(0, player.prayer - drain);
+        addXp(player, "oathkeeping", player.activeSigils.length * 2);
 
         // Sigil of the Hearth: health restoration
-        if (player.activeSigils.includes("sigil_hearth") && player.hp < player.maxHp) {
+        if (player.activeSigils.includes("sigil_hearth") && player.hp > 0 && player.hp < player.maxHp) {
           player.hp = Math.min(player.maxHp, player.hp + 2);
         }
       }
@@ -100,11 +112,21 @@ export function gameTick(state: GameState): string | null {
             dmg = Math.max(1, Math.floor(dmg * 0.15));
             addChat(state, "🛡️ Your shield turned the Dragonfire blast aside!", "#4CAF50");
           } else {
+            // Armor/damage-reduction applies to telegraphed hits too.
+            dmg = mitigatePlayerDamage(player, dmg, d.label.includes("Dragonfire") ? "fire" : undefined);
             addChat(state, `💥 ${d.sourceNpcName}'s ${d.label} struck you for ${dmg} damage!`, "#FF1744");
           }
           player.hp = Math.max(0, player.hp - dmg);
           soundEngine.playHitSound(false, true);
           addHitsplat(state, player.tileX, player.tileY, dmg);
+          if (player.hp <= 0) {
+            // A lethal telegraph is a death (gravestone, respawn), not a
+            // 0-HP hero the regen tick quietly revives. Stop here: the
+            // respawn cleared danger tiles, and remaining tiles from the
+            // old zone must not hit the hero in Brindle.
+            handlePlayerDeath(state);
+            return null;
+          }
         }
       } else {
         remainingDangers.push(d);
@@ -131,20 +153,18 @@ export function gameTick(state: GameState): string | null {
       state.isMoving = false;
     } else {
       const next = state.path[0];
-      if (!isBlocked(state, next.x, next.y) || (next.x === state.path[state.path.length - 1]?.x && next.y === state.path[state.path.length - 1]?.y && state.path.length === 1)) {
-        if (!isBlocked(state, next.x, next.y)) {
-          player.tileX = next.x;
-          player.tileY = next.y;
-          state.path.shift();
-        } else {
-          state.path = [];
-        }
+      if (isBlocked(state, next.x, next.y)) {
+        // Never step into a blocked tile (the old else-branch walked
+        // through walls/NPCs on any multi-step path). Drop the path;
+        // combat/skilling re-path next tick and stop adjacent.
+        state.path = [];
+        state.isMoving = false;
       } else {
         player.tileX = next.x;
         player.tileY = next.y;
         state.path.shift();
+        state.isMoving = true;
       }
-      state.isMoving = true;
     }
   } else {
     state.isMoving = false;
@@ -156,7 +176,10 @@ export function gameTick(state: GameState): string | null {
     if (!target) {
       state.combatTargetId = null;
     } else {
-      const isMagicOrRanged = !!player.autocastSpell || player.equipment.WEAPON?.includes("bow") || player.equipment.WEAPON?.includes("staff");
+      const weaponDef = getWeaponDef(player);
+      const isMagicOrRanged = !!player.autocastSpell
+        || (!!weaponDef && (weaponDef.attackRanged ?? 0) > (weaponDef.attackBonus ?? 0))
+        || (!!weaponDef && (weaponDef.attackMagic ?? 0) > 0 && (weaponDef.strengthBonus ?? 0) === 0);
       const attackRange = isMagicOrRanged ? 4 : 1;
       const d = dist(player.tileX, player.tileY, target.tileX, target.tileY);
 
@@ -171,7 +194,8 @@ export function gameTick(state: GameState): string | null {
       } else {
         const weapon = getWeaponDef(player);
         const attackSpeed = weapon?.attackSpeedTicks ?? (player.autocastSpell ? 5 : 4);
-        if (state.tick - state.lastAttackedTick >= attackSpeed) {
+        if ((!player.frozenTicks || player.frozenTicks <= 0)
+            && state.tick - state.lastAttackedTick >= attackSpeed) {
           state.lastAttackedTick = state.tick;
           playerAttackNpc(state, target);
         }
@@ -211,7 +235,14 @@ export function gameTick(state: GameState): string | null {
     // Boss Telegraphed AoE mechanics. A boss only winds up while the hero is
     // in the same room: attacks from across the zone made no sense.
     const bossNear = dist(player.tileX, player.tileY, npc.tileX, npc.tileY) <= 10;
-    if (npc.type === "boss_grimjaw" && player.hp > 0 && bossNear) {
+    // Zones spawn some bosses under Eldmere alias ids; their telegraphed
+    // attacks are keyed by the canonical stat-block id.
+    const bossType = ({
+      boss_ulm: "boss_olm", boss_verza: "boss_tztok_jad",
+      boss_chaos_wisp: "boss_chaos_elemental", boss_venomara: "boss_venenatis",
+      boss_ursalor: "boss_callisto",
+    } as Record<string, string>)[npc.type] ?? npc.type;
+    if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
       if (state.tick % 14 === 0) {
         // Grimjaw Ground Slam
         addChat(state, `⚠️ ${npc.name} winds up a seismic Ground Slam! Move away from the red danger zone!`, "#FF9800");
@@ -221,7 +252,7 @@ export function gameTick(state: GameState): string | null {
           }
         }
       }
-    } else if ((npc.type === "boss_elvarg" || npc.type === "boss_embermaw") && player.hp > 0 && bossNear) {
+    } else if ((bossType === "boss_elvarg" || bossType === "boss_embermaw") && player.hp > 0 && bossNear) {
       // Every 12 s, not every 6.6 s: the torrent plus claws was killing a
       // hero who stood still, and the fight is meant to be survivable.
       if (state.tick % 20 === 0) {
@@ -234,7 +265,7 @@ export function gameTick(state: GameState): string | null {
         addDangerTile(state, px, py + 1, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
         addDangerTile(state, px, py - 1, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
       }
-    } else if (npc.type === "boss_malakor" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_malakor" && player.hp > 0 && bossNear) {
       if (state.tick % 13 === 0) {
         // Malakor Bone Spikes
         addChat(state, `💀 ${npc.name} raises sharp necrotic bone spikes from beneath the crypt!`, "#E040FB");
@@ -244,7 +275,7 @@ export function gameTick(state: GameState): string | null {
           addDangerTile(state, rx, ry, state.tick + 3, 15, "Bone Spikes", npc.name);
         }
       }
-    } else if (npc.type === "boss_tztok_jad" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_tztok_jad" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         // Ember Caves master telegraphed attack
         const isMage = Math.random() < 0.5;
@@ -266,7 +297,7 @@ export function gameTick(state: GameState): string | null {
           }
         }
       }
-    } else if (npc.type === "boss_tekton" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_tekton" && player.hp > 0 && bossNear) {
       if (state.tick % 7 === 0) {
         addChat(state, `🔨 ${npc.name} hammers burning sparks across the forge floor!`, "#FF5722");
         for (let i = 0; i < 3; i++) {
@@ -275,14 +306,14 @@ export function gameTick(state: GameState): string | null {
           addDangerTile(state, rx, ry, state.tick + 2, 28, "Molten Spark", npc.name);
         }
       }
-    } else if (npc.type === "boss_mutadile" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_mutadile" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🐊 ${npc.name} unleashes a sweeping tidal chomp from the water!`, "#00BCD4");
         for (let i = 0; i < 3; i++) {
           addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", npc.name);
         }
       }
-    } else if (npc.type === "boss_olm" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_olm" && player.hp > 0 && bossNear) {
       if (state.tick % 6 === 0) {
         const roll = Math.random();
         if (roll < 0.5) {
@@ -300,21 +331,47 @@ export function gameTick(state: GameState): string | null {
           }
         }
       }
-    } else if (npc.type === "boss_chaos_elemental" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_chaos_elemental" && player.hp > 0 && bossNear) {
       if (state.tick % 9 === 0) {
         addChat(state, `🌌 ${npc.name} warps space and fires chaotic vortexes!`, "#9C27B0");
         addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", npc.name);
       }
-    } else if (npc.type === "boss_venenatis" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_venenatis" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🕷️ ${npc.name} spits a sticky suffocating web blast!`, "#4CAF50");
         addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", npc.name);
       }
-    } else if (npc.type === "boss_callisto" && player.hp > 0 && bossNear) {
+    } else if (bossType === "boss_callisto" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🐻 ${npc.name} slams the earth with a terrifying shockwave!`, "#795548");
         for (let dx = -1; dx <= 1; dx++) {
           addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", npc.name);
+        }
+      }
+    } else if (bossType === "boss_magmaw" && player.hp > 0 && bossNear) {
+      if (state.tick % 9 === 0) {
+        addChat(state, `🌋 ${npc.name} cracks the arena floor — lava vents erupt!`, "#FF5722");
+        for (let i = 0; i < 4; i++) {
+          const rx = player.tileX + Math.floor(Math.random() * 3) - 1;
+          const ry = player.tileY + Math.floor(Math.random() * 3) - 1;
+          addDangerTile(state, rx, ry, state.tick + 3, 22, "Lava Vent", npc.name);
+        }
+      }
+    } else if (bossType === "boss_graardor" && player.hp > 0 && bossNear) {
+      if (state.tick % 9 === 0) {
+        addChat(state, `🛡️ ${npc.name} winds up a crushing War Slam!`, "#FF9800");
+        for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 30, "War Slam", npc.name);
+          }
+        }
+      }
+    } else if (bossType === "boss_zilyana" && player.hp > 0 && bossNear) {
+      if (state.tick % 8 === 0) {
+        addChat(state, `⚔️ ${npc.name} calls a Dawnlight Lightning cross!`, "#00E5FF");
+        for (let i = -2; i <= 2; i++) {
+          addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
+          if (i !== 0) addDangerTile(state, player.tileX, player.tileY + i, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
         }
       }
     }
@@ -323,9 +380,13 @@ export function gameTick(state: GameState): string | null {
     const config = COMBAT_NPCS[npc.npcId];
     const d = dist(player.tileX, player.tileY, npc.tileX, npc.tileY);
 
-    // Aggression
-    if (config.aggressive && d <= (config.aggroRange ?? 3) && player.hp > 0) {
-      if (d > 1) {
+    // Aggression, plus retaliation: a creature the hero is attacking
+    // fights back even if it is not aggressive (Grimjaw, goblins, cows
+    // used to stand still and die). Ranged/magic creatures keep distance.
+    const engaged = state.combatTargetId === npc.id;
+    const npcRange = npc.attackRange ?? ((npc.attackStyle === "RANGED" || npc.attackStyle === "MAGIC") ? 4 : 1);
+    if (player.hp > 0 && (engaged || (config.aggressive && d <= (config.aggroRange ?? 3)))) {
+      if (d > npcRange) {
         // Move toward player
         if (state.tick % 2 === 0) {
           const dx = Math.sign(player.tileX - npc.tileX);
@@ -350,7 +411,7 @@ export function gameTick(state: GameState): string | null {
           npcAttackPlayer(state, npc);
         }
       }
-    } else if (npc.wanderRange > 0 && state.tick % 10 === 0 && Math.random() < 0.3) {
+    } else if (!engaged && npc.wanderRange > 0 && state.tick % 10 === 0 && Math.random() < 0.3) {
       // Wander
       const cx = npc.tileX + Math.floor(Math.random() * 3) - 1;
       const cy = npc.tileY + Math.floor(Math.random() * 3) - 1;
@@ -439,6 +500,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       if (Math.random() <= fish.chance) {
         addToInventory(player, fish.itemId, 1);
         addXp(player, "fishing", fish.xp);
+        addXp(player, "survival", fish.xp * 0.25); // companion skill
         addChat(state, `You caught a ${getItem(fish.itemId).name}.`, "#4CAF50");
       }
     }
@@ -462,6 +524,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
           } else {
             addToInventory(player, cook.cookedId, 1);
             addXp(player, "cooking", cook.xp);
+            addXp(player, "survival", cook.xp * 0.25); // companion skill
             addChat(state, `You successfully cooked the ${getItem(cook.cookedId).name}.`, "#4CAF50");
 
             if (player.tutorialStep === 2 && cook.cookedId === "shrimps") {
@@ -826,34 +889,10 @@ function countItemInInventory(player: any, itemId: string): number {
   return player.inventory.reduce((sum: number, s: any) => sum + (s?.itemId === itemId ? s.amount : 0), 0);
 }
 
-// Auto-eat lives outside the loop closure, so the Options switch takes effect
-// at once. Reading the saved settings once per loop meant a restart.
-let autoEatEnabled = false;
-let autoEatCooldown = 0;
-
-export function setAutoEatEnabled(on: boolean): void {
-  autoEatEnabled = on;
-  if (!on) autoEatCooldown = 0;
-}
-
-/**
- * Eat once when health is under half. A short cooldown stops a whole bag from
-disappearing in one fight. Returns true when food was eaten.
- */
-export function maybeAutoEat(state: GameState): boolean {
-  if (!autoEatEnabled) return false;
-  if (autoEatCooldown > 0) { autoEatCooldown--; return false; }
-  if (eatBestFood(state, 0.5)) { autoEatCooldown = 3; return true; }
-  return false;
-}
-
 export function startGameLoop(state: GameState, onTick: () => void): () => void {
   let lastSave = 0;
-  // Seed from the saved settings once; live changes arrive through the setter.
-  autoEatEnabled = loadSettings().autoEat === true;
   const interval = setInterval(() => {
     gameTick(state);
-    maybeAutoEat(state);
     onTick();
     // A save on every tick is heavy on a phone. Actions still save at once
     // through setState, so a 5 s safety save is enough here.
@@ -863,5 +902,9 @@ export function startGameLoop(state: GameState, onTick: () => void): () => void 
       saveGameState(state);
     }
   }, TICK_MS);
-  return () => clearInterval(interval);
+  // Unmounting the game view must not strand up to 5 s of progress.
+  return () => {
+    clearInterval(interval);
+    saveGameState(state);
+  };
 }

@@ -3,10 +3,12 @@ import type { GameState, PlayerState } from "./engine";
 import { COMBAT_NPCS } from "./data/gameConfig";
 
 export interface Gravestone {
-  items: { itemId: string; amount: number }[];
+  items: { itemId: string; amount: number; affix?: { displayName: string; rarity: string; mods: Record<string, number> } }[];
   zoneId: string;
   deaths: number;
   expiresAt: number;
+  /** The reclaim fee is charged once per gravestone, not once per trip. */
+  feePaid?: boolean;
 }
 
 export const deathPenalty = {
@@ -29,15 +31,17 @@ export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; m
   const p = state.player;
   const combatLvl = p.combatLevel ?? 3;
 
-  // Starter Isle gate
-  if (state.zoneId === "starter_isle" && zoneId === "brindle_mainland") {
+  // Starter Isle gate: no side door (house portal, raid exit...) may
+  // skip the tutorial either.
+  if (state.zoneId === "starter_isle"
+      && (zoneId === "brindle_mainland" || zoneId === "hero_cottage" || zoneId === "guild_hall")) {
     if ((p.tutorialStep ?? 0) < 7) {
       return {
         ok: false,
         message: "Speak with the Starter Isle instructors and defeat the cellar pest before boarding the ferry!",
       };
     }
-    return { ok: true, message: "⛵ Ferried across the straits to Brindle Mainland. Welcome to Eldmere!" };
+    return { ok: true, message: zoneId === "brindle_mainland" ? "⛵ Ferried across the straits to Brindle Mainland. Welcome to Eldmere!" : "" };
   }
 
   // Volcanic Cindervale Isle
@@ -90,6 +94,14 @@ export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; m
         message: "⚠️ Warning: The Ember Caves waves climb fast (Combat 35+ advised). Bring food and a shield.",
       };
     }
+  }
+
+  // Grimjaw's Lair: warned, not walled (Act 4 sends you here).
+  if (zoneId === "grimjaw_lair" && combatLvl < 40) {
+    return { ok: true, message: "⚠️ Warning: Grimjaw is a Combat 45 warlord (Combat 40+ advised). Bring food." };
+  }
+  if ((zoneId === "shattered_gods_dungeon" || zoneId === "theatre_of_thorns") && combatLvl < 60) {
+    return { ok: true, message: "⚠️ Warning: the bosses beyond are far above Combat 60. Bring food and a way back." };
   }
 
   // Chambers of the Deep

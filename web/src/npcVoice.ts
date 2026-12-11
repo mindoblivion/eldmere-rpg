@@ -52,24 +52,63 @@ let current: HTMLAudioElement | null = null;
 
 export function stopNpcVoice(): void {
   if (current) {
-    current.pause();
-    current.removeAttribute("src");
+    const audio = current;
     current = null;
+    audio.onended = null;
+    audio.pause();
+    // Detach + load() so the browser actually drops the buffered clip
+    // instead of keeping it ready to resume.
+    audio.removeAttribute("src");
+    try { audio.load(); } catch { /* already detached */ }
   }
 }
 
+/**
+ * Apply current settings to a clip that is already playing. Called by the
+ * settings UI so toggling NPC Voices off (or SFX to 0) silences the line
+ * immediately instead of letting it finish, and volume drags are live.
+ */
+export function syncNpcVoiceSettings(): void {
+  if (!current) return;
+  const settings = loadSettings();
+  if (settings.npcVoice === false || !(settings.volumeSfx > 0)) {
+    stopNpcVoice();
+    return;
+  }
+  current.volume = Math.max(0, Math.min(1, settings.volumeSfx / 100));
+}
+
+let visibilityHooked = false;
+function hookVisibilityStop(): void {
+  if (visibilityHooked || typeof document === "undefined") return;
+  visibilityHooked = true;
+  // Backgrounding the tab/app should not leave an NPC talking to nobody.
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopNpcVoice();
+  });
+  window.addEventListener("pagehide", stopNpcVoice);
+}
+
 export function playNpcVoice(entityType: string): boolean {
+  // Check eligibility BEFORE advancing the first/repeat/state rotation, so
+  // opening a dialogue while voices are off (or SFX muted) does not burn
+  // the first greeting the player never heard.
+  if (!NPC_VOICE_SLUGS[entityType] || typeof Audio === "undefined") return false;
+  const settings = loadSettings();
+  if (settings.npcVoice === false || !(settings.volumeSfx > 0)) return false;
   const kind = npcVoiceKindForOpen(entityType);
   const url = npcVoiceUrl(entityType, kind);
-  if (!url || typeof Audio === "undefined") return false;
-  const settings = loadSettings();
-  if (settings.npcVoice === false || settings.volumeSfx <= 0) return false;
+  if (!url) return false;
   stopNpcVoice();
+  hookVisibilityStop();
   const audio = new Audio(url);
   audio.preload = "auto";
   audio.volume = Math.max(0, Math.min(1, settings.volumeSfx / 100));
   current = audio;
   audio.onended = () => {
+    if (current === audio) current = null;
+  };
+  audio.onerror = () => {
     if (current === audio) current = null;
   };
   audio.play().catch(() => {

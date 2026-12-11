@@ -37,7 +37,7 @@ export function deriveStats(player: PlayerState): CombatStats {
   const defenceLvl = skills["defence"]?.level ?? 1;
   const rangedLvl = skills["ranged"]?.level ?? 1;
   const magicLvl = skills["magic"]?.level ?? 1;
-  const oathLvl = skills["oathkeeping"]?.level ?? skills["prayer"]?.level ?? 1;
+  const oathLvl = Math.max(skills["oathkeeping"]?.level ?? 1, skills["prayer"]?.level ?? 1);
 
   // Base attributes derived from player progression
   let attackPower = Math.floor(strengthLvl * 1.5 + 4);
@@ -66,10 +66,10 @@ export function deriveStats(player: PlayerState): CombatStats {
     if (!item) continue;
 
     attackPower += Math.floor((item.strengthBonus ?? 0) * 0.8);
-    meleeAccuracy += (item.attackSlash ?? 0) + (item.attackCrush ?? 0) + (item.attackStab ?? 0);
+    meleeAccuracy += Math.max(item.attackBonus ?? 0, item.attackSlash ?? 0, item.attackCrush ?? 0, item.attackStab ?? 0);
     rangedAccuracy += item.attackRanged ?? 0;
     magicSurge += item.attackMagic ?? 0;
-    armorDefense += (item.defenceMelee ?? 0) + (item.defenceBonus ?? 0);
+    armorDefense += Math.max(item.defenceMelee ?? 0, item.defenceBonus ?? 0);
     damageReduction += Math.min(0.05, (item.defenceBonus ?? 0) * 0.001);
 
     // Special item perks
@@ -78,6 +78,9 @@ export function deriveStats(player: PlayerState): CombatStats {
     }
     if (itemId.includes("ghost") || itemId.includes("void") || itemId.includes("crypt")) {
       resistances.void = Math.min(0.60, resistances.void + 0.15);
+    }
+    if (itemId.includes("frost") || itemId.includes("ice") || itemId.includes("glacial")) {
+      resistances.cold = Math.min(0.60, resistances.cold + 0.15);
     }
   }
 
@@ -90,6 +93,7 @@ export function deriveStats(player: PlayerState): CombatStats {
     if (affix.mods.damageReduction) damageReduction += affix.mods.damageReduction;
     if (affix.mods.fireResist) resistances.fire = Math.min(0.85, resistances.fire + affix.mods.fireResist);
     if (affix.mods.voidResist) resistances.void = Math.min(0.85, resistances.void + affix.mods.voidResist);
+    if (affix.mods.coldResist) resistances.cold = Math.min(0.85, resistances.cold + affix.mods.coldResist);
     if (affix.mods.attackPower) attackPower += affix.mods.attackPower;
     if (affix.mods.dodgeChance) dodgeChance = Math.min(0.40, dodgeChance + affix.mods.dodgeChance);
   }
@@ -165,7 +169,9 @@ export function mitigateDamage(incomingDamage: number, stats: CombatStats, damag
   if (damageType && (stats.resistances as any)[damageType]) {
     mitigated *= (1 - (stats.resistances as any)[damageType]);
   }
-  return Math.max(1, Math.floor(mitigated));
+  // Round, not floor: floor made every 1-damage creature harmless at
+  // any reduction, while a hard floor of 1 ignored heavy armor.
+  return Math.max(0, Math.round(mitigated));
 }
 
 export function getCharacterCombatStats(player: PlayerState): CombatStats {

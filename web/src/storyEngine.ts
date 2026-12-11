@@ -373,7 +373,7 @@ const CODEX_ZONE_UNLOCKS: Record<string, string[]> = {
 const CODEX_BOSS_UNLOCKS: Record<string, string[]> = {
   boss_grimjaw: ["codex_grimjaw"],
   boss_malakor: ["codex_malakor", "codex_wardens"],
-  boss_elvarg: ["codex_embermaw"],
+  boss_embermaw: ["codex_embermaw"],
   boss_venomara: ["codex_deep_emberwilds"],
   boss_ursalor: ["codex_sylvan_concord"],
   boss_verza: ["codex_theatre_of_thorns"],
@@ -427,6 +427,17 @@ export const BOUNTIES = [
 
 // === Quest helpers =========================================================
 
+/** Which faction each quest's completion standing belongs to. */
+const QUEST_FACTION: Record<string, string> = {
+  act1_the_unlit_hearth: "lantern_keepers",
+  act1_whispers_in_the_crypt: "lantern_keepers",
+  act1_blade_of_the_oath: "iron_vow",
+  act2_rebuilding_the_sea_cutter: "iron_vow",
+  act2_fall_of_embermaw: "iron_vow",
+  act4_sigil_of_the_wild: "sylvan_concord",
+  act5_the_ninth_oath: "lantern_keepers",
+};
+
 export function questById(id: string): StoryQuest | undefined {
   return STORY_QUESTS.find(q => q.id === id);
 }
@@ -448,6 +459,8 @@ export function ensureQuestItems(state: GameState, quest: StoryQuest): void {
     if (countItem(state.player, itemId) > 0 || worn || banked) continue;
     if (addToInventory(state.player, itemId, 1)) {
       addChat(state, `You receive a replacement ${itemId.replace(/_/g, " ")}.`, "#FFD700");
+    } else {
+      addChat(state, `Your pack is full: make room and speak to the quest giver again for a replacement ${itemId.replace(/_/g, " ")}.`, "#FF9800");
     }
   }
 }
@@ -561,10 +574,19 @@ export function startQuest(state: GameState, questId: string): void {
   const q = questById(questId);
   if (!q || !questUnlocked(player, q)) return;
   if (!player.storyQuests) player.storyQuests = {};
-  if (!player.storyQuests[questId]) {
+  const existing = player.storyQuests[questId];
+  // A finished quest stays finished, and re-accepting an active quest must
+  // not reset its stage or replay the start fanfare. Lost quest items are
+  // still replaced, which is the only reason to re-talk to the giver.
+  if (existing?.done) return;
+  if (existing && existing.stage > 0) {
+    ensureQuestItems(state, q);
+    return;
+  }
+  if (!existing) {
     player.storyQuests[questId] = { stage: 1, progress: q.objectives.map(() => 0) };
   } else {
-    player.storyQuests[questId].stage = 1;
+    existing.stage = 1;
   }
   ensureQuestItems(state, q);
   addChat(state, `📜 Quest Started: ${q.title}!`, "#FFD700");
@@ -613,6 +635,7 @@ export function completeQuest(state: GameState, questId: string): boolean {
   player.questPoints = (player.questPoints ?? 0) + q.qp;
 
   // A full pack must not swallow a quest reward: send it to the bank instead.
+  if (!player.bank) player.bank = {};
   if (q.rewardCoins && !addToInventory(player, "coins", q.rewardCoins)) {
     player.bank["coins"] = (player.bank["coins"] ?? 0) + q.rewardCoins;
     addChat(state, `Your pack was full: ${q.rewardCoins} coins went to your bank.`, "#FFD700");
@@ -624,6 +647,7 @@ export function completeQuest(state: GameState, questId: string): boolean {
   if (q.rewardXpSkill && q.rewardXpAmount) addXp(player, q.rewardXpSkill, q.rewardXpAmount);
   if (q.rewardXp2Skill && q.rewardXp2Amount) addXp(player, q.rewardXp2Skill, q.rewardXp2Amount);
 
+  if (!Array.isArray(player.titles)) player.titles = [];
   if (q.rewardTitle && !player.titles.includes(q.rewardTitle)) {
     player.titles.push(q.rewardTitle);
     player.activeTitle = q.rewardTitle;
@@ -631,7 +655,12 @@ export function completeQuest(state: GameState, questId: string): boolean {
   }
 
   if (!player.factionRep) player.factionRep = {};
-  player.factionRep["lantern_keepers"] = (player.factionRep["lantern_keepers"] ?? 0) + 150;
+  // Standing goes to the faction the quest actually serves, so the Act 3
+  // branch matters and every faction can gain standing. A choice quest pays
+  // the faction the player chose.
+  const chosenFaction = q.choices?.find(c => c.id === player.storyQuests[questId].choiceId)?.factionId;
+  const repFaction = chosenFaction ?? QUEST_FACTION[questId] ?? "lantern_keepers";
+  player.factionRep[repFaction] = (player.factionRep[repFaction] ?? 0) + 150;
 
   player.storyToast = { title: q.title, at: Date.now() };
 
@@ -659,10 +688,13 @@ export function chooseOption(state: GameState, questId: string, optId: string): 
   const quest = questById(questId);
   const opt = quest?.choices?.find(c => c.id === optId);
   const prog = state.player.storyQuests?.[questId];
-  if (!quest || !opt || !prog) return false;
+  // The branch is picked once, while the quest is active: re-choosing must
+  // not farm reputation or rewrite the story after hand-in.
+  if (!quest || !opt || !prog || prog.done || prog.stage === 0 || prog.choiceId) return false;
   prog.choiceId = optId;
   if (opt.factionId) {
     const rep = opt.rep ?? 50;
+    if (!state.player.factionRep) state.player.factionRep = {};
     state.player.factionRep[opt.factionId] = (state.player.factionRep[opt.factionId] ?? 0) + rep;
     const faction = FACTIONS.find(f => f.id === opt.factionId);
     addChat(state, `🤝 ${faction?.name ?? opt.factionId} reputation +${rep}.`, "#E040FB");
@@ -711,6 +743,16 @@ export function npcDialogueLines(npcId: string, npcType?: string): string[] {
         "Ahoy, landlubber! The sea strait to Cindervale is treacherous as a serpent.",
         "We'll need sturdy oak planks and steel nails before my vessel braves the boiling waves.",
       ];
+    case "npc_slayer_master":
+      return [
+        "Slayer Master Vannor: 'Grimjaw's band still owes the wilds a debt.'",
+        "Take a bounty, or take the sigil quest when the lanterns call you.",
+      ];
+    case "npc_ghost":
+      return [
+        "A cold whisper: 'My skull... bring back my skull, and I can rest.'",
+        "The Restless Spirit drifts between the gravestones, waiting.",
+      ];
     case "npc_shopkeeper_weapons":
       return [
         "Steel, bronze, or mythic alloy — every warrior of Eldmere needs a sharp edge.",
@@ -733,21 +775,34 @@ export function npcDialogueTopics(npcId: string, npcType?: string): { id: string
   ];
 }
 
+/** Advance one objective by one, capped at what it needs; announce once. */
+function bumpObjective(
+  state: GameState,
+  prog: { progress: number[] },
+  i: number,
+  obj: StoryObjective,
+): void {
+  const needed = obj.countNeeded ?? 1;
+  const before = prog.progress[i] ?? 0;
+  if (before >= needed) return;
+  prog.progress[i] = Math.min(needed, before + 1);
+  if (prog.progress[i] >= needed) {
+    addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
+  }
+}
+
 export function storyOnTalk(state: GameState, npcIdOrType: string, npcType?: string): void {
   const player = state.player;
   const keys = [npcIdOrType, npcType].filter((k): k is string => !!k);
 
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
-    if (!prog || prog.done) continue;
+    if (!prog || prog.done || prog.stage === 0) continue;
     for (let i = 0; i < q.objectives.length; i++) {
       const obj = q.objectives[i];
       if (obj.kind !== "talk" || !keys.includes(obj.target ?? "")) continue;
       if (obj.requiresEquipped && player.equipment.AMULET !== obj.requiresEquipped) continue;
-      prog.progress[i] = (prog.progress[i] ?? 0) + 1;
-      if (prog.progress[i] >= (obj.countNeeded ?? 1)) {
-        addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
-      }
+      bumpObjective(state, prog, i, obj);
     }
     // A giver NPC replaces lost quest items when the player returns.
     if (keys.includes(q.giverNpc)) ensureQuestItems(state, q);
@@ -759,15 +814,12 @@ export function storyOnKill(state: GameState, npcType: string, _npcId?: string):
 
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
-    if (!prog || prog.done) continue;
+    if (!prog || prog.done || prog.stage === 0) continue;
     for (let i = 0; i < q.objectives.length; i++) {
       const obj = q.objectives[i];
       const wanted = obj.kind === "boss" ? (obj.targetId ?? obj.target) : obj.target;
       if ((obj.kind === "kill" || obj.kind === "boss") && wanted === npcType) {
-        prog.progress[i] = (prog.progress[i] ?? 0) + 1;
-        if (prog.progress[i] >= (obj.countNeeded ?? 1)) {
-          addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
-        }
+        bumpObjective(state, prog, i, obj);
       }
     }
   }
@@ -778,7 +830,7 @@ export function storyOnKill(state: GameState, npcType: string, _npcId?: string):
     if (bState.claimed) continue;
     const bDef = BOUNTIES.find(b => b.id === bId);
     if (bDef && bDef.targetId === npcType) {
-      bState.progress = (bState.progress ?? 0) + 1;
+      bState.progress = Math.min(bDef.needed, (bState.progress ?? 0) + 1);
       if (bState.progress >= bDef.needed && !bState.done) {
         bState.done = true;
         soundEngine.playLevelUpJingle();
@@ -793,7 +845,7 @@ export function storyOnWave(state: GameState, wave: number): void {
   const player = state.player;
   for (const quest of STORY_QUESTS) {
     const prog = player.storyQuests?.[quest.id];
-    if (!prog || prog.done) continue;
+    if (!prog || prog.done || prog.stage === 0) continue;
     for (let i = 0; i < quest.objectives.length; i++) {
       const obj = quest.objectives[i];
       if (obj.kind !== "wave") continue;
@@ -812,14 +864,11 @@ export function storyOnVisit(state: GameState, zoneId: string): void {
   const player = state.player;
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
-    if (!prog || prog.done) continue;
+    if (!prog || prog.done || prog.stage === 0) continue;
     for (let i = 0; i < q.objectives.length; i++) {
       const obj = q.objectives[i];
       if (obj.kind === "visit" && obj.target === zoneId) {
-        prog.progress[i] = (prog.progress[i] ?? 0) + 1;
-        if (prog.progress[i] >= (obj.countNeeded ?? 1)) {
-          addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
-        }
+        bumpObjective(state, prog, i, obj);
       }
     }
   }
@@ -864,12 +913,24 @@ function npcLabel(npcId: string): string {
   return NPC_NAMES[npcId] ?? npcId.replace(/_/g, " ");
 }
 
+const BOSS_ENTITIES: Record<string, string> = {
+  boss_embermaw: "boss_embermaw_1",
+  boss_malakor: "boss_malakor_1",
+  boss_grimjaw: "boss_grimjaw_1",
+  boss_magmaw: "boss_magmaw_1",
+};
+
+const KILL_ENTITIES: Record<string, string> = {
+  goblin: "goblin_1",
+  skeleton: "crypt_skel_1",
+};
+
 const ZONE_GATES: Record<string, string> = {
   dragon_crypt: "cindervale_ferry_dock",
   ember_caves: "emberkin_master",
   deep_emberwilds: "emberwilds_boundary",
   shattered_gods_dungeon: "gwd_entrance_portal",
-  theatre_of_thorns: "thorns_portal",
+  theatre_of_thorns: "raid_thorns_portal",
 };
 
 export interface TrackedObjective {
@@ -878,9 +939,6 @@ export interface TrackedObjective {
   text: string;
   hint: string;
   targetEntityId: string | null;
-  /** Count for the current step, so the HUD can draw a progress bar. */
-  current?: number;
-  needed?: number;
 }
 
 /**
@@ -899,12 +957,16 @@ export function activeObjective(state: GameState): TrackedObjective | null {
     const rows = objectiveRows(state, quest);
     const next = rows.find(r => !r.done);
     if (!next) {
-      // Nothing left to do: the only remaining step is the hand-in.
+      // Nothing left to do: the only remaining step is the hand-in (or, on a
+      // branch quest, making the choice that unlocks the hand-in).
       const npc = quest.turnInNpc ?? quest.giverNpc;
+      const needsChoice = !!quest.choices?.length && !prog.choiceId;
       return {
         questId: quest.id,
         questTitle: quest.title,
-        text: `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
+        text: needsChoice
+          ? `Return to ${npcLabel(npc)} and choose your path in "${quest.title}"`
+          : `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
         hint: "Quest ready",
         targetEntityId: NPC_ENTITIES[npc] ?? null,
       };
@@ -915,8 +977,10 @@ export function activeObjective(state: GameState): TrackedObjective | null {
     else if (obj.kind === "talk" && obj.target) targetEntityId = NPC_ENTITIES[obj.target] ?? obj.target;
     else if (obj.kind === "visit" && obj.target) targetEntityId = ZONE_GATES[obj.target] ?? null;
     else if (obj.kind === "wave") targetEntityId = ZONE_GATES[obj.target ?? ""] ?? null;
-    else if (obj.kind === "boss") targetEntityId = obj.targetId ?? null;
-    else if (obj.kind === "kill") targetEntityId = obj.target ?? null;
+    // Boss/kill objectives name a type; the tracker targets are entity ids,
+    // so map to the spawned entity or the minimap diamond never appears.
+    else if (obj.kind === "boss") targetEntityId = BOSS_ENTITIES[obj.targetId ?? ""] ?? obj.targetId ?? null;
+    else if (obj.kind === "kill") targetEntityId = KILL_ENTITIES[obj.target ?? ""] ?? obj.target ?? null;
 
     return {
       questId: quest.id,
@@ -924,8 +988,6 @@ export function activeObjective(state: GameState): TrackedObjective | null {
       text: obj.text,
       hint: obj.hint ?? "",
       targetEntityId,
-      current: next.current,
-      needed: next.needed,
     };
   }
 
@@ -961,6 +1023,8 @@ export function journalViewModel(state: GameState) {
     const row = {
       quest: q,
       status,
+      // The branch the player picked, so the journal remembers it as promised.
+      choice: q.choices?.find(c => c.id === prog?.choiceId)?.label ?? null,
       tracked: p.storyTrackedQuestId === q.id,
       rewards: rewardLine(q),
       objectives: objectiveRows(state, q),
@@ -979,7 +1043,7 @@ export function journalViewModel(state: GameState) {
   }));
 
   const factions = FACTIONS.map(faction => {
-    const rep = p.factionRep?.[faction.id] ?? 50;
+    const rep = p.factionRep?.[faction.id] ?? 0;
     let tier = "Neutral";
     if (rep >= 500) tier = "Exalted";
     else if (rep >= 250) tier = "Honored";
@@ -1038,6 +1102,8 @@ export function setActiveTitle(state: GameState, title: string | null): void {
 export function acceptBounty(state: GameState, bountyId: string): void {
   const p = state.player;
   if (!p.bounties) p.bounties = {};
+  // Re-accepting must not wipe progress or resurrect a claimed bounty.
+  if (p.bounties[bountyId] || !BOUNTIES.some(b => b.id === bountyId)) return;
   p.bounties[bountyId] = { progress: 0 };
   const b = BOUNTIES.find(item => item.id === bountyId);
   if (b) addChat(state, `🏹 Bounty Accepted: ${b.title}!`, "#00E5FF");
@@ -1048,9 +1114,14 @@ export function completeBounty(state: GameState, bountyId: string): void {
   const bState = p.bounties?.[bountyId];
   const b = BOUNTIES.find(item => item.id === bountyId);
   if (!b || !bState || bState.claimed) return;
+  if ((bState.progress ?? 0) < b.needed) return;
 
   bState.claimed = true;
-  addToInventory(p, "coins", b.rewardCoins);
+  if (!addToInventory(p, "coins", b.rewardCoins)) {
+    if (!p.bank) p.bank = {};
+    p.bank["coins"] = (p.bank["coins"] ?? 0) + b.rewardCoins;
+    addChat(state, `Your pack was full: ${b.rewardCoins} coins went to your bank.`, "#FFD700");
+  }
   soundEngine.playLevelUpJingle();
   addChat(state, `🎉 Bounty Claimed: ${b.title}! Received ${b.rewardCoins} Coins.`, "#00FF80");
 }
@@ -1061,11 +1132,14 @@ export function restAtInn(state: GameState): void {
     addChat(state, `You need ${INN_REST_COST} coins to rest in a warm bed.`, "#FF4444");
     return;
   }
-  for (const slot of player.inventory) {
+  let owed = INN_REST_COST;
+  for (let i = 0; i < player.inventory.length && owed > 0; i++) {
+    const slot = player.inventory[i];
     if (slot && slot.itemId === "coins") {
-      slot.amount -= INN_REST_COST;
-      if (slot.amount <= 0) slot.amount = 0;
-      break;
+      const take = Math.min(owed, slot.amount);
+      slot.amount -= take;
+      owed -= take;
+      if (slot.amount <= 0) player.inventory[i] = null;
     }
   }
   player.hp = player.maxHp;
@@ -1104,25 +1178,12 @@ function albumCount(player: PlayerState): number {
   return Object.values(album).filter(n => (n || 0) > 0).length;
 }
 
-function coinTotal(player: PlayerState): number {
-  const inv = (player.inventory ?? []) as ({ itemId?: string; amount?: number } | null)[];
-  return inv.reduce((sum, slot) => sum + (slot && slot.itemId === "coins" ? (slot.amount || 0) : 0), 0);
-}
-
-function codexTotal(player: PlayerState): number {
-  const codex = (player.codexUnlocked ?? []) as string[];
-  return codex.length;
-}
-
 /** Long-term goals for a hero who has finished the story. */
 export const ENDGAME_GOALS: EndgameGoal[] = [
   { id: "oath_warden", title: "Warden of the Nine", description: "Reach combat level 70.", unit: "combat", target: 70, progress: p => p.combatLevel ?? 1 },
   { id: "oath_trades", title: "Master of Many Trades", description: "Reach total level 500 across all skills.", unit: "levels", target: 500, progress: totalSkillLevels },
   { id: "oath_hunter", title: "Bane of the Deep", description: "Defeat 50 named monsters and bosses.", unit: "kills", target: 50, progress: namedKills },
   { id: "oath_relics", title: "Keeper of Relics", description: "Collect 20 different treasures for the album.", unit: "relics", target: 20, progress: albumCount },
-  { id: "oath_fortune", title: "Oathsworn Fortune", description: "Hold 100,000 coins at once.", unit: "coins", target: 100000, progress: coinTotal },
-  { id: "oath_huntmaster", title: "Huntmaster of the Nine", description: "Earn 100 slayer points from the Slayer Master.", unit: "points", target: 100, progress: p => p.slayerPoints ?? 0 },
-  { id: "oath_lorekeeper", title: "Keeper of the Codex", description: `Unlock all ${CODEX_ENTRIES.length} codex entries.`, unit: "entries", target: CODEX_ENTRIES.length, progress: codexTotal },
 ];
 
 export function endgameGoalsFor(player: PlayerState): { goal: EndgameGoal; progress: number; done: boolean }[] {
@@ -1136,30 +1197,4 @@ export function endgameGoalsFor(player: PlayerState): { goal: EndgameGoal; progr
 export function nextEndgameGoal(player: PlayerState): { goal: EndgameGoal; progress: number } | null {
   const next = endgameGoalsFor(player).find(row => !row.done);
   return next ? { goal: next.goal, progress: next.progress } : null;
-}
-
-// === Daily oath ============================================================
-// One small reward per local day. It gives a finished or mid-story player a
-// reason to open the game again. The date is stored, so a clock change cannot
-// stack rewards, and the claim needs no network.
-
-function localDayKey(now: Date): string {
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${m}-${d}`;
-}
-
-export function dailyBlessingDue(player: PlayerState, now: Date = new Date()): boolean {
-  return (player.dailyBlessingOn ?? "") !== localDayKey(now);
-}
-
-/** Grant today's coins once. Returns false when it was already claimed. */
-export function claimDailyBlessing(state: GameState, now: Date = new Date()): boolean {
-  const p = state.player;
-  if (!dailyBlessingDue(p, now)) return false;
-  p.dailyBlessingOn = localDayKey(now);
-  addToInventory(p, "coins", 250);
-  soundEngine.playLevelUpJingle();
-  addChat(state, "🕯️ Daily oath kept: +250 coins. Return tomorrow for another.", "#00FF80");
-  return true;
 }

@@ -6,7 +6,7 @@ import {
   assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
   finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, openRewardCasket, summonPet, interactPet,
-  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, pickpocketTarget,
+  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, pickpocketTarget, buyFromTokenShop, shopSellPrice,
   reclaimGravestone
 } from "./engine";
 import { bossRecommendation } from "./progressionEngine";
@@ -71,7 +71,7 @@ const overlayStyle: React.CSSProperties = {
 const dialogStyle: React.CSSProperties = {
   background: "linear-gradient(180deg, #2B221A 0%, #1A1410 100%)",
   border: "2px solid #A9825B", borderRadius: 12,
-  width: "min(94vw, 380px)", maxHeight: "88%", display: "flex", flexDirection: "column",
+  width: "min(380px, calc(100vw - 16px))", maxHeight: "min(88%, calc(100dvh - 16px))", display: "flex", flexDirection: "column",
   boxShadow: "0 18px 50px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,215,130,0.14)",
   overflow: "hidden",
 };
@@ -90,13 +90,13 @@ const dialogTitle: React.CSSProperties = {
 
 const closeBtn: React.CSSProperties = {
   background: "linear-gradient(180deg, #C0392B 0%, #8E2418 100%)",
-  border: "1px solid #E57373", color: "#FFF", width: 26, height: 26,
+  border: "1px solid #E57373", color: "#FFF", width: 36, height: 36, marginLeft: "auto",
   borderRadius: 999, cursor: "pointer", fontSize: 12, lineHeight: 1,
   fontWeight: "bold", flexShrink: 0,
 };
 
 const tabBtn: React.CSSProperties = {
-  padding: "5px 12px", border: "1px solid #4a3a2a", background: "#241C15",
+  padding: "5px 12px", minHeight: 32, border: "1px solid #4a3a2a", background: "#241C15",
   color: "#BCA98F", fontSize: 10.5, cursor: "pointer", borderRadius: 6,
 };
 
@@ -115,7 +115,7 @@ const listItemStyle: React.CSSProperties = {
 };
 
 const buyBtn: React.CSSProperties = {
-  padding: "5px 12px", background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
+  padding: "5px 12px", minHeight: 32, background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
   border: "1px solid #81C784", color: "#FFF", fontSize: 10.5, fontWeight: "bold",
   cursor: "pointer", borderRadius: 6, boxShadow: "0 1px 0 rgba(0,0,0,0.4)",
 };
@@ -139,10 +139,12 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
   const items = SHOP_INVENTORIES[shopType] ?? [];
   const isEmberToken = shopType === "npc_emberkin_master";
   const isSlayer = shopType === "npc_slayer_master";
+  const isRooftopToken = shopType === "npc_grace"; // Wren trades in Rooftop Tokens, not coins
 
   const getCurrencyLabel = () => {
     if (isEmberToken) return `🌋 ${countItem(state.player, "ember_tokens")} Ember Tokens`;
     if (isSlayer) return `💀 ${state.player.slayerPoints ?? 0} Slayer Pts`;
+    if (isRooftopToken) return `🌟 ${countItem(state.player, "mark_of_grace")} Rooftop Tokens`;
     return `🪙 ${countItem(state.player, "coins")} coins`;
   };
 
@@ -152,6 +154,8 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
         buyFromEmberTokenShop(s, itemId, price);
       } else if (isSlayer) {
         buySlayerReward(s, itemId, price);
+      } else if (isRooftopToken) {
+        buyFromTokenShop(s, itemId, price, "mark_of_grace", "Rooftop Tokens");
       } else {
         buyFromShop(s, itemId, price, 1);
       }
@@ -166,7 +170,7 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
           <span style={dialogTitle}>
             {isEmberToken ? t("🌋 Emberkin Ember Tokens Exchange") : isSlayer ? t("💀 Slayer Rewards Vault") : t("🏪 Merchant Shop")}
           </span>
-          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+          <button onClick={onClose} style={closeBtn}>✕</button>
         </div>
         <div style={{ display: "flex", gap: 6, padding: "6px 8px", borderBottom: "1px solid #33271C" }}>
           <button onClick={() => setMode("buy")} style={mode === "buy" ? activeTabBtn : tabBtn}>{t("Buy")}</button>
@@ -187,7 +191,7 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
                   <span style={{ color: "#A99C8C", fontSize: 9, lineHeight: 1.3 }}>{getItem(item.itemId).examine}</span>
                 </div>
                 <span style={{ color: isEmberToken ? "#FF5722" : isSlayer ? "#00E5FF" : "#FFD700", fontSize: 10.5, fontWeight: "bold", marginRight: 4 }}>
-                  {item.price} {isEmberToken ? "Ember Tokens" : isSlayer ? "Pts" : "gp"}
+                  {item.price} {isEmberToken ? "Ember Tokens" : isSlayer ? "Pts" : isRooftopToken ? "Rooftop Tokens" : "gp"}
                 </span>
                 <button
                   onClick={() => handleBuy(item.itemId, item.price)}
@@ -199,17 +203,19 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
             state.player.inventory.filter(s => s && s.itemId !== "coins").map((slot, i) => {
               if (!slot) return null;
               const def = getItem(slot.itemId);
-              // Chase trophies and pets are never sold: say so here instead of
-              // letting the player press a button that always fails.
-              const tradable = !def.isPet && !isUniqueItem(slot.itemId);
+              // Bound stock (chase trophies, pets, caskets, token-shop gear)
+              // is never coin-sellable: print the exact bound/capped price
+              // shopSellPrice will pay, or say Bound.
+              const price = shopSellPrice(state, slot.itemId);
+              const tradable = price > 0;
               return (
                 <div key={i} style={listItemStyle}>
                   <span style={{ fontSize: 16 }}>{def.iconEmoji}</span>
                   <span style={{ color: "#FFF", fontSize: 11, flex: 1 }}>{def.name} <span style={{ color: "#A99C8C", fontSize: 9.5 }}>×{slot.amount}</span></span>
-                  <span style={{ color: tradable ? "#FFD700" : "#8D8D8D", fontSize: 10.5 }}>{tradable ? `${Math.floor(def.value * 0.6)}gp` : t("Trophy")}</span>
+                  <span style={{ color: tradable ? "#FFD700" : "#8D8D8D", fontSize: 10.5 }}>{tradable ? `${price.toLocaleString()}gp` : t("Bound")}</span>
                   <button
                     disabled={!tradable}
-                    title={tradable ? "Sell one" : "Merchants never buy chase trophies or pets"}
+                    title={tradable ? "Sell one" : "Merchants never buy bound items"}
                     onClick={() => { setState(s => { sellToShop(s, slot.itemId, 1); }); forceUpdate(); }}
                     style={{ ...buyBtn, opacity: tradable ? 1 : 0.4, cursor: tradable ? "pointer" : "not-allowed" }}
                   >{t("Sell")}</button>
@@ -281,11 +287,11 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(380px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>{t("🧪 Herbalism Laboratory")}</span>
           <span style={{ color: "#FFEE33", fontSize: 10, marginLeft: 8 }}>Lvl: {herbLvl}</span>
-          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+          <button onClick={onClose} style={closeBtn}>✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 4 }}>
           <button onClick={() => setTab("potions")} style={tab === "potions" ? activeTabBtn : tabBtn}>{t("Brew Potions ⚗️")}</button>
@@ -538,6 +544,7 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
           </div>
         ) : null;
       })}
+      {row.choice && <div style={{ color: "#E040FB", fontSize: 9.5, marginTop: 4 }}>🧭 {row.choice}</div>}
       <div style={{ color: "#FFD700", fontSize: 9.5, marginTop: 4 }}>🎁 {row.rewards}</div>
       {(row.status === "active" || row.status === "ready") && (
         <button
@@ -558,7 +565,7 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
             📜 {t("Quest Journal")} <span style={{ color: "#00FF80", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} QP</span>
             {vm.guild.current && <span style={{ color: "#E040FB", fontSize: 10 }}> · {rankName(vm.guild.current)}</span>}
           </span>
-          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+          <button onClick={onClose} style={closeBtn}>✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 6, flexWrap: "wrap" }}>
           {(["quests", "codex", "factions", "titles"] as const).map(tabKey => (
@@ -664,6 +671,12 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
   }, []);
 
   useEffect(() => () => stopNpcVoice(), []);
+
+  // Routing into a sub-dialog keeps NpcDialog mounted, so unmount cleanup
+  // alone would leave the greeting talking over the shop/bank/board.
+  useEffect(() => {
+    if (openSubShop || openBank || openBounties) stopNpcVoice();
+  }, [openSubShop, openBank, openBounties]);
 
   if (openSubShop) {
     return <ShopDialog state={state} setState={setState} forceUpdate={forceUpdate} onClose={() => setOpenSubShop(null)} shopType={openSubShop} />;
@@ -857,7 +870,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         <div style={dialogHeader}>
           <span style={{ fontSize: 18 }}>{entity.emoji}</span>
           <span style={{ color: "#FFD700", fontWeight: "bold", flex: 1, marginLeft: 6 }}>{entity.name}</span>
-          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+          <button onClick={onClose} style={closeBtn}>✕</button>
         </div>
         <div style={{ padding: 12, overflowY: "auto" }}>
           {lines.map((line, i) => (
@@ -1039,7 +1052,7 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 340, background: "linear-gradient(180deg, #F3E5AB 0%, #D4B26F 100%)", border: "2px solid #8D6E63", color: "#3E2723" }}>
+      <div style={{ ...dialogStyle, width: "min(340px, calc(100vw - 16px))", background: "linear-gradient(180deg, #F3E5AB 0%, #D4B26F 100%)", border: "2px solid #8D6E63", color: "#3E2723" }}>
         <div style={{ ...dialogHeader, background: "#8D6E63" }}>
           <span style={{ color: "#FFF", fontWeight: "bold", fontSize: 11 }}>{t("📜 Riddle Scroll")} ({clue.tier})</span>
           <span style={{ color: "#FFE082", fontSize: 9.5, marginLeft: 8 }}>{t("Step")} {clue.stepNumber}/{clue.totalSteps}</span>
@@ -1101,11 +1114,11 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(380px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 12 }}>{t("🏠 Estate Architecture Workshop")}</span>
           <span style={{ color: "#00E5FF", fontSize: 10, marginLeft: 8 }}>Con Lvl: {conLevel}</span>
-          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+          <button onClick={onClose} style={closeBtn}>✕</button>
         </div>
 
         <div style={{ display: "flex", gap: 4, padding: 4 }}>
@@ -1182,7 +1195,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380, border: "2px solid #E040FB" }}>
+      <div style={{ ...dialogStyle, width: "min(380px, calc(100vw - 16px))", border: "2px solid #E040FB" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #4A148C 0%, #1A0033 100%)" }}>
           <span style={{ color: "#E040FB", fontWeight: "bold", fontSize: 12 }}>{t("🐉 Chambers of the Deep Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1207,7 +1220,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
           </div>
 
           <div style={{ background: "#1C1424", padding: 6, borderRadius: 4, fontSize: 9, color: "#E040FB" }}>
-            🌟 <strong>Mythic Unique Spoils:</strong> Warpwood Bow, Primordial Maul, Starwoven Robes, Prayer Scrolls, Pet Ulmlet!
+            🌟 <strong>Unique spoils drop from the bosses</strong> at printed bestiary odds (Warpwood Bow 1/384, Pet Ulmlet 1/512). The chest pays coins + supplies once Ulm falls.
           </div>
 
           {isRaiding ? (
@@ -1256,7 +1269,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 360, border: "2px solid #00BCD4" }}>
+      <div style={{ ...dialogStyle, width: "min(360px, calc(100vw - 16px))", border: "2px solid #00BCD4" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #006064 0%, #002224 100%)" }}>
           <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>{t("🐾 Pet Menagerie & Companions")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1353,7 +1366,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 400 }}>
+      <div style={{ ...dialogStyle, width: "min(400px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚖️ Brindle Grand Market")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1422,7 +1435,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
             </button>
           </div>
 
-          <div style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>📜 Recent merchant trades (offline NPC merchants; no other players):</div>
+          <div style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>📜 Recent merchant trades (offline NPC merchants; fair prices only — buys at/above value, sells at/below shop price; bound trophies never trade):</div>
           <div style={{ maxHeight: 110, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
             {player.marketOffers.length > 0 ? (
               player.marketOffers.slice().reverse().map(o => (
@@ -1447,7 +1460,7 @@ export const BattleHonoursDialog: React.FC<DialogProps> = ({ state, onClose }) =
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 400 }}>
+      <div style={{ ...dialogStyle, width: "min(400px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🏆 Battle Honours")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1491,7 +1504,7 @@ export const TreasureAlbumDialog: React.FC<DialogProps> = ({ state, onClose }) =
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 420 }}>
+      <div style={{ ...dialogStyle, width: "min(420px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("📖 Universal Treasure Album")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1536,7 +1549,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(380px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🚩 Guild Hall & Registrar")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1594,7 +1607,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(380px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚰️ Sunken Crypts Mound")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1602,7 +1615,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ background: "#1A1510", padding: 10, borderRadius: 6, border: "1px solid #8D6E63", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold" }}>{t("Defeat the six Crypt Wardens!")}</span>
-            <span style={{ color: "#AAA", fontSize: 9 }}>{t("Total Crypt Chests Looted:")} {bs.chestsLooted}</span>
+            <span style={{ color: "#AAA", fontSize: 9 }}>Wardens defeated: {Math.min(Object.keys(bs.wardensDefeated ?? {}).length, 6)}/6 · Chests looted: {bs.chestsLooted} · Chest odds: equal 1/8 · 12.5% each (Durgan/Garran gear, 100 death runes, 100 blood runes, 50,000 coins), once per clear.</span>
           </div>
 
           <button
@@ -1624,7 +1637,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
 export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(380px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🩸 Theatre of Thorns Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1632,7 +1645,7 @@ export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, force
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ background: "#1A1010", padding: 10, borderRadius: 6, border: "1px solid #C62828", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ color: "#E53935", fontSize: 11, fontWeight: "bold" }}>Verza Thorne's Sanguine Chamber</span>
-            <span style={{ color: "#AAA", fontSize: 9 }}>Face the Thorn Matron, Bramble Hulk, Sothren, and Verza Thorne for Scythe of Thorne & Sanguine Staff!</span>
+            <span style={{ color: "#AAA", fontSize: 8.5 }}>Defeat Verza Thorne in the Theatre: her uniques drop at printed odds (Ember Defender 1/128, Sanguine Staff 1/256, Scythe of Thorne 1/384, Pet Lil' Thorn 1/512). The chest then pays 50,000 coins + supplies, once per kill.</span>
           </div>
 
           <button
@@ -1658,7 +1671,7 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
   const rows: [string, string][] = [
     [t("Hero"), player.name],
     [t("Combat level"), String(player.combatLevel)],
-    [t("Total level (21 skills)"), String(totalLevel)],
+    [`${t("Total level")} (${Object.keys(player.skills).length} ${t("skills")})`, String(totalLevel)],
     [t("Total XP"), totalXp.toLocaleString()],
     [t("Quest points"), String(player.questPoints ?? 0)],
     [t("Crypt chests looted"), String(player.cryptState?.chestsLooted ?? 0)],
@@ -1666,7 +1679,7 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
   ];
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 360 }}>
+      <div style={{ ...dialogStyle, width: "min(360px, calc(100vw - 16px))" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🥇 Your Records")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
