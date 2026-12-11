@@ -1,6 +1,5 @@
 // Audit regression tests (2026-12-11): loot odds, economy exploits,
-// progression/skill wiring. NOT in the gate: it imports engine functions that
-// do not exist here (burnLog, craftProductionRecipe, carveYewBow).
+// progression/skill wiring. Run like tests/loot.ts via esbuild + node.
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,
@@ -9,6 +8,7 @@ const store: Record<string, string> = {};
 };
 (globalThis as any).window = globalThis;
 
+import "./seed";
 import {
   createInitialState, addToInventory, removeFromInventory, countItem, addXp,
   buyFromShop, sellToShop, shopSellPrice, isBoundItem, createMarketOffer,

@@ -21,6 +21,7 @@ let quotaChars = Infinity;
 };
 (globalThis as any).window = globalThis;
 
+import "./seed";
 import {
   createInitialState, saveGameState, loadSavedPlayerState, getSaveLoadStatus,
   handlePlayerDeath, reclaimGravestone, countItem, SAVE_VERSION,

@@ -12,8 +12,9 @@ const store: Record<string, string> = {};
 };
 (globalThis as any).window = globalThis;
 
+import "./seed";
 import {
-  createInitialState, addToInventory, addXp, equipItem, changeZone, spawnEmberCavesWave, type GameState,
+  createInitialState, addToInventory, addXp, equipItem, changeZone, spawnEmberCavesWave, isBlocked, type GameState,
 } from "../src/engine";
 import { gameTick } from "../src/tick";
 import { canEnterZone, bossRecommendation } from "../src/progressionEngine";
@@ -56,7 +57,11 @@ function fight(id: string, max = 3000) {
     // Dodge telegraphed hits like a player watching the red tiles.
     const danger = s.dangerTiles?.find(d => d.x === p.tileX && d.y === p.tileY && s.tick < d.explodeTick);
     if (danger) {
-      p.tileX += 1;
+      const step = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]
+        .map(([dx, dy]) => ({ x: p.tileX + dx, y: p.tileY + dy }))
+        .find(t => !isBlocked(s, t.x, t.y)
+          && !s.dangerTiles?.some(d => d.x === t.x && d.y === t.y && s.tick < d.explodeTick));
+      if (step) { p.tileX = step.x; p.tileY = step.y; }
       s.path = [];
     }
     s.combatTargetId = id;

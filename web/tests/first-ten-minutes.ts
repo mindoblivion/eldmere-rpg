@@ -11,6 +11,7 @@ const store: Record<string, string> = {};
 };
 (globalThis as any).window = globalThis;
 
+import "./seed";
 import {
   createInitialState, countItem, equipItem, type GameState,
 } from "../src/engine";

@@ -2,6 +2,7 @@
 // It compares the store listing with the game data, checks the store art size
 // and the Android settings, and fails on any claim the game cannot back up.
 // Run with `npm run test:release`.
+import "./seed";
 import { readFileSync, existsSync, statSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
