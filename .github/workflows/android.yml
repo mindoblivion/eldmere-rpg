@@ -122,12 +122,15 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
 
-      - name: Accept Android SDK licenses
-        # ubuntu-latest ships the Android SDK; AGP downloads platform 36 as needed.
+      - name: Accept Android SDK licenses and install the platform
+        # ubuntu-latest ships the Android SDK, but not always platform 36.
+        # Ask for it here: a build that depends on AGP auto-download can fail
+        # halfway with a message that looks like a code error.
         run: |
           SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           [ -x "$SDKM" ] || SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n1)
           yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-36" "build-tools;36.0.0" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
 
       # Gradle pinned to the version verified locally with AGP 8.7.2.
@@ -140,10 +143,19 @@ jobs:
         env:
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
+        shell: bash
         run: |
           args="-PVERSION_CODE=$VERSION_CODE"
           if [ -n "$VERSION_NAME" ]; then args="$args -PVERSION_NAME=$VERSION_NAME"; fi
-          gradle :app:assembleDebug --no-daemon $args
+          log=$(mktemp)
+          if ! gradle :app:assembleDebug --no-daemon $args > "$log" 2>&1; then
+            # Gradle hides the reason in a section of its own output. Put the
+            # useful lines in the check annotation, where they stay readable.
+            msg=$(grep -E '^(FAILURE|\* What went wrong|> |e: |Caused by:)' "$log" | tail -n 8 | tr '\n' ' ' | tr -d '\r' | cut -c1-1500)
+            msg=${msg//'%'/'%25'}
+            echo "::error::gradle assembleDebug failed: $msg"
+            exit 1
+          fi
 
       - name: Decode upload keystore
         if: env.HAS_KEYSTORE == 'true'
@@ -160,10 +172,17 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
           VERSION_CODE: ${{ steps.version.outputs.code }}
           VERSION_NAME: ${{ steps.version.outputs.name }}
+        shell: bash
         run: |
           args="-PVERSION_CODE=$VERSION_CODE"
           if [ -n "$VERSION_NAME" ]; then args="$args -PVERSION_NAME=$VERSION_NAME"; fi
-          gradle :app:bundleRelease --no-daemon $args
+          log=$(mktemp)
+          if ! gradle :app:bundleRelease --no-daemon $args > "$log" 2>&1; then
+            msg=$(grep -E '^(FAILURE|\* What went wrong|> |e: |Caused by:)' "$log" | tail -n 8 | tr '\n' ' ' | tr -d '\r' | cut -c1-1500)
+            msg=${msg//'%'/'%25'}
+            echo "::error::gradle bundleRelease failed: $msg"
+            exit 1
+          fi
           ls -la app/build/outputs/bundle/release/
 
       - name: No upload key yet - prove release build with a throwaway key
@@ -174,8 +193,14 @@ jobs:
           echo "::notice::KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD not set - debug APK only. Add the secrets to get a signed release AAB."
           keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -alias upload \
             -keypass throwaway -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CI throwaway"
-          KEYSTORE_PATH="$RUNNER_TEMP/throwaway.jks" STORE_PASSWORD=throwaway KEY_PASSWORD=throwaway \
-            gradle :app:bundleRelease --no-daemon -PVERSION_CODE="$VERSION_CODE"
+          log=$(mktemp)
+          if ! KEYSTORE_PATH="$RUNNER_TEMP/throwaway.jks" STORE_PASSWORD=throwaway KEY_PASSWORD=throwaway \
+            gradle :app:bundleRelease --no-daemon -PVERSION_CODE="$VERSION_CODE" > "$log" 2>&1; then
+            msg=$(grep -E '^(FAILURE|\* What went wrong|> |e: |Caused by:)' "$log" | tail -n 8 | tr '\n' ' ' | tr -d '\r' | cut -c1-1500)
+            msg=${msg//'%'/'%25'}
+            echo "::error::gradle bundleRelease (throwaway key) failed: $msg"
+            exit 1
+          fi
           ls -la app/build/outputs/bundle/release/
           rm -f "$RUNNER_TEMP/throwaway.jks" app/build/outputs/bundle/release/*.aab
 
