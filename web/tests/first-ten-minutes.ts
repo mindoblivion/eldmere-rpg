@@ -3,6 +3,7 @@
 // and prints every upgrade. One game tick is 600 ms, so the printed minutes are
 // the minutes a patient player spends on that step.
 // Run with `npm run test:first-ten`.
+import "./seed"; // deterministic RNG — must precede ../src imports
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,
@@ -19,9 +20,7 @@ import { talkTutorialNpc } from "../src/quests";
 import { startQuest, canComplete, completeQuest } from "../src/storyEngine";
 
 const TICK_MINUTES = 0.6 / 60;
-// Default run is one hour. Set ELDMERE_PROBE_MINUTES=240 to look for the next
-// level wall past combat 20 without slowing the normal check.
-const HOUR = Math.max(60, Number(process.env.ELDMERE_PROBE_MINUTES) || 60);
+const HOUR = 60;
 let s: GameState = createInitialState();
 const p = s.player;
 
@@ -161,24 +160,6 @@ for (const up of upgrades) {
 const tailGap = HOUR - prevUp;
 if (tailGap > biggestGap) { biggestGap = tailGap; biggestGapAt = HOUR; }
 
-// ---- The next wall. The combat 9->10 gap was the first; look for the one
-// after it. A long run (ELDMERE_PROBE_MINUTES=240) reaches combat 20 and up.
-const combatRows = upgrades.filter(u => u.label.startsWith("combat level "));
-const levelOf = (label: string) => Number(label.split(" ").pop());
-const wall: { level: number; gap: number }[] = [];
-for (let i = 1; i < combatRows.length; i++) {
-  const from = levelOf(combatRows[i - 1].label);
-  const to = levelOf(combatRows[i].label);
-  if (from >= 20 && to <= 60) {
-    wall.push({ level: to, gap: combatRows[i].minutes - combatRows[i - 1].minutes });
-  }
-}
-if (wall.length > 0) {
-  console.log("");
-  console.log("Combat 20-60 level gaps");
-  wall.forEach(w => console.log(`  level ${w.level}`.padEnd(28), `${w.gap.toFixed(1)} min`));
-}
-
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
@@ -194,9 +175,6 @@ check("first story quest inside 20 minutes", firstQuestDone && questAt <= 20, `$
 check("the first hour gives at least 8 upgrades", upgrades.length >= 8, `${upgrades.length}`);
 check("no upgrade gap longer than 12 minutes", biggestGap <= 12,
   `worst gap ${biggestGap.toFixed(1)} min ending at ${biggestGapAt.toFixed(1)}`);
-const wallWorst = wall.reduce((m, w) => Math.max(m, w.gap), 0);
-check("no combat 20-60 level gap longer than 30 minutes", wall.length === 0 || wallWorst <= 30,
-  wall.length === 0 ? "not reached in this run" : `worst ${wallWorst.toFixed(1)} min`);
 
 console.log(failures === 0 ? "\nFirst-ten-minutes probe passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

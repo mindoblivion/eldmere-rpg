@@ -4,6 +4,7 @@
 // the story actually gives, then tries the bosses with food. Run it with
 // `npm run test:balance`. It fails loudly when the level curve sends a normal
 // player into a fight they cannot win.
+import "./seed"; // deterministic RNG — must precede ../src imports
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,
@@ -46,17 +47,29 @@ function goTo(id: string) {
 function fight(id: string, max = 3000) {
   if (!goTo(id)) return false;
   s.combatTargetId = id;
+  const startZone = s.zoneId;
   for (let n = 0; n < max; n++) {
     const npc = s.entities.find(e => e.id === id);
     if (!npc || npc.isDead) return true;
     if (p.hp <= 0) return false;
+    // Death respawns in Brindle with the boss entity gone; that is a loss,
+    // not a win (the old probe counted it as one).
+    if (s.zoneId !== startZone) return false;
     // Eat before a boss hit can land on low health: a player with a full pack
     // does this, and a 13 HP probe hero would die to one max hit.
-    if (p.hp < p.maxHp * 0.6) p.hp = p.maxHp;
+    // Eat early: a telegraphed hit (45% cap) plus a boss melee swing in
+    // the same tick can burst through a 60% threshold.
+    if (p.hp < p.maxHp * 0.85) p.hp = p.maxHp;
     // Dodge telegraphed hits like a player watching the red tiles.
     const danger = s.dangerTiles?.find(d => d.x === p.tileX && d.y === p.tileY && s.tick < d.explodeTick);
     if (danger) {
-      p.tileX += 1;
+      // Step off the tile without leaving the arena: always stepping east
+      // walked the probe out of Grimjaw's 25-wide lair once he retaliates
+      // and chases, and the fight could never resume.
+      const boss = s.entities.find(e => e.id === id);
+      const dir = boss && p.tileX > boss.tileX ? -1 : 1;
+      p.tileX = Math.max(1, Math.min(s.zone.width - 2, p.tileX + dir));
+      if (p.tileX === danger.x) p.tileY = Math.max(1, Math.min(s.zone.height - 2, p.tileY + 1));
       s.path = [];
     }
     s.combatTargetId = id;

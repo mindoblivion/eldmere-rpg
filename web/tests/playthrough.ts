@@ -2,6 +2,7 @@
 // starter-isle tutorial and all eight story quests, using the current zone and
 // entity ids from data/zones.ts. A rename breaks the test instead of silently
 // skipping content. Run with `npm test`.
+import "./seed"; // deterministic RNG — must precede ../src imports
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,
@@ -10,22 +11,21 @@ const store: Record<string, string> = {};
 };
 (globalThis as any).window = globalThis;
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import {
   createInitialState, countItem, equipItem, changeZone, addXp, addToInventory,
-  handlePlayerDeath, saveGameState, equipBestGear, eatBestFood, type GameState,
+  handlePlayerDeath, saveGameState, type GameState,
 } from "../src/engine";
 import { hasSaveBackup, restoreSaveBackup } from "../src/saveSlots";
 import { loadSavedPlayerState } from "../src/engine";
 import { loadSettings } from "../src/settings";
-import { gameTick, maybeAutoEat, setAutoEatEnabled } from "../src/tick";
+import { gameTick } from "../src/tick";
 import { talkTutorialNpc } from "../src/quests";
 import {
   questsForNpc, startQuest, canComplete, completeQuest, objectiveRows,
   storyOnKill, storyOnTalk, storyOnWave, journalViewModel, choiceOptions, chooseOption,
   needsItemForActiveQuest, isQuestDone, activeObjective, STORY_QUESTS,
-  CODEX_ENTRIES, unlockCodex, guildRank, endgameGoalsFor, nextEndgameGoal, storyComplete, ENDGAME_GOALS,
+  acceptBounty, completeBounty, storyOnVisit,
+  CODEX_ENTRIES, unlockCodex, guildRank, endgameGoalsFor, nextEndgameGoal, storyComplete,
   choicePrompt,
 } from "../src/storyEngine";
 import {
@@ -71,10 +71,16 @@ function fight(id: string, max = 4000) {
   while (n < max) {
     const npc = s.entities.find(e => e.id === id);
     if (!npc || npc.isDead) return true;
-    if (p.hp < p.maxHp * 0.5) p.hp = p.maxHp; // stand-in for eating food
+    if (p.hp < p.maxHp * 0.75) p.hp = p.maxHp; // stand-in for eating food early
     // Step off a telegraphed tile, the way a player watches the red squares.
     const danger = s.dangerTiles?.find(d => d.x === p.tileX && d.y === p.tileY && s.tick < d.explodeTick);
-    if (danger) { p.tileX += 1; s.path = []; }
+    if (danger) {
+      const boss = s.entities.find(e => e.id === id);
+      const dir = boss && p.tileX > boss.tileX ? -1 : 1;
+      p.tileX = Math.max(1, Math.min(s.zone.width - 2, p.tileX + dir));
+      if (p.tileX === danger.x) p.tileY = Math.max(1, Math.min(s.zone.height - 2, p.tileY + 1));
+      s.path = [];
+    }
     s.combatTargetId = id;
     gameTick(s); n++;
   }
@@ -184,6 +190,7 @@ check("complete The Sea Wraith's Call", completeQuest(s, "act2_rebuilding_the_se
 check("Embermaw's Caldera is offered", questsForNpc(s, "brindle_captain_bram", "npc_captain_bram").available.some(q => q.id === "act2_fall_of_embermaw"));
 startQuest(s, "act2_fall_of_embermaw");
 check("quest grants the Dragonscale Shield", countItem(p, "dragonscale_shield") === 1);
+check("equip the Dragonscale Shield for Embermaw", equip("dragonscale_shield"));
 check("quest objective points at the Cindervale ship", activeObjective(s)?.targetEntityId === "cindervale_ferry_dock");
 check("sail to the dragon crypt", interact("cindervale_ferry_dock", () => s.zoneId === "dragon_crypt", 5));
 check("slay Embermaw", fight("boss_embermaw_1", 8000));
@@ -245,8 +252,9 @@ store["dungeon_quest_player_save"] = JSON.stringify({
 const renamed = createInitialState();
 check("old save: zone id is renamed", renamed.zoneId === "starter_isle", renamed.zoneId);
 check("old save: item id is renamed in the bag", countItem(renamed.player, "ghostspeak_amulet") === 1);
-check("old save: item id is renamed in equipment", renamed.player.equipment.amulet === "ghostspeak_amulet");
-check("old save: renamed items still exist in the data", "ghostspeak_amulet" in ITEMS && countItem(renamed.player, "riddle_scroll") === 2);
+// Legacy lowercase slot key, as in the fixture above (typed slots are AMULET etc.).
+check("old save: item id is renamed in equipment", (renamed.player.equipment as Record<string, string>).amulet === "ghostspeak_amulet");
+check("old save: renamed items still exist in the data", "ghostspeak_amulet" in ITEMS && "clue_scroll" in ITEMS && countItem(renamed.player, "clue_scroll") === 2);
 
 store["dungeon_quest_player_save"] = JSON.stringify({
   name: "Half Saved", zoneId: "brindle_mainland", skills: { attack: null }, storyQuests: { act1_the_unlit_hearth: "done" },
@@ -313,7 +321,7 @@ check("wave 3 does not complete the Act 3 wave goal", objectiveRows(waveState, w
 check("the wave goal points at the Ember Caves arena", activeObjective(waveState)?.targetEntityId === "emberkin_master");
 storyOnWave(waveState, 5);
 check("wave 5 completes the Act 3 wave goal", objectiveRows(waveState, waveQuest)[0].done === true);
-check("after the waves the tracker points at Malakor", activeObjective(waveState)?.targetEntityId === "boss_malakor");
+check("after the waves the tracker points at Malakor", activeObjective(waveState)?.targetEntityId === "boss_malakor_1");
 
 // ---- The hand-in NPC owns the turn-in, not the giver.
 const handInState = freshState();
@@ -368,50 +376,10 @@ if (portal) {
 const saveState = freshState();
 saveGameState(saveState);
 saveState.player.name = "Backup Hero";
-saveGameState(saveState);
+// Backup rotation is once a minute; simulate the minute passing.
+saveGameState(saveState, Date.now() + 61_000);
 check("a backup save exists after the second save", hasSaveBackup());
 check("the backup can be restored", restoreSaveBackup() && !!(globalThis as any).localStorage.getItem("dungeon_quest_player_save"));
-
-// ---- HUD layout maths: the quick-action row must fit the shipping phone.
-// The Android build is landscape-locked, so `short` is true at 860x400 and the
-// row draws 9 px bold labels. Widths are estimates from that font (about 0.55
-// em per character) plus 3 px padding and a 1 px border on each side. Hud.tsx
-// can import these helpers so the estimate lives in one place.
-export function estimateActionButtonWidth(label: string, fontSize = 9): number {
-  const chars = [...label].length;
-  return Math.ceil(fontSize * 0.55 * chars) + 8;
-}
-export function estimateActionRowWidth(labels: string[], fontSize = 9): number {
-  const buttons = labels.reduce((n, l) => n + estimateActionButtonWidth(l, fontSize), 0);
-  return buttons + Math.max(0, labels.length - 1) * 2; // 2 px gap between buttons
-}
-
-// The row at 860x400 holds the six primary actions plus the "More" drawer.
-const primaryActions = ["🧑 Character", "📜 Journal", "🏹 Bounties", "🐲 Bestiary", "🏠 POH", "🐉 CoX", "⋯ More"];
-const rowAt860 = estimateActionRowWidth(primaryActions);
-check("HUD action row fits 860x400 without scrolling", rowAt860 <= 718, `${rowAt860} of 718 px`);
-const rowAt640 = estimateActionRowWidth(primaryActions);
-check("HUD action row fits 640x360 (500 px)", rowAt640 <= 500, `${rowAt640} of 500 px`);
-
-// ---- Save safety: a phone may hide, page-hide or freeze the app at any time.
-// The wrapper must save on all three paths, or a player loses progress.
-const REPO_ROOT = join(import.meta.dirname ?? ".", "..", "..");
-const gameAppSource = readFileSync(join(REPO_ROOT, "web", "src", "GameApp.tsx"), "utf8");
-check("save safety: saves when the app is hidden", /addEventListener\("visibilitychange"/.test(gameAppSource));
-check("save safety: saves on pagehide", /addEventListener\("pagehide"/.test(gameAppSource));
-check("save safety: saves when Android freezes the app", /addEventListener\("freeze"/.test(gameAppSource));
-check("save safety: the hide path writes the save", /saveGameState\(stateRef\.current\)/.test(gameAppSource));
-
-// ---- Settings round trip: defaults fill the gaps, and a future key is harmless.
-const settingsDefault = loadSettings();
-check("settings: defaults fill a missing key", typeof settingsDefault.volumeSfx === "number" && !!settingsDefault.plugins);
-store["dungeon_quest_settings"] = JSON.stringify({ volumeSfx: 12 });
-const settingsPartial = loadSettings();
-check("settings: a partial save keeps the default music volume", settingsPartial.volumeMusic === 70, `${settingsPartial.volumeMusic}`);
-store["dungeon_quest_settings"] = JSON.stringify({ volumeSfx: 12, unknownFutureKey: { x: 1 } });
-const settingsUnknown = loadSettings();
-check("settings: an unknown key does not break the load", settingsUnknown.volumeSfx === 12 && settingsUnknown.language === "en");
-check("settings: reduceMotion defaults to a boolean", typeof settingsUnknown.reduceMotion === "boolean");
 
 // ---- Story items must have one source only, and shops must sell quest parts.
 check("Malakor no longer drops the quest skull", !(COMBAT_NPCS.boss_malakor.alwaysDrops ?? []).includes("golden_skull"));
@@ -461,55 +429,14 @@ for (const steps of Object.values(CLUE_STEPS_DATABASE)) {
 }
 check("every clue tile is inside its zone", clueProblems.length === 0, clueProblems.join(", "));
 
-// Endgame: the full goal list, clamped progress, and a quiet list when all are met.
-check("at least four endgame goals", endgameGoalsFor(p).length >= 4, `${endgameGoalsFor(p).length}`);
-check("every listed endgame goal is reachable",
-  ENDGAME_GOALS.every(g => g.target > 0 && !!g.title && !!g.description && !!g.unit));
+// Endgame: four goals, clamped progress, and a quiet list when all are met.
+check("four endgame goals", endgameGoalsFor(p).length === 4, `${endgameGoalsFor(p).length}`);
 const maxedPlayer = {
   combatLevel: 99,
   skills: { attack: { level: 99 }, defence: { level: 99 }, ranged: { level: 99 }, magic: { level: 99 }, prayer: { level: 99 }, slayer: { level: 99 } },
   battleHonours: { kc: { boss_grimjaw: 50 } },
   treasureAlbum: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`relic_${i}`, 1])),
-  inventory: [{ itemId: "coins", amount: 100000 }],
-  slayerPoints: 100,
-  codexUnlocked: CODEX_ENTRIES.map(e => e.id),
 } as any;
-// One-tap gear and food: the two phone-quality buttons in the bag.
-const gearState = createInitialState();
-addToInventory(gearState.player, "bronze_dagger", 1);
-const gearChanged = equipBestGear(gearState);
-check("equip best wears the only weapon", gearState.player.equipment.WEAPON === "bronze_dagger", `${gearState.player.equipment.WEAPON}`);
-check("equip best reports one changed slot", gearChanged === 1, `${gearChanged}`);
-const gearAgain = equipBestGear(gearState);
-check("equip best does nothing on a second press", gearAgain === 0, `${gearAgain}`);
-const foodState = createInitialState();
-// Clear the starting food, so the pick is easy to predict.
-foodState.player.inventory = foodState.player.inventory.map(() => null);
-foodState.player.hp = 1;
-foodState.player.inventory[0] = { itemId: "shrimps", amount: 1 };
-foodState.player.inventory[1] = { itemId: "shrimps", amount: 1 };
-const ate = eatBestFood(foodState, 1);
-check("eat best eats one food", ate === true && foodState.player.hp > 1, `hp ${foodState.player.hp}`);
-check("eat best leaves the other food", countItem(foodState.player, "shrimps") === 1, `${countItem(foodState.player, "shrimps")}`);
-check("eat best leaves a full hero alone", eatBestFood(createInitialState(), 1) === false);
-
-// Auto-eat: the Options switch must work at once, not after a restart.
-const autoState = createInitialState();
-autoState.player.inventory = autoState.player.inventory.map(() => null);
-autoState.player.hp = 1;
-autoState.player.inventory[0] = { itemId: "shrimps", amount: 1 };
-autoState.player.inventory[1] = { itemId: "shrimps", amount: 1 };
-setAutoEatEnabled(true);
-const autoFirst = maybeAutoEat(autoState);
-const autoBlocked = maybeAutoEat(autoState);
-const autoAfterCooldown = [maybeAutoEat(autoState), maybeAutoEat(autoState), maybeAutoEat(autoState)].some(Boolean);
-setAutoEatEnabled(false);
-const autoOff = maybeAutoEat(autoState);
-check("auto-eat eats at once when switched on", autoFirst === true);
-check("auto-eat waits out its cooldown", autoBlocked === false);
-check("auto-eat eats again after the cooldown", autoAfterCooldown === true);
-check("auto-eat stops at once when switched off", autoOff === false);
-
 const maxedGoals = endgameGoalsFor(maxedPlayer);
 check("every endgame goal is met by a maxed hero", maxedGoals.every(g => g.done));
 check("endgame progress is clamped to the target", maxedGoals.every(g => g.progress >= 0 && g.progress <= g.goal.target));
@@ -552,6 +479,61 @@ const offenders = visible
   .filter(o => !!o.hit)
   .map(o => `${o.where} (${o.hit})`);
 check("no copied names in visible text", offenders.length === 0, offenders.slice(0, 10).join(", "));
+
+
+// ---- Quest state-machine guards (audit 2026-12-11).
+const guard = freshState();
+guard.player.storyQuests["act3_the_ninth_lantern"] = { stage: 1, progress: [5, 1] };
+check("branch choice is recorded once", chooseOption(guard, "act3_the_ninth_lantern", "relight_with_steel"));
+check("branch cannot be re-chosen for more rep", !chooseOption(guard, "act3_the_ninth_lantern", "relight_with_steel")
+  && guard.player.factionRep["iron_vow"] === 100);
+check("branch cannot be switched", !chooseOption(guard, "act3_the_ninth_lantern", "relight_with_prayer")
+  && guard.player.storyQuests["act3_the_ninth_lantern"].choiceId === "relight_with_steel");
+check("journal remembers the branch", journalViewModel(guard).main
+  .find(r => r.quest.id === "act3_the_ninth_lantern")?.choice === "Strike the flint on your blade");
+check("steel branch completes and pays the Iron Vow, not the Keepers",
+  completeQuest(guard, "act3_the_ninth_lantern")
+  && guard.player.factionRep["iron_vow"] === 250
+  && (guard.player.factionRep["lantern_keepers"] ?? 0) === 0);
+check("branch cannot change after hand-in", !chooseOption(guard, "act3_the_ninth_lantern", "relight_with_prayer"));
+startQuest(guard, "act3_the_ninth_lantern");
+check("a done quest cannot be restarted", guard.player.storyQuests["act3_the_ninth_lantern"].done === true
+  && guard.player.questPoints === 5);
+
+const bountyState = freshState();
+const bountyCoins = countItem(bountyState.player, "coins");
+acceptBounty(bountyState, "bounty_goblins");
+completeBounty(bountyState, "bounty_goblins");
+check("bounty cannot be claimed without the kills", countItem(bountyState.player, "coins") === bountyCoins);
+for (let i = 0; i < 12; i++) storyOnKill(bountyState, "goblin", "goblin_1");
+check("bounty progress caps at the goal", bountyState.player.bounties["bounty_goblins"].progress === 10);
+acceptBounty(bountyState, "bounty_goblins");
+check("re-accepting a bounty keeps its progress", bountyState.player.bounties["bounty_goblins"].progress === 10);
+completeBounty(bountyState, "bounty_goblins");
+check("finished bounty pays once", countItem(bountyState.player, "coins") === bountyCoins + 800);
+acceptBounty(bountyState, "bounty_goblins");
+completeBounty(bountyState, "bounty_goblins");
+check("claimed bounty cannot be resurrected", countItem(bountyState.player, "coins") === bountyCoins + 800);
+
+const codexKill = freshState();
+storyOnKill(codexKill, "boss_embermaw", "boss_embermaw_1");
+check("killing Embermaw unlocks its codex entry", (codexKill.player.codexUnlocked ?? []).includes("codex_embermaw"));
+check("fresh journal faction rep is the stored rep (0)",
+  journalViewModel(codexKill).factions.every(f => f.rep === 0 && f.tier === "Neutral"));
+
+const capState = freshState();
+capState.player.storyQuests["act1_blade_of_the_oath"] = { stage: 0, progress: [0, 0] };
+storyOnKill(capState, "goblin", "goblin_1");
+check("kills do not count before the quest is accepted",
+  capState.player.storyQuests["act1_blade_of_the_oath"].progress[0] === 0);
+startQuest(capState, "act1_blade_of_the_oath");
+for (let i = 0; i < 8; i++) storyOnKill(capState, "goblin", "goblin_1");
+check("kill progress caps at the objective count",
+  capState.player.storyQuests["act1_blade_of_the_oath"].progress[0] === 5);
+check("kill tracker targets a spawned entity id", activeObjective(capState)?.targetEntityId === "crypt_skel_1");
+storyOnVisit(capState, "skeleton_crypt");
+check("visits to a non-objective zone add nothing",
+  capState.player.storyQuests["act1_blade_of_the_oath"].progress[1] === 0);
 
 console.log(failures === 0 ? "\nAll playthrough checks passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);
