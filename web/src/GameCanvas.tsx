@@ -1,9 +1,9 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { GameState, WorldEntity } from "./engine";
 import { activeObjective } from "./storyEngine";
-import { findPath } from "./engine";
+import { findPath, isBlocked } from "./engine";
 import { getItem } from "./data/items";
-import type { ZoneTileType, ZoneDefinition } from "./types";
+import type { ZoneTileType } from "./types";
 import type { GameSettings } from "./settings";
 import barrelUrl from "./assets/props/barrel.webp";
 import crateWoodenUrl from "./assets/props/crate_wooden.webp";
@@ -203,7 +203,7 @@ function drawNature(
       ellipse(ctx, cx, cy - h, w / 2, 2.8 * zoom, "#c2a878");
       return true;
     }
-    const wob = MOTION_REDUCED ? 0 : Math.sin(nowMs / 900 + cx * 0.05) * 1.2 * zoom;
+    const wob = Math.sin(nowMs / 900 + cx * 0.05) * 1.2 * zoom;
     const trunkH = (st.shape === "conifer" ? 20 : 24) * zoom;
     // Trunk, with a shaded right side.
     ctx.fillStyle = st.trunk;
@@ -431,9 +431,8 @@ function drawHumanoid(
   const phase = (opts.seed ?? 0) % 7;
   const moving = !!opts.moving;
   // Idle: a slow breath. Walking: a faster bounce and a leg swing.
-  const bob = MOTION_REDUCED ? 0
-    : (moving ? Math.abs(Math.sin(t * 10)) * 1.6 : Math.sin(t * 1.8 + phase) * 0.6) * zoom;
-  const swing = MOTION_REDUCED ? 0 : moving ? Math.sin(t * 10) : 0;
+  const bob = (moving ? Math.abs(Math.sin(t * 10)) * 1.6 : Math.sin(t * 1.8 + phase) * 0.6) * zoom;
+  const swing = moving ? Math.sin(t * 10) : 0;
   const base = cy - bob;
   const u = zoom * (pal.small ? 0.82 : 1);
   const ink = "rgba(0,0,0,0.45)";
@@ -605,60 +604,6 @@ interface RenderObj { depth: number; kind: string; tx: number; ty: number; data?
 // Reused each frame: no array allocation at 60fps.
 const renderQueue: RenderObj[] = [];
 
-// Reused points for the tile projection. The pool grows to the busiest frame,
-// then every frame writes into the same objects, so the draw loop makes no
-// point garbage. Each call hands out a distinct object, so no value is lost.
-const ptPool: { x: number; y: number }[] = [];
-let ptCount = 0;
-function pt(x: number, y: number): { x: number; y: number } {
-  let p = ptPool[ptCount];
-  if (!p) { p = { x: 0, y: 0 }; ptPool[ptCount] = p; }
-  ptCount++;
-  p.x = x; p.y = y;
-  return p;
-}
-
-// Building footprints never change at runtime, so build them once per zone
-// instead of once per frame.
-interface Footprint { tiles: Set<string>; depth: Map<string, number> }
-const footprintCache = new Map<string, Footprint>();
-function footprintFor(zone: ZoneDefinition): Footprint {
-  const hit = footprintCache.get(zone.id);
-  if (hit) return hit;
-  const tiles = new Set<string>();
-  const depth = new Map<string, number>();
-  for (const b of zone.buildings ?? []) {
-    const d = (b.x + b.w - 1) + (b.y + b.h - 1) + 0.4;
-    for (let x = b.x; x < b.x + b.w; x++)
-      for (let y = b.y; y < b.y + b.h; y++) {
-        depth.set(`${x},${y}`, d);
-        if (x === b.x || x === b.x + b.w - 1 || y === b.y || y === b.y + b.h - 1) {
-          tiles.add(`${x},${y}`);
-        }
-      }
-  }
-  const rec = { tiles, depth };
-  footprintCache.set(zone.id, rec);
-  return rec;
-}
-
-// Three pre-lightened shades per tile type. The old code built a new colour
-// string for every visible tile on every frame.
-const tileShadeCache = new Map<string, string[]>();
-function tileShade(tileType: ZoneTileType, idx: number): string {
-  let arr = tileShadeCache.get(tileType);
-  if (!arr) {
-    const base = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
-    arr = [0, 1, 2].map(i => lighten(base, i * 0.016));
-    tileShadeCache.set(tileType, arr);
-  }
-  return arr[idx] ?? TILE_COLORS.GRASS;
-}
-
-// Set from the saved setting at the top of every frame. Idle bobbing, tree
-// sway, rising damage numbers and fireflies stand still when it is on.
-let MOTION_REDUCED = false;
-
 function drawWallBlock(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, height: number, topColor: string) {
   // Left face
   ctx.beginPath();
@@ -716,14 +661,25 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   const prevWasActiveRef = useRef(false);
   const [showIdleFlash, setShowIdleFlash] = useState(false);
   const [zoom, setZoom] = useState<number>(() => {
-    const saved = localStorage.getItem("dq_camera_zoom");
-    return saved ? parseFloat(saved) : 1.8;
+    try {
+      const parsed = parseFloat(localStorage.getItem("dq_camera_zoom") ?? "");
+      return Number.isFinite(parsed) ? Math.min(3.5, Math.max(0.8, parsed)) : 1.8;
+    } catch (_e) {
+      return 1.8;
+    }
   });
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
 
   const updateZoom = useCallback((newZoom: number) => {
+    if (!Number.isFinite(newZoom)) return;
     const clamped = Math.min(3.5, Math.max(0.8, +newZoom.toFixed(2)));
     setZoom(clamped);
-    localStorage.setItem("dq_camera_zoom", clamped.toString());
+    try {
+      localStorage.setItem("dq_camera_zoom", clamped.toString());
+    } catch (_e) {
+      // Zoom still applies for the session when storage is unavailable.
+    }
   }, []);
 
   const TILE_W = BASE_TILE_W * zoom;
@@ -772,21 +728,21 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     if (!ctx) return;
-    // CSS pixels: the context carries the device-pixel scale.
+    // CSS pixels: re-apply the device-pixel scale each frame (assigning
+    // canvas.width in resize resets the transform).
+    const dpr = canvas.clientWidth > 0 ? canvas.width / canvas.clientWidth : 1;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     const W = canvas.clientWidth, H = canvas.clientHeight;
     // One clock read per frame instead of one per decoration.
     const nowMs = Date.now();
-    // Reset the point pool once per frame.
-    ptCount = 0;
-    MOTION_REDUCED = !!settings.reduceMotion;
 
     const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2;
     const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2;
 
-    const toScreen = (tx: number, ty: number) => pt(
-      W / 2 + (tx - ty) * TILE_W / 2 - camX,
-      H / 2 + (tx + ty) * TILE_H / 2 - camY,
-    );
+    const toScreen = (tx: number, ty: number) => ({
+      x: W / 2 + (tx - ty) * TILE_W / 2 - camX,
+      y: H / 2 + (tx + ty) * TILE_H / 2 - camY,
+    });
 
     // Sky/void background
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
@@ -800,7 +756,18 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
     // Building footprints: their wall tiles are drawn as one whole structure
     // below, so the town shows houses and a castle, not rows of wall blocks.
-    const { tiles: buildingTiles, depth: buildingDepth } = footprintFor(zone);
+    const buildingTiles = new Set<string>();
+    const buildingDepth = new Map<string, number>();
+    for (const b of zone.buildings ?? []) {
+      const depth = (b.x + b.w - 1) + (b.y + b.h - 1) + 0.4;
+      for (let x = b.x; x < b.x + b.w; x++)
+        for (let y = b.y; y < b.y + b.h; y++) {
+          buildingDepth.set(`${x},${y}`, depth);
+          if (x === b.x || x === b.x + b.w - 1 || y === b.y || y === b.y + b.h - 1) {
+            buildingTiles.add(`${x},${y}`);
+          }
+        }
+    }
 
     /** One building: walls, a pitched roof, a door, lit windows and a chimney. */
     const drawBuilding = (b: { x: number; y: number; w: number; h: number; style?: string }) => {
@@ -1080,8 +1047,10 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
         const tileKey = `${tx},${ty}`;
         const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
+        const baseColor = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
         // Soft per-tile variation so a field does not read as a flat grid.
-        const color = tileShade(tileType, (tx * 7 + ty * 13) % 3);
+        const shade = ((tx * 7 + ty * 13) % 3) * 0.016;
+        const color = lighten(baseColor, shade);
 
         if (WATER_TILES.has(tileType)) {
           drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.15));
@@ -1329,7 +1298,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         }
       } else if (obj.kind === "pet") {
         const petDef = obj.data;
-        const bob = MOTION_REDUCED ? 0 : Math.sin(nowMs / 250) * 4 * zoom;
+        const bob = Math.sin(nowMs / 250) * 4 * zoom;
         drawShadow(ctx, cx, cy + 2 * zoom, TILE_W * 0.2, TILE_H * 0.2);
         ctx.font = `${Math.round(26 * zoom)}px serif`;
         ctx.textAlign = "center";
@@ -1396,7 +1365,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
         // Floating Waypoint Arrow directly over goal target
         if (isGoalTarget) {
-          const arrowBob = MOTION_REDUCED ? 0 : Math.sin(nowMs / 200) * 5 * zoom;
+          const arrowBob = Math.sin(nowMs / 200) * 5 * zoom;
           ctx.font = `bold ${Math.max(12, Math.round(14 * zoom))}px sans-serif`;
           ctx.fillStyle = "#FFD700";
           ctx.textAlign = "center";
@@ -1526,7 +1495,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       const s = toScreen(h.tileX, h.tileY);
       const age = now - h.timestamp;
       const alpha = Math.max(0, 1 - age / 2000);
-      const yOff = MOTION_REDUCED ? 0 : (age / 2000) * 28 * zoom;
+      const yOff = (age / 2000) * 28 * zoom;
       ctx.font = `bold ${Math.round(h.isSpec ? 22 * zoom : 18 * zoom)}px sans-serif`;
       ctx.textAlign = "center";
       ctx.fillStyle = h.isHeal ? `rgba(0,255,0,${alpha})` : h.isSpec ? `rgba(255, 215, 0, ${alpha})` : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
@@ -1577,7 +1546,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     // Night fireflies: slow drifting sparks over open ground.
-    if (!MOTION_REDUCED && OUTDOOR_ZONES.has(state.zoneId) && cycleTick >= 150 && cycleTick < 240) {
+    if (OUTDOOR_ZONES.has(state.zoneId) && cycleTick >= 150 && cycleTick < 240) {
       const t = nowMs / 1000;
       for (let i = 0; i < 14; i++) {
         const fx = W * (0.1 + 0.8 * ((Math.sin(t * 0.21 + i * 2.4) + 1) / 2));
@@ -1670,12 +1639,6 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     let seen = 0;
     const showPerf = typeof window !== "undefined" && /(^|[?&])perf=1/.test(window.location.search);
     const loop = () => {
-      // A hidden app (Android freeze, background tab) needs no drawing. Skip
-      // the frame so the phone saves battery and heat.
-      if (typeof document !== "undefined" && document.hidden) {
-        raf = requestAnimationFrame(loop);
-        return;
-      }
       const now = performance.now();
       const dt = now - last;
       last = now;
@@ -1708,7 +1671,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     return () => cancelAnimationFrame(raf);
   }, [draw]);
 
-  // Resize
+  // Resize (DPR-aware, capped; low quality keeps 1x for weak GPUs)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -1718,28 +1681,37 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       // Display quality now controls the pixel cap: low is fast on a phone.
       const cap = settings.videoQuality === "low" ? 1 : settings.videoQuality === "medium" ? 1.5 : 2;
       const dpr = Math.min(window.devicePixelRatio || 1, cap);
-      const w = canvas.clientWidth || 1;
-      const h = canvas.clientHeight || 1;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      const w = Math.round((canvas.clientWidth || 1) * dpr);
+      const h = Math.round((canvas.clientHeight || 1) * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
       const c = canvas.getContext("2d");
       if (c) c.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
     window.addEventListener("resize", resize);
     window.addEventListener("orientationchange", resize);
+    // Orientation / split-screen changes that fire no window resize.
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(resize) : null;
+    ro?.observe(canvas);
     return () => {
       window.removeEventListener("resize", resize);
       window.removeEventListener("orientationchange", resize);
+      ro?.disconnect();
     };
   }, [settings.videoQuality]);
 
+  const suppressClickRef = useRef(0);
   const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (Date.now() < suppressClickRef.current) return; // tail of a pinch
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const sx = e.clientX - rect.left;
     const sy = e.clientY - rect.top;
+    const W = rect.width, H = rect.height;
 
     const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2;
     const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2;
@@ -1754,28 +1726,105 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const clickedItem = state.groundItems.find(g => g.tileX === tx && g.tileY === ty);
     if (clickedItem) { onGroundItemClick(clickedItem); return; }
 
+    // Tap tolerance: entity sprites/names are drawn above their tile, so a
+    // finger tap on the visible NPC often lands a tile behind it and used
+    // to walk the player instead of talking. Accept the nearest entity /
+    // item whose drawn position is within a finger radius of the tap.
+    const toScreen = (ex: number, ey: number) => ({
+      x: W / 2 + (ex - ey) * TILE_W / 2 - camX,
+      y: H / 2 + (ex + ey) * TILE_H / 2 - camY - 14 * zoom,
+    });
+    let bestEntity: WorldEntity | null = null;
+    let bestDist = 34; // px, ~finger radius
+    for (const en of state.entities) {
+      if (en.isDead) continue;
+      const sp = toScreen(en.tileX, en.tileY);
+      const d = Math.hypot(sp.x - sx, sp.y - sy);
+      if (d < bestDist) { bestDist = d; bestEntity = en; }
+    }
+    if (bestEntity) { onEntityClick(bestEntity); return; }
+
     if (tx >= 0 && ty >= 0 && tx < state.zone.width && ty < state.zone.height) {
-      setState(s => { s.combatTargetId = null; s.skillingTargetId = null; s.path = findPath(s, s.player.tileX, s.player.tileY, tx, ty); });
+      setState(s => {
+        s.combatTargetId = null;
+        s.skillingTargetId = null;
+        const path = findPath(s, s.player.tileX, s.player.tileY, tx, ty);
+        // Clicking a prop/wall/water tile: walk up beside it, don't draw
+        // (or attempt) a final step onto the blocked tile itself.
+        const last = path[path.length - 1];
+        if (last && isBlocked(s, last.x, last.y)) path.pop();
+        s.path = path;
+      });
       forceUpdate();
     }
-  }, [state, setState, forceUpdate, onEntityClick, onGroundItemClick, TILE_W, TILE_H]);
+  }, [state, setState, forceUpdate, onEntityClick, onGroundItemClick, TILE_W, TILE_H, zoom]);
 
-  const handleWheel = (e: React.WheelEvent) => {
-    e.preventDefault();
-    const delta = e.deltaY < 0 ? 0.1 : -0.1;
-    updateZoom(zoom + delta);
+  const containerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      // Trackpad pinch arrives as ctrl+wheel with small deltas; a mouse
+      // notch is ~100. Scale both to a smooth multiplicative zoom.
+      const step = e.ctrlKey ? -e.deltaY * 0.01 : (e.deltaY < 0 ? 0.1 : -0.1);
+      updateZoom(zoomRef.current * (1 + step) + (e.ctrlKey ? 0 : 0));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [updateZoom]);
+
+  // Pinch-to-zoom (two pointers). touchAction:none already stops the page
+  // zooming; without this the gesture did nothing at all on phones.
+  const pointersRef = useRef(new Map<number, { x: number; y: number }>());
+  const pinchRef = useRef<{ dist: number; zoom: number } | null>(null);
+  const onPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 2) {
+      const [p1, p2] = [...pointersRef.current.values()];
+      pinchRef.current = { dist: Math.hypot(p1.x - p2.x, p1.y - p2.y), zoom: zoomRef.current };
+      suppressClickRef.current = Date.now() + 400;
+    }
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinchRef.current && pointersRef.current.size === 2) {
+      const [p1, p2] = [...pointersRef.current.values()];
+      const dist = Math.hypot(p1.x - p2.x, p1.y - p2.y);
+      if (pinchRef.current.dist > 0) {
+        updateZoom(pinchRef.current.zoom * (dist / pinchRef.current.dist));
+      }
+      suppressClickRef.current = Date.now() + 400;
+    }
+  };
+  const onPointerEnd = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) pinchRef.current = null;
   };
 
   return (
-    <div style={{ width: "100%", height: "100%", position: "relative" }} onWheel={handleWheel}>
+    <div ref={containerRef} style={{ width: "100%", height: "100%", position: "relative" }}>
       <canvas
         ref={canvasRef}
         onClick={handleClick}
-        style={{ width: "100%", height: "100%", display: "block", cursor: "pointer", touchAction: "none" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerEnd}
+        onPointerCancel={onPointerEnd}
+        tabIndex={0}
+        role="img"
+        aria-label={`Game world: ${state.zone.name}. Tap a tile to walk, tap a character to talk or fight. Plus and minus keys zoom.`}
+        onKeyDown={(e) => {
+          if (e.key === "+" || e.key === "=") { e.preventDefault(); updateZoom(zoomRef.current + 0.15); }
+          else if (e.key === "-" || e.key === "_") { e.preventDefault(); updateZoom(zoomRef.current - 0.15); }
+          else if (e.key === "0") { e.preventDefault(); updateZoom(1.8); }
+        }}
+        style={{ width: "100%", height: "100%", display: "block", cursor: "pointer", touchAction: "none", outlineOffset: -2 }}
       />
 
       {/* Frame-time readout, on only with ?perf=1. */}
-      {(settings.showFps || /(^|[?&])perf=1/.test(typeof window !== "undefined" ? window.location.search : "")) && (
+      {/(^|[?&])perf=1/.test(typeof window !== "undefined" ? window.location.search : "") && (
         <div
           ref={perfRef}
           style={{
@@ -1791,7 +1840,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           never covers the top-left status strip (title, coins, combat level). */}
       <div style={{
         position: "absolute",
-        top: 112,
+        top: 116,
         right: 10,
         display: "flex",
         alignItems: "center",
@@ -1806,12 +1855,15 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         <button
           onClick={() => updateZoom(zoom - 0.15)}
           title="Zoom Out (−)"
+          aria-label="Zoom out"
           style={{
             background: "linear-gradient(180deg, #3E2B1E 0%, #24180F 100%)",
             border: "1px solid #6A4E38",
             color: "#FFD700",
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: "bold",
+            minWidth: 36,
+            minHeight: 36,
             padding: "1px 6px",
             borderRadius: 3,
             cursor: "pointer",
@@ -1819,30 +1871,37 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         >
           ➖
         </button>
-        <span
-          onClick={() => updateZoom(1.35)}
+        <button
+          onClick={() => updateZoom(1.8)}
           title="Reset Zoom"
+          aria-label={`Zoom ${Math.round(zoom * 100)} percent. Activate to reset zoom.`}
           style={{
+            background: "transparent",
+            border: "none",
             color: "#D7CCC8",
-            fontSize: 9,
+            fontSize: 10,
             fontWeight: "bold",
-            minWidth: 32,
+            minWidth: 44,
+            minHeight: 36,
             textAlign: "center",
             cursor: "pointer",
             userSelect: "none",
           }}
         >
           {Math.round(zoom * 100)}%
-        </span>
+        </button>
         <button
           onClick={() => updateZoom(zoom + 0.15)}
           title="Zoom In (+)"
+          aria-label="Zoom in"
           style={{
             background: "linear-gradient(180deg, #3E2B1E 0%, #24180F 100%)",
             border: "1px solid #6A4E38",
             color: "#FFD700",
-            fontSize: 11,
+            fontSize: 13,
             fontWeight: "bold",
+            minWidth: 36,
+            minHeight: 36,
             padding: "1px 6px",
             borderRadius: 3,
             cursor: "pointer",

@@ -1,55 +1,298 @@
-// Save keys and the rollback copy.
+// Save keys, validation, and the rollback copy.
 //
-// Kept in its own small module so the Options panel can offer "Restore last
-// backup" without pulling the whole game engine into its bundle.
+// Kept in its own small module so the Options panel can offer export /
+// import / "Restore last backup" without pulling the whole game engine into
+// its bundle. The keys are unchanged from Dungeon Quest on purpose: renaming
+// them would orphan every existing hero.
+//
+// Safety rules enforced here:
+//  - A save is only ever replaced by text that validates as a hero save.
+//  - The rollback copy is only ever a validated save, never corrupt text.
+//  - Writing the main save outranks writing the backup: a full disk must
+//    not stop the hero saving (the old order wrote the backup first and a
+//    quota error there silently blocked every later save).
+//  - After import / delete / restore the caller reloads the page. The
+//    pagehide autosave would otherwise write the in-memory hero straight
+//    back over the imported / deleted / restored save, so the caller must
+//    suspendAutosave() before reloading.
 export const SAVE_KEY = "dungeon_quest_player_save";
 export const BACKUP_KEY = "dungeon_quest_player_backup";
+// Unreadable main-slot text is parked here (never over a good backup) so it
+// can still be exported for manual recovery after a fresh hero starts.
+export const QUARANTINE_KEY = "dungeon_quest_player_quarantine";
 
-/** True when a rollback copy of an older save exists on this device. */
-export function hasSaveBackup(): boolean {
+// Bump when the save shape changes, so a future build can migrate from a
+// known point instead of guessing. A save without the field is version 1.
+export const SAVE_VERSION = 2;
+
+// A real hero save is a few KB (fresh ~2.5 KB; a very full bank/house is
+// still well under 100 KB). Anything near this cap is not a hero save, and
+// accepting it would only blow the ~5 MB localStorage quota.
+export const MAX_SAVE_CHARS = 1_000_000;
+
+const BACKUP_INTERVAL_MS = 60_000;
+let lastBackupAt = 0;
+let autosaveSuspended = false;
+
+/** Stop every autosave until resumeAutosave(). Used before a reload that
+ *  follows import / delete / restore, and when a newer-version save must
+ *  not be overwritten by this older build. */
+export function suspendAutosave(): void {
+  autosaveSuspended = true;
+}
+
+export function resumeAutosave(): void {
+  autosaveSuspended = false;
+}
+
+export function isAutosaveSuspended(): boolean {
+  return autosaveSuspended;
+}
+
+export type SaveProblem =
+  | "empty"
+  | "too-large"
+  | "not-json"
+  | "not-a-save"
+  | "future-version"
+  | "storage-full";
+
+export type SaveValidation =
+  | { ok: true; save: Record<string, any> }
+  | { ok: false; problem: SaveProblem };
+
+const PROGRESS_MARKERS = ["skills", "inventory", "bank", "equipment", "storyQuests", "quests"];
+
+/**
+ * Validate save text without touching storage. Accepts every shape the game
+ * itself has written (including pre-versioning Dungeon Quest saves) and
+ * rejects anything that would load as a blank or broken hero.
+ */
+export function validateSaveText(text: unknown, strict = false): SaveValidation {
+  if (typeof text !== "string" || text.trim() === "") return { ok: false, problem: "empty" };
+  if (text.length > MAX_SAVE_CHARS) return { ok: false, problem: "too-large" };
+  let data: any;
   try {
-    return !!localStorage.getItem(BACKUP_KEY);
+    data = JSON.parse(text);
   } catch (_e) {
+    return { ok: false, problem: "not-json" };
+  }
+  if (!data || typeof data !== "object" || Array.isArray(data)) {
+    return { ok: false, problem: "not-a-save" };
+  }
+  const version = data.saveVersion;
+  if (version !== undefined && (typeof version !== "number" || !Number.isFinite(version))) {
+    return { ok: false, problem: "not-a-save" };
+  }
+  if (typeof version === "number" && version > SAVE_VERSION) {
+    // Written by a newer build. Loading it here and autosaving would drop
+    // every field this build does not know, so refuse rather than strip it.
+    return { ok: false, problem: "future-version" };
+  }
+  const hasIdentity = typeof data.name === "string" || typeof data.zoneId === "string";
+  // Loading salvages a half-corrupt hero (progress keys present but damaged
+  // values are sanitized field by field in the engine). Importing is
+  // stricter: a file that replaces a good hero must hold readable progress.
+  const hasProgress = PROGRESS_MARKERS.some((k) => {
+    if (!strict) return k in data;
+    const v = data[k];
+    return Array.isArray(v) || (!!v && typeof v === "object");
+  });
+  if (!hasIdentity || !hasProgress) return { ok: false, problem: "not-a-save" };
+  return { ok: true, save: data };
+}
+
+export function readSaveText(): string | null {
+  try {
+    return localStorage.getItem(SAVE_KEY);
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** True when a loadable hero save exists (corrupt text does not count). */
+export function hasValidSave(): boolean {
+  const raw = readSaveText();
+  return raw !== null && validateSaveText(raw).ok;
+}
+
+interface BackupEnvelope {
+  at: number;
+  data: string;
+}
+
+function readBackup(): BackupEnvelope | null {
+  try {
+    const raw = localStorage.getItem(BACKUP_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed.data !== "string") return null;
+    // A backup that does not validate is not a rollback point.
+    if (!validateSaveText(parsed.data, true).ok) return null;
+    return { at: typeof parsed.at === "number" ? parsed.at : 0, data: parsed.data };
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** True when a rollback copy of an older, loadable save exists. */
+export function hasSaveBackup(): boolean {
+  return readBackup() !== null;
+}
+
+/** When the rollback copy was taken (epoch ms), or null. */
+export function saveBackupAt(): number | null {
+  return readBackup()?.at ?? null;
+}
+
+function writeBackupOf(text: string, now: number): boolean {
+  try {
+    localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: now, data: text }));
+    lastBackupAt = now;
+    return true;
+  } catch (_e) {
+    // A failed backup must never block the main save. Remember the attempt
+    // so a full disk is not retried on every autosave.
+    lastBackupAt = now;
     return false;
   }
 }
 
-/** Put the last backup save back and keep the current one as a new backup. */
-/** One line about the save on this device, for a bug report. */
-export function saveHealthText(): string {
+/**
+ * Write the main save, rotating the previous good save into the rollback
+ * slot at most once a minute. Returns false only when the main save itself
+ * could not be written.
+ */
+export function writeSaveText(text: string, now: number = Date.now()): boolean {
+  const previous = readSaveText();
+  if (previous && previous !== text && now - lastBackupAt > BACKUP_INTERVAL_MS) {
+    // Only a validated save may become the rollback point; corrupt text in
+    // the main slot must not evict a good backup.
+    if (validateSaveText(previous).ok) writeBackupOf(previous, now);
+    else lastBackupAt = now;
+  }
   try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    const backup = localStorage.getItem(BACKUP_KEY);
-    if (!raw) return "No save on this device.";
-    const save = JSON.parse(raw);
-    const name = typeof save?.name === "string" ? save.name : "?";
-    const level = save?.combatLevel ?? "?";
-    const qp = save?.questPoints ?? 0;
-    const version = save?.saveVersion ?? 1;
-    return `Eldmere save: ${name} · combat ${level} · QP ${qp} · save v${version} · ${raw.length} bytes · backup ${backup ? "yes" : "no"}`;
+    localStorage.setItem(SAVE_KEY, text);
+    return true;
   } catch (_e) {
-    return "Save could not be read.";
+    // Quota: the rollback copy is the expendable half. Drop it and retry
+    // the hero save once.
+    try {
+      localStorage.removeItem(BACKUP_KEY);
+      localStorage.setItem(SAVE_KEY, text);
+      return true;
+    } catch (_e2) {
+      return false;
+    }
   }
 }
 
-export function restoreSaveBackup(): boolean {
+/**
+ * Replace the hero with imported save text. The current hero becomes the
+ * rollback copy first (when it is itself loadable). On any failure the
+ * current save is left exactly as it was.
+ */
+export function importSaveText(
+  text: string,
+  now: number = Date.now(),
+): { ok: true } | { ok: false; problem: SaveProblem } {
+  const checked = validateSaveText(text, true);
+  if (!checked.ok) return checked;
+  const current = readSaveText();
+  if (current && validateSaveText(current).ok) writeBackupOf(current, now);
   try {
-    const raw = localStorage.getItem(BACKUP_KEY);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    if (!parsed || typeof parsed.data !== "string") return false;
-    // Check the copy before it replaces anything: a corrupt backup must not
-    // wipe a good save.
-    const save = JSON.parse(parsed.data);
-    if (!save || typeof save !== "object") return false;
-    if (typeof save.name !== "string" || !save.skills || !save.inventory) return false;
-    const current = localStorage.getItem(SAVE_KEY);
-    if (current) {
-      localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), data: current }));
+    localStorage.setItem(SAVE_KEY, text);
+  } catch (_e) {
+    try {
+      // The backup just written duplicates the still-current main save, so
+      // dropping it to make room cannot lose the hero.
+      localStorage.removeItem(BACKUP_KEY);
+      localStorage.setItem(SAVE_KEY, text);
+    } catch (_e2) {
+      return { ok: false, problem: "storage-full" };
     }
-    localStorage.setItem(SAVE_KEY, parsed.data);
+  }
+  resumeAutosave();
+  return { ok: true };
+}
+
+/** Put the last backup save back and keep the current one as a new backup. */
+export function restoreSaveBackup(now: number = Date.now()): boolean {
+  const backup = readBackup();
+  if (!backup) return false;
+  const current = readSaveText();
+  if (current && validateSaveText(current).ok) writeBackupOf(current, now);
+  try {
+    localStorage.setItem(SAVE_KEY, backup.data);
+  } catch (_e) {
+    return false;
+  }
+  resumeAutosave();
+  return true;
+}
+
+/** Delete the hero and its rollback copy (either could resurrect it). */
+export function deleteSave(): void {
+  try {
+    localStorage.removeItem(SAVE_KEY);
+    localStorage.removeItem(BACKUP_KEY);
+    localStorage.removeItem(QUARANTINE_KEY);
+  } catch (_e) {
+    // Nothing else can be done if storage itself is unavailable.
+  }
+  resumeAutosave();
+}
+
+/**
+ * Park unreadable main-slot text aside for manual recovery. Never evicts a
+ * good rollback copy. Returns true when the text is preserved (or a good
+ * backup already exists), so a fresh hero may safely take the main slot.
+ */
+export function quarantineCorruptSave(raw: string, now: number = Date.now()): boolean {
+  if (readBackup()) return true;
+  if (raw.length > MAX_SAVE_CHARS) return false;
+  try {
+    const existing = localStorage.getItem(QUARANTINE_KEY);
+    if (existing) {
+      const parsed = JSON.parse(existing);
+      if (parsed && typeof parsed.data === "string") return true; // keep the first copy
+    }
+    localStorage.setItem(QUARANTINE_KEY, JSON.stringify({ at: now, data: raw }));
     return true;
   } catch (_e) {
     return false;
   }
+}
+
+/** Parked unreadable save text, for the recovery export, or null. */
+export function readQuarantinedSave(): string | null {
+  try {
+    const raw = localStorage.getItem(QUARANTINE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed.data === "string" ? parsed.data : null;
+  } catch (_e) {
+    return null;
+  }
+}
+
+/** Rough bytes this origin holds in localStorage (UTF-16, keys included). */
+export function storageUsageBytes(): number {
+  try {
+    let chars = 0;
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key) continue;
+      chars += key.length + (localStorage.getItem(key)?.length ?? 0);
+    }
+    return chars * 2;
+  } catch (_e) {
+    return 0;
+  }
+}
+
+/** Dated export name; import accepts any .json, including the old name. */
+export function saveExportFilename(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `eldmere-save-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
 }
