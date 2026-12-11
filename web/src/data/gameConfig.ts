@@ -1,4 +1,6 @@
-import type { NpcCombatConfig, ResourceNodeDefinition, SkillDefinition } from "../types";
+import type {
+  CombatAchievementTask, NpcCombatConfig, ResourceNodeDefinition, SkillDefinition, TreasureAlbumCategory,
+} from "../types";
 
 export const SKILLS: SkillDefinition[] = [
   { id: "attack", name: "Attack", iconEmoji: "⚔️", defaultLevel: 1, defaultXp: 0 },
@@ -24,7 +26,7 @@ export const SKILLS: SkillDefinition[] = [
   { id: "firemaking", name: "Firemaking", iconEmoji: "🔥", defaultLevel: 1, defaultXp: 0 },
 ];
 
-// OSRS XP table
+// XP table
 const xpTable: number[] = (() => {
   const table = new Array(100).fill(0);
   let points = 0;
@@ -125,22 +127,25 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     attackLevel: 45, strengthLevel: 48, defenceLevel: 40, defBonus: 20, rangedDefBonus: 15, magicDefBonus: 10,
     attackStyle: "MELEE", aggressive: false, aggroRange: 0, wanderRange: 2, respawnTicks: 100,
     emoji: "👺", examineText: "The fearsome Goblin Warlord of the south.", isBoss: true, bossTitle: "Goblin Warlord",
-    alwaysDrops: ["big_bones", "coins"],
+    // Coins come from the table below: an always-drop of 1 coin was noise.
+    alwaysDrops: ["big_bones"],
     dropTable: [
       { itemId: "coins", qtyMin: 500, qtyMax: 2500, chance: 1.0 },
       { itemId: "granite_maul", qtyMin: 1, qtyMax: 1, chance: 0.25, isRare: true },
       { itemId: "steel_scimitar", qtyMin: 1, qtyMax: 1, chance: 0.35 },
       { itemId: "clue_scroll", qtyMin: 1, qtyMax: 1, chance: 0.15, isRare: true },
-      { itemId: "blood_money", qtyMin: 5, qtyMax: 15, chance: 0.8 },
+      { itemId: "bounty_tokens", qtyMin: 5, qtyMax: 15, chance: 0.8 },
       { itemId: "pet_goblin", qtyMin: 1, qtyMax: 1, chance: 0.08, isRare: true },
     ],
   },
   boss_malakor: {
-    id: "boss_malakor", name: "Malakor, the Skeletal Warlord", combatLevel: 35, hp: 180, attackSpeed: 4, maxHit: 10,
-    attackLevel: 35, strengthLevel: 38, defenceLevel: 32, defBonus: 15, rangedDefBonus: 15, magicDefBonus: -5,
+    id: "boss_malakor", name: "Malakor, the Skeletal Warlord", combatLevel: 22, hp: 100, attackSpeed: 4, maxHit: 6,
+    attackLevel: 22, strengthLevel: 24, defenceLevel: 20, defBonus: 15, rangedDefBonus: 15, magicDefBonus: -5,
     attackStyle: "MELEE", aggressive: true, aggroRange: 4, wanderRange: 2, respawnTicks: 80,
     emoji: "💀", examineText: "An ancient fallen warlord cursed to guard the crypt.", isBoss: true, bossTitle: "Restless Crypt Guardian",
-    alwaysDrops: ["big_bones", "golden_skull"],
+    // The Golden Skull comes from the crypt altar only, so the story item
+    // cannot be duplicated by a boss drop.
+    alwaysDrops: ["big_bones"],
     dropTable: [
       { itemId: "coins", qtyMin: 800, qtyMax: 3500, chance: 1.0 },
       { itemId: "ghostspeak_amulet", qtyMin: 1, qtyMax: 1, chance: 0.6 },
@@ -151,17 +156,17 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     ],
   },
   boss_elvarg: {
-    id: "boss_elvarg", name: "Elvarg the Green Dragon", combatLevel: 83, hp: 320, attackSpeed: 4, maxHit: 28,
-    attackLevel: 75, strengthLevel: 82, defenceLevel: 70, defBonus: 40, rangedDefBonus: 40, magicDefBonus: 30,
+    id: "boss_elvarg", name: "Embermaw the Cinderwyrm", combatLevel: 60, hp: 260, attackSpeed: 4, maxHit: 20,
+    attackLevel: 55, strengthLevel: 60, defenceLevel: 52, defBonus: 40, rangedDefBonus: 40, magicDefBonus: 30,
     attackStyle: "MELEE", aggressive: true, aggroRange: 5, wanderRange: 2, respawnTicks: 120,
-    emoji: "🐲", examineText: "The legendary fire-breathing dragon of Crandor!", isBoss: true, bossTitle: "Terror of Crandor",
+    emoji: "🐲", examineText: "The legendary fire-breathing dragon of Cindervale!", isBoss: true, bossTitle: "Terror of Cindervale",
     alwaysDrops: ["dragon_bones", "green_dragonhide"],
     dropTable: [
       { itemId: "coins", qtyMin: 5000, qtyMax: 20000, chance: 1.0 },
       { itemId: "dragon_scimitar", qtyMin: 1, qtyMax: 1, chance: 0.35, isRare: true },
       { itemId: "dragon_platelegs", qtyMin: 1, qtyMax: 1, chance: 0.20, isRare: true },
       { itemId: "draconic_visage", qtyMin: 1, qtyMax: 1, chance: 0.08, isRare: true },
-      { itemId: "blood_money", qtyMin: 15, qtyMax: 40, chance: 1.0 },
+      { itemId: "bounty_tokens", qtyMin: 15, qtyMax: 40, chance: 1.0 },
       { itemId: "clue_scroll", qtyMin: 1, qtyMax: 1, chance: 0.25, isRare: true },
       { itemId: "pet_baby_dragon", qtyMin: 1, qtyMax: 1, chance: 0.05, isRare: true },
     ],
@@ -193,56 +198,72 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
       { itemId: "abyssal_whip_blood", qtyMin: 1, qtyMax: 1, chance: 0.05, isRare: true },
     ],
   },
-  // TzHaar Fight Cave Monsters
-  tz_kih: {
-    id: "tz_kih", name: "Tz-Kih (Fire Bat)", combatLevel: 22, hp: 20, attackSpeed: 4, maxHit: 4,
+  // Emberkin Ember Cave Monsters
+  ember_bat: {
+    id: "ember_bat", name: "Ember Bat", combatLevel: 22, hp: 20, attackSpeed: 4, maxHit: 4,
     attackLevel: 25, strengthLevel: 25, defenceLevel: 20, defBonus: 5,
     attackStyle: "MELEE", aggressive: true, aggroRange: 6, wanderRange: 3, respawnTicks: 9999,
-    emoji: "🦇", examineText: "A flaming TzHaar bat that drains prayer!",
-    alwaysDrops: ["tokkul"],
-    dropTable: [{ itemId: "tokkul", qtyMin: 10, qtyMax: 30, chance: 1.0 }],
+    emoji: "🦇", examineText: "A flaming Emberkin bat that drains prayer!",
+    alwaysDrops: [],
+    dropTable: [{ itemId: "ember_tokens", qtyMin: 10, qtyMax: 30, chance: 1.0 }],
   },
-  tz_kek: {
-    id: "tz_kek", name: "Tz-Kek (Lava Slug)", combatLevel: 45, hp: 45, attackSpeed: 4, maxHit: 7,
+  ember_slug: {
+    id: "ember_slug", name: "Ember Slug", combatLevel: 45, hp: 45, attackSpeed: 4, maxHit: 7,
     attackLevel: 45, strengthLevel: 45, defenceLevel: 40, defBonus: 15,
     attackStyle: "MELEE", aggressive: true, aggroRange: 6, wanderRange: 3, respawnTicks: 9999,
     emoji: "🔥", examineText: "A tough molten volcanic creature.",
-    alwaysDrops: ["tokkul"],
-    dropTable: [{ itemId: "tokkul", qtyMin: 25, qtyMax: 60, chance: 1.0 }],
+    alwaysDrops: [],
+    dropTable: [{ itemId: "ember_tokens", qtyMin: 25, qtyMax: 60, chance: 1.0 }],
   },
-  tok_xil: {
-    id: "tok_xil", name: "Tok-Xil (Obsidian Ranger)", combatLevel: 90, hp: 90, attackSpeed: 4, maxHit: 14,
-    attackLevel: 80, strengthLevel: 85, defenceLevel: 70, defBonus: 30,
+  ember_ranger: {
+    id: "ember_ranger", name: "Obsidian Ranger", combatLevel: 60, hp: 70, attackSpeed: 4, maxHit: 9,
+    attackLevel: 55, strengthLevel: 58, defenceLevel: 48, defBonus: 30,
     attackStyle: "RANGED", aggressive: true, aggroRange: 7, wanderRange: 3, respawnTicks: 9999,
     emoji: "🏹", examineText: "Throws devastating razor-sharp obsidian rings!",
-    alwaysDrops: ["tokkul"],
-    dropTable: [{ itemId: "tokkul", qtyMin: 60, qtyMax: 150, chance: 1.0 }],
+    alwaysDrops: [],
+    dropTable: [{ itemId: "ember_tokens", qtyMin: 60, qtyMax: 150, chance: 1.0 }],
   },
-  yt_mejkot: {
-    id: "yt_mejkot", name: "Yt-MejKot (Molten Healer)", combatLevel: 180, hp: 160, attackSpeed: 4, maxHit: 25,
-    attackLevel: 140, strengthLevel: 150, defenceLevel: 120, defBonus: 40,
+  molten_healer: {
+    id: "molten_healer", name: "Molten Healer", combatLevel: 90, hp: 130, attackSpeed: 4, maxHit: 14,
+    attackLevel: 78, strengthLevel: 84, defenceLevel: 70, defBonus: 40,
     attackStyle: "MELEE", aggressive: true, aggroRange: 7, wanderRange: 2, respawnTicks: 9999,
     emoji: "👹", examineText: "A massive hulking brute that regenerates health in combat.",
-    alwaysDrops: ["tokkul"],
-    dropTable: [{ itemId: "tokkul", qtyMin: 150, qtyMax: 350, chance: 1.0 }],
+    alwaysDrops: [],
+    dropTable: [{ itemId: "ember_tokens", qtyMin: 150, qtyMax: 350, chance: 1.0 }],
   },
   boss_tztok_jad: {
-    id: "boss_tztok_jad", name: "TzTok-Jad", combatLevel: 702, hp: 500, attackSpeed: 6, maxHit: 65,
-    attackLevel: 650, strengthLevel: 650, defenceLevel: 480, defBonus: 80, rangedDefBonus: 80, magicDefBonus: 80,
+    id: "boss_tztok_jad", name: "Cinderlord Vharos", combatLevel: 150, hp: 320, attackSpeed: 6, maxHit: 24,
+    attackLevel: 130, strengthLevel: 135, defenceLevel: 110, defBonus: 80, rangedDefBonus: 80, magicDefBonus: 80,
     attackStyle: "MAGIC", aggressive: true, aggroRange: 8, wanderRange: 2, respawnTicks: 9999,
-    emoji: "🌋", examineText: "The legendary master of the TzHaar Fight Caves. Slay him for the Fire Cape!", isBoss: true, bossTitle: "Master of the Fight Caves",
-    alwaysDrops: ["tokkul", "fire_cape"],
+    emoji: "🌋", examineText: "The legendary master of the Emberkin Ember Caves. Slay him for the Ember Cape!", isBoss: true, bossTitle: "Master of the Ember Caves",
+    // The table below is the single source: listing the same ids in
+    // alwaysDrops dropped the cape and the tokens twice.
+    alwaysDrops: [],
     dropTable: [
-      { itemId: "tokkul", qtyMin: 8000, qtyMax: 16000, chance: 1.0 },
-      { itemId: "fire_cape", qtyMin: 1, qtyMax: 1, chance: 1.0 },
+      { itemId: "ember_tokens", qtyMin: 8000, qtyMax: 16000, chance: 1.0 },
+      { itemId: "ember_cape", qtyMin: 1, qtyMax: 1, chance: 1.0 },
       { itemId: "pet_tztok_jad", qtyMin: 1, qtyMax: 1, chance: 0.2, isRare: true },
-      { itemId: "tzhaar_ket_om", qtyMin: 1, qtyMax: 1, chance: 0.5, isRare: true },
+      { itemId: "emberkin_maul", qtyMin: 1, qtyMax: 1, chance: 0.5, isRare: true },
       { itemId: "obsidian_shield", qtyMin: 1, qtyMax: 1, chance: 0.5, isRare: true },
     ],
   },
-  // === Chambers of Xeric Raid Bosses ===
+  // Wave 10 of the Ember Caves spawns "boss_magmaw", but it had no stat
+  // block at all: createWaveEntity fell back to 50 HP, so the "titan" died
+  // in one hit. It sits one step above Embermaw, as the arena finale should.
+  boss_magmaw: {
+    id: "boss_magmaw", name: "Magmaw the Titan", combatLevel: 100, hp: 220, attackSpeed: 5, maxHit: 18,
+    attackLevel: 95, strengthLevel: 100, defenceLevel: 80, defBonus: 45, rangedDefBonus: 40, magicDefBonus: 35,
+    attackStyle: "MELEE", aggressive: true, aggroRange: 8, wanderRange: 1, respawnTicks: 9999,
+    emoji: "🌋", examineText: "The titan that rises from the last cinder of the Ember Caves.", isBoss: true, bossTitle: "Titan of the Ember Caves",
+    alwaysDrops: [],
+    dropTable: [
+      { itemId: "ember_tokens", qtyMin: 4000, qtyMax: 8000, chance: 1.0 },
+      { itemId: "emberkin_maul", qtyMin: 1, qtyMax: 1, chance: 0.2, isRare: true },
+    ],
+  },
+  // === Chambers of the Deep Raid Bosses ===
   boss_tekton: {
-    id: "boss_tekton", name: "Tekton the Obsidian Smith", combatLevel: 650, hp: 450, attackSpeed: 4, maxHit: 38,
+    id: "boss_tekton", name: "Ferron the Obsidian Smith", combatLevel: 650, hp: 450, attackSpeed: 4, maxHit: 38,
     attackLevel: 320, strengthLevel: 350, defenceLevel: 280, defBonus: 90, rangedDefBonus: 70, magicDefBonus: 60,
     attackStyle: "MELEE", aggressive: true, aggroRange: 8, wanderRange: 3, respawnTicks: 9999,
     emoji: "🔨", examineText: "A giant obsidian titan hammering burning anvil meteors!", isBoss: true, bossTitle: "Obsidian Smith",
@@ -254,7 +275,7 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     ],
   },
   boss_mutadile: {
-    id: "boss_mutadile", name: "Mutadile & Tree of Life", combatLevel: 580, hp: 400, attackSpeed: 4, maxHit: 32,
+    id: "boss_mutadile", name: "Mossasaur & Tree of Life", combatLevel: 580, hp: 400, attackSpeed: 4, maxHit: 32,
     attackLevel: 280, strengthLevel: 300, defenceLevel: 240, defBonus: 65, rangedDefBonus: 60, magicDefBonus: 50,
     attackStyle: "RANGED", aggressive: true, aggroRange: 8, wanderRange: 3, respawnTicks: 9999,
     emoji: "🐊", examineText: "A ferocious mutated beast that feeds from the sacred Tree of Life.", isBoss: true, bossTitle: "Tree Guardian",
@@ -266,10 +287,10 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     ],
   },
   boss_olm: {
-    id: "boss_olm", name: "The Great Olm", combatLevel: 1043, hp: 800, attackSpeed: 4, maxHit: 55,
+    id: "boss_olm", name: "The Great Ulm", combatLevel: 1043, hp: 800, attackSpeed: 4, maxHit: 55,
     attackLevel: 550, strengthLevel: 600, defenceLevel: 420, defBonus: 100, rangedDefBonus: 95, magicDefBonus: 90,
     attackStyle: "MAGIC", aggressive: true, aggroRange: 10, wanderRange: 1, respawnTicks: 9999,
-    emoji: "🐉", examineText: "The ancient subterranean dragon wurm of the Chambers of Xeric!", isBoss: true, bossTitle: "The Great Olm",
+    emoji: "🐉", examineText: "The ancient subterranean dragon wurm of the Chambers of the Deep!", isBoss: true, bossTitle: "The Great Ulm",
     alwaysDrops: ["coins"],
     dropTable: [
       { itemId: "twisted_bow", qtyMin: 1, qtyMax: 1, chance: 0.08, isRare: true },
@@ -282,81 +303,130 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
       { itemId: "coins", qtyMin: 150000, qtyMax: 500000, chance: 1.0 },
     ],
   },
-  // === Wilderness World Bosses ===
+  // === Emberwilds World Bosses ===
   boss_chaos_elemental: {
-    id: "boss_chaos_elemental", name: "Chaos Elemental", combatLevel: 305, hp: 250, attackSpeed: 5, maxHit: 28,
+    id: "boss_chaos_elemental", name: "Rift Wraith", combatLevel: 305, hp: 250, attackSpeed: 5, maxHit: 28,
     attackLevel: 270, strengthLevel: 250, defenceLevel: 220, defBonus: 50, rangedDefBonus: 50, magicDefBonus: 50,
     attackStyle: "MAGIC", aggressive: true, aggroRange: 7, wanderRange: 4, respawnTicks: 60,
-    emoji: "🌌", examineText: "A floating cloud of pure, unbridled chaotic magic in Deep Wilderness!", isBoss: true, bossTitle: "Lord of Chaos",
-    alwaysDrops: ["blood_money"],
+    emoji: "🌌", examineText: "A floating cloud of pure, unbridled chaotic magic in the Deep Emberwilds!", isBoss: true, bossTitle: "Lord of Chaos",
+    alwaysDrops: ["bounty_tokens"],
     dropTable: [
       { itemId: "pet_chaos_elemental", qtyMin: 1, qtyMax: 1, chance: 0.1, isRare: true },
       { itemId: "dragon_pickaxe", qtyMin: 1, qtyMax: 1, chance: 0.25, isRare: true },
       { itemId: "wilderness_loot_key", qtyMin: 1, qtyMax: 1, chance: 0.75 },
       { itemId: "clue_scroll_hard", qtyMin: 1, qtyMax: 1, chance: 0.4 },
-      { itemId: "blood_money", qtyMin: 200, qtyMax: 600, chance: 1.0 },
+      { itemId: "bounty_tokens", qtyMin: 200, qtyMax: 600, chance: 1.0 },
     ],
   },
   boss_venenatis: {
-    id: "boss_venenatis", name: "Venenatis the Spider Queen", combatLevel: 464, hp: 350, attackSpeed: 4, maxHit: 50,
+    id: "boss_venenatis", name: "Venomara the Spider Queen", combatLevel: 464, hp: 350, attackSpeed: 4, maxHit: 50,
     attackLevel: 350, strengthLevel: 380, defenceLevel: 260, defBonus: 70, rangedDefBonus: 60, magicDefBonus: 40,
     attackStyle: "MAGIC", aggressive: true, aggroRange: 7, wanderRange: 3, respawnTicks: 70,
-    emoji: "🕷️", examineText: "A giant venomous arachnid residing in the web-covered Wilderness ruins.", isBoss: true, bossTitle: "Spider Queen",
-    alwaysDrops: ["blood_money"],
+    emoji: "🕷️", examineText: "A giant venomous arachnid residing in the web-covered Emberwilds ruins.", isBoss: true, bossTitle: "Spider Queen",
+    alwaysDrops: ["bounty_tokens"],
     dropTable: [
       { itemId: "ring_of_the_gods", qtyMin: 1, qtyMax: 1, chance: 0.2, isRare: true },
       { itemId: "pet_venenatis", qtyMin: 1, qtyMax: 1, chance: 0.1, isRare: true },
       { itemId: "dragon_pickaxe", qtyMin: 1, qtyMax: 1, chance: 0.25, isRare: true },
       { itemId: "wilderness_loot_key", qtyMin: 1, qtyMax: 1, chance: 0.8 },
-      { itemId: "blood_money", qtyMin: 300, qtyMax: 800, chance: 1.0 },
+      { itemId: "bounty_tokens", qtyMin: 300, qtyMax: 800, chance: 1.0 },
     ],
   },
   boss_callisto: {
-    id: "boss_callisto", name: "Callisto the Elder Bear", combatLevel: 470, hp: 380, attackSpeed: 4, maxHit: 55,
+    id: "boss_callisto", name: "Ursalor the Elder Bear", combatLevel: 470, hp: 380, attackSpeed: 4, maxHit: 55,
     attackLevel: 360, strengthLevel: 400, defenceLevel: 300, defBonus: 85, rangedDefBonus: 80, magicDefBonus: 35,
     attackStyle: "MELEE", aggressive: true, aggroRange: 7, wanderRange: 3, respawnTicks: 70,
     emoji: "🐻", examineText: "A monstrous rampaging bear with seismic ground slams!", isBoss: true, bossTitle: "The Great Bear",
-    alwaysDrops: ["blood_money"],
+    alwaysDrops: ["bounty_tokens"],
     dropTable: [
       { itemId: "dragon_pickaxe", qtyMin: 1, qtyMax: 1, chance: 0.25, isRare: true },
       { itemId: "pet_callisto", qtyMin: 1, qtyMax: 1, chance: 0.1, isRare: true },
       { itemId: "wilderness_loot_key", qtyMin: 1, qtyMax: 1, chance: 0.8 },
       { itemId: "clue_scroll_hard", qtyMin: 1, qtyMax: 1, chance: 0.5 },
-      { itemId: "blood_money", qtyMin: 350, qtyMax: 900, chance: 1.0 },
+      { itemId: "bounty_tokens", qtyMin: 350, qtyMax: 900, chance: 1.0 },
     ],
   },
+};
+
+// === Zone aliases ===
+// data/zones.ts spawns enemies under their Eldmere ids, while the stat blocks
+// above still carry the original keys. Without these aliases the spawn falls
+// back to 1 HP, no drops and no quest credit. One stat block per enemy: the
+// alias copies the base block and only changes the id.
+const COMBAT_ALIASES: Record<string, string> = {
+  boss_embermaw: "boss_elvarg",
+  boss_chaos_wisp: "boss_chaos_elemental",
+  boss_venomara: "boss_venenatis",
+  boss_ursalor: "boss_callisto",
+  boss_ulm: "boss_olm",
+  boss_verza: "boss_tztok_jad",
+  bloodfiend: "bloodveld",
+};
+
+for (const [alias, base] of Object.entries(COMBAT_ALIASES)) {
+  if (COMBAT_NPCS[alias] || !COMBAT_NPCS[base]) continue;
+  COMBAT_NPCS[alias] = { ...COMBAT_NPCS[base], id: alias };
+}
+
+// Shattered Gods Dungeon bosses had no stat block at all.
+COMBAT_NPCS.boss_graardor = {
+  id: "boss_graardor", name: "General Graalor", combatLevel: 624, hp: 600, attackSpeed: 4, maxHit: 42,
+  attackLevel: 340, strengthLevel: 380, defenceLevel: 300, defBonus: 95, rangedDefBonus: 80, magicDefBonus: 60,
+  attackStyle: "MELEE", aggressive: true, aggroRange: 8, wanderRange: 2, respawnTicks: 9999,
+  emoji: "🛡️", examineText: "Warbringer High Warlord of the frozen battleground.", isBoss: true, bossTitle: "Warbringer High Warlord",
+  alwaysDrops: ["big_bones", "coins"],
+  dropTable: [
+    { itemId: "coins", qtyMin: 30000, qtyMax: 70000, chance: 1.0 },
+    { itemId: "dragon_scimitar", qtyMin: 1, qtyMax: 1, chance: 0.2, isRare: true },
+    { itemId: "dragon_platebody", qtyMin: 1, qtyMax: 1, chance: 0.15, isRare: true },
+    { itemId: "prayer_potion_4", qtyMin: 2, qtyMax: 4, chance: 0.7 },
+  ],
+};
+
+COMBAT_NPCS.boss_zilyana = {
+  id: "boss_zilyana", name: "Commander Zilvara", combatLevel: 596, hp: 550, attackSpeed: 4, maxHit: 38,
+  attackLevel: 320, strengthLevel: 330, defenceLevel: 310, defBonus: 85, rangedDefBonus: 90, magicDefBonus: 85,
+  attackStyle: "MAGIC", aggressive: true, aggroRange: 8, wanderRange: 2, respawnTicks: 9999,
+  emoji: "⚔️", examineText: "Dawnlight High Commander of the frozen battleground.", isBoss: true, bossTitle: "Dawnlight High Commander",
+  alwaysDrops: ["big_bones", "coins"],
+  dropTable: [
+    { itemId: "coins", qtyMin: 30000, qtyMax: 70000, chance: 1.0 },
+    { itemId: "dragon_scimitar", qtyMin: 1, qtyMax: 1, chance: 0.2, isRare: true },
+    { itemId: "dragon_platelegs", qtyMin: 1, qtyMax: 1, chance: 0.15, isRare: true },
+    { itemId: "prayer_potion_4", qtyMin: 2, qtyMax: 4, chance: 0.7 },
+  ],
 };
 
 export const HERBLORE_RECIPES = [
   {
     id: "clean_ranarr",
-    name: "Clean Ranarr Weed",
+    name: "Clean Mistleaf",
     herbId: "grimy_ranarr",
     secondaryId: "",
     resultId: "clean_ranarr",
     levelReq: 32,
     xp: 7.5,
-    desc: "Cleans a grimy Ranarr weed for potion making.",
+    desc: "Cleans a grimy Mistleaf for potion making.",
   },
   {
     id: "clean_toadflax",
-    name: "Clean Toadflax",
+    name: "Clean Fenlily",
     herbId: "grimy_toadflax",
     secondaryId: "",
     resultId: "clean_toadflax",
     levelReq: 38,
     xp: 8.0,
-    desc: "Cleans a grimy Toadflax.",
+    desc: "Cleans a grimy Fenlily.",
   },
   {
     id: "clean_torstol",
-    name: "Clean Torstol",
+    name: "Clean Emberroot",
     herbId: "grimy_torstol",
     secondaryId: "",
     resultId: "clean_torstol",
     levelReq: 85,
     xp: 15.0,
-    desc: "Cleans the legendary Torstol herb.",
+    desc: "Cleans the legendary Emberroot herb.",
   },
   {
     id: "brew_prayer_pot",
@@ -366,7 +436,7 @@ export const HERBLORE_RECIPES = [
     resultId: "prayer_potion_4",
     levelReq: 38,
     xp: 87.5,
-    desc: "Mix Clean Ranarr with Vial of Water to brew Prayer Potion.",
+    desc: "Mix Clean Mistleaf with Vial of Water to brew Prayer Potion.",
   },
   {
     id: "brew_super_attack",
@@ -376,7 +446,7 @@ export const HERBLORE_RECIPES = [
     resultId: "super_attack_potion",
     levelReq: 45,
     xp: 100.0,
-    desc: "Mix Clean Toadflax with Eye of Newt to brew Super Attack.",
+    desc: "Mix Clean Fenlily with Eye of Newt to brew Super Attack.",
   },
   {
     id: "brew_super_strength",
@@ -386,17 +456,17 @@ export const HERBLORE_RECIPES = [
     resultId: "super_strength_potion",
     levelReq: 55,
     xp: 125.0,
-    desc: "Mix Clean Ranarr with Limpwurt Root to brew Super Strength.",
+    desc: "Mix Clean Mistleaf with Limpwurt Root to brew Super Strength.",
   },
   {
     id: "brew_saradomin_brew",
-    name: "Saradomin Brew (4)",
+    name: "Lantern Draught (4)",
     herbId: "clean_toadflax",
     secondaryId: "crushed_nest",
     resultId: "saradomin_brew_4",
     levelReq: 81,
     xp: 180.0,
-    desc: "Mix Clean Toadflax with Crushed Bird Nest to brew Saradomin Brew.",
+    desc: "Mix Clean Fenlily with Crushed Bird Nest to brew Lantern Draught.",
   },
   {
     id: "brew_super_combat",
@@ -406,7 +476,7 @@ export const HERBLORE_RECIPES = [
     resultId: "super_combat_potion",
     levelReq: 90,
     xp: 250.0,
-    desc: "Combine Clean Torstol with Super Potions to brew Super Combat.",
+    desc: "Combine Clean Emberroot with Super Potions to brew Super Combat.",
   },
 ];
 
@@ -416,8 +486,8 @@ export const SLAYER_BOUNTY_OPTIONS = [
   { monsterType: "cave_bat", monsterName: "Cave Bats", minCount: 5, maxCount: 12, minLevel: 1, xpPerKill: 35, points: 5 },
   { monsterType: "bloodveld", monsterName: "Bloodvelds", minCount: 4, maxCount: 8, minLevel: 40, xpPerKill: 150, points: 15 },
   { monsterType: "boss_grimjaw", monsterName: "Grimjaw the Warlord", minCount: 1, maxCount: 1, minLevel: 25, xpPerKill: 450, points: 25 },
-  { monsterType: "boss_elvarg", monsterName: "Elvarg the Dragon", minCount: 1, maxCount: 1, minLevel: 50, xpPerKill: 850, points: 40 },
-  { monsterType: "boss_tztok_jad", monsterName: "TzTok-Jad (Fight Caves)", minCount: 1, maxCount: 1, minLevel: 70, xpPerKill: 2500, points: 100 },
+  { monsterType: "boss_elvarg", monsterName: "Embermaw the Cinderwyrm", minCount: 1, maxCount: 1, minLevel: 50, xpPerKill: 850, points: 40 },
+  { monsterType: "boss_tztok_jad", monsterName: "Cinderlord Vharos (Ember Caves)", minCount: 1, maxCount: 1, minLevel: 70, xpPerKill: 2500, points: 100 },
 ];
 
 
@@ -507,9 +577,9 @@ export const FURNITURE_RECIPES: FurnitureRecipe[] = [
   { id: "oak_altar", name: "Oak Altar", roomType: "CHAPEL", slotName: "altar", levelReq: 45, xp: 195, emoji: "✝️", materials: [{ itemId: "plank_oak", qty: 4 }, { itemId: "bolt_of_cloth", qty: 2 }], bonusDescription: "Provides +150% Prayer XP when offering bones!" },
   { id: "gilded_altar", name: "Gilded Altar", roomType: "CHAPEL", slotName: "altar", levelReq: 75, xp: 650, emoji: "✨", materials: [{ itemId: "plank_mahogany", qty: 4 }, { itemId: "gold_leaf", qty: 2 }], bonusDescription: "Provides massive +350% Prayer XP when offering bones!" },
   { id: "workbench", name: "Plank Workbench", roomType: "WORKSHOP", slotName: "workbench", levelReq: 15, xp: 75, emoji: "⚒️", materials: [{ itemId: "plank_wood", qty: 5 }, { itemId: "steel_nails", qty: 5 }], bonusDescription: "Allows crafting advanced materials in your house." },
-  { id: "repair_stand", name: "Armour Repair Stand", roomType: "WORKSHOP", slotName: "repair", levelReq: 55, xp: 240, emoji: "🛡️", materials: [{ itemId: "plank_oak", qty: 4 }, { itemId: "limestone_brick", qty: 2 }], bonusDescription: "Repairs damaged Barrows armor at a 50% gold discount." },
-  { id: "teleport_portal_lumbridge", name: "Mainland Teleport Portal", roomType: "PORTAL_CHAMBER", slotName: "portal_1", levelReq: 50, xp: 200, emoji: "🌀", materials: [{ itemId: "plank_teak", qty: 3 }, { itemId: "marble_block", qty: 1 }], bonusDescription: "Free unlimited instant teleport to Brindle Mainland!" },
-  { id: "teleport_portal_volcano", name: "Volcano Teleport Portal", roomType: "PORTAL_CHAMBER", slotName: "portal_2", levelReq: 70, xp: 350, emoji: "🌋", materials: [{ itemId: "plank_mahogany", qty: 3 }, { itemId: "marble_block", qty: 1 }], bonusDescription: "Free instant teleport straight to Crandor Volcano!" },
+  { id: "repair_stand", name: "Armour Repair Stand", roomType: "WORKSHOP", slotName: "repair", levelReq: 55, xp: 240, emoji: "🛡️", materials: [{ itemId: "plank_oak", qty: 4 }, { itemId: "steel_nails", qty: 5 }], bonusDescription: "Repairs damaged crypt armour at a 50% gold discount." },
+  { id: "teleport_portal_brindle", name: "Mainland Teleport Portal", roomType: "PORTAL_CHAMBER", slotName: "portal_1", levelReq: 50, xp: 200, emoji: "🌀", materials: [{ itemId: "plank_teak", qty: 3 }, { itemId: "marble_block", qty: 1 }], bonusDescription: "Free unlimited instant teleport to Brindle Mainland!" },
+  { id: "teleport_portal_volcano", name: "Volcano Teleport Portal", roomType: "PORTAL_CHAMBER", slotName: "portal_2", levelReq: 70, xp: 350, emoji: "🌋", materials: [{ itemId: "plank_mahogany", qty: 3 }, { itemId: "marble_block", qty: 1 }], bonusDescription: "Free instant teleport straight to the Cindervale Volcano!" },
   { id: "pet_bed_cushion", name: "Luxury Pet Cushion", roomType: "MENAGERIE", slotName: "pet_bed", levelReq: 37, xp: 140, emoji: "🛋️", materials: [{ itemId: "plank_oak", qty: 2 }, { itemId: "bolt_of_cloth", qty: 4 }], bonusDescription: "Houses and feeds your pet companions in comfort." },
   { id: "combat_dummy", name: "Undead Combat Dummy", roomType: "GARDEN", slotName: "dummy", levelReq: 53, xp: 220, emoji: "🎯", materials: [{ itemId: "plank_oak", qty: 3 }, { itemId: "bones", qty: 5 }], bonusDescription: "Practice weapon special attacks with infinite spec energy!" },
 ];
@@ -518,23 +588,23 @@ export const FURNITURE_RECIPES: FurnitureRecipe[] = [
 export const CLUE_STEPS_DATABASE: Record<string, any[]> = {
   EASY: [
     { id: "easy_1", tier: "EASY", type: "RIDDLE", clueText: "Speak to the chef whose banquet was in peril.", targetZone: "brindle_mainland", targetEntityId: "brindle_cook", hint: "Check the kitchen in Brindle Village." },
-    { id: "easy_2", tier: "EASY", type: "SEARCH", clueText: "Search the coop where feathers fly and fresh eggs are laid.", targetZone: "brindle_mainland", targetX: 18, targetY: 17, hint: "Look inside the chicken pen to the south." },
-    { id: "easy_3", tier: "EASY", type: "COORDINATE", clueText: "Dig near the sparkling shore where trout leap in the river.", targetZone: "brindle_mainland", targetX: 17, targetY: 5, hint: "River fishing spot in north-east." },
+    { id: "easy_2", tier: "EASY", type: "SEARCH", clueText: "Search the coop where feathers fly and fresh eggs are laid.", targetZone: "brindle_mainland", targetX: 26, targetY: 32, hint: "Look inside the chicken pen to the south-east." },
+    { id: "easy_3", tier: "EASY", type: "COORDINATE", clueText: "Dig near the sparkling shore where trout leap in the river.", targetZone: "brindle_mainland", targetX: 32, targetY: 24, hint: "The river bank by the fly fishing spot, east of town." },
   ],
   MEDIUM: [
     { id: "med_1", tier: "MEDIUM", type: "RIDDLE", clueText: "Seek the priest who guards the sanctum of the restless spirit.", targetZone: "brindle_mainland", targetEntityId: "brindle_priest", hint: "Father Joshua at the church." },
-    { id: "med_2", tier: "MEDIUM", type: "ANAGRAM", clueText: "Anagram: 'KARA NNAV' assigns bloody combat bounties across the realm.", targetZone: "brindle_mainland", targetEntityId: "npc_slayer_master", hint: "Vannaka the Slayer Master!" },
+    { id: "med_2", tier: "MEDIUM", type: "ANAGRAM", clueText: "Anagram: 'NARVON' assigns bloody combat bounties across the realm.", targetZone: "brindle_mainland", targetEntityId: "npc_slayer_master", hint: "Vannor the Slayer Master, near the Champions Guildhall." },
     { id: "med_3", tier: "MEDIUM", type: "SEARCH", clueText: "Search deep in the Goblin Den where Grimjaw hoards his stolen treasures.", targetZone: "grimjaw_lair", targetX: 10, targetY: 10, hint: "The boss chamber of Grimjaw's Lair." },
   ],
   HARD: [
     { id: "hard_1", tier: "HARD", type: "SEARCH", clueText: "Delve into the ancient Graveyard Crypt and search the altar of bones.", targetZone: "skeleton_crypt", targetX: 13, targetY: 7, hint: "Near Skeleton Warlord Malakor." },
-    { id: "hard_2", tier: "HARD", type: "COORDINATE", clueText: "Stand on the volcanic shores of Crandor Isle where Elvarg nests.", targetZone: "dragon_crypt", targetX: 12, targetY: 12, hint: "Crandor Dragon Crypt." },
-    { id: "hard_3", tier: "HARD", type: "RIDDLE", clueText: "Find the obsidian creature who sells obsidian weaponry for Tokkul.", targetZone: "tzhaar_fight_caves", targetEntityId: "npc_tzhaar_master", hint: "TzHaar Wave Arena." },
+    { id: "hard_2", tier: "HARD", type: "COORDINATE", clueText: "Stand on the scorched floor of the Cindervale Dragon Crypt where Embermaw nests.", targetZone: "dragon_crypt", targetX: 12, targetY: 12, hint: "Cindervale Dragon Crypt, below the Cinderwyrm's perch." },
+    { id: "hard_3", tier: "HARD", type: "RIDDLE", clueText: "Find the Emberkin smith who sells obsidian weaponry for Ember Tokens.", targetZone: "ember_caves", targetEntityId: "emberkin_master", hint: "Emberkin Wave Arena." },
   ],
   MASTER: [
-    { id: "master_1", tier: "MASTER", type: "RIDDLE", clueText: "Descend into the Chambers of Xeric and face Tekton the Obsidian Smith.", targetZone: "chambers_of_xeric", targetX: 12, targetY: 12, hint: "Raid Chamber 1." },
-    { id: "master_2", tier: "MASTER", type: "SEARCH", clueText: "Search the deep web-covered ruins of the Wilderness where Venenatis lurks.", targetZone: "deep_wilderness", targetX: 18, targetY: 6, hint: "Deep Wilderness Level 45." },
-    { id: "master_3", tier: "MASTER", type: "COORDINATE", clueText: "Stand beside the cosmic vortex of the Chaos Elemental in the Deep Wilderness.", targetZone: "deep_wilderness", targetX: 10, targetY: 4, hint: "Deep Wilderness Level 50." },
+    { id: "master_1", tier: "MASTER", type: "RIDDLE", clueText: "Descend into the Chambers of the Deep and face Ferron the Obsidian Smith.", targetZone: "chambers_of_the_deep", targetX: 13, targetY: 10, hint: "Raid Chamber 1, at the foot of the obsidian anvil." },
+    { id: "master_2", tier: "MASTER", type: "SEARCH", clueText: "Search the deep web-covered ruins of the Emberwilds where Venomara lurks.", targetZone: "deep_emberwilds", targetX: 22, targetY: 12, hint: "Deep Emberwilds, north of the safe border, by the spider queen's nest." },
+    { id: "master_3", tier: "MASTER", type: "COORDINATE", clueText: "Stand beside the cosmic vortex of the Chaos Wisp in the Deep Emberwilds.", targetZone: "deep_emberwilds", targetX: 14, targetY: 6, hint: "Deep Emberwilds, north of the safe border, beside the floating wisp." },
   ],
 };
 
@@ -548,75 +618,65 @@ export const BRINDLE_AGILITY_OBSTACLES = [
 
 // === Pet Menagerie & Perks Registry ===
 export const PETS_DATABASE: Record<string, { id: string; name: string; emoji: string; dialogue: string; trick: string; perkDescription: string }> = {
-  pet_baby_dragon: { id: "pet_baby_dragon", name: "Baby Green Dragon", emoji: "🐲", dialogue: "*Tiny roar!* Rawr!", trick: "Breathes a cute puff of green smoke rings!", perkDescription: "+5% Firemaking & Cooking success." },
-  pet_tztok_jad: { id: "pet_tztok_jad", name: "TzTok-Jad", emoji: "🌋", dialogue: "*Stomps feet angrily!* Tok-tok!", trick: "Drops a fiery meteor pebble with a heroic pose!", perkDescription: "+2 Max Hit in Fight Caves minigame." },
+  pet_baby_dragon: { id: "pet_baby_dragon", name: "Baby Cinderwyrm", emoji: "🐲", dialogue: "*Tiny roar!* Rawr!", trick: "Breathes a cute puff of green smoke rings!", perkDescription: "+5% Firemaking & Cooking success." },
+  pet_tztok_jad: { id: "pet_tztok_jad", name: "Cinderlord", emoji: "🌋", dialogue: "*Stomps feet angrily!* Tok-tok!", trick: "Drops a fiery meteor pebble with a heroic pose!", perkDescription: "+2 Max Hit in the Ember Caves minigame." },
   pet_skeleton: { id: "pet_skeleton", name: "Tiny Skeleton", emoji: "💀", dialogue: "*Rattles ribs merrily!* Clack clack!", trick: "Does an adorable moonwalk dance while rattling bones!", perkDescription: "+10% Prayer XP from burying bones." },
   pet_goblin: { id: "pet_goblin", name: "Mini Grimjaw", emoji: "👺", dialogue: "*Swings tiny club!* Goblins rule!", trick: "Does a joyful victory flip!", perkDescription: "+5% Coin drops from monsters." },
-  pet_olmlet: { id: "pet_olmlet", name: "Olmlet", emoji: "🐉", dialogue: "*Chirps with ancient draconic wisdom!*", trick: "Summons a mini crystal lightning storm!", perkDescription: "+10% Raid Points in Chambers of Xeric." },
-  pet_chaos_elemental: { id: "pet_chaos_elemental", name: "Chaos Elemental", emoji: "🌌", dialogue: "*Flashes with multicolored chaotic lights!*", trick: "Teleports playfully around in circles!", perkDescription: "+5% Magic accuracy in Wilderness." },
-  pet_venenatis: { id: "pet_venenatis", name: "Venenatis Spiderling", emoji: "🕷️", dialogue: "*Skitters happily!*", trick: "Spins a sparkling silk web hammock!", perkDescription: "+10% Poison resistance." },
-  pet_callisto: { id: "pet_callisto", name: "Callisto Cub", emoji: "🐻", dialogue: "*Playful bear growl!* Grrr!", trick: "Stands on hind legs and roars fiercely!", perkDescription: "+5% Melee defence against wild beasts." },
+  pet_olmlet: { id: "pet_olmlet", name: "Ulmlet", emoji: "🐉", dialogue: "*Chirps with ancient draconic wisdom!*", trick: "Summons a mini crystal lightning storm!", perkDescription: "+10% Raid Points in Chambers of the Deep." },
+  pet_chaos_elemental: { id: "pet_chaos_elemental", name: "Rift Wisp", emoji: "🌌", dialogue: "*Flashes with multicolored chaotic lights!*", trick: "Teleports playfully around in circles!", perkDescription: "+5% Magic accuracy in the Emberwilds." },
+  pet_venenatis: { id: "pet_venenatis", name: "Venomara Spiderling", emoji: "🕷️", dialogue: "*Skitters happily!*", trick: "Spins a sparkling silk web hammock!", perkDescription: "+10% Poison resistance." },
+  pet_callisto: { id: "pet_callisto", name: "Ursalor Cub", emoji: "🐻", dialogue: "*Playful bear growl!* Grrr!", trick: "Stands on hind legs and roars fiercely!", perkDescription: "+5% Melee defence against wild beasts." },
 };
-
-// === Dragon Slayer Quest Steps ===
-export const DRAGON_SLAYER_QUEST_STEPS = [
-  { step: 0, title: "Unspoken Legend", desc: "Speak with Captain Ned at Brindle Wharf to ask about sailing to Crandor Isle." },
-  { step: 1, title: "Chart of Crandor", desc: "Collect the 3 ancient map pieces from Melzar, Thalzar, and Lozar across dungeons." },
-  { step: 2, title: "Preparing the Ship", desc: "Bring 3 Oak Planks, 10 Steel Nails, and an Anti-Dragon Shield to Captain Ned." },
-  { step: 3, title: "Voyage to Crandor", desc: "Board Ned's vessel at Brindle Port to sail to the volcanic Crandor Isle." },
-  { step: 4, title: "Slay Elvarg", desc: "Enter Crandor Dragon Crypt and slay Elvarg the Green Dragon!" },
-  { step: 5, title: "Dragon Slayer Victorious", desc: "Quest Complete! Unlocked ability to equip Rune Platebodies and earned 10,000 XP!" },
-];
 
 // === Combat Achievements Tasks ===
 export const COMBAT_ACHIEVEMENTS = [
   { id: "ca_goblin", name: "Goblin Exterminator", tier: "EASY", desc: "Slay 10 Goblins in Brindle Village.", reqKc: 10, targetNpcId: "goblin", points: 1 },
-  { id: "ca_grimjaw", name: "Grimjaw's Demise", tier: "EASY", desc: "Defeat Goblin Boss Grimjaw in his lair.", reqKc: 1, targetNpcId: "grimjaw", points: 2 },
-  { id: "ca_malakor", name: "Bone Crusher", tier: "MEDIUM", desc: "Defeat Skeleton Warlord Malakor.", reqKc: 1, targetNpcId: "skeleton_warlord", points: 3 },
-  { id: "ca_jad_1", tier: "HARD", name: "Fight Cave Survivor", desc: "Conquer all 10 waves and slay TzTok-Jad in the TzHaar Arena.", reqKc: 1, targetNpcId: "boss_tztok_jad", points: 5 },
-  { id: "ca_tekton", tier: "ELITE", name: "Hammer & Anvil", desc: "Slay Tekton the Obsidian Smith in Chambers of Xeric.", reqKc: 1, targetNpcId: "boss_tekton", points: 6 },
-  { id: "ca_olm", tier: "MASTER", name: "Dragon Slayer of Xeric", desc: "Defeat The Great Olm in Chambers of Xeric.", reqKc: 1, targetNpcId: "boss_olm", points: 10 },
-  { id: "ca_elvarg", tier: "HARD", name: "Crandor Fireproof", desc: "Slay Elvarg the Green Dragon.", reqKc: 1, targetNpcId: "boss_elvarg", points: 5 },
-  { id: "ca_wildy_boss", tier: "ELITE", name: "Wilderness Sovereign", desc: "Defeat Chaos Elemental in Deep Wilderness.", reqKc: 1, targetNpcId: "boss_chaos_elemental", points: 7 },
+  { id: "ca_grimjaw", name: "Grimjaw's Demise", tier: "EASY", desc: "Defeat Goblin Boss Grimjaw in his lair.", reqKc: 1, targetNpcId: "boss_grimjaw", points: 2 },
+  { id: "ca_malakor", name: "Bone Crusher", tier: "MEDIUM", desc: "Defeat Skeleton Warlord Malakor.", reqKc: 1, targetNpcId: "boss_malakor", points: 3 },
+  { id: "ca_jad_1", tier: "HARD", name: "Ember Cave Survivor", desc: "Conquer all 10 waves and slay Cinderlord Vharos in the Emberkin Arena.", reqKc: 1, targetNpcId: "boss_tztok_jad", points: 5 },
+  { id: "ca_tekton", tier: "ELITE", name: "Hammer & Anvil", desc: "Slay Ferron the Obsidian Smith in the Chambers of the Deep.", reqKc: 1, targetNpcId: "boss_tekton", points: 6 },
+  { id: "ca_olm", tier: "MASTER", name: "Wyrm Bane of the Deep", desc: "Defeat The Great Ulm in the Chambers of the Deep.", reqKc: 1, targetNpcId: "boss_olm", points: 10 },
+  { id: "ca_elvarg", tier: "HARD", name: "Cindervale Fireproof", desc: "Slay Embermaw the Cinderwyrm.", reqKc: 1, targetNpcId: "boss_elvarg", points: 5 },
+  { id: "ca_wildy_boss", tier: "ELITE", name: "Emberwilds Sovereign", desc: "Defeat the Rift Wraith in the Deep Emberwilds.", reqKc: 1, targetNpcId: "boss_chaos_elemental", points: 7 },
 ];
 
 // === Collection Log Categories ===
 export const COLLECTION_LOG_CATEGORIES = [
   {
     id: "raids_cox",
-    name: "Chambers of Xeric",
+    name: "Chambers of the Deep",
     emoji: "🐉",
     items: ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "ancestral_hat", "pet_olmlet", "dexterous_prayer_scroll", "arcane_prayer_scroll"],
   },
   {
     id: "raids_tob",
-    name: "Theatre of Blood",
+    name: "Theatre of Thorns",
     emoji: "🩸",
     items: ["scythe_of_vitur", "sanguinesti_staff", "avernic_defender"],
   },
   {
     id: "bosses_barrows",
-    name: "Barrows Crypts",
+    name: "Sunken Crypts",
     emoji: "⚰️",
     items: ["dharoks_greataxe", "dharoks_helm", "dharoks_platebody", "dharoks_platelegs", "guthans_warspear"],
   },
   {
     id: "bosses_gwd",
-    name: "God Wars Dungeon",
+    name: "Shattered Gods Dungeon",
     emoji: "⚔️",
     items: ["bandos_godsword", "saradomin_godsword", "armadyl_godsword", "bandos_chestplate", "bandos_tassets"],
   },
   {
     id: "bosses_wildy",
-    name: "Wilderness Bosses",
+    name: "Emberwilds Bosses",
     emoji: "🌌",
-    items: ["pet_chaos_elemental", "pet_venenatis", "pet_callisto", "dragon_pickaxe", "tyrannical_ring", "voidwaker_blade", "wilderness_loot_key", "blood_money"],
+    items: ["pet_chaos_elemental", "pet_venenatis", "pet_callisto", "dragon_pickaxe", "tyrannical_ring", "voidwaker_blade", "wilderness_loot_key", "bounty_tokens"],
   },
   {
     id: "minigame_fightcaves",
-    name: "TzHaar Fight Caves",
+    name: "Emberkin Ember Caves",
     emoji: "🌋",
-    items: ["fire_cape", "pet_tztok_jad", "tzhaar_ket_om", "obsidian_shield", "tokkul"],
+    items: ["ember_cape", "pet_tztok_jad", "emberkin_maul", "obsidian_shield", "ember_tokens"],
   },
   {
     id: "treasure_trails",
@@ -632,30 +692,63 @@ export const COLLECTION_LOG_CATEGORIES = [
   },
 ];
 export const DEFAULT_LEADERBOARD = [
-  { rank: 1, playerName: "Zezima", combatLevel: 126, totalLevel: 2277, totalXp: 460000000, bossKills: 1450, raidsCompleted: 320, cluesSolved: 450 },
-  { rank: 2, playerName: "Woox", combatLevel: 126, totalLevel: 2277, totalXp: 420000000, bossKills: 2800, raidsCompleted: 850, cluesSolved: 210 },
-  { rank: 3, playerName: "Lynx Titan", combatLevel: 126, totalLevel: 2277, totalXp: 500000000, bossKills: 920, raidsCompleted: 180, cluesSolved: 110 },
-  { rank: 4, playerName: "Bonis", combatLevel: 124, totalLevel: 2150, totalXp: 280000000, bossKills: 650, raidsCompleted: 140, cluesSolved: 310 },
-  { rank: 5, playerName: "BarrowsKing", combatLevel: 115, totalLevel: 1980, totalXp: 150000000, bossKills: 1200, raidsCompleted: 95, cluesSolved: 190 },
+  { rank: 1, playerName: "Ashvane", combatLevel: 126, totalLevel: 2277, totalXp: 460000000, bossKills: 1450, raidsCompleted: 320, cluesSolved: 450 },
+  { rank: 2, playerName: "Kestrel", combatLevel: 126, totalLevel: 2277, totalXp: 420000000, bossKills: 2800, raidsCompleted: 850, cluesSolved: 210 },
+  { rank: 3, playerName: "Torvald the Bold", combatLevel: 126, totalLevel: 2277, totalXp: 500000000, bossKills: 920, raidsCompleted: 180, cluesSolved: 110 },
+  { rank: 4, playerName: "Vareth", combatLevel: 124, totalLevel: 2150, totalXp: 280000000, bossKills: 650, raidsCompleted: 140, cluesSolved: 310 },
+  { rank: 5, playerName: "Cryptwarden", combatLevel: 115, totalLevel: 1980, totalXp: 150000000, bossKills: 1200, raidsCompleted: 95, cluesSolved: 190 },
 ];
 
 // === Thieving Targets ===
 export const THIEVING_TARGETS = [
   { id: "man", name: "Village Man", reqLevel: 1, xpAward: 8, failDamage: 1, emoji: "🧔", lootTable: [{ itemId: "coins", qtyMin: 3, qtyMax: 12, chance: 1.0 }] },
   { id: "farmer", name: "Master Farmer", reqLevel: 38, xpAward: 43, failDamage: 3, emoji: "👨‍🌾", lootTable: [{ itemId: "ranarr_seed", qtyMin: 1, qtyMax: 1, chance: 0.15 }, { itemId: "watermelon_seed", qtyMin: 1, qtyMax: 3, chance: 0.4 }] },
-  { id: "knight", name: "Ardougne Knight", reqLevel: 55, xpAward: 84, failDamage: 4, emoji: "🛡️", lootTable: [{ itemId: "coins", qtyMin: 50, qtyMax: 150, chance: 1.0 }] },
-  { id: "gem_stall", name: "Market Gem Stall", reqLevel: 75, xpAward: 160, failDamage: 5, emoji: "💎", lootTable: [{ itemId: "stolen_gem", qtyMin: 1, qtyMax: 2, chance: 1.0 }, { itemId: "uncut_dragonstone", qtyMin: 1, qtyMax: 1, chance: 0.1 }] },
+  { id: "knight", name: "Lantern Knight", reqLevel: 55, xpAward: 84, failDamage: 4, emoji: "🛡️", lootTable: [{ itemId: "coins", qtyMin: 50, qtyMax: 150, chance: 1.0 }] },
+  { id: "gem_stall", name: "Market Gem Stall", reqLevel: 75, xpAward: 160, failDamage: 5, emoji: "💎", lootTable: [{ itemId: "stolen_gem", qtyMin: 1, qtyMax: 2, chance: 1.0 }, { itemId: "dragonstone", qtyMin: 1, qtyMax: 1, chance: 0.1 }] },
 ];
 
 // === Production Recipes ===
 export const CRAFTING_RECIPES = [
   { id: "craft_green_body", name: "Green D'hide Body", skillName: "Crafting" as const, reqLevel: 63, xp: 186, emoji: "🥋", inputs: [{ itemId: "green_dragonhide", qty: 3 }], outputItemId: "green_dhide_body", outputQty: 1 },
-  { id: "craft_black_body", name: "Black D'hide Body", skillName: "Crafting" as const, reqLevel: 84, xp: 258, emoji: "🥋", inputs: [{ itemId: "black_dhide", qty: 3 }], outputItemId: "black_dhide_body", outputQty: 1 },
 ];
 
-export const BATTLE_HONOURS = [];
-export const TREASURE_ALBUM_CATEGORIES = [];
-export const EMBERMAW_QUEST_STEPS = [];
+// === Battle Honours (combat achievements) ===
+// targetNpcId must match a key in COMBAT_NPCS and an entityType in zones.ts;
+// the playthrough test checks both so a rename cannot empty this panel.
+export const BATTLE_HONOURS: CombatAchievementTask[] = [
+  { id: "bh_rats", name: "Cellar Pest", tier: "EASY", desc: "Defeat 5 Giant rats.", targetNpcId: "giant_rat", reqKc: 5, points: 1 },
+  { id: "bh_goblins", name: "Goblin Cull", tier: "EASY", desc: "Defeat 10 Goblins.", targetNpcId: "goblin", reqKc: 10, points: 1 },
+  { id: "bh_skeletons", name: "Bone Breaker", tier: "MEDIUM", desc: "Defeat 25 Restless Skeletons.", targetNpcId: "skeleton", reqKc: 25, points: 2 },
+  { id: "bh_grimjaw", name: "Warlord's End", tier: "MEDIUM", desc: "Defeat Grimjaw, the Goblin Warlord.", targetNpcId: "boss_grimjaw", reqKc: 1, points: 2 },
+  { id: "bh_malakor", name: "Crypt Cleanser", tier: "HARD", desc: "Defeat Malakor, the Skeletal Warlord.", targetNpcId: "boss_malakor", reqKc: 1, points: 3 },
+  { id: "bh_embermaw", name: "Wyrm Slayer", tier: "HARD", desc: "Defeat Embermaw in the Cindervale Dragon Crypt.", targetNpcId: "boss_embermaw", reqKc: 1, points: 3 },
+  { id: "bh_tekton", name: "Smith of the Deep", tier: "ELITE", desc: "Defeat Ferron the Obsidian Smith.", targetNpcId: "boss_tekton", reqKc: 1, points: 5 },
+  { id: "bh_shattered", name: "Shattered Gods", tier: "MASTER", desc: "Defeat General Graalor and Commander Zilvara.", targetNpcId: "boss_graardor", reqKc: 1, points: 8 },
+];
+
+// === Treasure Album ===
+// Item ids must exist in data/items.ts; the playthrough test checks every id.
+export const TREASURE_ALBUM_CATEGORIES: TreasureAlbumCategory[] = [
+  {
+    id: "raids_deep",
+    name: "Chambers of the Deep",
+    emoji: "🐉",
+    items: ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "ancestral_hat", "dexterous_prayer_scroll", "arcane_prayer_scroll"],
+  },
+  {
+    id: "bosses_eldmere",
+    name: "Eldmere Bosses",
+    emoji: "⚔️",
+    items: ["dragon_scimitar", "dragon_platelegs", "dragon_platebody", "granite_maul", "draconic_visage", "fire_cape", "obsidian_shield"],
+  },
+  {
+    id: "emberwilds",
+    name: "Deep Emberwilds",
+    emoji: "🌋",
+    items: ["bounty_tokens", "wilderness_loot_key", "dragon_pickaxe", "ring_of_the_gods", "ember_cape", "combat_hilt"],
+  },
+];
+
 export const RIDDLE_STEPS_DATABASE = CLUE_STEPS_DATABASE;
 export const FLETCHING_RECIPES = [];
 export const HERBALISM_RECIPES = HERBLORE_RECIPES;

@@ -134,6 +134,25 @@ export interface ZonePropPlacement {
   blocks?: boolean;
 }
 
+/** A whole building drawn as one structure: walls, roof, door, windows. */
+export interface ZoneBuilding {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  style?: "house" | "tavern" | "shop" | "smithy" | "bank" | "chapel" | "guild" | "castle" | "mill" | "barn";
+  name?: string;
+}
+
+/** A ploughed field with crop rows. Decorative: it does not block movement. */
+export interface ZoneField {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  crop?: "wheat" | "veg";
+}
+
 export interface ZoneDefinition {
   id: string;
   name: string;
@@ -146,6 +165,8 @@ export interface ZoneDefinition {
   customTileMap: Map<string, ZoneTileType>;
   entities: ZoneEntitySpawn[];
   props?: ZonePropPlacement[];
+  buildings?: ZoneBuilding[];
+  fields?: ZoneField[];
 }
 
 export interface SkillDefinition {
@@ -393,13 +414,6 @@ export interface CombatAchievementTask {
   targetNpcId?: string;
   reqKc?: number;
   points: number;
-}
-
-// === Embermaw's Fall ===
-export interface EmbermawQuestState {
-  step: number; // 0: Not started, 1: Talked to Bram, 2: Collect 3 map pieces, 3: Ship ready, 4: Sailed to Cindervale, 5: Defeated Embermaw
-  mapPiecesCollected: { p1: boolean; p2: boolean; p3: boolean };
-  embermawDefeated: boolean;
 }
 
 // === Guild Hall ===

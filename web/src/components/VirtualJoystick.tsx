@@ -128,9 +128,15 @@ export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({
         width: size,
         height: size,
         borderRadius: "50%",
-        background: "radial-gradient(circle, rgba(38,28,20,0.85) 0%, rgba(18,14,10,0.92) 100%)",
-        border: isActive ? "2px solid #FFD700" : "2px solid #8D6E63",
-        boxShadow: isActive ? "0 0 14px rgba(255,215,0,0.4)" : "0 4px 12px rgba(0,0,0,0.6)",
+        background: isActive
+          ? "radial-gradient(circle at 50% 40%, rgba(64,48,32,0.95) 0%, rgba(20,15,10,0.95) 100%)"
+          : "radial-gradient(circle at 50% 40%, rgba(38,28,20,0.8) 0%, rgba(18,14,10,0.9) 100%)",
+        border: isActive ? "2px solid #FFD700" : "2px solid rgba(141,110,99,0.85)",
+        boxShadow: isActive
+          ? "0 0 16px rgba(255,215,0,0.35), inset 0 0 12px rgba(0,0,0,0.75)"
+          : "0 3px 10px rgba(0,0,0,0.55), inset 0 0 10px rgba(0,0,0,0.65)",
+        opacity: isActive ? 1 : 0.82,
+        transition: "opacity 0.15s ease-out, box-shadow 0.15s ease-out",
         position: "relative",
         touchAction: "none",
         userSelect: "none",
@@ -141,11 +147,24 @@ export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({
       }}
       aria-label="Virtual Movement Thumbstick"
     >
+      {/* Soft travel ring, so the knob has a track to slide along */}
+      <div
+        style={{
+          position: "absolute",
+          width: maxDistance * 2,
+          height: maxDistance * 2,
+          borderRadius: "50%",
+          border: `1px dashed ${isActive ? "rgba(255,215,0,0.45)" : "rgba(141,110,99,0.35)"}`,
+          transition: "border-color 0.15s ease-out",
+          pointerEvents: "none",
+        }}
+      />
+
       {/* Direction indicators */}
-      <span style={{ position: "absolute", top: 4, color: "#8D6E63", fontSize: 9, fontWeight: "bold" }}>▲</span>
-      <span style={{ position: "absolute", bottom: 4, color: "#8D6E63", fontSize: 9, fontWeight: "bold" }}>▼</span>
-      <span style={{ position: "absolute", left: 6, color: "#8D6E63", fontSize: 9, fontWeight: "bold" }}>◀</span>
-      <span style={{ position: "absolute", right: 6, color: "#8D6E63", fontSize: 9, fontWeight: "bold" }}>▶</span>
+      <span style={{ position: "absolute", top: 3, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>▲</span>
+      <span style={{ position: "absolute", bottom: 3, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>▼</span>
+      <span style={{ position: "absolute", left: 5, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>◀</span>
+      <span style={{ position: "absolute", right: 5, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>▶</span>
 
       {/* Draggable Knob */}
       <div
@@ -154,10 +173,12 @@ export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({
           height: knobRadius * 2,
           borderRadius: "50%",
           background: isActive
-            ? "radial-gradient(circle, #FFE082 0%, #FFA000 100%)"
-            : "radial-gradient(circle, #D7CCC8 0%, #8D6E63 100%)",
-          border: isActive ? "2px solid #FFF" : "1.5px solid #5D4037",
-          boxShadow: "0 2px 6px rgba(0,0,0,0.7)",
+            ? "radial-gradient(circle at 35% 30%, #FFF3C4 0%, #FFC107 45%, #B26A00 100%)"
+            : "radial-gradient(circle at 35% 30%, #EFE9E2 0%, #B9A79B 55%, #6D5440 100%)",
+          border: isActive ? "1.5px solid #FFF6D8" : "1.5px solid #4E3A2A",
+          boxShadow: isActive
+            ? "0 3px 8px rgba(0,0,0,0.6), 0 0 10px rgba(255,193,7,0.55), inset 0 -2px 4px rgba(0,0,0,0.35)"
+            : "0 2px 5px rgba(0,0,0,0.6), inset 0 -2px 3px rgba(0,0,0,0.25)",
           transform: `translate(${knobPos.x}px, ${knobPos.y}px)`,
           transition: isActive ? "none" : "transform 0.15s ease-out",
           pointerEvents: "none",

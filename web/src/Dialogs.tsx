@@ -5,22 +5,52 @@ import {
   addToInventory, removeFromInventory, countItem, addChat, changeZone, addXp,
   assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
-  finishRaidAndReward, solveRiddleStep, openRewardCasket, summonPet, interactPet,
-  createMarketOffer, progressEmbermawQuest, createGuild, openCryptChest, finishThornsRaid, pickpocketTarget,
+  finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, openRewardCasket, summonPet, interactPet,
+  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, pickpocketTarget,
   reclaimGravestone
 } from "./engine";
 import { bossRecommendation } from "./progressionEngine";
+
+// Tutorial speech is rebuilt on every render and the game renders once per
+// tick, so a bare setTimeout here advanced the step again and again and
+// skipped steps. Advance at most once per entity and step.
+const tutorialAdvanceArmed = new Set<string>();
+function advanceTutorialOnce(
+  setState: (updater: (s: GameState) => void) => void,
+  entityType: Parameters<typeof talkTutorialNpc>[1],
+  step: number,
+) {
+  const key = `${entityType}:${step}`;
+  if (tutorialAdvanceArmed.has(key)) return;
+  tutorialAdvanceArmed.add(key);
+  setTimeout(() => setState(s => { talkTutorialNpc(s, entityType); }), 120);
+}
 import { getItem } from "./data/items";
-import { talkTutorialNpc, startCooksErrand, completeCooksErrand, startRestlessSpirit, completeRestlessSpirit, startEmbermawQuest, completeEmbermawQuest } from "./quests";
-import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, EMBERMAW_QUEST_STEPS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES } from "./data/gameConfig";
+import { talkTutorialNpc } from "./quests";
+import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES } from "./data/gameConfig";
 import type { HouseRoomType } from "./types";
 import {
   questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt,
-  objectiveProgress, canComplete, npcDialogueLines, npcDialogueTopics, storyOnTalk, journalViewModel,
+  objectiveRows, canComplete, npcDialogueLines, npcDialogueTopics, storyOnTalk, journalViewModel,
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
-  rankName, type StoryQuest,
+  rankName, isQuestDone, endgameGoalsFor, type StoryQuest,
 } from "./storyEngine";
 import { playNpcVoice, stopNpcVoice } from "./npcVoice";
+import { isUniqueItem } from "./lootEngine";
+import { t } from "./i18n";
+
+/** Names used when a quest must be handed in at another person. */
+const NPC_DISPLAY: Record<string, string> = {
+  npc_cook: "the Head Cook",
+  npc_priest: "Father Joshua",
+  npc_ghost: "the Restless Spirit",
+  npc_shopkeeper_weapons: "Guildmaster Brian",
+  npc_captain_bram: "Captain Bram",
+};
+
+function npcName(npcId: string): string {
+  return NPC_DISPLAY[npcId] ?? npcId.replace(/^npc_/, "").replace(/_/g, " ");
+}
 
 interface DialogProps {
   state: GameState;
@@ -29,50 +59,80 @@ interface DialogProps {
   onClose: () => void;
 }
 
+// One look for every window: warm parchment frame, dark panel, gold header.
+// All dialogs share these tokens, so a change here restyles the whole game.
 const overlayStyle: React.CSSProperties = {
   position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
-  background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center",
-  zIndex: 100,
+  background: "radial-gradient(circle at 50% 38%, rgba(28,18,10,0.55), rgba(0,0,0,0.82))",
+  display: "flex", alignItems: "center", justifyContent: "center",
+  zIndex: 100, backdropFilter: "blur(2px)",
 };
 
 const dialogStyle: React.CSSProperties = {
-  background: "#251E17", border: "2px solid #8D6E63", borderRadius: 8,
-  width: 360, maxHeight: "85%", display: "flex", flexDirection: "column",
-  boxShadow: "0 10px 30px rgba(0,0,0,0.8)",
+  background: "linear-gradient(180deg, #2B221A 0%, #1A1410 100%)",
+  border: "2px solid #A9825B", borderRadius: 12,
+  width: "min(94vw, 380px)", maxHeight: "88%", display: "flex", flexDirection: "column",
+  boxShadow: "0 18px 50px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,215,130,0.14)",
+  overflow: "hidden",
 };
 
 const dialogHeader: React.CSSProperties = {
-  display: "flex", alignItems: "center", padding: "8px 12px", borderBottom: "1px solid #4a3a2a",
-  background: "linear-gradient(180deg, #3A2B1D 0%, #20170F 100%)",
+  display: "flex", alignItems: "center", gap: 8, padding: "10px 12px",
+  borderBottom: "1px solid #5A4630",
+  background: "linear-gradient(180deg, #4A3623 0%, #241A12 100%)",
+};
+
+/** Title text inside a header. Same colour and weight everywhere. */
+const dialogTitle: React.CSSProperties = {
+  color: "#FFD700", fontWeight: "bold", fontSize: 13, letterSpacing: 0.2,
+  textShadow: "0 1px 0 #000", flex: 1,
 };
 
 const closeBtn: React.CSSProperties = {
-  background: "#FF4444", border: "none", color: "#FFF", width: 24, height: 24,
-  borderRadius: 4, cursor: "pointer", fontSize: 12,
+  background: "linear-gradient(180deg, #C0392B 0%, #8E2418 100%)",
+  border: "1px solid #E57373", color: "#FFF", width: 26, height: 26,
+  borderRadius: 999, cursor: "pointer", fontSize: 12, lineHeight: 1,
+  fontWeight: "bold", flexShrink: 0,
 };
 
 const tabBtn: React.CSSProperties = {
-  padding: "4px 12px", border: "1px solid #4a3a2a", background: "#2a2a1a",
-  color: "#aaa", fontSize: 10, cursor: "pointer", borderRadius: 3,
+  padding: "5px 12px", border: "1px solid #4a3a2a", background: "#241C15",
+  color: "#BCA98F", fontSize: 10.5, cursor: "pointer", borderRadius: 6,
 };
 
 const activeTabBtn: React.CSSProperties = {
-  ...tabBtn, background: "#4a3a2a", color: "#FFD700", fontWeight: "bold",
+  ...tabBtn, background: "linear-gradient(180deg, #5A4326 0%, #3A2A1A 100%)",
+  border: "1px solid #C9A227", color: "#FFD700", fontWeight: "bold",
 };
 
 const listStyle: React.CSSProperties = {
-  overflowY: "auto", flex: 1, maxHeight: 220,
+  overflowY: "auto", flex: 1, maxHeight: 220, padding: 8,
 };
 
 const listItemStyle: React.CSSProperties = {
-  display: "flex", alignItems: "center", gap: 6, padding: "4px 6px",
-  borderBottom: "1px solid #3a3a2a",
+  display: "flex", alignItems: "center", gap: 8, padding: "7px 6px",
+  borderBottom: "1px solid #3A2F24",
 };
 
 const buyBtn: React.CSSProperties = {
-  padding: "4px 10px", background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)", border: "1px solid #81C784",
-  color: "#FFF", fontSize: 10, fontWeight: "bold", cursor: "pointer", borderRadius: 4,
+  padding: "5px 12px", background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
+  border: "1px solid #81C784", color: "#FFF", fontSize: 10.5, fontWeight: "bold",
+  cursor: "pointer", borderRadius: 6, boxShadow: "0 1px 0 rgba(0,0,0,0.4)",
 };
+
+/** One card for quests and bounties: raised panel with a warm edge. */
+const cardStyle: React.CSSProperties = {
+  background: "linear-gradient(180deg, #261D16 0%, #1A1410 100%)",
+  border: "1px solid #4A3A2A", borderRadius: 8, padding: 9, marginBottom: 7,
+  boxShadow: "inset 0 1px 0 rgba(255,215,130,0.07)",
+};
+
+/** Small status chip: coloured border and text for Available/Ready/Done. */
+const statusPill = (color: string): React.CSSProperties => ({
+  color, border: `1px solid ${color}`, borderRadius: 999, padding: "1px 8px",
+  fontSize: 9, fontWeight: "bold", whiteSpace: "nowrap",
+  background: "rgba(0,0,0,0.35)",
+});
 
 export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state, setState, forceUpdate, onClose, shopType }) => {
   const [mode, setMode] = useState<"buy" | "sell">("buy");
@@ -103,17 +163,17 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
     <div style={overlayStyle}>
       <div style={dialogStyle}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold" }}>
-            {isEmberToken ? "🌋 Emberkin Ember Tokens Exchange" : isSlayer ? "💀 Slayer Rewards Vault" : "🏪 Merchant Shop"}
+          <span style={dialogTitle}>
+            {isEmberToken ? t("🌋 Emberkin Ember Tokens Exchange") : isSlayer ? t("💀 Slayer Rewards Vault") : t("🏪 Merchant Shop")}
           </span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ display: "flex", gap: 4, padding: 4 }}>
-          <button onClick={() => setMode("buy")} style={mode === "buy" ? activeTabBtn : tabBtn}>Buy</button>
+        <div style={{ display: "flex", gap: 6, padding: "6px 8px", borderBottom: "1px solid #33271C" }}>
+          <button onClick={() => setMode("buy")} style={mode === "buy" ? activeTabBtn : tabBtn}>{t("Buy")}</button>
           {!isEmberToken && !isSlayer && (
-            <button onClick={() => setMode("sell")} style={mode === "sell" ? activeTabBtn : tabBtn}>Sell</button>
+            <button onClick={() => setMode("sell")} style={mode === "sell" ? activeTabBtn : tabBtn}>{t("Sell")}</button>
           )}
-          <span style={{ color: "#FFD700", fontSize: 10, marginLeft: "auto", alignSelf: "center", fontWeight: "bold" }}>
+          <span style={{ color: "#FFD700", fontSize: 11, marginLeft: "auto", alignSelf: "center", fontWeight: "bold", background: "rgba(0,0,0,0.35)", border: "1px solid #5A4630", borderRadius: 999, padding: "2px 10px" }}>
             {getCurrencyLabel()}
           </span>
         </div>
@@ -123,30 +183,39 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
               <div key={item.itemId} style={listItemStyle}>
                 <span style={{ fontSize: 16 }}>{getItem(item.itemId).iconEmoji}</span>
                 <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
-                  <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>{getItem(item.itemId).name}</span>
-                  <span style={{ color: "#AAA", fontSize: 7.5 }}>{getItem(item.itemId).examine}</span>
+                  <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{getItem(item.itemId).name}</span>
+                  <span style={{ color: "#A99C8C", fontSize: 8.5, lineHeight: 1.3 }}>{getItem(item.itemId).examine}</span>
                 </div>
-                <span style={{ color: isEmberToken ? "#FF5722" : isSlayer ? "#00E5FF" : "#FFD700", fontSize: 9.5, fontWeight: "bold", marginRight: 4 }}>
+                <span style={{ color: isEmberToken ? "#FF5722" : isSlayer ? "#00E5FF" : "#FFD700", fontSize: 10.5, fontWeight: "bold", marginRight: 4 }}>
                   {item.price} {isEmberToken ? "Ember Tokens" : isSlayer ? "Pts" : "gp"}
                 </span>
                 <button
                   onClick={() => handleBuy(item.itemId, item.price)}
                   style={buyBtn}
-                >Buy</button>
+                >{t("Buy")}</button>
               </div>
             ))
           ) : (
-            state.player.inventory.filter(s => s && s.itemId !== "coins").map((slot, i) => slot && (
-              <div key={i} style={listItemStyle}>
-                <span style={{ fontSize: 16 }}>{getItem(slot.itemId).iconEmoji}</span>
-                <span style={{ color: "#FFF", fontSize: 10, flex: 1 }}>{getItem(slot.itemId).name} ({slot.amount})</span>
-                <span style={{ color: "#FFD700", fontSize: 10 }}>{Math.floor(getItem(slot.itemId).value * 0.6)}gp</span>
-                <button
-                  onClick={() => { setState(s => { sellToShop(s, slot.itemId, 1); }); forceUpdate(); }}
-                  style={buyBtn}
-                >Sell</button>
-              </div>
-            ))
+            state.player.inventory.filter(s => s && s.itemId !== "coins").map((slot, i) => {
+              if (!slot) return null;
+              const def = getItem(slot.itemId);
+              // Chase trophies and pets are never sold: say so here instead of
+              // letting the player press a button that always fails.
+              const tradable = !def.isPet && !isUniqueItem(slot.itemId);
+              return (
+                <div key={i} style={listItemStyle}>
+                  <span style={{ fontSize: 16 }}>{def.iconEmoji}</span>
+                  <span style={{ color: "#FFF", fontSize: 11, flex: 1 }}>{def.name} <span style={{ color: "#A99C8C", fontSize: 9.5 }}>×{slot.amount}</span></span>
+                  <span style={{ color: tradable ? "#FFD700" : "#8D8D8D", fontSize: 10.5 }}>{tradable ? `${Math.floor(def.value * 0.6)}gp` : t("Trophy")}</span>
+                  <button
+                    disabled={!tradable}
+                    title={tradable ? "Sell one" : "Merchants never buy chase trophies or pets"}
+                    onClick={() => { setState(s => { sellToShop(s, slot.itemId, 1); }); forceUpdate(); }}
+                    style={{ ...buyBtn, opacity: tradable ? 1 : 0.4, cursor: tradable ? "pointer" : "not-allowed" }}
+                  >{t("Sell")}</button>
+                </div>
+              );
+            })
           )}
         </div>
       </div>
@@ -162,12 +231,12 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
     <div style={overlayStyle}>
       <div style={dialogStyle}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold" }}>🏦 Bank Vault</span>
+          <span style={dialogTitle}>{t("🏦 Bank Vault")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 8, padding: 4, height: 250 }}>
           <div style={{ flex: 1, ...listStyle }}>
-            <div style={{ color: "#888", fontSize: 10, padding: 4 }}>Inventory</div>
+            <div style={{ color: "#888", fontSize: 10, padding: 4 }}>{t("Inventory")}</div>
             {state.player.inventory.map((slot, i) => slot && (
               <div key={i} onClick={() => setSelected(slot.itemId)} style={{
                 ...listItemStyle,
@@ -185,8 +254,8 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
             ))}
           </div>
           <div style={{ flex: 1, ...listStyle }}>
-            <div style={{ color: "#888", fontSize: 10, padding: 4 }}>Bank</div>
-            {bankEntries.length === 0 && <div style={{ color: "#666", fontSize: 10, padding: 4 }}>Empty</div>}
+            <div style={{ color: "#888", fontSize: 10, padding: 4 }}>{t("Bank")}</div>
+            {bankEntries.length === 0 && <div style={{ color: "#666", fontSize: 10, padding: 4 }}>{t("Empty")}</div>}
             {bankEntries.map(([itemId, qty]) => (
               <div key={itemId} style={listItemStyle}>
                 <span style={{ fontSize: 14 }}>{getItem(itemId).iconEmoji}</span>
@@ -214,13 +283,13 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 380 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>🧪 Herbalism Laboratory</span>
+          <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>{t("🧪 Herbalism Laboratory")}</span>
           <span style={{ color: "#FFEE33", fontSize: 10, marginLeft: 8 }}>Lvl: {herbLvl}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 4 }}>
-          <button onClick={() => setTab("potions")} style={tab === "potions" ? activeTabBtn : tabBtn}>Brew Potions ⚗️</button>
-          <button onClick={() => setTab("clean")} style={tab === "clean" ? activeTabBtn : tabBtn}>Clean Herbs 🌿</button>
+          <button onClick={() => setTab("potions")} style={tab === "potions" ? activeTabBtn : tabBtn}>{t("Brew Potions ⚗️")}</button>
+          <button onClick={() => setTab("clean")} style={tab === "clean" ? activeTabBtn : tabBtn}>{t("Clean Herbs 🌿")}</button>
         </div>
         <div style={listStyle}>
           {tab === "potions" ? (
@@ -258,11 +327,13 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
                       padding: "4px 8px",
                     }}
                   >
-                    Brew
+                    {t("Brew")}
                   </button>
                 </div>
               );
             })
+          ) : !player.inventory.some(slot => slot && slot.itemId.startsWith("grimy_")) ? (
+            <div style={{ color: "#888", fontSize: 10, padding: 8 }}>{t("No grimy herbs in your pack. Fight monsters and pick herbs to find some.")}</div>
           ) : (
             player.inventory.map((slot, idx) => {
               if (!slot || !slot.itemId.startsWith("grimy_")) return null;
@@ -281,7 +352,7 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
                     }}
                     style={{ ...buyBtn, fontSize: 8.5, padding: "4px 8px" }}
                   >
-                    Clean
+                    {t("Clean")}
                   </button>
                 </div>
               );
@@ -311,11 +382,15 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
     const st = state.player.storyQuests[quest.id];
     const options = choiceOptions(quest);
     const needsChoice = options.length > 0 && !st?.choiceId;
+    // A quest with a separate turn-in NPC must be handed in there, not at the
+    // person who gave it out.
+    const handInNpc = quest.turnInNpc ?? quest.giverNpc;
+    const canHandInHere = [entity.id, entity.type].includes(handInNpc);
     return (
-      <div key={quest.id} style={{ background: "#1C1610", border: "1px solid #8D6E63", borderRadius: 6, padding: 8, marginTop: 8 }}>
+      <div key={quest.id} style={{ ...cardStyle, border: "1px solid #8D6E63", marginTop: 8 }}>
         <div style={{ color: "#FFD700", fontSize: 12, fontWeight: "bold" }}>
           {quest.main ? "⭐" : "📜"} {quest.title}
-          <span style={{ color: "#AAA", fontSize: 9, fontWeight: "normal" }}> · Act {quest.act}{quest.main ? " · Main story" : " · Side quest"}</span>
+          <span style={{ color: "#AAA", fontSize: 9, fontWeight: "normal" }}> · {t("Act")} {quest.act}{quest.main ? ` · ${t("Main story")}` : ` · ${t("Side quest")}`}</span>
         </div>
         {mode === "available" && quest.intro.map((line, i) => (
           <p key={i} style={{ color: "#FFF", fontSize: 11, margin: "6px 0", lineHeight: 1.4 }}>{line}</p>
@@ -325,7 +400,7 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
         ))}
         {mode !== "available" && (
           <div style={{ margin: "6px 0" }}>
-            {objectiveProgress(state, quest).map((o, i) => (
+            {objectiveRows(state, quest).map((o, i) => (
               <div key={i} style={{ color: o.done ? "#00FF80" : "#DDD", fontSize: 10.5, lineHeight: 1.5 }}>
                 {o.done ? "✅" : "⬜"} {o.objective.text}
                 {o.needed > 1 && o.objective.kind !== "skill" ? ` (${o.current}/${o.needed})` : ""}
@@ -347,17 +422,22 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
         )}
         {mode === "available" && (
           <button style={{ ...storyBtn, marginTop: 6 }} onClick={() => act(s => { startQuest(s, quest.id); })}>
-            📜 Accept: {quest.title}
+            📜 {t("Accept")}: {quest.title}
           </button>
         )}
-        {mode === "ready" && !needsChoice && (
+        {mode === "ready" && !needsChoice && !canHandInHere && (
+          <p style={{ color: "#FF9800", fontSize: 10.5, margin: "6px 0 0" }}>
+            ⏳ {t("Hand this quest in to")} {npcName(handInNpc)}.
+          </p>
+        )}
+        {mode === "ready" && !needsChoice && canHandInHere && (
           <button style={{ ...storyBtn, marginTop: 6 }} onClick={() => act(s => { completeQuest(s, quest.id); })}>
-            🎉 Complete: {quest.title}
+            🎉 {t("Complete")}: {quest.title}
           </button>
         )}
-        {mode === "active" && canComplete(state, quest.id) && (
+        {mode === "active" && canHandInHere && canComplete(state, quest.id) && (
           <button style={{ ...storyBtn, marginTop: 6 }} onClick={() => act(s => { completeQuest(s, quest.id); })}>
-            🎉 Complete: {quest.title}
+            🎉 {t("Complete")}: {quest.title}
           </button>
         )}
       </div>
@@ -373,6 +453,14 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
   );
 };
 
+/** "boss_malakor" -> "Malakor" for the bounty board. */
+function bountyTargetLabel(targetId: string): string {
+  return targetId
+    .replace(/^boss_/, "")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, c => c.toUpperCase());
+}
+
 export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
   const vm = journalViewModel(state);
   const act = (fn: (s: GameState) => void) => { setState(fn); forceUpdate(); };
@@ -380,36 +468,39 @@ export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forc
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: "min(94vw, 420px)" }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", flex: 1 }}>🏹 Bounty Board</span>
+          <span style={dialogTitle}>{t("🏹 Bounty Board")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ ...listStyle, maxHeight: "70vh", padding: 8 }}>
           {vm.bounties.map(({ bounty, status, progress, needed }) => (
-            <div key={bounty.id} style={{ background: "#1C1610", border: "1px solid #4A3A2A", borderRadius: 6, padding: 8, marginBottom: 6 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-                <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{bounty.title}</span>
-                <span style={{ color: "#FFD700", fontSize: 10, whiteSpace: "nowrap" }}>🪙 {bounty.rewardCoins ?? ""}</span>
+            <div key={bounty.id} style={cardStyle}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+                <span style={{ color: status === "claimed" ? "#9E9E9E" : "#FFF", fontSize: 11.5, fontWeight: "bold", lineHeight: 1.3 }}>{bounty.title}</span>
+                <span style={statusPill(status === "claimed" ? "#4CAF50" : status === "ready" ? "#00FF80" : status === "active" ? "#FF9800" : "#00E5FF")}>
+                  {status === "claimed" ? t("Claimed") : status === "ready" ? t("Ready") : status === "active" ? t("In Progress") : t("Open")}
+                </span>
               </div>
+              <div style={{ color: "#FFD700", fontSize: 10.5, marginTop: 3 }}>🪙 {bounty.rewardCoins ?? ""} coins</div>
               <div style={{ color: "#AAA", fontSize: 10, margin: "4px 0", lineHeight: 1.4 }}>{bounty.description}</div>
               <div style={{ color: "#00E5FF", fontSize: 10 }}>
-                {status === "available" ? `Defeat ${needed}x ${String(bounty.targetId).replace(/_/g, " ")}`
-                  : status === "active" ? `Progress: ${progress}/${needed}`
+                {status === "available" ? `Defeat ${needed}x ${bountyTargetLabel(bounty.targetId)}`
+                  : status === "active" ? `Progress: ${progress}/${needed} ${bountyTargetLabel(bounty.targetId)}`
                   : status === "ready" ? "✅ Complete — claim your reward!"
-                  : "Claimed. The board may post it again."}
+                  : "✅ Claimed. This bounty is finished."}
               </div>
-              {(status === "available" || status === "claimed") && (
+              {status === "available" && (
                 <button style={{ ...storyBtn, marginTop: 6 }} onClick={() => act(s => { acceptBounty(s, bounty.id); })}>
-                  🏹 Accept bounty
+                  🏹 {t("Accept bounty")}
                 </button>
               )}
               {status === "ready" && (
                 <button style={{ ...storyBtn, marginTop: 6 }} onClick={() => act(s => { completeBounty(s, bounty.id); })}>
-                  🎉 Claim reward
+                  🎉 {t("Claim reward")}
                 </button>
               )}
             </div>
           ))}
-          <button onClick={onClose} style={{ ...storyBtn, marginTop: 4 }}>Close</button>
+          <button onClick={onClose} style={{ ...storyBtn, marginTop: 4 }}>{t("Close")}</button>
         </div>
       </div>
     </div>
@@ -423,13 +514,13 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
   const statusColor = (st: string) =>
     st === "done" ? "#4CAF50" : st === "ready" ? "#00FF80" : st === "active" ? "#FF9800" : st === "available" ? "#00E5FF" : "#666";
   const statusLabel = (st: string) =>
-    st === "done" ? "Completed" : st === "ready" ? "Ready to complete" : st === "active" ? "In Progress" : st === "available" ? "Available" : "Locked";
+    st === "done" ? t("Completed") : st === "ready" ? t("Ready to complete") : st === "active" ? t("In Progress") : st === "available" ? t("Available") : t("Locked");
 
   const questRow = (row: (typeof vm.main)[number]) => (
-    <div key={row.quest.id} style={{ background: "#1C1610", border: "1px solid #4A3A2A", borderRadius: 6, padding: 8, marginBottom: 6, opacity: row.status === "locked" ? 0.55 : 1 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
-        <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{row.quest.main ? "⭐" : "📜"} {row.quest.title}</span>
-        <span style={{ color: statusColor(row.status), fontSize: 9, fontWeight: "bold", whiteSpace: "nowrap" }}>{statusLabel(row.status)}</span>
+    <div key={row.quest.id} style={{ ...cardStyle, opacity: row.status === "locked" ? 0.55 : 1 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+        <span style={{ color: row.status === "done" ? "#9E9E9E" : "#FFF", fontSize: 11.5, fontWeight: "bold", lineHeight: 1.3 }}>{row.quest.main ? "⭐" : "📜"} {row.quest.title}</span>
+        <span style={statusPill(statusColor(row.status))}>{statusLabel(row.status)}</span>
       </div>
       <div style={{ color: "#AAA", fontSize: 10, margin: "4px 0", lineHeight: 1.4 }}>{row.quest.summary}</div>
       {(row.status === "active" || row.status === "ready") && row.objectives.map((o, i) => (
@@ -440,15 +531,19 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
         </div>
       ))}
       {row.objectives.filter(o => o.objective.kind === "boss").map((o, i) => {
-        const rec = bossRecommendation(o.objective.targetId);
-        return rec ? <div key={i} style={{ color: "#FF9800", fontSize: 9.5, marginTop: 2 }}>{rec}</div> : null;
+        const rec = bossRecommendation(o.objective.targetId ?? o.objective.target ?? "");
+        return rec ? (
+          <div key={i} style={{ color: "#FF9800", fontSize: 9.5, marginTop: 2 }}>
+            🐲 {rec.name} (Combat {rec.recommendedCombatLevel}+): {rec.tips}
+          </div>
+        ) : null;
       })}
       <div style={{ color: "#FFD700", fontSize: 9.5, marginTop: 4 }}>🎁 {row.rewards}</div>
       {(row.status === "active" || row.status === "ready") && (
         <button
           style={{ ...tabBtn, marginTop: 6, color: row.tracked ? "#00FF80" : "#FFD700", padding: "5px 10px", fontSize: 10 }}
           onClick={() => act(s => { trackQuest(s, row.tracked ? null : row.quest.id); })}>
-          {row.tracked ? "🧭 Tracked on HUD" : "🧭 Track on HUD"}
+          {row.tracked ? `🧭 ${t("Tracked on HUD")}` : `🧭 ${t("Track on HUD")}`}
         </button>
       )}
     </div>
@@ -459,40 +554,52 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: "min(94vw, 440px)" }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", flex: 1 }}>
-            📜 Quest Journal <span style={{ color: "#00FF80", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} QP</span>
+          <span style={dialogTitle}>
+            📜 {t("Quest Journal")} <span style={{ color: "#00FF80", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} QP</span>
             {vm.guild.current && <span style={{ color: "#E040FB", fontSize: 10 }}> · {rankName(vm.guild.current)}</span>}
           </span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 6, flexWrap: "wrap" }}>
-          {(["quests", "codex", "factions", "titles"] as const).map(t => (
-            <button key={t} onClick={() => setTab(t)} style={{ ...(tab === t ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
-              {t === "quests" ? "📜 Quests" : t === "codex" ? "📖 Codex" : t === "factions" ? "🤝 Factions" : "👑 Titles"}
+          {(["quests", "codex", "factions", "titles"] as const).map(tabKey => (
+            <button key={tabKey} onClick={() => setTab(tabKey)} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
+              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("📖 Codex") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
             </button>
           ))}
         </div>
         <div style={{ ...listStyle, maxHeight: "68vh", padding: 8 }}>
           {tab === "quests" && (
             <>
-              <div style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>⭐ Main Story</div>
+              <div style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>{t("⭐ Main Story")}</div>
               {acts.map(actNo => (
                 <div key={actNo}>
-                  <div style={{ color: "#00E5FF", fontSize: 10, fontWeight: "bold", margin: "6px 0 4px" }}>Act {actNo}</div>
+                  <div style={{ color: "#00E5FF", fontSize: 10, fontWeight: "bold", margin: "6px 0 4px" }}>{t("Act")} {actNo}</div>
                   {vm.main.filter(r => String(r.quest.act) === actNo).map(questRow)}
                 </div>
               ))}
-              <div style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>📜 Side Quests</div>
+              <div style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>{t("📜 Side Quests")}</div>
               {vm.side.map(questRow)}
+              {isQuestDone(state.player, "act5_the_ninth_oath") && (
+                <>
+                  <div style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>🏛️ {t("Oaths Beyond the Story")}</div>
+                  {endgameGoalsFor(state.player).map(({ goal, progress, done }) => (
+                    <div key={goal.id} style={{ ...cardStyle, opacity: done ? 0.6 : 1 }}>
+                      <div style={{ color: done ? "#00FF80" : "#FFF", fontSize: 10.5, fontWeight: "bold" }}>{done ? "✅" : "🎯"} {goal.title}</div>
+                      <div style={{ color: "#AAA", fontSize: 9.5, marginTop: 2 }}>{goal.description}</div>
+                      <div style={{ color: "#00E5FF", fontSize: 9.5, marginTop: 3 }}>{t("Progress:")} {progress}/{goal.target} {goal.unit}</div>
+                    </div>
+                  ))}
+                </>
+              )}
             </>
           )}
           {tab === "codex" && vm.codex.map(({ entry, unlocked }) => (
             <div key={entry.id} style={{ background: "#1C1610", border: "1px solid #4A3A2A", borderRadius: 6, padding: 8, marginBottom: 6, opacity: unlocked ? 1 : 0.55 }}>
               <div style={{ color: unlocked ? "#FFF" : "#888", fontSize: 11, fontWeight: "bold" }}>
-                {unlocked ? "📖" : "🔒"} {unlocked ? entry.title : "Undiscovered"}
+                {unlocked ? "📖" : "🔒"} {unlocked ? entry.title : t("Undiscovered")}
                 <span style={{ color: "#888", fontSize: 9, fontWeight: "normal" }}> · {entry.category}</span>
               </div>
-              {unlocked && <div style={{ color: "#CCC", fontSize: 10.5, marginTop: 4, lineHeight: 1.5 }}>{entry.body ?? entry.text ?? ""}</div>}
+              {unlocked && <div style={{ color: "#CCC", fontSize: 10.5, marginTop: 4, lineHeight: 1.5 }}>{entry.body}</div>}
             </div>
           ))}
           {tab === "factions" && (
@@ -507,23 +614,23 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
                 </div>
               ))}
               <div style={{ background: "#1C1610", border: "1px solid #4A3A2A", borderRadius: 6, padding: 8 }}>
-                <div style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>⚔️ Adventurers' Guild Rank</div>
+                <div style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{t("⚔️ Adventurers' Guild Rank")}</div>
                 <div style={{ color: "#AAA", fontSize: 10, marginTop: 4 }}>
-                  {vm.guild.current ? `${rankName(vm.guild.current)} — ${vm.guild.current.title ?? ""}` : "Unranked"}
-                  {vm.guild.next ? ` · Next: ${rankName(vm.guild.next)} at ${vm.guild.next.questPoints} QP` : " · Highest rank reached"}
+                  {vm.guild.current ? `${rankName(vm.guild.current)} — ${state.player.questPoints ?? 0} QP` : "Unranked"}
+                  {vm.guild.next ? ` · ${t("Next")}: ${rankName(vm.guild.next)} @ ${vm.guild.next.questPoints} QP` : ` · ${t("Highest rank reached")}`}
                 </div>
               </div>
             </>
           )}
           {tab === "titles" && (
             vm.titles.length === 0
-              ? <div style={{ color: "#888", fontSize: 11 }}>No titles yet. Complete story quests to earn them.</div>
+              ? <div style={{ color: "#888", fontSize: 11 }}>{t("No titles yet. Complete story quests to earn them.")}</div>
               : vm.titles.map(title => (
                 <div key={title} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#1C1610", border: "1px solid #4A3A2A", borderRadius: 6, padding: 8, marginBottom: 6 }}>
                   <span style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold" }}>👑 {title}</span>
                   <button style={{ ...tabBtn, padding: "5px 10px", fontSize: 10, color: vm.activeTitle === title ? "#00FF80" : "#FFD700" }}
                     onClick={() => act(s => { setActiveTitle(s, vm.activeTitle === title ? null : title); })}>
-                    {vm.activeTitle === title ? "Worn" : "Wear"}
+                    {vm.activeTitle === title ? t("Worn") : t("Wear")}
                   </button>
                 </div>
               ))
@@ -606,16 +713,19 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
 
   // (renamed for originality; see POLICY notes)
   else if (entity.type === "npc_emberkin_master") {
-    lines.push("🌋 Emberkin Champion: 'Welcome JalYt (stranger) to the Emberkin Wave Survival Arena!'");
+    lines.push("🌋 Emberkin Champion: 'Welcome, stranger, to the Emberkin Wave Survival Arena!'");
     lines.push("Fight through 10 escalating waves of volcanic monsters, culminating in the terror of Magmaw the Titan!");
+    if (state.player.emberCave?.active) {
+      lines.push(`🏆 Current run: Wave ${state.player.emberCave.wave}/${state.player.emberCave.totalWaves}.`);
+    }
     lines.push("Conquer all 10 waves to earn the prestigious Ember Cape and thousands of Ember Tokens!");
   }
 
   // === GRACE (AGILITY ROOFTOP MASTER) ===
   else if (entity.type === "npc_grace") {
-    lines.push("🏃 Grace: 'Keep moving, adventurer! Rooftop running keeps you nimble and swift.'");
+    lines.push("🏃 Wren: 'Keep moving, adventurer! Rooftop running keeps you nimble and swift.'");
     lines.push("Complete rooftop laps across the Brindle village rooftops to earn Rooftop Tokens (🌟).");
-    lines.push("Trade Rooftop Tokens with me for the featherweight Featherstep Outfit to supercharge your Run Energy!");
+    lines.push("My featherweight Featherstep Outfit supercharges your Run Energy. I sell it for coins.");
   }
 
   // === ESTATE BUTLER (CONSTRUCTION & POH) ===
@@ -638,9 +748,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("🧙 Starter Isle Guide: 'Greetings, adventurer! Welcome to Eldmere!'");
         lines.push("🎯 NEXT STEP: Chop down one of the nearby Trees (🌲) to the east to obtain some standard logs.");
         lines.push("I have marked the Tree with a glowing golden target on your map! Speak to me once you have logs in your inventory.");
-        setTimeout(() => {
-          setState(s => { talkTutorialNpc(s, "npc_guide"); });
-        }, 100);
+        advanceTutorialOnce(setState, "npc_guide", tutorialStep);
       } else if (tutorialStep === 1) {
         if (countItem(player, "logs") > 0) {
           lines.push("🧙 Starter Isle Guide: 'Splendid work! You gathered standard logs.'");
@@ -662,9 +770,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         if (countItem(player, "shrimps") > 0) {
           lines.push("🎣 Fishing Tutor: 'Delightful! You caught and cooked fresh shrimps.'");
           lines.push("🎯 NEXT STEP: Head west to the Mining & Smithing Tutor (⛏️) to learn how to forge armor.");
-          setTimeout(() => {
-            setState(s => { talkTutorialNpc(s, "npc_fishing_tutor"); });
-          }, 100);
+          advanceTutorialOnce(setState, "npc_fishing_tutor", tutorialStep);
         } else {
           lines.push("🎣 Fishing Tutor: 'Welcome! I will teach you survival cooking.'");
           lines.push("🎯 NEXT STEP: Click the Fishing Spot (🐟) with your Small Fishing Net to catch Raw Shrimps.");
@@ -684,9 +790,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("🎯 NEXT STEP: Mine Copper Ore and Tin Ore from the rocks, smelt a Bronze Bar at the Furnace (🔥), then hammer a Bronze Dagger at the Anvil (⚒️)!'");
       } else if (tutorialStep === 5) {
         lines.push("⛏️ Mining Tutor: 'A fine Bronze Dagger! Now speak to the Combat Instructor to the north.'");
-        setTimeout(() => {
-          setState(s => { talkTutorialNpc(s, "npc_mining_tutor"); });
-        }, 100);
+        advanceTutorialOnce(setState, "npc_mining_tutor", tutorialStep);
       } else {
         lines.push("⛏️ Mining Tutor: 'May your pickaxe strike true!'");
       }
@@ -695,9 +799,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
         lines.push("⚔️ Combat Instructor: 'Halt recruit! Speak to the crafting tutors first.'");
       } else if (tutorialStep === 5 || tutorialStep === 6) {
         if (tutorialStep === 5) {
-          setTimeout(() => {
-            setState(s => { talkTutorialNpc(s, "npc_combat_tutor"); });
-          }, 100);
+          advanceTutorialOnce(setState, "npc_combat_tutor", tutorialStep);
         }
         lines.push("⚔️ Combat Instructor: 'Welcome to combat training!'");
         lines.push("🎯 NEXT STEP: Open your Equipment tab on the bottom right and equip your Bronze Dagger.");
@@ -712,107 +814,24 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
   // === MAINLAND QUEST NPCS ===
   else {
     if (entity.type === "npc_cook") {
-      const q = player.quests.cooks_errand ?? 0;
-      const hasFlour = countItem(player, "top_quality_flour") > 0;
-      const hasEgg = countItem(player, "super_fresh_egg") > 0;
-      const hasMilk = countItem(player, "fresh_milk") > 0;
-
-      if (q === 0) {
-        lines.push("👨‍🍳 Head Cook: 'Oh dear, oh dear! The Duke's banquet is tonight and I've forgotten the ingredients!'");
-        lines.push("Can you help me? I need 3 special ingredients:");
-        lines.push("1. 🌾 Top-quality Flour (from the flour bin in the kitchen)");
-        lines.push("2. 🥚 Super-fresh Egg (from the chicken coop nest to the south)");
-        lines.push("3. 🥛 Fresh Milk (milked from the dairy cow in the pasture)");
-        lines.push("🎯 Click 'Accept Quest' to start The Cook's Errand!");
-        setTimeout(() => {
-          setState(s => { startCooksErrand(s); });
-        }, 100);
-      } else if (q === 1) {
-        if (hasFlour && hasEgg && hasMilk) {
-          lines.push("👨‍🍳 Head Cook: 'You have brought all 3 ingredients! The Duke's feast is saved!'");
-          lines.push("🏆 QUEST COMPLETE: The Cook's Errand!");
-          lines.push("🎁 Rewards: 500 Cooking XP, 500 Coins, 10 Cooked Sharks, +1 Quest Point!");
-          setTimeout(() => {
-            setState(s => { completeCooksErrand(s); });
-          }, 100);
-        } else {
-          lines.push("👨‍🍳 Head Cook: 'I still need the ingredients! Here is where to find them:'");
-          lines.push(`• Top-quality Flour: ${hasFlour ? "✅ Collected" : "❌ Flour bin in kitchen"}`);
-          lines.push(`• Super-fresh Egg: ${hasEgg ? "✅ Collected" : "❌ Chicken coop nest"}`);
-          lines.push(`• Fresh Milk: ${hasMilk ? "✅ Collected" : "❌ Milk the dairy cow in pasture"}`);
-        }
-      } else {
-        lines.push("👨‍🍳 Head Cook: 'Thanks again for saving the royal banquet! The Duke loved the meal.'");
-      }
+      lines.push("👨‍🍳 Head Cook: 'The hearth needs feeding, and the refugees are already at the door.'");
+      lines.push("🎯 Bring flour, an egg and fresh milk. The quest card below tracks each one.");
     }
 
     else if (entity.type === "npc_priest") {
-      const q = player.quests.restless_spirit ?? 0;
-      if (q === 0) {
-        lines.push("👴 Father Joshua: 'Bless you, traveler! A restless spirit is haunting the graveyard to the northwest.'");
-        lines.push("I believe someone stole the spirit's sacred Golden Skull and hid it inside the ancient Graveyard Crypt (🕳️).");
-        lines.push("🎯 NEXT STEP: Take this Spirit-Tongue Amulet, speak with the Ghost (👻), and delve into the crypt to recover the Golden Skull!");
-        setTimeout(() => {
-          setState(s => { startRestlessSpirit(s); });
-        }, 100);
-      } else if (q === 1) {
-        lines.push("👴 Father Joshua: 'Equip the Spirit-Tongue Amulet and speak with the Restless Spirit in the graveyard.'");
-        setTimeout(() => {
-          setState(s => { startRestlessSpirit(s); });
-        }, 100);
-        lines.push("Then descend into the Graveyard Crypt to defeat Malakor and recover the Golden Skull!");
-      } else {
-        lines.push("👴 Father Joshua: 'May the light guide your footsteps, sacred champion.'");
-      }
+      lines.push("👴 Father Joshua: 'Warden Sella still walks the graveyard. Her burial skull was stolen.'");
+      lines.push("🎯 Take the Ghostspeak Amulet, recover the skull, then speak with her.");
     }
 
     else if (entity.type === "npc_ghost") {
-      const hasSkull = countItem(player, "golden_skull") > 0;
-      const isWearingAmulet = player.equipment.AMULET === "spirit_tongue_amulet";
-
-      if (!isWearingAmulet) {
-        lines.push("👻 Restless Spirit: 'Wooooo... wooo woooo... woooo!'");
-        lines.push("(You cannot understand the ghost without equipping the Spirit-Tongue Amulet from Father Joshua!)");
-      } else if (hasSkull) {
-        lines.push("👻 Restless Spirit: 'My Golden Skull! You retrieved it from Malakor's dark altar!'");
-        lines.push("Now my soul may finally rest in peace. Blessings upon you, hero!");
-        lines.push("🏆 QUEST COMPLETE: The Restless Spirit!");
-        lines.push("🎁 Rewards: 1,125 Prayer XP, Spirit-Tongue Amulet kept, +1 Quest Point!");
-        setTimeout(() => {
-          setState(s => { completeRestlessSpirit(s); });
-        }, 100);
-      } else {
-        lines.push("👻 Restless Spirit: 'A dark warlock named Malakor stole my Golden Skull and locked it inside the Crypt to the north!'");
-        lines.push("🎯 NEXT STEP: Enter the Graveyard Crypt (🕳️), defeat Skeleton Warlord Malakor, and bring my Golden Skull back to me!");
-      }
+      const wearing = player.equipment.AMULET === "ghostspeak_amulet";
+      lines.push(wearing
+        ? "👻 Restless Spirit: 'You hear me, oathsworn. Bring back what the reavers stole.'"
+        : "👻 Restless Spirit: 'Wooooo... wooo woooo!' (You cannot understand the ghost without wearing the Ghostspeak Amulet.)");
     }
 
     else if (entity.type === "npc_shopkeeper_weapons") {
-      const q = player.quests.embermaw_quest ?? 0;
-      if (q === 0) {
-        lines.push("⚔️ Guildmaster Brian: 'Halt, adventurer! Are you brave enough to seek the prestige of a true Champion?'");
-        lines.push("To earn the right to equip Dragon weaponry and Dragon Plate armor, you must slay Embermaw the Green Dragon on the volcanic isle of Cindervale!");
-        lines.push("Take this Dragonscale Shield to protect against incinerating dragonfire.");
-        lines.push("🎯 NEXT STEP: Board the Cindervale Expedition Ship (⛵) at the eastern docks, enter the Dragon Crypt, and slay Embermaw!");
-        setTimeout(() => {
-          setState(s => { startEmbermawQuest(s); });
-        }, 100);
-      } else if (q === 1) {
-        lines.push("⚔️ Guildmaster Brian: 'Equip your Dragonscale Shield, board the ship at the eastern dock, and slay Embermaw in the Cindervale Dragon Crypt!'");
-        setTimeout(() => {
-          setState(s => { startEmbermawQuest(s); });
-        }, 100);
-      } else if (q === 2) {
-        lines.push("⚔️ Guildmaster Brian: 'BY THE GODS! You have slain Embermaw the Dragon!'");
-        lines.push("I hereby name you a Grand Champion of Eldmere!");
-        lines.push("🏆 QUEST COMPLETE: Embermaw's Fall!");
-        lines.push("🎁 Rewards: 18,650 Strength & Defence XP, unlocked Dragon Scimitar & Dragon Armor, +2 Quest Points!");
-        setTimeout(() => {
-          setState(s => { completeEmbermawQuest(s); });
-        }, 100);
-      } else {
-        lines.push("⚔️ Guildmaster Brian: 'Hail, hero! The finest weapons in the realm are at your service.'");
-      }
+      lines.push("⚔️ Guildmaster Brian: 'Steel and oath, squire. Take a contract from the board below.'");
     }
 
     else if (isTownGuard) {
@@ -882,7 +901,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
                   }}
                   style={{ ...buyBtn, flex: 1, padding: "6px 0", textAlign: "center" }}
                 >
-                  {player.slayerTask ? "New Task" : "🗡️ Assign Slayer Task"}
+                  {player.slayerTask ? t("New Task") : `🗡️ ${t("Assign Slayer Task")}`}
                 </button>
                 {player.slayerTask && (
                   <button
@@ -892,14 +911,14 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
                     }}
                     style={{ ...tabBtn, flex: 1, padding: "6px 0", textAlign: "center", color: "#FF4444" }}
                   >
-                    Cancel (30 Pts)
+                    {t("Cancel (30 Pts)")}
                   </button>
                 )}
                 <button
                   onClick={() => setOpenSubShop("npc_slayer_master")}
                   style={{ ...activeTabBtn, flex: 1, padding: "6px 0", textAlign: "center" }}
                 >
-                  Slayer Shop 💎
+                  {t("Slayer Shop 💎")}
                 </button>
               </div>
             )}
@@ -909,7 +928,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
                 onClick={() => setOpenSubShop("npc_grace")}
                 style={{ ...buyBtn, padding: "6px 0", textAlign: "center", background: "linear-gradient(180deg, #00BCD4 0%, #00838F 100%)" }}
               >
-                🏃 Grace's Featherstep Clothing Shop (Trade Marks)
+                🏃 Wren's Featherstep Clothing Shop (Coins)
               </button>
             )}
 
@@ -941,7 +960,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
                   }}
                   style={{ ...buyBtn, flex: 1, padding: "6px 0", textAlign: "center", background: "linear-gradient(180deg, #E65100 0%, #BF360C 100%)" }}
                 >
-                  🌋 Enter Ember Caves
+                  {state.player.emberCave?.active ? "🌋 Restart from Wave 1" : "🌋 Enter Ember Caves"}
                 </button>
                 <button
                   onClick={() => setOpenSubShop("npc_emberkin_master")}
@@ -1001,7 +1020,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
             )}
 
             <button onClick={onClose} style={{ ...buyBtn, padding: "6px 0", textAlign: "center" }}>
-              Continue
+              {t("Continue")}
             </button>
           </div>
         </div>
@@ -1015,30 +1034,28 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
   if (!clue) return null;
 
   const currentStep = clue.currentStep;
-  const isNearTarget =
-    (currentStep.targetZone === state.zoneId) &&
-    (currentStep.targetX === undefined || Math.abs(state.player.tileX - currentStep.targetX) <= 2) &&
-    (currentStep.targetY === undefined || Math.abs(state.player.tileY - currentStep.targetY) <= 2);
+  // One rule for the button and the reward path: engine.isAtClueTarget.
+  const isNearTarget = isAtClueTarget(state, currentStep);
 
   return (
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 340, background: "linear-gradient(180deg, #F3E5AB 0%, #D4B26F 100%)", border: "2px solid #8D6E63", color: "#3E2723" }}>
         <div style={{ ...dialogHeader, background: "#8D6E63" }}>
-          <span style={{ color: "#FFF", fontWeight: "bold", fontSize: 11 }}>📜 Riddle Scroll ({clue.tier})</span>
-          <span style={{ color: "#FFE082", fontSize: 9.5, marginLeft: 8 }}>Step {clue.stepNumber}/{clue.totalSteps}</span>
+          <span style={{ color: "#FFF", fontWeight: "bold", fontSize: 11 }}>{t("📜 Riddle Scroll")} ({clue.tier})</span>
+          <span style={{ color: "#FFE082", fontSize: 9.5, marginLeft: 8 }}>{t("Step")} {clue.stepNumber}/{clue.totalSteps}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ fontStyle: "italic", fontSize: 11.5, lineHeight: 1.5, background: "rgba(255,255,255,0.45)", padding: 10, borderRadius: 6, border: "1px dashed #8D6E63", textAlign: "center" }}>
-            "{currentStep.riddleText}"
+            "{riddleTextOf(currentStep)}"
           </div>
 
           <div style={{ fontSize: 9.5, color: "#4E342E", background: "rgba(0,0,0,0.06)", padding: 6, borderRadius: 4 }}>
-            💡 <strong>Hint:</strong> {currentStep.hint}
+            💡 <strong>{t("Hint:")}</strong> {currentStep.hint}
           </div>
 
           <div style={{ fontSize: 9, color: "#5D4037" }}>
-            📍 <strong>Target Area:</strong> {currentStep.targetZone.replace(/_/g, " ").toUpperCase()} {currentStep.targetX !== undefined ? `(${currentStep.targetX}, ${currentStep.targetY})` : ""}
+            📍 <strong>{t("Target Area:")}</strong> {currentStep.targetZone.replace(/_/g, " ").toUpperCase()} {currentStep.targetX !== undefined ? `(${currentStep.targetX}, ${currentStep.targetY})` : ""}
           </div>
 
           <button
@@ -1060,7 +1077,7 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
               textAlign: "center",
             }}
           >
-            {isNearTarget ? "✨ Investigate / Dig Riddle Target! ✨" : "🔍 Search Current Location (Not at target yet)"}
+            {isNearTarget ? `✨ ${t("Investigate / Dig Riddle Target!")} ✨` : `🔍 ${t("Search Current Location (Not at target yet)")}`}
           </button>
         </div>
       </div>
@@ -1086,14 +1103,14 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 380 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 12 }}>🏠 Estate Architecture Workshop</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 12 }}>{t("🏠 Estate Architecture Workshop")}</span>
           <span style={{ color: "#00E5FF", fontSize: 10, marginLeft: 8 }}>Con Lvl: {conLevel}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
         <div style={{ display: "flex", gap: 4, padding: 4 }}>
-          <button onClick={() => setTab("rooms")} style={tab === "rooms" ? activeTabBtn : tabBtn}>Build Rooms 🏛️</button>
-          <button onClick={() => setTab("furniture")} style={tab === "furniture" ? activeTabBtn : tabBtn}>Craft Furniture 🪚</button>
+          <button onClick={() => setTab("rooms")} style={tab === "rooms" ? activeTabBtn : tabBtn}>{t("Build Rooms 🏛️")}</button>
+          <button onClick={() => setTab("furniture")} style={tab === "furniture" ? activeTabBtn : tabBtn}>{t("Craft Furniture 🪚")}</button>
         </div>
 
         <div style={listStyle}>
@@ -1124,7 +1141,7 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
                       cursor: canBuild ? "pointer" : "not-allowed",
                     }}
                   >
-                    {alreadyBuilt ? "Built ✅" : "Build"}
+                    {alreadyBuilt ? `${t("Built")} ✅` : t("Build")}
                   </button>
                 </div>
               );
@@ -1147,7 +1164,7 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
                     }}
                     style={{ ...buyBtn, fontSize: 8.5 }}
                   >
-                    Craft
+                    {t("Craft")}
                   </button>
                 </div>
               );
@@ -1167,7 +1184,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 380, border: "2px solid #E040FB" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #4A148C 0%, #1A0033 100%)" }}>
-          <span style={{ color: "#E040FB", fontWeight: "bold", fontSize: 12 }}>🐉 Chambers of the Deep Expedition</span>
+          <span style={{ color: "#E040FB", fontWeight: "bold", fontSize: 12 }}>{t("🐉 Chambers of the Deep Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
@@ -1202,7 +1219,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
                 }}
                 style={{ ...buyBtn, flex: 1, padding: "6px 0", textAlign: "center", background: "linear-gradient(180deg, #00C853 0%, #007E33 100%)" }}
               >
-                ⚔️ Advance Chamber / Fight
+                ⚔️ {t("Advance Chamber / Fight")}
               </button>
               <button
                 onClick={() => {
@@ -1211,7 +1228,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
                 }}
                 style={{ ...buyBtn, flex: 1, padding: "6px 0", textAlign: "center", background: "linear-gradient(180deg, #FFD700 0%, #FF8F00 100%)", color: "#000" }}
               >
-                💎 Claim Raid Spoils
+                💎 {t("Claim Raid Spoils")}
               </button>
             </div>
           ) : (
@@ -1241,7 +1258,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 360, border: "2px solid #00BCD4" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #006064 0%, #002224 100%)" }}>
-          <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>🐾 Pet Menagerie & Companions</span>
+          <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>{t("🐾 Pet Menagerie & Companions")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
@@ -1261,7 +1278,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                   }}
                   style={{ ...buyBtn, flex: 1, fontSize: 8, padding: "4px 0" }}
                 >
-                  ✨ Do Trick
+                  ✨ {t("Do Trick")}
                 </button>
                 <button
                   onClick={() => {
@@ -1270,7 +1287,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                   }}
                   style={{ ...buyBtn, flex: 1, fontSize: 8, padding: "4px 0", background: "linear-gradient(180deg, #FF9800 0%, #E65100 100%)" }}
                 >
-                  🍖 Feed Treat
+                  🍖 {t("Feed Treat")}
                 </button>
                 <button
                   onClick={() => {
@@ -1279,7 +1296,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                   }}
                   style={{ ...tabBtn, flex: 1, fontSize: 8, padding: "4px 0", color: "#FF5252" }}
                 >
-                  Dismiss
+                  {t("Dismiss")}
                 </button>
               </div>
             </div>
@@ -1289,7 +1306,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
             </div>
           )}
 
-          <div style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>🐾 Available Companions:</div>
+          <div style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>{t("🐾 Available Companions:")}</div>
           <div style={{ maxHeight: 120, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
             {Object.values(PETS_DATABASE).map(p => {
               const hasInInv = countItem(player, p.id) > 0;
@@ -1313,7 +1330,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                       background: isCurrent ? "#D32F2F" : hasInInv ? "#00C853" : "#444",
                     }}
                   >
-                    {isCurrent ? "Dismiss" : hasInInv ? "Summon" : "Locked"}
+                    {isCurrent ? t("Dismiss") : hasInInv ? t("Summon") : t("Locked")}
                   </button>
                 </div>
               );
@@ -1338,7 +1355,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 400 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>⚖️ Brindle Grand Market</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚖️ Brindle Grand Market")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -1347,18 +1364,18 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
               onClick={() => setIsBuy(true)}
               style={{ ...activeTabBtn, flex: 1, background: isBuy ? "#2E7D32" : "#1A1A1A", color: isBuy ? "#FFF" : "#888" }}
             >
-              🛒 Create Buy Offer
+              🛒 {t("Create Buy Offer")}
             </button>
             <button
               onClick={() => setIsBuy(false)}
               style={{ ...activeTabBtn, flex: 1, background: !isBuy ? "#C62828" : "#1A1A1A", color: !isBuy ? "#FFF" : "#888" }}
             >
-              🏷️ Create Sell Offer
+              🏷️ {t("Create Sell Offer")}
             </button>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6, background: "#181410", padding: 10, borderRadius: 6, border: "1px solid #3A2A1A" }}>
-            <label style={{ color: "#AAA", fontSize: 9 }}>Item ID:</label>
+            <label style={{ color: "#AAA", fontSize: 9 }}>{t("Item ID:")}</label>
             <input
               type="text"
               value={selectedItemId}
@@ -1368,7 +1385,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
 
             <div style={{ display: "flex", gap: 8 }}>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <label style={{ color: "#AAA", fontSize: 8.5 }}>Price per Item (Coins):</label>
+                <label style={{ color: "#AAA", fontSize: 8.5 }}>{t("Price per Item (Coins):")}</label>
                 <input
                   type="number"
                   value={price}
@@ -1377,7 +1394,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
                 />
               </div>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <label style={{ color: "#AAA", fontSize: 8.5 }}>Quantity:</label>
+                <label style={{ color: "#AAA", fontSize: 8.5 }}>{t("Quantity:")}</label>
                 <input
                   type="number"
                   value={quantity}
@@ -1388,7 +1405,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
             </div>
 
             <div style={{ color: "#00E5FF", fontSize: 9, fontWeight: "bold", textAlign: "right" }}>
-              Total Value: 🪙 {(price * quantity).toLocaleString()} Coins
+              {t("Total Value:")} 🪙 {(price * quantity).toLocaleString()} {t("Coins")}
             </div>
 
             <button
@@ -1401,7 +1418,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
                 border: "none", color: "#FFF", fontWeight: "bold", padding: "6px 0", borderRadius: 4, cursor: "pointer", fontSize: 10,
               }}
             >
-              {isBuy ? "Confirm Buy Order" : "Confirm Sell Order"}
+              {isBuy ? t("Confirm Buy Order") : t("Confirm Sell Order")}
             </button>
           </div>
 
@@ -1424,55 +1441,6 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
   );
 };
 
-// === Embermaw's Fall Dialog ===
-export const EmbermawQuestDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
-  const ds = state.player.embermawQuest;
-
-  return (
-    <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
-        <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 12, flex: 1 }}>📜 Embermaw's Fall Quest Journal</span>
-          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
-        </div>
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, background: "#1A1510", padding: 10, borderRadius: 6, border: "1px solid #8D6E63" }}>
-            <span style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold" }}>🐉 Objective: Defeat Embermaw of Cindervale</span>
-            <div style={{ color: "#D7CCC8", fontSize: 8.5, lineHeight: 1.4 }}>
-              {EMBERMAW_QUEST_STEPS[Math.min(ds.step, 5)].desc}
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: 3, marginTop: 4 }}>
-              <div style={{ color: countItem(state.player, "map_piece_1") > 0 ? "#00FF80" : "#FF5252", fontSize: 8 }}>
-                {countItem(state.player, "map_piece_1") > 0 ? "✓" : "✗"} Sella's Map Piece (Sella's Catacombs)
-              </div>
-              <div style={{ color: countItem(state.player, "map_piece_2") > 0 ? "#00FF80" : "#FF5252", fontSize: 8 }}>
-                {countItem(state.player, "map_piece_2") > 0 ? "✓" : "✗"} Corvin's Map Piece (Skeleton Crypt)
-              </div>
-              <div style={{ color: countItem(state.player, "map_piece_3") > 0 ? "#00FF80" : "#FF5252", fontSize: 8 }}>
-                {countItem(state.player, "map_piece_3") > 0 ? "✓" : "✗"} Mira's Map Piece (Goblin Den)
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => {
-              setState(s => { progressEmbermawQuest(s); });
-              forceUpdate();
-            }}
-            style={{
-              background: "linear-gradient(180deg, #FFB300 0%, #E65100 100%)",
-              border: "none", color: "#211406", fontWeight: "bold", padding: "8px 0", borderRadius: 4, cursor: "pointer", fontSize: 10,
-            }}
-          >
-            💬 Speak to Captain Bram
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 // === Battle Honours Dialog ===
 export const BattleHonoursDialog: React.FC<DialogProps> = ({ state, onClose }) => {
   const ca = state.player.battleHonours;
@@ -1481,29 +1449,29 @@ export const BattleHonoursDialog: React.FC<DialogProps> = ({ state, onClose }) =
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 400 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>🏆 Battle Honours</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🏆 Battle Honours")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
           <div style={{ display: "flex", justifyContent: "space-between", background: "#1A1A1A", padding: "6px 10px", borderRadius: 4, border: "1px solid #333" }}>
-            <span style={{ color: "#00E5FF", fontSize: 9, fontWeight: "bold" }}>Tasks Completed: {ca.completedTasks.length}/{BATTLE_HONOURS.length}</span>
+            <span style={{ color: "#00E5FF", fontSize: 9, fontWeight: "bold" }}>{t("Tasks Completed:")} {ca.completedTasks.length}/{BATTLE_HONOURS.length}</span>
             <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>Ghalak Hilts Unlocked: {ca.completedTasks.length}</span>
           </div>
 
           <div style={{ maxHeight: 220, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
-            {BATTLE_HONOURS.map(t => {
-              const isDone = ca.completedTasks.includes(t.id);
+            {BATTLE_HONOURS.map(task => {
+              const isDone = ca.completedTasks.includes(task.id);
               return (
-                <div key={t.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: isDone ? "#1B3A1B" : "#181410", padding: "6px 8px", borderRadius: 4, border: isDone ? "1px solid #4CAF50" : "1px solid #3A2A1A" }}>
+                <div key={task.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: isDone ? "#1B3A1B" : "#181410", padding: "6px 8px", borderRadius: 4, border: isDone ? "1px solid #4CAF50" : "1px solid #3A2A1A" }}>
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                      <span style={{ color: isDone ? "#00FF80" : "#AAA", fontWeight: "bold", fontSize: 9 }}>{t.name}</span>
-                      <span style={{ background: "#333", color: "#FFD700", fontSize: 7, padding: "1px 4px", borderRadius: 2 }}>{t.tier}</span>
+                      <span style={{ color: isDone ? "#00FF80" : "#AAA", fontWeight: "bold", fontSize: 9 }}>{task.name}</span>
+                      <span style={{ background: "#333", color: "#FFD700", fontSize: 7, padding: "1px 4px", borderRadius: 2 }}>{task.tier}</span>
                     </div>
-                    <span style={{ color: "#888", fontSize: 7.5 }}>{t.desc}</span>
+                    <span style={{ color: "#888", fontSize: 7.5 }}>{task.desc}</span>
                   </div>
                   <span style={{ color: isDone ? "#00FF80" : "#FF5252", fontWeight: "bold", fontSize: 10 }}>
-                    {isDone ? "✓ DONE" : "LOCKED"}
+                    {isDone ? `✓ ${t("DONE")}` : t("LOCKED")}
                   </span>
                 </div>
               );
@@ -1525,7 +1493,7 @@ export const TreasureAlbumDialog: React.FC<DialogProps> = ({ state, onClose }) =
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 420 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>📖 Universal Treasure Album</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("📖 Universal Treasure Album")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -1570,7 +1538,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 380 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>🚩 Guild Hall & Registrar</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🚩 Guild Hall & Registrar")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -1591,12 +1559,12 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
                 }}
                 style={{ background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)", border: "none", color: "#FFF", fontWeight: "bold", padding: "6px 0", borderRadius: 4, cursor: "pointer", fontSize: 9.5 }}
               >
-                🚪 Enter Guild Hall
+                🚪 {t("Enter Guild Hall")}
               </button>
             </div>
           ) : (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, background: "#181410", padding: 10, borderRadius: 6, border: "1px solid #3A2A1A" }}>
-              <span style={{ color: "#FFD700", fontSize: 10, fontWeight: "bold" }}>📜 Found a New Guild:</span>
+              <span style={{ color: "#FFD700", fontSize: 10, fontWeight: "bold" }}>{t("📜 Found a New Guild:")}</span>
               <input
                 type="text"
                 value={guildNameInput}
@@ -1610,7 +1578,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
                 }}
                 style={{ background: "linear-gradient(180deg, #FFB300 0%, #E65100 100%)", border: "none", color: "#211406", fontWeight: "bold", padding: "6px 0", borderRadius: 4, cursor: "pointer", fontSize: 9.5 }}
               >
-                Register Guild Charter (Requires Charter Scroll)
+                {t("Register Guild Charter (Requires Charter Scroll)")}
               </button>
             </div>
           )}
@@ -1628,13 +1596,13 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 380 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>⚰️ Sunken Crypts Mound</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚰️ Sunken Crypts Mound")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ background: "#1A1510", padding: 10, borderRadius: 6, border: "1px solid #8D6E63", display: "flex", flexDirection: "column", gap: 6 }}>
-            <span style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold" }}>Defeat the six Crypt Wardens!</span>
-            <span style={{ color: "#AAA", fontSize: 8.5 }}>Total Crypt Chests Looted: {bs.chestsLooted}</span>
+            <span style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold" }}>{t("Defeat the six Crypt Wardens!")}</span>
+            <span style={{ color: "#AAA", fontSize: 8.5 }}>{t("Total Crypt Chests Looted:")} {bs.chestsLooted}</span>
           </div>
 
           <button
@@ -1644,7 +1612,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
             }}
             style={{ background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)", border: "none", color: "#FFF", fontWeight: "bold", padding: "8px 0", borderRadius: 4, cursor: "pointer", fontSize: 10 }}
           >
-            ⚰️ Search Sunken Crypt Rewards Chest
+            ⚰️ {t("Search Sunken Crypt Rewards Chest")}
           </button>
         </div>
       </div>
@@ -1658,7 +1626,7 @@ export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, force
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 380 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>🩸 Theatre of Thorns Expedition</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🩸 Theatre of Thorns Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
@@ -1674,7 +1642,7 @@ export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, force
             }}
             style={{ background: "linear-gradient(180deg, #E53935 0%, #B71C1C 100%)", border: "none", color: "#FFF", fontWeight: "bold", padding: "8px 0", borderRadius: 4, cursor: "pointer", fontSize: 10 }}
           >
-            🩸 Challenge Verza Thorne & Claim Sanguine Chest
+            🩸 {t("Challenge Verza Thorne & Claim Sanguine Chest")}
           </button>
         </div>
       </div>
@@ -1688,19 +1656,19 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
   const totalLevel = Object.values(player.skills).reduce((s, v) => s + v.level, 0);
   const totalXp = Object.values(player.skills).reduce((s, v) => s + v.xp, 0);
   const rows: [string, string][] = [
-    ["Hero", player.name],
-    ["Combat level", String(player.combatLevel)],
-    ["Total level (21 skills)", String(totalLevel)],
-    ["Total XP", totalXp.toLocaleString()],
-    ["Quest points", String(player.questPoints ?? 0)],
-    ["Crypt chests looted", String(player.cryptState?.chestsLooted ?? 0)],
-    ["Rooftop tokens", String(player.rooftopTokens ?? 0)],
+    [t("Hero"), player.name],
+    [t("Combat level"), String(player.combatLevel)],
+    [t("Total level (21 skills)"), String(totalLevel)],
+    [t("Total XP"), totalXp.toLocaleString()],
+    [t("Quest points"), String(player.questPoints ?? 0)],
+    [t("Crypt chests looted"), String(player.cryptState?.chestsLooted ?? 0)],
+    [t("Rooftop tokens"), String(player.rooftopTokens ?? 0)],
   ];
   return (
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: 360 }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>🥇 Your Records</span>
+          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🥇 Your Records")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6 }}>

@@ -2,10 +2,24 @@ import React, { useState } from "react";
 import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
 import { COLLECTION_LOG_CATEGORIES } from "../data/gameConfig";
+import { t } from "../i18n";
 
 interface LootUIProps {
   player: PlayerState;
   onClose: () => void;
+}
+
+// Rarity colours, so a relic reads the same here as in the pack.
+const RARITY_COLOR: Record<string, string> = {
+  COMMON: "#B0A99F",
+  UNCOMMON: "#66BB6A",
+  RARE: "#42A5F5",
+  EPIC: "#AB47BC",
+  LEGENDARY: "#FFB300",
+  MYTHIC: "#FF5252",
+};
+function rarityColor(rarity?: string): string {
+  return RARITY_COLOR[(rarity ?? "").toUpperCase()] ?? "#8D6E63";
 }
 
 export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
@@ -28,7 +42,7 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Treasure Album"
+      aria-label={t("Treasure Album")}
       style={{
         position: "absolute",
         top: 0,
@@ -72,15 +86,26 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
         >
           <div>
             <div style={{ color: "#FFD700", fontWeight: 900, fontSize: 15, display: "flex", alignItems: "center", gap: 6 }}>
-              <span>📖</span> Treasure Album of Eldmere
+              <span>📖</span> {t("Treasure Album of Eldmere")}
             </div>
             <div style={{ color: "#00FF80", fontSize: 11, fontWeight: "bold" }}>
-              Relics Discovered: {totalCataloged} / {totalItems} ({Math.round((totalCataloged / Math.max(1, totalItems)) * 100)}%)
+              {t("Relics Discovered:")} {totalCataloged} / {totalItems} ({Math.round((totalCataloged / Math.max(1, totalItems)) * 100)}%)
+            </div>
+            <div style={{ width: 190, maxWidth: "55vw", height: 6, marginTop: 5, background: "#241B14", borderRadius: 3, overflow: "hidden", boxShadow: "inset 0 1px 2px rgba(0,0,0,0.6)" }}>
+              <div
+                style={{
+                  width: `${Math.round((totalCataloged / Math.max(1, totalItems)) * 100)}%`,
+                  height: "100%",
+                  borderRadius: 3,
+                  background: "linear-gradient(90deg, #00875A, #00FF80)",
+                  transition: "width 0.25s ease-out",
+                }}
+              />
             </div>
           </div>
           <button
             onClick={onClose}
-            aria-label="Close Treasure Album"
+            aria-label={t("Close Treasure Album")}
             style={{
               background: "#3A2B20",
               border: "1px solid #6D5440",
@@ -112,6 +137,8 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
         >
           {COLLECTION_LOG_CATEGORIES.map(cat => {
             const isSelected = cat.id === selectedCatId;
+            const found = cat.items.filter(id => (album[id] ?? 0) > 0).length;
+            const complete = found === cat.items.length;
             return (
               <button
                 key={cat.id}
@@ -120,9 +147,9 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
                   background: isSelected ? "linear-gradient(180deg, #5D4037 0%, #3E2723 100%)" : "rgba(30,22,16,0.6)",
                   border: isSelected ? "1px solid #FFD700" : "1px solid #4A3A2A",
                   color: isSelected ? "#FFD700" : "#AAA",
-                  padding: "6px 10px",
-                  borderRadius: 6,
-                  fontSize: 11,
+                  padding: "5px 9px",
+                  borderRadius: 999,
+                  fontSize: 10.5,
                   fontWeight: isSelected ? "bold" : "normal",
                   whiteSpace: "nowrap",
                   cursor: "pointer",
@@ -133,6 +160,9 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
               >
                 <span>{cat.emoji}</span>
                 <span>{cat.name}</span>
+                <span style={{ fontSize: 9, color: complete ? "#00FF80" : isSelected ? "#C9B58A" : "#7C7268", fontVariantNumeric: "tabular-nums" }}>
+                  {complete ? "★" : `${found}/${cat.items.length}`}
+                </span>
               </button>
             );
           })}
@@ -140,6 +170,14 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
 
         {/* Items Grid */}
         <div style={{ overflowY: "auto", padding: 12, flex: 1 }}>
+          {currentCategory && (
+            <div style={{ color: "#8A8078", fontSize: 9.5, marginBottom: 8, letterSpacing: 0.4, display: "flex", justifyContent: "space-between" }}>
+              <span>{currentCategory.name.toUpperCase()}</span>
+              <span style={{ fontVariantNumeric: "tabular-nums" }}>
+                {currentCategory.items.filter(id => (album[id] ?? 0) > 0).length} / {currentCategory.items.length} {t("found")}
+              </span>
+            </div>
+          )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 8 }}>
             {currentCategory?.items.map(itemId => {
               const item = getItem(itemId);
@@ -151,7 +189,7 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
                   key={itemId}
                   style={{
                     background: isFound ? "rgba(42,32,22,0.9)" : "rgba(20,15,10,0.4)",
-                    border: isFound ? "1px solid #FFD700" : "1px dashed #3A2B20",
+                    border: isFound ? `1px solid ${rarityColor(item.tier)}` : "1px dashed #3A2B20",
                     borderRadius: 8,
                     padding: 8,
                     display: "flex",
@@ -159,17 +197,38 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
                     alignItems: "center",
                     textAlign: "center",
                     position: "relative",
+                    overflow: "hidden",
                     opacity: isFound ? 1 : 0.45,
                   }}
                 >
+                  {isFound && (
+                    <span
+                      style={{
+                        position: "absolute", top: 0, left: 0, right: 0, height: 3,
+                        background: `linear-gradient(90deg, ${rarityColor(item.tier)}, rgba(0,0,0,0))`,
+                      }}
+                    />
+                  )}
+                  {isFound && (
+                    <span
+                      title={t("Found")}
+                      style={{
+                        position: "absolute", top: 5, right: 6, width: 15, height: 15, borderRadius: "50%",
+                        background: "#0F2A1A", border: "1px solid #00FF80", color: "#00FF80",
+                        fontSize: 9, lineHeight: "14px", fontWeight: 900,
+                      }}
+                    >
+                      ✓
+                    </span>
+                  )}
                   <span style={{ fontSize: 26, filter: isFound ? "none" : "grayscale(100%)" }}>
                     {item.iconEmoji}
                   </span>
-                  <div style={{ color: isFound ? "#FFF" : "#777", fontSize: 11, fontWeight: "bold", marginTop: 4 }}>
+                  <div style={{ color: isFound ? rarityColor(item.tier) : "#777", fontSize: 11, fontWeight: "bold", marginTop: 4, lineHeight: 1.2 }}>
                     {item.name}
                   </div>
                   <div style={{ color: isFound ? "#00FF80" : "#555", fontSize: 10, marginTop: 2 }}>
-                    {isFound ? `Obtained: x${count}` : "Undiscovered"}
+                    {isFound ? `${t("Obtained:")} x${count}` : t("Undiscovered")}
                   </div>
                   {isFound && item.examine && (
                     <div style={{ color: "#AAA", fontSize: 9, marginTop: 4, fontStyle: "italic", lineHeight: 1.2 }}>
@@ -198,7 +257,7 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
               cursor: "pointer",
             }}
           >
-            Close Album
+            {t("Close Album")}
           </button>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { loadSettings, saveSettings, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
 import { t, setLanguage } from "../i18n";
+import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, restoreSaveBackup } from "../saveSlots";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -123,25 +124,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </div>
                 </div>
 
-                <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Language:")}</label>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {([["en", "English"], ["es", "Español"]] as const).map(([code, name]) => (
-                      <button
-                        key={code}
-                        onClick={() => updateSetting(s => { s.language = code; })}
-                        style={{
-                          ...buttonStyle,
-                          background: settings.language === code ? "#4caf50" : "#2e251f",
-                          borderColor: settings.language === code ? "#FFEE33" : "#5a4a3a",
-                        }}
-                      >
-                        {name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
                 <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 12 }}>
                   {t("💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.")}
                 </p>
@@ -240,13 +222,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     ⬆️ {t("Import save backup")}
                     <input type="file" accept="application/json" style={{ display: "none" }} onChange={e => {
                       const f = e.target.files?.[0]; if (!f) return;
-                      f.text().then(t => { JSON.parse(t); localStorage.setItem("dungeon_quest_player_save", t); location.reload(); })
-                        .catch(() => alert(t("That file is not a valid Eldmere save.")));
+                      f.text().then(text => {
+                        const data = JSON.parse(text);
+                        // A hero save is an object with a name, a zone or a pack.
+                        const isSave = !!data && typeof data === "object" && !Array.isArray(data) &&
+                          (typeof data.name === "string" || typeof data.zoneId === "string" ||
+                            Array.isArray(data.inventory) || (!!data.skills && typeof data.skills === "object"));
+                        if (!isSave) throw new Error("not a save");
+                        // Keep the current hero as a rollback before replacing it.
+                        const current = localStorage.getItem(SAVE_KEY);
+                        if (current) localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), data: current }));
+                        localStorage.setItem(SAVE_KEY, text);
+                        location.reload();
+                      }).catch(() => alert(t("That file is not a valid Eldmere save.")));
                     }} />
                   </label>
+                  {hasSaveBackup() && (
+                    <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227" }} onClick={() => {
+                      if (confirm(t("Restore the last backup? Your current save is kept as the new backup."))) {
+                        if (restoreSaveBackup()) location.reload();
+                        else alert(t("There is no backup to restore."));
+                      }
+                    }}>↩️ {t("Restore last backup")}</button>
+                  )}
                   <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                     if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
-                      localStorage.removeItem("dungeon_quest_player_save"); location.reload();
+                      // The rollback copy must go too, or it could bring the hero back.
+                      localStorage.removeItem(SAVE_KEY);
+                      localStorage.removeItem(BACKUP_KEY);
+                      location.reload();
                     }
                   }}>🗑️ {t("Delete save")}</button>
                 </div>

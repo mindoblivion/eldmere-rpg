@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 
 interface LevelUpCelebrationProps {
   skillName: string;
@@ -19,25 +19,35 @@ interface Particle {
   rotationSpeed: number;
 }
 
+/**
+ * Level-up banner. Same props and the same close button: the confetti, the
+ * glow and the entrance are drawing only. Players who ask the system for
+ * less motion get a still card with no confetti.
+ */
 export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ skillName, newLevel, emoji, onClose }) => {
   const [particles, setParticles] = useState<Particle[]>([]);
 
+  const reducedMotion = useMemo(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return false;
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  }, []);
+
   // Initialize confetti particle physics explosion
   useEffect(() => {
-    const colors = ["#FFD700", "#FF4444", "#00FF44", "#00E5FF", "#FF33FF", "#FFEE33", "#FF9100"];
+    if (reducedMotion) return;
+    const colors = ["#FFD700", "#FF6B6B", "#00FF44", "#00E5FF", "#FF33FF", "#FFEE33", "#FF9100"];
     const pList: Particle[] = [];
-    const count = 75;
+    const count = 60;
 
     for (let i = 0; i < count; i++) {
-      // Spawn near the center of the screen
       pList.push({
         id: i,
-        x: 50, // screen width %
-        y: 40, // screen height %
-        vx: (Math.random() - 0.5) * 6, // horizontal speed
-        vy: (Math.random() - 0.7) * 8 - 3, // vertical burst speed (upwards)
+        x: 50,
+        y: 40,
+        vx: (Math.random() - 0.5) * 6,
+        vy: (Math.random() - 0.7) * 8 - 3,
         color: colors[Math.floor(Math.random() * colors.length)],
-        size: Math.random() * 8 + 6,
+        size: Math.random() * 7 + 5,
         rotation: Math.random() * 360,
         rotationSpeed: (Math.random() - 0.5) * 10,
       });
@@ -45,13 +55,12 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ skillNam
 
     setParticles(pList);
 
-    // High performance animation frame tick loop
     let rafId: number;
     let lastTime = Date.now();
 
     const updatePhysics = () => {
       const now = Date.now();
-      const dt = (now - lastTime) / 16; // Normalization
+      const dt = (now - lastTime) / 16;
       lastTime = now;
 
       setParticles(prev =>
@@ -60,10 +69,9 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ skillNam
             ...p,
             x: p.x + p.vx * dt * 0.25,
             y: p.y + p.vy * dt * 0.25,
-            vy: p.vy + 0.15 * dt, // gravity
+            vy: p.vy + 0.15 * dt,
             rotation: p.rotation + p.rotationSpeed * dt,
           }))
-          // Keep particles inside or falling off screen
           .filter(p => p.y < 110 && p.x > -10 && p.x < 110)
       );
 
@@ -72,25 +80,35 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ skillNam
 
     rafId = requestAnimationFrame(updatePhysics);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [reducedMotion]);
 
   return (
-    <div style={overlayStyle}>
+    <div style={overlayStyle} role="dialog" aria-modal="true" aria-label={`${skillName} level ${newLevel}`}>
       <style>{`
-        @keyframes scaleIn {
-          0% { transform: scale(0.7); opacity: 0; }
-          100% { transform: scale(1); opacity: 1; }
+        @keyframes lvlup-scaleIn {
+          0% { transform: scale(0.86) translateY(8px); opacity: 0; }
+          100% { transform: scale(1) translateY(0); opacity: 1; }
         }
-        @keyframes bounceBadge {
+        @keyframes lvlup-badge {
           0% { transform: translateY(0); }
-          100% { transform: translateY(-5px); }
+          100% { transform: translateY(-4px); }
         }
-        @keyframes pulseGlow {
-          0% { opacity: 0.5; transform: translate(-50%, -50%) scale(0.95); }
-          100% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+        @keyframes lvlup-glow {
+          0% { opacity: 0.45; transform: translate(-50%, -50%) scale(0.95); }
+          100% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.08); }
+        }
+        .lvlup-btn { transition: transform 0.12s ease, box-shadow 0.2s ease, filter 0.2s ease; }
+        .lvlup-btn:hover { filter: brightness(1.08); box-shadow: 0 0 14px rgba(255,238,51,0.45), 0 4px 8px rgba(0,0,0,0.5); }
+        .lvlup-btn:active { transform: translateY(1px) scale(0.99); }
+        .lvlup-card { animation: lvlup-scaleIn 0.28s cubic-bezier(0.175, 0.885, 0.32, 1.2) both; }
+        .lvlup-glow { animation: lvlup-glow 2.4s ease-in-out infinite alternate; }
+        .lvlup-badge { animation: lvlup-badge 1.6s ease-in-out infinite alternate; }
+        @media (prefers-reduced-motion: reduce) {
+          .lvlup-card, .lvlup-glow, .lvlup-badge { animation: none !important; }
         }
       `}</style>
-      {/* Particle rendering container */}
+
+      {/* Confetti */}
       <div style={particleContainerStyle}>
         {particles.map(p => (
           <div
@@ -111,13 +129,12 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ skillNam
         ))}
       </div>
 
-      {/* Main retro dialog parchment container */}
-      <div style={celebrationCardStyle}>
-        {/* Glow behind emoji */}
-        <div style={glowEffectStyle} />
+      <div style={celebrationCardStyle} className="lvlup-card">
+        {/* Gold hairline inside the frame */}
+        <div style={innerHairlineStyle} />
+        <div style={glowEffectStyle} className="lvlup-glow" />
 
-        {/* Pulsing Skill Badge Icon */}
-        <div style={emojiContainerStyle}>
+        <div style={emojiContainerStyle} className="lvlup-badge">
           <span style={emojiStyle}>{emoji}</span>
           <div style={badgeValueStyle}>{newLevel}</div>
         </div>
@@ -130,8 +147,7 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ skillNam
           You have reached level <span style={levelHighlightStyle}>{newLevel}</span>!
         </p>
 
-        {/* Continue click action button */}
-        <button onClick={onClose} style={continueButtonStyle}>
+        <button onClick={onClose} style={continueButtonStyle} className="lvlup-btn">
           Click here to continue ⚔️
         </button>
       </div>
@@ -142,14 +158,14 @@ export const LevelUpCelebration: React.FC<LevelUpCelebrationProps> = ({ skillNam
 const overlayStyle: React.CSSProperties = {
   position: "absolute",
   top: 0, left: 0, right: 0, bottom: 0,
-  background: "rgba(0, 0, 0, 0.65)",
+  background: "radial-gradient(circle at 50% 40%, rgba(40,28,12,0.72) 0%, rgba(0,0,0,0.78) 70%)",
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
   justifyContent: "center",
   zIndex: 1500,
   fontFamily: "monospace, sans-serif",
-  backdropFilter: "blur(1.5px)",
+  backdropFilter: "blur(2px)",
 };
 
 const particleContainerStyle: React.CSSProperties = {
@@ -164,28 +180,35 @@ const celebrationCardStyle: React.CSSProperties = {
   position: "relative",
   width: "90%",
   maxWidth: 340,
-  background: "linear-gradient(180deg, #3A2D1F 0%, #1A120B 100%)",
+  background: "linear-gradient(180deg, #463521 0%, #2A1E12 55%, #150F0A 100%)",
   border: "3px solid #6B583E",
-  borderRadius: 8,
-  padding: 24,
+  borderRadius: 10,
+  padding: "24px 22px 20px",
   textAlign: "center",
   boxSizing: "border-box",
-  boxShadow: "0 15px 35px rgba(0,0,0,0.9)",
+  boxShadow: "0 18px 40px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06)",
   zIndex: 1520,
-  animation: "scaleIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards",
+  overflow: "hidden",
+};
+
+const innerHairlineStyle: React.CSSProperties = {
+  position: "absolute",
+  inset: 5,
+  border: "1px solid rgba(255,238,51,0.22)",
+  borderRadius: 6,
+  pointerEvents: "none",
 };
 
 const glowEffectStyle: React.CSSProperties = {
   position: "absolute",
-  top: "15%",
+  top: "30%",
   left: "50%",
   transform: "translate(-50%, -50%)",
-  width: 90,
-  height: 90,
-  background: "radial-gradient(circle, rgba(255, 215, 0, 0.25) 0%, rgba(255, 215, 0, 0) 70%)",
+  width: 150,
+  height: 150,
+  background: "radial-gradient(circle, rgba(255,215,0,0.30) 0%, rgba(255,215,0,0.10) 45%, rgba(255,215,0,0) 72%)",
   borderRadius: "50%",
   pointerEvents: "none",
-  animation: "pulseGlow 2s infinite alternate",
 };
 
 const emojiContainerStyle: React.CSSProperties = {
@@ -195,27 +218,27 @@ const emojiContainerStyle: React.CSSProperties = {
   justifyContent: "center",
   width: 68,
   height: 68,
-  background: "#120D0A",
+  background: "radial-gradient(circle at 40% 35%, #2A2018 0%, #0D0A08 100%)",
   border: "2px solid #FFEE33",
   borderRadius: "50%",
   marginBottom: 16,
-  boxShadow: "0 4px 10px rgba(0,0,0,0.6)",
-  animation: "bounceBadge 1.2s infinite alternate",
+  boxShadow: "0 0 12px rgba(255,238,51,0.28), 0 4px 10px rgba(0,0,0,0.6)",
 };
 
 const emojiStyle: React.CSSProperties = {
   fontSize: 34,
+  filter: "drop-shadow(0 2px 2px rgba(0,0,0,0.5))",
 };
 
 const badgeValueStyle: React.CSSProperties = {
   position: "absolute",
   bottom: -4,
   right: -4,
-  background: "#4CAF50",
+  background: "linear-gradient(180deg, #5ED873 0%, #2E7D32 100%)",
   border: "1.5px solid #FFEE33",
   borderRadius: "50%",
-  width: 22,
-  height: 22,
+  width: 23,
+  height: 23,
   color: "#FFF",
   fontSize: 10,
   fontWeight: "bold",
@@ -228,14 +251,15 @@ const congratsTitleStyle: React.CSSProperties = {
   color: "#FFEE33",
   fontSize: 22,
   margin: "0 0 10px 0",
-  textShadow: "2px 2px 0px #000",
+  textShadow: "0 2px 0 #000, 0 0 12px rgba(255,238,51,0.35)",
   letterSpacing: 1,
 };
 
 const subTextStyle: React.CSSProperties = {
-  color: "#C0B29F",
+  color: "#C9BCA9",
   fontSize: 12,
   margin: "0 0 4px 0",
+  lineHeight: 1.5,
 };
 
 const achievementTextStyle: React.CSSProperties = {
@@ -248,8 +272,8 @@ const achievementTextStyle: React.CSSProperties = {
 const levelHighlightStyle: React.CSSProperties = {
   color: "#00FF44",
   fontSize: 18,
-  fontWeight: "black",
-  textShadow: "1px 1px 2px #000",
+  fontWeight: 900,
+  textShadow: "0 1px 2px #000",
 };
 
 const continueButtonStyle: React.CSSProperties = {
@@ -258,8 +282,8 @@ const continueButtonStyle: React.CSSProperties = {
   color: "#FFEE33",
   fontWeight: "bold",
   fontSize: 12,
-  padding: "8px 18px",
-  borderRadius: 4,
+  padding: "9px 18px",
+  borderRadius: 5,
   cursor: "pointer",
   textShadow: "1px 1px 1px #000",
   boxShadow: "0 4px 6px rgba(0,0,0,0.4)",

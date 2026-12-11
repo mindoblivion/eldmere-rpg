@@ -1,19 +1,36 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, type GameState, type WorldEntity } from "./engine";
-import { wantsToMilkCow } from "./quests";
+import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
+import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";
 import { GameCanvas } from "./GameCanvas";
 import { Hud } from "./Hud";
 import { NpcDialog } from "./Dialogs";
 import { LevelUpCelebration } from "./components/LevelUpCelebration";
 import { VirtualJoystick } from "./components/VirtualJoystick";
-import { loadSettings, type GameSettings } from "./settings";
+import { loadSettings, saveSettings, type GameSettings } from "./settings";
+import { soundEngine } from "./audio";
 
 export interface GameAppProps {
   playerName: string;
   characterClass: string;
   characterEmoji: string;
 }
+
+// Desktop walking keys: WASD and the arrow keys. One direction per key, so a
+// diagonal press stays two separate straight steps.
+const KEY_DIRS: Record<string, readonly [number, number]> = {
+  ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0],
+  w: [0, -1], s: [0, 1], a: [-1, 0], d: [1, 0],
+  W: [0, -1], S: [0, 1], A: [-1, 0], D: [1, 0],
+};
+
+// How many tiles a held key may queue ahead. A short cap keeps the hero near
+// the key press instead of running to the far end of a long queued path.
+const MAX_KEY_PATH = 8;
+
+// A held key adds one queued tile at this rate. Movement itself still takes
+// one game tick per tile (TICK_MS in tick.ts), so this keeps the walk fed.
+const KEY_REPEAT_MS = 180;
 
 // Lazy-loaded behind the startup screen (see App.tsx): the engine, HUD,
 // dialogs, story/loot data and audio all live in this chunk, so the title
@@ -25,6 +42,8 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   const [, setRender] = useState(0);
   const [activeTab, setActiveTab] = useState("");
   const [dialogEntity, setDialogEntity] = useState<WorldEntity | null>(null);
+  // An NPC clicked from farther away: walk up, then open the dialog on arrival.
+  const pendingDialogRef = useRef<string | null>(null);
 
   const [showJoystick, setShowJoystick] = useState(true);
 
@@ -39,6 +58,8 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         s.path = [{ x: targetX, y: targetY }];
         s.combatTargetId = null;
         s.skillingTargetId = null;
+        // Walking away cancels a pending "walk up and talk" click.
+        pendingDialogRef.current = null;
         forceUpdate();
       }
     }
@@ -52,8 +73,13 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // Update game settings
   const handleSettingsChanged = useCallback((newSettings: GameSettings) => {
     setSettings(newSettings);
-    // Propagate playerName to game state player name
-    stateRef.current.player.name = newSettings.playerName;
+    // Every panel that changes a setting must also save it, or the next
+    // screen shows a different value.
+    saveSettings(newSettings);
+    // Propagate playerName to game state player name. An empty box keeps the
+    // current name instead of leaving the hero nameless.
+    const name = newSettings.playerName.trim();
+    if (name) stateRef.current.player.name = name;
     forceUpdate();
   }, [forceUpdate]);
 
@@ -64,6 +90,132 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     });
     return stop;
   }, [forceUpdate]);
+
+  // Apply the saved mute and volume once on entry: after a reload the music
+  // used to come back at the engine defaults, not the player's levels.
+  useEffect(() => {
+    soundEngine.setMuted(!!settings.muted);
+    soundEngine.setMusicVolume(Math.min(1, Math.max(0, (settings.volumeMusic ?? 70) / 100)));
+    soundEngine.setSfxVolume(Math.min(1, Math.max(0, (settings.volumeSfx ?? 80) / 100)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A phone can close or freeze the tab without warning. Save the moment the
+  // app goes to the back, so no progress is lost.
+  useEffect(() => {
+    const save = () => saveGameState(stateRef.current);
+    const onHide = () => { if (document.visibilityState === "hidden") save(); };
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("pagehide", save);
+    return () => {
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("pagehide", save);
+    };
+  }, []);
+
+  // Escape closes the top-most layer: a dialog first, then the open panel.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (dialogEntity) {
+        setDialogEntity(null);
+        e.preventDefault();
+        return;
+      }
+      if (activeTab) {
+        setActiveTab("");
+        e.preventDefault();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialogEntity, activeTab]);
+
+  // Desktop walking: WASD and arrow keys. A press takes one step through the
+  // same blocked-tile rule as the thumbstick; holding the key keeps the path
+  // fed with one more tile every KEY_REPEAT_MS. Click and touch are untouched.
+  useEffect(() => {
+    let repeatTimer: number | null = null;
+    let heldKey: string | null = null;
+
+    const stopWalk = () => {
+      if (repeatTimer !== null) {
+        window.clearInterval(repeatTimer);
+        repeatTimer = null;
+      }
+      heldKey = null;
+    };
+
+    // Never steal keys from a text field (chat, name box, search).
+    const isEditable = (target: EventTarget | null): boolean => {
+      const el = target as HTMLElement | null;
+      if (!el || !el.tagName) return false;
+      const tag = el.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || el.isContentEditable;
+    };
+
+    const walkStep = (dx: number, dy: number): boolean => {
+      const s = stateRef.current;
+      if (!s.player || s.player.hp <= 0) return false;
+      // Queue from the end of the current key path, not from a click path.
+      const from = s.path.length > 0 ? s.path[s.path.length - 1] : { x: s.player.tileX, y: s.player.tileY };
+      const tx = from.x + dx;
+      const ty = from.y + dy;
+      if (tx < 0 || ty < 0 || tx >= s.zone.width || ty >= s.zone.height) return false;
+      if (isBlocked(s, tx, ty)) return false;
+      if (s.path.length === 0) s.path = [{ x: tx, y: ty }];
+      else if (s.path.length < MAX_KEY_PATH) s.path.push({ x: tx, y: ty });
+      else return false;
+      s.combatTargetId = null;
+      s.skillingTargetId = null;
+      // Walking away cancels a pending "walk up and talk" click.
+      pendingDialogRef.current = null;
+      forceUpdate();
+      return true;
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isEditable(e.target)) return;
+      if (!KEY_DIRS[e.key]) return;
+      // A dialog or an open HUD panel keeps the hero still; Escape closes it.
+      if (dialogEntity || activeTab) {
+        e.preventDefault();
+        return;
+      }
+      e.preventDefault();
+      if (heldKey !== null) return;
+      heldKey = e.key;
+      const [dx, dy] = KEY_DIRS[e.key];
+      // A new direction replaces a long click path instead of extending it,
+      // but a blocked step leaves the old walk alone.
+      const prevPath = stateRef.current.path;
+      stateRef.current.path = [];
+      if (!walkStep(dx, dy)) stateRef.current.path = prevPath;
+      repeatTimer = window.setInterval(() => walkStep(dx, dy), KEY_REPEAT_MS);
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== heldKey) return;
+      stopWalk();
+    };
+
+    // A lost keyup (tab switch, phone call) must not leave the hero walking.
+    const onBlur = () => stopWalk();
+    const onHide = () => { if (document.visibilityState === "hidden") stopWalk(); };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      stopWalk();
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [dialogEntity, activeTab, forceUpdate]);
 
   // Apply the startup-screen choices exactly once, on entry. This is the
   // former handlePlay body, unchanged apart from running on mount.
@@ -113,18 +265,26 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
 
   const handleEntityClick = useCallback((entity: WorldEntity) => {
     const state = stateRef.current;
+    // A new click replaces any earlier "walk up and talk" request.
+    pendingDialogRef.current = null;
 
-    // Verify and solve active Riddle Scroll target match
+    // A riddle step that names this NPC: solve it, but only from close by.
+    // Before this, a click said "solved" and gave nothing; the scroll dialog
+    // was the only way to claim the step.
     const activeRiddle = state.player.activeRiddle;
-    if (activeRiddle && activeRiddle.currentStep && activeRiddle.currentStep.targetEntityId === entity.id && activeRiddle.currentStep.targetZone === state.zoneId) {
-      setState(s => {
-        addChat(s, "🎉 Riddle Helper: Congratulations! You solved the riddle step!", "#00FF44");
-      });
+    if (activeRiddle && activeRiddle.currentStep && activeRiddle.currentStep.targetEntityId === entity.id) {
+      if (isAtClueTarget(state, activeRiddle.currentStep)) {
+        setState(s => { solveRiddleStep(s); });
+      } else {
+        setState(s => {
+          addChat(s, "Walk up to the riddle target, then search it again.", "#FF9800");
+        });
+      }
       forceUpdate();
     }
 
     // Milk a cow instead of attacking it while The Cook's Errand needs milk
-    if (entity.type === "cow" && !entity.isDead && wantsToMilkCow(state.player)) {
+    if (entity.type === "cow" && !entity.isDead && needsItemForActiveQuest(state.player, "fresh_milk")) {
       setState(s => {
         s.skillingTargetId = entity.id;
         s.combatTargetId = null;
@@ -140,6 +300,11 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         addChat(state, "This creature is dead.", "#888");
         forceUpdate();
         return;
+      }
+      // A fair fight needs a similar level: warn about very strong enemies.
+      const gap = (entity.combatLevel ?? 0) - (state.player.combatLevel ?? 3);
+      if (gap >= 15) {
+        addChat(state, `⚠️ ${entity.name} is Combat ${entity.combatLevel}, ${gap} levels above you. Train on weaker foes first, and bring food.`, "#FF9800");
       }
       setState(s => {
         s.combatTargetId = entity.id;
@@ -169,15 +334,57 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       forceUpdate();
       return;
     }
-    // NPC (banker, shopkeeper, etc.)
+    // NPC (banker, shopkeeper, etc.). Talking needs you next to the NPC.
     if (entity.isNpc) {
-      setDialogEntity(entity);
+      const d = Math.max(
+        Math.abs(state.player.tileX - entity.tileX),
+        Math.abs(state.player.tileY - entity.tileY),
+      );
+      if (d <= 1) {
+        setDialogEntity(entity);
+        return;
+      }
+      pendingDialogRef.current = entity.id;
+      setState(s => {
+        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.combatTargetId = null;
+        s.skillingTargetId = null;
+      });
+      forceUpdate();
       return;
     }
   }, [setState, forceUpdate]);
 
+  // Opens the dialog of an NPC the player clicked from a distance, once the
+  // walk there is done and the two stand together.
+  useEffect(() => {
+    const pendingId = pendingDialogRef.current;
+    if (!pendingId) return;
+    // A dialog is already open: do not open a second one behind it.
+    if (dialogEntity) {
+      pendingDialogRef.current = null;
+      return;
+    }
+    const s = stateRef.current;
+    const entity = s.entities.find(e => e.id === pendingId);
+    if (!entity) {
+      pendingDialogRef.current = null;
+      return;
+    }
+    if (s.path.length > 0) return;
+    pendingDialogRef.current = null;
+    const d = Math.max(
+      Math.abs(s.player.tileX - entity.tileX),
+      Math.abs(s.player.tileY - entity.tileY),
+    );
+    if (d <= 1) setDialogEntity(entity);
+    else addChat(s, `You cannot reach ${entity.name} from here.`, "#FF9800");
+  });
+
   const handleGroundItemClick = useCallback((item: any) => {
     const state = stateRef.current;
+    void state;
+    pendingDialogRef.current = null;
     setState(s => {
       // Walk to item first if not adjacent
       const d = Math.max(Math.abs(s.player.tileX - item.tileX), Math.abs(s.player.tileY - item.tileY));
@@ -250,7 +457,8 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       {/* Floating Mobile Virtual Thumbstick */}
       <div style={{
         position: "absolute",
-        bottom: 24,
+        // Above the chat box (bottom-left), which the stick used to cover.
+        bottom: 132,
         left: 16,
         zIndex: 35,
         display: "flex",

@@ -1,5 +1,6 @@
 // Loot & Affix Engine for Eldmere: The Ninth Oath
-import type { GameState, GroundItem, ItemDefinition, InventoryItem } from "./types";
+import type { GroundItem, ItemDefinition, InventoryItem } from "./types";
+import type { GameState } from "./engine";
 import { COMBAT_NPCS } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { addChat, addToInventory, removeFromInventory } from "./engine";

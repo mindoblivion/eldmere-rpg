@@ -1,16 +1,34 @@
 // Story, Dialogue & Codex Engine for Eldmere: The Ninth Oath
+//
+// This is the ONLY quest system. The old `player.quests` counters and the
+// separate Embermaw step machine were removed; every quest, its objectives,
+// rewards, gating and the HUD tracker live here.
 import type { GameState, PlayerState } from "./engine";
-import { addChat, addToInventory, addXp } from "./engine";
+import { addChat, addToInventory, addXp, countItem } from "./engine";
 import { soundEngine } from "./audio";
 
 export const INN_REST_COST = 10;
 
 export interface StoryObjective {
   text: string;
-  kind?: "kill" | "visit" | "talk" | "item" | "skill";
+  kind?: "kill" | "visit" | "talk" | "item" | "skill" | "boss" | "wave";
   target?: string;
+  /** Boss objectives carry the NPC id here so the journal can show a boss tip. */
+  targetId?: string;
   countNeeded?: number;
   hint?: string;
+  /** Talk objectives only count while this item is worn. */
+  requiresEquipped?: string;
+}
+
+/** A branch the player picks once per quest (faction alignment, ending path). */
+export interface StoryChoice {
+  id: string;
+  label: string;
+  prompt?: string;
+  factionId?: string;
+  rep?: number;
+  lines?: string[];
 }
 
 export interface StoryQuest {
@@ -19,11 +37,25 @@ export interface StoryQuest {
   title: string;
   main: boolean;
   summary: string;
+  /** NPC lines shown before the player accepts the quest. */
+  intro: string[];
+  /** NPC lines shown when the quest is ready to hand in. */
+  completeText: string[];
+  choices?: StoryChoice[];
   giverNpc: string;
+  /** Second NPC that can hand the quest in (e.g. the ghost, not the priest). */
+  turnInNpc?: string;
+  /** Items granted on accept, and re-granted if the player loses them. */
+  giveOnStart?: string[];
+  /** Previous quest id that must be finished first. */
+  requires?: string;
   objectives: StoryObjective[];
   rewardCoins: number;
   rewardXpSkill?: string;
   rewardXpAmount?: number;
+  /** Second skill trained by the quest, so the story also grows combat power. */
+  rewardXp2Skill?: string;
+  rewardXp2Amount?: number;
   rewardItem?: string;
   rewardTitle?: string;
   qp: number;
@@ -37,6 +69,13 @@ export const STORY_QUESTS: StoryQuest[] = [
     title: "The Unlit Hearth",
     main: true,
     summary: "The town hearth in Brindle is growing dim. Head Cook Bram needs prime ingredients to fuel the tavern fire and feed the incoming refugees.",
+    intro: [
+      "Head Cook: 'The hearth is down to its last embers, and the refugees queue at the door.'",
+      "'Three things will feed this fire: flour from the mill bin, an egg from the roost, and milk from the meadow cow.'",
+    ],
+    completeText: [
+      "Head Cook: 'Flour, egg and milk — the hearth burns bright again!'",
+    ],
     giverNpc: "npc_cook",
     objectives: [
       { text: "Collect Top-quality Flour from the mill bin", kind: "item", target: "top_quality_flour", countNeeded: 1, hint: "North-West Bakery" },
@@ -46,6 +85,8 @@ export const STORY_QUESTS: StoryQuest[] = [
     rewardCoins: 500,
     rewardXpSkill: "cooking",
     rewardXpAmount: 650,
+    rewardXp2Skill: "attack",
+    rewardXp2Amount: 3000,
     rewardTitle: "Hearthtender of Brindle",
     qp: 1,
   },
@@ -54,16 +95,26 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 1,
     title: "Whispers in the Crypt",
     main: true,
-    summary: "Father Joshua warns that the Restless Spirit of Warden Sella wanders the graveyard because her burial sigil was plundered by Crypt Reavers.",
+    summary: "Father Joshua warns that the Restless Spirit of Warden Sella wanders the graveyard because her burial skull was plundered by Crypt Reavers.",
+    intro: [
+      "Father Joshua: 'Warden Sella cannot rest. Her burial skull was taken into the crypt.'",
+      "'Wear the Ghostspeak Amulet so she can hear you, then return what was stolen.'",
+    ],
+    completeText: [
+      "Father Joshua: 'The wailing has stopped. Sella rests at last.'",
+    ],
     giverNpc: "npc_priest",
+    turnInNpc: "npc_ghost",
+    giveOnStart: ["ghostspeak_amulet"],
     objectives: [
-      { text: "Equip Ghostspeak Amulet and speak with Father Joshua", kind: "talk", target: "npc_priest", countNeeded: 1, hint: "Village Chapel" },
-      { text: "Venture into the Graveyard Crypt and retrieve the Golden Skull", kind: "item", target: "golden_skull", countNeeded: 1, hint: "Skeleton Crypt Entrance" },
-      { text: "Return the skull to Sella's spirit in the graveyard", kind: "talk", target: "npc_ghost", countNeeded: 1, hint: "North Graveyard" },
+      { text: "Retrieve the Golden Skull from the Graveyard Crypt", kind: "item", target: "golden_skull", countNeeded: 1, hint: "Graveyard Crypt" },
+      { text: "Wear the Ghostspeak Amulet and speak with Sella", kind: "talk", target: "npc_ghost", countNeeded: 1, hint: "North Graveyard", requiresEquipped: "ghostspeak_amulet" },
     ],
     rewardCoins: 1200,
     rewardXpSkill: "prayer",
     rewardXpAmount: 1250,
+    rewardXp2Skill: "strength",
+    rewardXp2Amount: 3000,
     rewardItem: "prayer_potion_4",
     rewardTitle: "Warden's Respite",
     qp: 1,
@@ -73,16 +124,25 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 1,
     title: "Blade of the Ninth Oath",
     main: true,
-    summary: "Guildmaster Brian recognizes the dormant flame in your soul. Forge your first bronze armament and prove your mettle against the cellar rat.",
+    summary: "Guildmaster Brian recognizes the dormant flame in your soul. Prove your mettle against the goblins south of Brindle and the skeletons in the crypt.",
+    intro: [
+      "Guildmaster Brian: 'Every sworn squire earns a blade before a title.'",
+      "'Clear the goblins south of the village, then face the bones in the crypt.'",
+    ],
+    completeText: [
+      "Guildmaster Brian: 'Not bad, squire. The oath takes you.'",
+    ],
     giverNpc: "npc_shopkeeper_weapons",
     objectives: [
       { text: "Defeat 5 Goblins south of Brindle Village", kind: "kill", target: "goblin", countNeeded: 5, hint: "Southern Plains" },
-      { text: "Defeat the Giant Rat in the training cellar", kind: "kill", target: "giant_rat", countNeeded: 1, hint: "Starter Cellar" },
+      { text: "Defeat a Restless Skeleton in the Graveyard Crypt", kind: "kill", target: "skeleton", countNeeded: 1, hint: "Graveyard Crypt" },
     ],
     rewardCoins: 800,
     rewardXpSkill: "attack",
     rewardXpAmount: 800,
-    rewardItem: "bronze_scimitar",
+    rewardXp2Skill: "defence",
+    rewardXp2Amount: 4000,
+    rewardItem: "steel_scimitar",
     rewardTitle: "Squire of the Ninth Oath",
     qp: 1,
   },
@@ -94,15 +154,24 @@ export const STORY_QUESTS: StoryQuest[] = [
     title: "The Sea Wraith's Call",
     main: true,
     summary: "Captain Bram's coastal cutter was battered by volcanic storm winds. Bring planks and nails to make her seaworthy.",
+    intro: [
+      "Captain Bram: 'She'll not sail to Cindervale with a split hull.'",
+      "'Oak planks and steel nails, and I'll have her floating by dusk.'",
+    ],
+    completeText: [
+      "Captain Bram: 'She floats true again. Board when you are ready.'",
+    ],
     giverNpc: "npc_captain_bram",
+    requires: "act1_blade_of_the_oath",
     objectives: [
-      { text: "Supply 3 Oak Planks to Captain Bram", kind: "item", target: "plank_oak", countNeeded: 3, hint: "Woodcutting & Sawmill" },
-      { text: "Supply 10 Steel Nails to Captain Bram", kind: "item", target: "steel_nails", countNeeded: 10, hint: "Smithing Anvil" },
-      { text: "Equip an Anti-Dragon or Dragonscale Shield", kind: "item", target: "anti_dragon_shield", countNeeded: 1, hint: "Guildmaster Brian" },
+      { text: "Supply 3 Oak Planks to Captain Bram", kind: "item", target: "plank_oak", countNeeded: 3, hint: "Brindle General Store" },
+      { text: "Supply 10 Steel Nails to Captain Bram", kind: "item", target: "steel_nails", countNeeded: 10, hint: "Brindle General Store" },
     ],
     rewardCoins: 2500,
     rewardXpSkill: "construction",
     rewardXpAmount: 2000,
+    rewardXp2Skill: "attack",
+    rewardXp2Amount: 6000,
     rewardTitle: "Navigator of the Straits",
     qp: 2,
   },
@@ -112,14 +181,25 @@ export const STORY_QUESTS: StoryQuest[] = [
     title: "Embermaw's Caldera",
     main: true,
     summary: "Sail across the boiling strait to Cindervale Isle and face the fire-breathing Cinderwyrm Embermaw to reclaim the Second Lantern.",
+    intro: [
+      "Captain Bram: 'The strait boils, but the ship is ready.'",
+      "'Take the Cindervale ship from the eastern dock. Do not sail without that shield.'",
+    ],
+    completeText: [
+      "Captain Bram: 'The wyrm is dead and the second lantern burns.'",
+    ],
     giverNpc: "npc_captain_bram",
+    requires: "act2_rebuilding_the_sea_cutter",
+    giveOnStart: ["dragonscale_shield"],
     objectives: [
-      { text: "Sail to Cindervale Isle aboard the Sea Wraith", kind: "visit", target: "cindervale_isle", countNeeded: 1, hint: "Eastern Port Dock" },
-      { text: "Slay Cinderwyrm Embermaw inside the Dragon Crypt", kind: "kill", target: "boss_elvarg", countNeeded: 1, hint: "Cindervale Caldera" },
+      { text: "Sail to the Cindervale Dragon Crypt", kind: "visit", target: "dragon_crypt", countNeeded: 1, hint: "Eastern Port Dock" },
+      { text: "Slay Cinderwyrm Embermaw inside the Dragon Crypt", kind: "boss", targetId: "boss_embermaw", countNeeded: 1, hint: "Cindervale Caldera" },
     ],
     rewardCoins: 10000,
     rewardXpSkill: "strength",
     rewardXpAmount: 18500,
+    rewardXp2Skill: "defence",
+    rewardXp2Amount: 12000,
     rewardItem: "dragon_scimitar",
     rewardTitle: "Bane of the Cinderwyrm",
     qp: 3,
@@ -132,10 +212,18 @@ export const STORY_QUESTS: StoryQuest[] = [
     title: "The Ninth Lantern Ignited",
     main: true,
     summary: "Conquer the Trials of the Deep in the Sunken Crypts and relight the Ninth Lantern of Eldmere.",
+    intro: [
+      "Guildmaster Brian: 'The last lantern is cold. Only an oathsworn hero can light it.'",
+      "'Prove yourself in the Ember Caves, then break the warlord in the deep crypt.'",
+    ],
+    completeText: [
+      "Guildmaster Brian: 'The Ninth Lantern burns. Eldmere remembers your name.'",
+    ],
     giverNpc: "npc_shopkeeper_weapons",
+    requires: "act2_fall_of_embermaw",
     objectives: [
-      { text: "Overcome Wave 5 in the Ember Caves", kind: "kill", target: "tz_kek", countNeeded: 3, hint: "Ember Caves" },
-      { text: "Slay Skeleton Warlord Malakor in the Deep Crypt", kind: "kill", target: "boss_malakor", countNeeded: 1, hint: "Graveyard Crypt" },
+      { text: "Reach Wave 5 in the Ember Caves arena", kind: "wave", target: "ember_caves", countNeeded: 5, hint: "Ember Caves" },
+      { text: "Slay Skeleton Warlord Malakor in the Graveyard Crypt", kind: "boss", targetId: "boss_malakor", countNeeded: 1, hint: "Graveyard Crypt" },
     ],
     rewardCoins: 25000,
     rewardXpSkill: "defence",
@@ -144,14 +232,164 @@ export const STORY_QUESTS: StoryQuest[] = [
     rewardTitle: "Grandmaster of Eldmere",
     qp: 5,
   },
+
+  // ACT 4: The Wild Sigil
+  {
+    id: "act4_sigil_of_the_wild",
+    act: 4,
+    title: "The Sigil of the Wild",
+    main: true,
+    summary: "The wild sigil did not fall to a beast. Grimjaw's band carried the first half out of the cinders, and the second half only wakes in the heat of the Ember Caves.",
+    intro: [
+      "Slayer Master Vannor: 'Grimjaw's band looted the wild sigil and ran. The first half sits in his lair.'",
+      "'The second half still sleeps in the arena. It wakes for those who stand in the cinders long enough.'",
+    ],
+    completeText: [
+      "Slayer Master Vannor: 'Grimjaw's hoard gave up the first half, and the cinders gave up the second. The wild sigil burns whole.'",
+    ],
+    giverNpc: "npc_slayer_master",
+    requires: "act3_the_ninth_lantern",
+    objectives: [
+      { text: "Cross the boundary into the Deep Emberwilds", kind: "visit", target: "deep_emberwilds", countNeeded: 1, hint: "North boundary of Brindle" },
+      { text: "Slay Grimjaw the Goblin Warlord and take the stolen half", kind: "boss", targetId: "boss_grimjaw", countNeeded: 1, hint: "Grimjaw's Lair, south of Brindle" },
+      { text: "Reach Wave 7 in the Ember Caves arena", kind: "wave", target: "ember_caves", countNeeded: 7, hint: "Ember Caves" },
+    ],
+    rewardCoins: 40000,
+    rewardXpSkill: "slayer",
+    rewardXpAmount: 20000,
+    rewardXp2Skill: "ranged",
+    rewardXp2Amount: 30000,
+    rewardItem: "wildheart_cape",
+    rewardTitle: "Wildwarden",
+    qp: 6,
+  },
+
+  // ACT 5: The Ninth Oath sworn
+  {
+    id: "act5_the_ninth_oath",
+    act: 5,
+    title: "The Ninth Oath",
+    main: true,
+    summary: "Three oathbreakers broke their vows and the last sigil went cold. Wake it in the final cinder of the Ember Caves, then swear the Ninth Oath at their two broken halls.",
+    intro: [
+      "Guildmaster Brian: 'Three oathbreakers broke their vows, and the last sigil went cold with them.'",
+      "'Wake it in the last cinder of the arena. Then stand in their two broken halls and speak the oath. It will answer you.'",
+    ],
+    completeText: [
+      "Guildmaster Brian: 'Nine lanterns burn, and the last one burns for you. The Ninth Oath is sworn.'",
+    ],
+    giverNpc: "npc_shopkeeper_weapons",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Slay Magmaw the Titan in the final Ember Caves wave", kind: "boss", targetId: "boss_magmaw", countNeeded: 1, hint: "Ember Caves, wave 10" },
+      { text: "Enter the Shattered Gods Dungeon", kind: "visit", target: "shattered_gods_dungeon", countNeeded: 1, hint: "West gate of Brindle" },
+      { text: "Enter the Theatre of Thorns", kind: "visit", target: "theatre_of_thorns", countNeeded: 1, hint: "South gate of Brindle" },
+    ],
+    rewardCoins: 75000,
+    rewardXpSkill: "attack",
+    rewardXpAmount: 60000,
+    rewardXp2Skill: "defence",
+    rewardXp2Amount: 60000,
+    rewardItem: "dawnlight_cape",
+    rewardTitle: "Ninth Oathsworn",
+    qp: 8,
+  },
 ];
 
 export const CODEX_ENTRIES = [
+  // The four starter entries. Older saves unlocked them with the first quest
+  // point, so they keep that fallback in journalViewModel below.
   { id: "codex_ninth_oath", title: "The Ninth Oath", category: "Lore", body: "The Ninth Oath is sworn without a lantern. While eight lanterns guide the great cities of Eldmere, the Ninth is carried only by lone wanderers who step into darkness to kindle forgotten sparks." },
   { id: "codex_brindle", title: "Brindle Village", category: "Geography", body: "A bustling coastal settlement built of rough pine and granite cobbles. It is famous for its lively tavern hearth and the ancient stone chapel dedicated to the fallen wardens." },
   { id: "codex_cindervale", title: "Cindervale Archipelago", category: "Geography", body: "A volcanic island chain shrouded in sulphur smoke. Ancient draconic beasts nest in its calderas, guarding the igneous ruins of the Second Kingdom." },
   { id: "codex_sigils", title: "Lantern Sigils", category: "Magic", body: "Forged by ancient stonewrights and imbued with oathlight. Equipping a sigil allows the squire to channel divine warmth, deflect blades, and purge spectral curses." },
+
+  // Peoples
+  { id: "codex_lantern_keepers", title: "The Lantern Keepers", category: "Peoples", body: "Priests, scholars and lamplighters who keep the eight city lanterns burning. They teach that a light is a promise, and that every promise needs a keeper. They send their novices into the dark with one task: return with a spark." },
+  { id: "codex_iron_vow", title: "The Iron Vow", category: "Peoples", body: "Smiths, guildmasters and front-line knights. They swear their oath over hot iron, and they judge a hero by the gear the hero keeps in repair. Their guildhall stands north of the Brindle plaza." },
+  { id: "codex_sylvan_concord", title: "The Sylvan Concord", category: "Peoples", body: "Rangers, herb growers and beast wardens of the old woods. They trade in seeds, cures and quiet knowledge. They do not trust a blade that has never cut a branch." },
+
+  // Geography
+  { id: "codex_deep_emberwilds", title: "The Deep Emberwilds", category: "Geography", body: "The wild land north of Brindle, past the boundary post. Ash falls there like grey snow, and the beasts hunt by smell. Only a hero with good food and a shield should cross." },
+  { id: "codex_sunken_crypts", title: "The Sunken Crypts", category: "Geography", body: "Flooded tombs below the graveyard, cut into the rock before Brindle was built. Six Crypt Wardens guard the deep chambers. Water carries sound a long way down there." },
+  { id: "codex_shattered_gods", title: "Shattered Gods Dungeon", category: "Geography", body: "A frozen battlefield where two old armies still stand. General Graalor holds the west hall and Commander Zilvara holds the east. The floor is cracked by a blow that no one can name." },
+  { id: "codex_theatre_of_thorns", title: "The Theatre of Thorns", category: "Geography", body: "A blood-red arena built for a queen who loves a good ending. Verza Thorne watches from the royal box. The seats are empty, but the applause never stops." },
+  { id: "codex_ember_caves", title: "The Ember Caves", category: "Geography", body: "Lava tubes under Cindervale, used as a trial ground. A fighter enters alone and faces one wave after another. The Emberkin Champion keeps the count and pays in ember tokens." },
+
+  // Bestiary
+  { id: "codex_grimjaw", title: "Grimjaw, the Goblin Warlord", category: "Bestiary", body: "A goblin chief with a crown of stolen spoons. He raids grain wagons south of Brindle and calls it a tax. He keeps his best loot in the lair behind the southern wall." },
+  { id: "codex_embermaw", title: "Embermaw the Cinderwyrm", category: "Bestiary", body: "A green wyrm that sleeps in the caldera of Cindervale. Its breath melts stone, and its scales shrug off common steel. The old ferrymen say it wakes when the mountain hums." },
+  { id: "codex_malakor", title: "Malakor the Deathless", category: "Bestiary", body: "A warlord who lost a war and refused the grave. His bones guard the graveyard crypt and the altar that holds Warden Sella's skull. Prayer cuts him deeper than steel." },
+
+  // History
+  { id: "codex_wardens", title: "The Warden Order", category: "History", body: "The first keepers of the Brindle graves. Each warden swore to guard one name and one stone. Their sigils still mark the chapel floor, and their spirits still ask for their due." },
+  { id: "codex_cindervale_ferry", title: "The Cindervale Ferry", category: "History", body: "A small ship that crosses the strait to the volcanic isle. Captain Bram will not sail a leaky hull, so he asks for oak planks and steel nails first. The crossing takes one tide." },
+  { id: "codex_grand_market", title: "The Grand Market", category: "History", body: "A trading board run by the market clerk beside the Brindle bank. Prices move with what heroes bring back from the wilds. The clerk keeps every offer in a ledger, and the ledger never sleeps." },
+
+  // Magic and lore
+  { id: "codex_ninth_lantern", title: "The Ninth Lantern", category: "Magic", body: "The lantern that has no city. It is lit only when a lone hero carries a spark into a place with no light. When it burns, the eight city lanterns burn a little brighter. The ninth keeper is never named in advance." },
+  { id: "codex_oathsworn", title: "The Oathsworn", category: "Lore", body: "A hero who has lit the ninth lantern and kept the oath. No king gives this title; the eight lanterns accept it on their own. Oathsworn heroes are welcome in every hall and feared in every crypt." },
 ];
+
+/** The four oldest entries: any save with quest points has seen them. */
+export const LEGACY_CODEX_IDS = ["codex_ninth_oath", "codex_brindle", "codex_cindervale", "codex_sigils"];
+
+// Codex unlocks from play: first visit, a named kill, a finished chapter.
+// Every id below exists in CODEX_ENTRIES; unlockCodex ignores unknown ids.
+const CODEX_ZONE_UNLOCKS: Record<string, string[]> = {
+  starter_isle: ["codex_ninth_lantern"],
+  brindle_mainland: ["codex_lantern_keepers", "codex_grand_market"],
+  cindervale_isle: ["codex_cindervale_ferry"],
+  dragon_crypt: ["codex_cindervale"],
+  grimjaw_lair: ["codex_grimjaw"],
+  skeleton_crypt: ["codex_wardens"],
+  ember_caves: ["codex_ember_caves"],
+  deep_emberwilds: ["codex_deep_emberwilds"],
+  sunken_crypts: ["codex_sunken_crypts"],
+  theatre_of_thorns: ["codex_theatre_of_thorns"],
+  shattered_gods_dungeon: ["codex_shattered_gods"],
+};
+
+const CODEX_BOSS_UNLOCKS: Record<string, string[]> = {
+  boss_grimjaw: ["codex_grimjaw"],
+  boss_malakor: ["codex_malakor", "codex_wardens"],
+  boss_elvarg: ["codex_embermaw"],
+  boss_venomara: ["codex_deep_emberwilds"],
+  boss_ursalor: ["codex_sylvan_concord"],
+  boss_verza: ["codex_theatre_of_thorns"],
+  boss_graardor: ["codex_iron_vow"],
+  boss_zilyana: ["codex_lantern_keepers"],
+};
+
+const CODEX_QUEST_UNLOCKS: Record<string, string[]> = {
+  act1_the_unlit_hearth: ["codex_lantern_keepers"],
+  act1_whispers_in_the_crypt: ["codex_wardens"],
+  act1_blade_of_the_oath: ["codex_iron_vow"],
+  act2_rebuilding_the_sea_cutter: ["codex_cindervale_ferry"],
+  act2_fall_of_embermaw: ["codex_embermaw"],
+  act3_the_ninth_lantern: ["codex_ninth_lantern"],
+  act4_sigil_of_the_wild: ["codex_sylvan_concord"],
+  act5_the_ninth_oath: ["codex_oathsworn"],
+};
+
+/**
+ * Add codex entries once each. Safe on old saves with no array, and quiet when
+ * nothing is new. One chat line lists every title unlocked by this call.
+ */
+export function unlockCodex(state: GameState, ids: string[]): void {
+  const player = state.player;
+  if (!Array.isArray(player.codexUnlocked)) player.codexUnlocked = [];
+  const fresh: string[] = [];
+  for (const id of ids) {
+    if (!CODEX_ENTRIES.some(e => e.id === id)) continue;
+    if (player.codexUnlocked.includes(id)) continue;
+    player.codexUnlocked.push(id);
+    fresh.push(id);
+  }
+  if (!fresh.length) return;
+  const titles = fresh.map(id => CODEX_ENTRIES.find(e => e.id === id)?.title ?? id);
+  addChat(state, `📖 Codex updated: ${titles.join(", ")}.`, "#00E5FF");
+}
 
 export const FACTIONS = [
   { id: "lantern_keepers", name: "The Lantern Keepers", emoji: "🕯️", description: "Scholars, priests, and torchbearers dedicated to relighting the sacred beacons across Eldmere." },
@@ -167,8 +405,49 @@ export const BOUNTIES = [
   { id: "bounty_malakor", title: "Purge Malakor the Deathless", description: "Lay the cursed skeletal warlord to eternal rest.", targetId: "boss_malakor", needed: 1, rewardCoins: 6000 },
 ];
 
+// === Quest helpers =========================================================
+
+export function questById(id: string): StoryQuest | undefined {
+  return STORY_QUESTS.find(q => q.id === id);
+}
+
+export function isQuestDone(player: PlayerState, questId: string): boolean {
+  return !!player.storyQuests?.[questId]?.done;
+}
+
+/** A quest is offered only when the previous chapter is finished. */
+export function questUnlocked(player: PlayerState, quest: StoryQuest): boolean {
+  return !quest.requires || isQuestDone(player, quest.requires);
+}
+
+/** Give back quest items the player lost (amulet, shield) without duplicating. */
+export function ensureQuestItems(state: GameState, quest: StoryQuest): void {
+  for (const itemId of quest.giveOnStart ?? []) {
+    const worn = Object.values(state.player.equipment ?? {}).includes(itemId);
+    const banked = (state.player.bank?.[itemId] ?? 0) > 0;
+    if (countItem(state.player, itemId) > 0 || worn || banked) continue;
+    if (addToInventory(state.player, itemId, 1)) {
+      addChat(state, `You receive a replacement ${itemId.replace(/_/g, " ")}.`, "#FFD700");
+    }
+  }
+}
+
+/** True while an active quest still needs this item (milk, skull, planks...). */
+export function needsItemForActiveQuest(player: PlayerState, itemId: string): boolean {
+  for (const quest of STORY_QUESTS) {
+    const prog = player.storyQuests?.[quest.id];
+    if (!prog || prog.done || prog.stage === 0) continue;
+    for (const obj of quest.objectives) {
+      if (obj.kind === "item" && obj.target === itemId) return true;
+    }
+  }
+  return false;
+}
+
 export function worldFlavor(state: GameState): { label: string } {
   const qp = state.player.questPoints ?? 0;
+  if (qp >= 27) return { label: "👑 The Ninth Oath burns in your chest. All nine lanterns answer." };
+  if (qp >= 18) return { label: "🔥 The wild sigil smoulders, and two lanterns still wait in the dark." };
   if (qp >= 5) return { label: "✨ The Ninth Lantern radiates warmly across Eldmere." };
   if (qp >= 2) return { label: "🕯️ The Lantern of Brindle glows bright against the mist." };
   return { label: "🌫️ A cool autumn wind whispers through Brindle Plaza." };
@@ -179,10 +458,22 @@ export function guildRank(player: PlayerState): {
   next: { id: string; title: string; questPoints: number } | null;
 } {
   const qp = player.questPoints ?? 0;
+  if (qp >= 27) {
+    return {
+      current: { id: "ninth_oathsworn", title: "Ninth Oathsworn", questPoints: 27 },
+      next: null,
+    };
+  }
+  if (qp >= 18) {
+    return {
+      current: { id: "oath_marshal", title: "Oath Marshal of the Nine Lanterns", questPoints: 18 },
+      next: { id: "ninth_oathsworn", title: "Ninth Oathsworn", questPoints: 27 },
+    };
+  }
   if (qp >= 10) {
     return {
       current: { id: "grandmaster", title: "Grandmaster of Eldmere", questPoints: 10 },
-      next: null,
+      next: { id: "oath_marshal", title: "Oath Marshal of the Nine Lanterns", questPoints: 18 },
     };
   }
   if (qp >= 5) {
@@ -197,25 +488,45 @@ export function guildRank(player: PlayerState): {
   };
 }
 
+// === Endgame goals =========================================================
+// Act 5 used to be the last thing the game said. ENDGAME_GOALS at the bottom of
+// this file gives a finished hero one clear next step; the journal lists every
+// goal and the HUD banner shows the first unfinished one.
+
+/** True when every story quest is finished, so the endgame goals apply. */
+export function storyComplete(player: PlayerState): boolean {
+  return STORY_QUESTS.length > 0 && STORY_QUESTS.every(q => isQuestDone(player, q.id));
+}
+
 export function rankName(rank: any): string {
   if (!rank) return "Adventurer";
   if (typeof rank === "string") return rank;
   return rank.title ?? rank.name ?? rank.id ?? "Squire of the Ninth Oath";
 }
 
-export function questsForNpc(state: GameState, npcType: string): { available: StoryQuest[]; active: StoryQuest[]; ready: StoryQuest[] } {
+export function questsForNpc(
+  state: GameState,
+  npcIdOrType: string,
+  npcType?: string,
+): { available: StoryQuest[]; active: StoryQuest[]; ready: StoryQuest[] } {
   const available: StoryQuest[] = [];
   const active: StoryQuest[] = [];
   const ready: StoryQuest[] = [];
+  const keys = [npcIdOrType, npcType].filter((k): k is string => !!k);
 
   for (const q of STORY_QUESTS) {
-    if (q.giverNpc !== npcType) continue;
-    const progress = state.player.storyQuests?.[q.id];
-    if (progress?.done) continue;
+    const prog = state.player.storyQuests?.[q.id];
+    if (prog?.done) continue;
+    const gives = keys.includes(q.giverNpc);
+    const turnsIn = !!q.turnInNpc && keys.includes(q.turnInNpc);
+    if (!gives && !turnsIn) continue;
 
-    if (!progress || progress.stage === 0) {
-      available.push(q);
-    } else if (canComplete(state, q.id)) {
+    // A quest with a separate hand-in NPC is only ready at that NPC. The giver
+    // may offer it, but cannot take it back.
+    const handInHere = q.turnInNpc ? keys.includes(q.turnInNpc) : gives;
+    if (!prog || prog.stage === 0) {
+      if (gives && questUnlocked(state.player, q)) available.push(q);
+    } else if (canComplete(state, q.id) && handInHere) {
       ready.push(q);
     } else {
       active.push(q);
@@ -227,45 +538,37 @@ export function questsForNpc(state: GameState, npcType: string): { available: St
 
 export function startQuest(state: GameState, questId: string): void {
   const player = state.player;
+  const q = questById(questId);
+  if (!q || !questUnlocked(player, q)) return;
   if (!player.storyQuests) player.storyQuests = {};
   if (!player.storyQuests[questId]) {
-    player.storyQuests[questId] = { stage: 1, progress: [0, 0, 0, 0] };
+    player.storyQuests[questId] = { stage: 1, progress: q.objectives.map(() => 0) };
   } else {
     player.storyQuests[questId].stage = 1;
   }
-  const q = STORY_QUESTS.find(sq => sq.id === questId);
-  if (q) {
-    addChat(state, `📜 Quest Started: ${q.title}!`, "#FFD700");
-    soundEngine.playLevelUpJingle();
-  }
+  ensureQuestItems(state, q);
+  addChat(state, `📜 Quest Started: ${q.title}!`, "#FFD700");
+  soundEngine.playLevelUpJingle();
 }
 
 export function canComplete(state: GameState, questId: string): boolean {
-  const q = STORY_QUESTS.find(sq => sq.id === questId);
+  const q = questById(questId);
   if (!q) return false;
   const progress = state.player.storyQuests?.[questId];
   if (!progress || progress.done) return false;
+  if (q.choices?.length && !progress.choiceId) return false;
 
   for (let i = 0; i < q.objectives.length; i++) {
     const obj = q.objectives[i];
-    const cur = progress.progress[i] ?? 0;
     const needed = obj.countNeeded ?? 1;
-
-    if (obj.kind === "item" && obj.target) {
-      let count = 0;
-      for (const slot of state.player.inventory) {
-        if (slot && slot.itemId === obj.target) count += slot.amount;
-      }
-      if (count < needed) return false;
-    } else if (cur < needed) {
-      return false;
-    }
+    const cur = objectiveProgress(state, questId, i);
+    if (cur < needed) return false;
   }
   return true;
 }
 
 export function completeQuest(state: GameState, questId: string): boolean {
-  const q = STORY_QUESTS.find(sq => sq.id === questId);
+  const q = questById(questId);
   if (!q || !canComplete(state, questId)) return false;
   const player = state.player;
 
@@ -286,13 +589,20 @@ export function completeQuest(state: GameState, questId: string): boolean {
     }
   }
 
-  // Mark done
   player.storyQuests[questId].done = true;
   player.questPoints = (player.questPoints ?? 0) + q.qp;
 
-  if (q.rewardCoins) addToInventory(player, "coins", q.rewardCoins);
-  if (q.rewardItem) addToInventory(player, q.rewardItem, 1);
+  // A full pack must not swallow a quest reward: send it to the bank instead.
+  if (q.rewardCoins && !addToInventory(player, "coins", q.rewardCoins)) {
+    player.bank["coins"] = (player.bank["coins"] ?? 0) + q.rewardCoins;
+    addChat(state, `Your pack was full: ${q.rewardCoins} coins went to your bank.`, "#FFD700");
+  }
+  if (q.rewardItem && !addToInventory(player, q.rewardItem, 1)) {
+    player.bank[q.rewardItem] = (player.bank[q.rewardItem] ?? 0) + 1;
+    addChat(state, "Your pack was full: the quest reward went to your bank.", "#FFD700");
+  }
   if (q.rewardXpSkill && q.rewardXpAmount) addXp(player, q.rewardXpSkill, q.rewardXpAmount);
+  if (q.rewardXp2Skill && q.rewardXp2Amount) addXp(player, q.rewardXp2Skill, q.rewardXp2Amount);
 
   if (q.rewardTitle && !player.titles.includes(q.rewardTitle)) {
     player.titles.push(q.rewardTitle);
@@ -300,31 +610,74 @@ export function completeQuest(state: GameState, questId: string): boolean {
     addChat(state, `👑 NEW TITLE UNLOCKED: "${q.rewardTitle}"!`, "#E040FB");
   }
 
-  // Award faction rep
   if (!player.factionRep) player.factionRep = {};
   player.factionRep["lantern_keepers"] = (player.factionRep["lantern_keepers"] ?? 0) + 150;
 
-  // Transient toast
   player.storyToast = { title: q.title, at: Date.now() };
 
   soundEngine.playLevelUpJingle();
   addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} QP)`, "#00FF80");
+  unlockCodex(state, CODEX_QUEST_UNLOCKS[questId] ?? []);
+  // The last main quest ends the story: point at the long-term goals once.
+  if (!STORY_QUESTS.some(other => !player.storyQuests[other.id]?.done)) {
+    addChat(state, "🏛️ The story is over. Your journal now lists long-term goals.", "#FFD700");
+  }
   return true;
 }
 
-export function chooseOption(_state: GameState, _questId: string, _optId: string) {}
-export function choiceOptions(_state: GameState, _questId: string) { return []; }
-export function choicePrompt(_state: GameState, _questId: string) { return null; }
+export function choiceOptions(quest: StoryQuest): StoryChoice[] {
+  return quest.choices ?? [];
+}
+
+export function choicePrompt(quest: StoryQuest): string | null {
+  if (!quest.choices?.length) return null;
+  return quest.choices[0].prompt ?? "Choose your path:";
+}
+
+/** Record the player's branch once. Applies faction reputation when set. */
+export function chooseOption(state: GameState, questId: string, optId: string): boolean {
+  const quest = questById(questId);
+  const opt = quest?.choices?.find(c => c.id === optId);
+  const prog = state.player.storyQuests?.[questId];
+  if (!quest || !opt || !prog) return false;
+  prog.choiceId = optId;
+  if (opt.factionId) {
+    const rep = opt.rep ?? 50;
+    state.player.factionRep[opt.factionId] = (state.player.factionRep[opt.factionId] ?? 0) + rep;
+    const faction = FACTIONS.find(f => f.id === opt.factionId);
+    addChat(state, `🤝 ${faction?.name ?? opt.factionId} reputation +${rep}.`, "#E040FB");
+  }
+  if (opt.lines?.length) addChat(state, opt.lines.join(" "), "#E0D7FF");
+  return true;
+}
+
+/** Raw counter for one objective (item objectives count the pack). */
 export function objectiveProgress(state: GameState, questId: string, objIndex: number): number {
+  const quest = questById(questId);
+  const obj = quest?.objectives[objIndex];
+  if (obj?.kind === "item" && obj.target) return countItem(state.player, obj.target);
   return state.player.storyQuests?.[questId]?.progress?.[objIndex] ?? 0;
 }
 
-export function npcDialogueLines(npcType: string, state: GameState): string[] {
-  switch (npcType) {
+/** Rows the quest UI renders: objective, done, current, needed. */
+export function objectiveRows(
+  state: GameState,
+  quest: StoryQuest,
+): { objective: StoryObjective; done: boolean; current: number; needed: number }[] {
+  const prog = state.player.storyQuests?.[quest.id];
+  return quest.objectives.map((objective, i) => {
+    const needed = objective.countNeeded ?? 1;
+    const current = objectiveProgress(state, quest.id, i);
+    return { objective, done: !!prog?.done || current >= needed, current: Math.min(current, needed), needed };
+  });
+}
+
+export function npcDialogueLines(npcId: string, npcType?: string): string[] {
+  switch (npcType ?? npcId) {
     case "npc_cook":
       return [
         "Welcome to the Warm Hearth Tavern, traveller!",
-        "The fires burn cold without dried oak logs and mountain butter.",
+        "The fires burn cold without flour, eggs and fresh milk.",
         "Keep your blade close; the mists beyond Brindle carry strange wails.",
       ];
     case "npc_priest":
@@ -336,7 +689,7 @@ export function npcDialogueLines(npcType: string, state: GameState): string[] {
     case "npc_captain_bram":
       return [
         "Ahoy, landlubber! The sea strait to Cindervale is treacherous as a serpent.",
-        "We'll need sturdy oak timber and iron nails before my vessel braves the boiling waves.",
+        "We'll need sturdy oak planks and steel nails before my vessel braves the boiling waves.",
       ];
     case "npc_shopkeeper_weapons":
       return [
@@ -351,38 +704,46 @@ export function npcDialogueLines(npcType: string, state: GameState): string[] {
   }
 }
 
-export function npcDialogueTopics(npcType: string, _state: GameState): { id: string; label: string; lines: string[] }[] {
+export function npcDialogueTopics(npcId: string, npcType?: string): { id: string; label: string; lines: string[] }[] {
+  void npcId;
+  void npcType;
   return [
     { id: "rumors", label: "Hear local rumors", lines: ["They say a great green wyrm sleeps atop Cindervale caldera.", "Bandits in the deep woods fear the Ninth Oath."] },
     { id: "advice", label: "Ask for adventure advice", lines: ["Cook your catches on a roaring fire to restore hitpoints.", "Equip shields that counter elemental damage."] },
   ];
 }
 
-export function storyOnTalk(state: GameState, npcType: string): void {
-  // Check if any talk objective matches this NPC
+export function storyOnTalk(state: GameState, npcIdOrType: string, npcType?: string): void {
   const player = state.player;
+  const keys = [npcIdOrType, npcType].filter((k): k is string => !!k);
+
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
     if (!prog || prog.done) continue;
     for (let i = 0; i < q.objectives.length; i++) {
       const obj = q.objectives[i];
-      if (obj.kind === "talk" && obj.target === npcType) {
-        prog.progress[i] = (prog.progress[i] ?? 0) + 1;
+      if (obj.kind !== "talk" || !keys.includes(obj.target ?? "")) continue;
+      if (obj.requiresEquipped && player.equipment.AMULET !== obj.requiresEquipped) continue;
+      prog.progress[i] = (prog.progress[i] ?? 0) + 1;
+      if (prog.progress[i] >= (obj.countNeeded ?? 1)) {
+        addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
       }
     }
+    // A giver NPC replaces lost quest items when the player returns.
+    if (keys.includes(q.giverNpc)) ensureQuestItems(state, q);
   }
 }
 
 export function storyOnKill(state: GameState, npcType: string, _npcId?: string): void {
   const player = state.player;
 
-  // 1. Check story quest kill objectives
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
     if (!prog || prog.done) continue;
     for (let i = 0; i < q.objectives.length; i++) {
       const obj = q.objectives[i];
-      if (obj.kind === "kill" && obj.target === npcType) {
+      const wanted = obj.kind === "boss" ? (obj.targetId ?? obj.target) : obj.target;
+      if ((obj.kind === "kill" || obj.kind === "boss") && wanted === npcType) {
         prog.progress[i] = (prog.progress[i] ?? 0) + 1;
         if (prog.progress[i] >= (obj.countNeeded ?? 1)) {
           addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
@@ -391,7 +752,8 @@ export function storyOnKill(state: GameState, npcType: string, _npcId?: string):
     }
   }
 
-  // 2. Check active bounties
+  unlockCodex(state, CODEX_BOSS_UNLOCKS[npcType] ?? []);
+
   for (const [bId, bState] of Object.entries(player.bounties ?? {})) {
     if (bState.claimed) continue;
     const bDef = BOUNTIES.find(b => b.id === bId);
@@ -406,6 +768,26 @@ export function storyOnKill(state: GameState, npcType: string, _npcId?: string):
   }
 }
 
+/** Wave-based objectives: progress is the highest wave reached in the arena. */
+export function storyOnWave(state: GameState, wave: number): void {
+  const player = state.player;
+  for (const quest of STORY_QUESTS) {
+    const prog = player.storyQuests?.[quest.id];
+    if (!prog || prog.done) continue;
+    for (let i = 0; i < quest.objectives.length; i++) {
+      const obj = quest.objectives[i];
+      if (obj.kind !== "wave") continue;
+      const before = prog.progress[i] ?? 0;
+      const needed = obj.countNeeded ?? 1;
+      if (wave <= before) continue;
+      prog.progress[i] = wave;
+      if (wave >= needed && before < needed) {
+        addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
+      }
+    }
+  }
+}
+
 export function storyOnVisit(state: GameState, zoneId: string): void {
   const player = state.player;
   for (const q of STORY_QUESTS) {
@@ -415,9 +797,128 @@ export function storyOnVisit(state: GameState, zoneId: string): void {
       const obj = q.objectives[i];
       if (obj.kind === "visit" && obj.target === zoneId) {
         prog.progress[i] = (prog.progress[i] ?? 0) + 1;
+        if (prog.progress[i] >= (obj.countNeeded ?? 1)) {
+          addChat(state, `✅ Objective Complete: ${obj.text}`, "#00FF80");
+        }
       }
     }
   }
+  unlockCodex(state, CODEX_ZONE_UNLOCKS[zoneId] ?? []);
+}
+
+// === HUD tracker ===========================================================
+// One objective for the top banner, the map beacon and "Walk to Goal".
+
+const ITEM_SOURCES: Record<string, string> = {
+  top_quality_flour: "brindle_flour_bin",
+  super_fresh_egg: "egg_nest",
+  fresh_milk: "cow_1",
+  golden_skull: "crypt_altar_skull",
+  // Both are sold at the General Store. The old targets (a tree and the anvil)
+  // could never finish the step, so "Walk to Goal" led nowhere.
+  plank_oak: "brindle_general_shopkeeper",
+  steel_nails: "brindle_general_shopkeeper",
+  dragonscale_shield: "brindle_weapon_shopkeeper",
+};
+
+const NPC_ENTITIES: Record<string, string> = {
+  npc_cook: "brindle_cook",
+  npc_priest: "brindle_priest",
+  npc_ghost: "brindle_ghost",
+  npc_shopkeeper_weapons: "brindle_weapon_shopkeeper",
+  npc_captain_bram: "brindle_captain_bram",
+  npc_slayer_master: "npc_slayer_master",
+};
+
+/** Display names used by the tracker when it points at a person. */
+const NPC_NAMES: Record<string, string> = {
+  npc_cook: "Head Cook",
+  npc_priest: "Father Joshua",
+  npc_ghost: "the Restless Spirit",
+  npc_shopkeeper_weapons: "Guildmaster Brian",
+  npc_captain_bram: "Captain Bram",
+  npc_slayer_master: "Slayer Master Vannor",
+};
+
+function npcLabel(npcId: string): string {
+  return NPC_NAMES[npcId] ?? npcId.replace(/_/g, " ");
+}
+
+const ZONE_GATES: Record<string, string> = {
+  dragon_crypt: "cindervale_ferry_dock",
+  ember_caves: "emberkin_master",
+  deep_emberwilds: "emberwilds_boundary",
+  shattered_gods_dungeon: "gwd_entrance_portal",
+  theatre_of_thorns: "thorns_portal",
+};
+
+export interface TrackedObjective {
+  questId: string;
+  questTitle: string;
+  text: string;
+  hint: string;
+  targetEntityId: string | null;
+}
+
+/**
+ * The tracked quest if set, else the first active quest with work left.
+ * When every objective of a quest is done the tracker points at the NPC who
+ * takes the hand-in. With no active quest it points at the next quest giver.
+ */
+export function activeObjective(state: GameState): TrackedObjective | null {
+  const player = state.player;
+  const tracked = player.storyTrackedQuestId ? questById(player.storyTrackedQuestId) : undefined;
+  const ordered = tracked ? [tracked, ...STORY_QUESTS.filter(q => q.id !== tracked.id)] : STORY_QUESTS;
+
+  for (const quest of ordered) {
+    const prog = player.storyQuests?.[quest.id];
+    if (!prog || prog.done || prog.stage === 0) continue;
+    const rows = objectiveRows(state, quest);
+    const next = rows.find(r => !r.done);
+    if (!next) {
+      // Nothing left to do: the only remaining step is the hand-in.
+      const npc = quest.turnInNpc ?? quest.giverNpc;
+      return {
+        questId: quest.id,
+        questTitle: quest.title,
+        text: `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
+        hint: "Quest ready",
+        targetEntityId: NPC_ENTITIES[npc] ?? null,
+      };
+    }
+    const obj = next.objective;
+    let targetEntityId: string | null = null;
+    if (obj.kind === "item" && obj.target) targetEntityId = ITEM_SOURCES[obj.target] ?? null;
+    else if (obj.kind === "talk" && obj.target) targetEntityId = NPC_ENTITIES[obj.target] ?? obj.target;
+    else if (obj.kind === "visit" && obj.target) targetEntityId = ZONE_GATES[obj.target] ?? null;
+    else if (obj.kind === "wave") targetEntityId = ZONE_GATES[obj.target ?? ""] ?? null;
+    else if (obj.kind === "boss") targetEntityId = obj.targetId ?? null;
+    else if (obj.kind === "kill") targetEntityId = obj.target ?? null;
+
+    return {
+      questId: quest.id,
+      questTitle: quest.title,
+      text: obj.text,
+      hint: obj.hint ?? "",
+      targetEntityId,
+    };
+  }
+
+  // No quest in progress: point at the next person who has work to offer.
+  for (const quest of ordered) {
+    const prog = player.storyQuests?.[quest.id];
+    if (prog?.done) continue;
+    if (prog && prog.stage > 0) continue;
+    if (!questUnlocked(player, quest)) continue;
+    return {
+      questId: quest.id,
+      questTitle: quest.title,
+      text: `Speak with ${npcLabel(quest.giverNpc)} to start "${quest.title}"`,
+      hint: "New quest",
+      targetEntityId: NPC_ENTITIES[quest.giverNpc] ?? null,
+    };
+  }
+  return null;
 }
 
 export function journalViewModel(state: GameState) {
@@ -429,33 +930,27 @@ export function journalViewModel(state: GameState) {
     const prog = p.storyQuests?.[q.id];
     let status = "available";
     if (prog?.done) status = "done";
-    else if (canComplete(state, q.id)) status = "ready";
-    else if (prog && prog.stage > 0) status = "active";
+    else if (prog && prog.stage > 0) status = canComplete(state, q.id) ? "ready" : "active";
+    else if (!questUnlocked(p, q)) status = "locked";
 
     const row = {
       quest: q,
       status,
-      objectives: q.objectives.map((obj, i) => {
-        const cur = obj.kind === "item" && obj.target
-          ? countItem(p, obj.target)
-          : (prog?.progress?.[i] ?? 0);
-        const needed = obj.countNeeded ?? 1;
-        return {
-          objective: obj,
-          done: status === "done" || cur >= needed,
-          current: Math.min(cur, needed),
-          needed,
-        };
-      }),
+      tracked: p.storyTrackedQuestId === q.id,
+      rewards: rewardLine(q),
+      objectives: objectiveRows(state, q),
     };
 
     if (q.main) main.push(row);
     else side.push(row);
   }
 
+  // Entries unlock from play. Old saves unlocked the four starter entries with
+  // their first quest point, so those four keep that rule and nothing is lost.
   const codex = CODEX_ENTRIES.map(entry => ({
     entry,
-    unlocked: (p.codexUnlocked ?? []).includes(entry.id) || (p.questPoints ?? 0) > 0,
+    unlocked: (p.codexUnlocked ?? []).includes(entry.id)
+      || ((p.questPoints ?? 0) > 0 && LEGACY_CODEX_IDS.includes(entry.id)),
   }));
 
   const factions = FACTIONS.map(faction => {
@@ -469,8 +964,8 @@ export function journalViewModel(state: GameState) {
 
   const bounties = BOUNTIES.map(b => {
     const bState = p.bounties?.[b.id];
-    let status: "available" | "active" | "ready" | "done" = "available";
-    if (bState?.claimed) status = "done";
+    let status: "available" | "active" | "ready" | "claimed" = "available";
+    if (bState?.claimed) status = "claimed";
     else if (bState?.done || (bState && bState.progress >= b.needed)) status = "ready";
     else if (bState) status = "active";
 
@@ -494,12 +989,16 @@ export function journalViewModel(state: GameState) {
   };
 }
 
-function countItem(player: PlayerState, itemId: string): number {
-  let count = 0;
-  for (const slot of player.inventory) {
-    if (slot && slot.itemId === itemId) count += slot.amount;
-  }
-  return count;
+/** One-line reward summary for the journal. */
+function rewardLine(q: StoryQuest): string {
+  const parts: string[] = [];
+  if (q.rewardCoins) parts.push(`${q.rewardCoins} coins`);
+  if (q.rewardXpSkill && q.rewardXpAmount) parts.push(`${q.rewardXpAmount} ${q.rewardXpSkill} XP`);
+  if (q.rewardXp2Skill && q.rewardXp2Amount) parts.push(`${q.rewardXp2Amount} ${q.rewardXp2Skill} XP`);
+  if (q.rewardItem) parts.push(q.rewardItem.replace(/_/g, " "));
+  if (q.rewardTitle) parts.push(`title "${q.rewardTitle}"`);
+  parts.push(`${q.qp} QP`);
+  return parts.join(" · ");
 }
 
 export function trackQuest(state: GameState, questId: string | null): void {
@@ -537,7 +1036,6 @@ export function restAtInn(state: GameState): void {
     addChat(state, `You need ${INN_REST_COST} coins to rest in a warm bed.`, "#FF4444");
     return;
   }
-  // Deduct coins
   for (const slot of player.inventory) {
     if (slot && slot.itemId === "coins") {
       slot.amount -= INN_REST_COST;
@@ -551,4 +1049,53 @@ export function restAtInn(state: GameState): void {
   player.clockOffsetTicks = (player.clockOffsetTicks ?? 0) + 500;
   soundEngine.playLevelUpJingle();
   addChat(state, "🛏️ You slept warmly by the hearth. Health, prayer, and stamina fully restored!", "#00FF80");
+}
+
+// === Endgame goals =========================================================
+// After the last oath the main story is over. These goals give a finished
+// hero a visible next step, built only from state the game already tracks.
+
+export interface EndgameGoal {
+  id: string;
+  title: string;
+  description: string;
+  unit: string;
+  target: number;
+  progress: (player: PlayerState) => number;
+}
+
+function totalSkillLevels(player: PlayerState): number {
+  const skills = (player.skills ?? {}) as Record<string, { level?: number } | undefined>;
+  return Object.values(skills).reduce((sum, s) => sum + ((s && s.level) || 0), 0);
+}
+
+function namedKills(player: PlayerState): number {
+  const kc = ((player.battleHonours && player.battleHonours.kc) || {}) as Record<string, number>;
+  return Object.values(kc).reduce((sum, n) => sum + (n || 0), 0);
+}
+
+function albumCount(player: PlayerState): number {
+  const album = (player.treasureAlbum ?? {}) as Record<string, number>;
+  return Object.values(album).filter(n => (n || 0) > 0).length;
+}
+
+/** Long-term goals for a hero who has finished the story. */
+export const ENDGAME_GOALS: EndgameGoal[] = [
+  { id: "oath_warden", title: "Warden of the Nine", description: "Reach combat level 70.", unit: "combat", target: 70, progress: p => p.combatLevel ?? 1 },
+  { id: "oath_trades", title: "Master of Many Trades", description: "Reach total level 500 across all skills.", unit: "levels", target: 500, progress: totalSkillLevels },
+  { id: "oath_hunter", title: "Bane of the Deep", description: "Defeat 50 named monsters and bosses.", unit: "kills", target: 50, progress: namedKills },
+  { id: "oath_relics", title: "Keeper of Relics", description: "Collect 20 different treasures for the album.", unit: "relics", target: 20, progress: albumCount },
+];
+
+export function endgameGoalsFor(player: PlayerState): { goal: EndgameGoal; progress: number; done: boolean }[] {
+  return ENDGAME_GOALS.map(goal => {
+    const progress = Math.min(goal.progress(player), goal.target);
+    return { goal, progress, done: progress >= goal.target };
+  });
+}
+
+/** The first unfinished long-term goal, or null when every goal is met. */
+export function nextEndgameGoal(player: PlayerState): { goal: EndgameGoal; progress: number } | null {
+  const next = endgameGoalsFor(player).find(row => !row.done);
+  return next ? { goal: next.goal, progress: next.progress } : null;
 }
