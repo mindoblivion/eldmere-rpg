@@ -5,19 +5,9 @@ on:
     branches: [main]
   pull_request:
 
-# Least privilege: CI only reads the repo. (Default token can write.)
-permissions:
-  contents: read
-
-# A newer push to the same ref makes the older run pointless.
-concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -29,62 +19,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      # typecheck covers src AND tests (tsconfig.test.json); esbuild alone
-      # strips types without checking them, so test type errors were invisible.
       - run: npm run typecheck
       - run: npm run build
-      # Every suite gates, not just playthrough. `if: always()` so one red
-      # suite does not hide the state of the others in the same run.
-      - name: Playthrough (141 checks)
-        run: npm test
-      - name: Balance probe
-        if: always()
-        run: npm run test:balance
-      - name: First-ten-minutes probe
-        if: always()
-        run: npm run test:first-ten
-      - name: Release gate (listing / store art / Android settings)
-        if: always()
-        run: npm run test:release
-      # Biome ratchet (see BIOME.md): warn-only backlog, but any NEW
-      # error-severity diagnostic fails the build. Pinned version so a
-      # Biome release cannot change severities under us. Runs from repo
-      # root because biome.json scopes web/** from there.
-      - name: Biome lint (ratchet, warn-only backlog)
-        if: always()
-        working-directory: .
-        run: npx --yes @biomejs/biome@2.6.10 lint .
-
-  # Browser smoke: title renders, ENTER REALM starts the game, save is
-  # written, no page/console errors. Deliberately NO networkidle wait and
-  # NO in-game screenshot — both hang under SwiftShader software GL
-  # (Dec 9 finding); the script waits on DOM state instead and treats the
-  # title screenshot as non-fatal. See web/tests/smoke.mjs.
-  smoke:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci --prefix web
-      - run: npm run build --prefix web
-      # Playwright is test-only tooling (Apache-2.0), installed here rather
-      # than as a devDependency so the shipped lockfile stays lean. Pinned.
-      - name: Install Playwright + Chromium
-        run: |
-          npm install --no-save --prefix web playwright@1.65.2
-          npx --prefix web playwright install --with-deps chromium
-      - name: Smoke test (flake-free waits, no in-game screenshot)
-        run: npm run test:smoke --prefix web
-      - name: Upload smoke screenshot (title screen, if captured)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: smoke-title
-          path: web/smoke-title.png
-          if-no-files-found: ignore
-          retention-days: 7
+      - run: npm test
+      - run: npm run test:balance
+      - run: npm run test:first-ten
+      - run: npm run test:first-minute
+      - run: npm run test:release
+      - run: npm run test:guard

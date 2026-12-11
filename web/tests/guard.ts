@@ -1,0 +1,104 @@
+// Feature guard: the parts of the game that a stale file copy once removed.
+// A merge that swaps in an older engine, story engine, tick or HUD fails here
+// before it can reach a player. Run with `npm run test:guard`.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const store: Record<string, string> = {};
+(globalThis as any).localStorage = {
+  getItem: (k: string) => store[k] ?? null,
+  setItem: (k: string, v: string) => { store[k] = v; },
+  removeItem: (k: string) => { delete store[k]; },
+};
+(globalThis as any).window = globalThis;
+
+import * as engine from "../src/engine";
+import * as story from "../src/storyEngine";
+import * as tick from "../src/tick";
+import { loadSettings } from "../src/settings";
+
+const ROOT = join(import.meta.dirname ?? ".", "..", "..");
+const HUD = readFileSync(join(ROOT, "web", "src", "Hud.tsx"), "utf8");
+const ENGINE_SRC = readFileSync(join(ROOT, "web", "src", "engine.ts"), "utf8");
+
+let failures = 0;
+function check(name: string, ok: boolean, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+  if (!ok) failures++;
+}
+const isFn = (obj: any, key: string) => typeof obj?.[key] === "function";
+
+// ---- Story engine: the daily oath. An old copy has no such feature.
+check("storyEngine exports dailyBlessingDue", isFn(story, "dailyBlessingDue"));
+check("storyEngine exports claimDailyBlessing", isFn(story, "claimDailyBlessing"));
+if (isFn(story, "claimDailyBlessing") && isFn(story, "dailyBlessingDue")) {
+  const state = engine.createInitialState();
+  const before = engine.countItem(state.player, "coins");
+  const day = new Date(2026, 5, 1, 12, 0, 0);
+  const first = story.claimDailyBlessing(state, day);
+  const after = engine.countItem(state.player, "coins");
+  check("the daily oath pays out once", first === true);
+  check("the daily oath pays 250 coins", after - before === 250, `${after - before}`);
+  const second = story.claimDailyBlessing(state, day);
+  check("the daily oath cannot be claimed twice in one day", second === false);
+  check("the daily oath records the day", (state.player as any).dailyBlessingOn === "2026-06-01",
+    String((state.player as any).dailyBlessingOn));
+}
+
+// ---- Engine: bag helpers and the quest toast rewards.
+check("engine exports equipBestGear", isFn(engine, "equipBestGear"));
+check("engine exports eatBestFood", isFn(engine, "eatBestFood"));
+if (isFn(engine, "eatBestFood")) {
+  const state = engine.createInitialState();
+  let ate = true;
+  try { ate = engine.eatBestFood(state); } catch (_e) { ate = true; }
+  check("eatBestFood returns false with an empty bag", ate === false, String(ate));
+}
+if (isFn(engine, "equipBestGear")) {
+  const state = engine.createInitialState();
+  engine.addToInventory(state.player, "bronze_sword", 1);
+  let ok = true;
+  try { engine.equipBestGear(state); } catch (_e) { ok = false; }
+  check("equipBestGear runs on a real save", ok);
+}
+check("PlayerState.storyToast carries qp, coins, item and title rewards",
+  /storyToast\?[^}]*qp\?[^}]*coins\?[^}]*item\?[^}]*titleUnlocked\?/.test(ENGINE_SRC.replace(/\s+/g, " ")));
+check("PlayerState has dailyBlessingOn", /dailyBlessingOn\?:/.test(ENGINE_SRC));
+
+// ---- Tick: auto-eat. The switch is module state, so check both halves.
+check("tick exports setAutoEatEnabled", isFn(tick, "setAutoEatEnabled"));
+check("tick exports maybeAutoEat", isFn(tick, "maybeAutoEat"));
+if (isFn(tick, "setAutoEatEnabled") && isFn(tick, "maybeAutoEat")) {
+  tick.setAutoEatEnabled(false);
+  const state = engine.createInitialState();
+  check("auto-eat stays quiet when it is off", tick.maybeAutoEat(state) === false);
+}
+
+// ---- Settings: the switches the Options panel must keep.
+const settings = loadSettings();
+check("settings default showFps is false", settings.showFps === false);
+check("settings default autoEat is false", settings.autoEat === false);
+check("settings default reduceMotion is a boolean", typeof settings.reduceMotion === "boolean");
+
+// ---- Save migration: a pre-1.0 save keeps its progress.
+store["dungeon_quest_player_save"] = JSON.stringify({
+  zoneId: "tutorial_island",
+  quests: { cooks_assistant: 100 },
+});
+const migrated = engine.loadSavedPlayerState();
+check("save migration renames the old zone id", (migrated as any)?.zoneId === "starter_isle",
+  String((migrated as any)?.zoneId));
+check("save migration moves old quest counters into the story quest",
+  (migrated as any)?.storyQuests?.act1_the_unlit_hearth?.done === true,
+  JSON.stringify((migrated as any)?.storyQuests?.["act1_the_unlit_hearth"] ?? null));
+delete store["dungeon_quest_player_save"];
+
+// ---- HUD: source text, because .tsx cannot be imported headless.
+// These strings only exist in the current HUD, not in the older copies.
+check("HUD has the quest-complete card", HUD.includes("Quest Complete!"));
+check("HUD reads the story toast rewards", /player\.storyToast/.test(HUD));
+check("HUD has the enemy weakness label", HUD.includes("Weak: melee"));
+check("HUD has the compact screen breakpoints", /\bcompact\b/.test(HUD) && /\bshort\b/.test(HUD));
+
+console.log(failures === 0 ? "\nGuard passed." : `\n${failures} check(s) failed.`);
+process.exit(failures === 0 ? 0 : 1);

@@ -65,3 +65,21 @@ License-ledger entry: 100% original pixel art by Pip for Walter Scott /
 Phatass, authored/exported with Pixelorama v1.2.4 (MIT-licensed tool,
 Orama Interactive — tool license imposes no terms on output art).
 Free for commercial use in Eldmere. No external assets.
+
+## Screenshots for the listing (2026-12-11)
+
+The current set is four real captures at 1280x720 (16:9), taken from the built
+game on a phone-sized layout:
+
+- `screenshots/01-title.png` — title screen with Continue
+- `screenshots/02-village.png` — Starter Isle, goal marker and objective banner
+- `screenshots/03-bag.png` — bag with Equip best and Eat best
+- `screenshots/04-market.png` — Brindle Grand Market
+
+Play accepts 4 to 8 phone screenshots. Each side must be 320 to 3840 px, and no
+side may be more than twice the other. The older 860x400 captures (2.15:1) fail
+that rule, so they sit in `screenshots/legacy-860x400/` and must not be uploaded.
+
+Emoji show as empty boxes in a few labels in these captures, because the capture
+browser has no emoji font. A real phone has one. If the listing must be perfect,
+re-take them on the phone in `DEVICE_TEST.md`.

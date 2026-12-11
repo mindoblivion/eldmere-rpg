@@ -68,6 +68,18 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     alwaysDrops: ["bones"],
     dropTable: [{ itemId: "raw_rat_meat", qtyMin: 1, qtyMax: 1, chance: 0.5 }],
   },
+  // A safe practice target on Starter Isle. maxHit 0 means it cannot hurt the
+  // hero, and the health pool is far above the damage a new hero can deal, so
+  // it never dies and never has to respawn during practice. It drops nothing
+  // and no quest or bounty points at its type.
+  practice_dummy: {
+    id: "practice_dummy", name: "Practice Dummy", combatLevel: 1, hp: 120, attackSpeed: 4, maxHit: 0,
+    attackLevel: 1, strengthLevel: 1, defenceLevel: 1, defBonus: 0,
+    aggressive: false, aggroRange: 0, wanderRange: 0, respawnTicks: 20,
+    emoji: "🎯", examineText: "A straw dummy for safe practice. It cannot hurt you.",
+    alwaysDrops: [],
+    dropTable: [],
+  },
   goblin: {
     id: "goblin", name: "Goblin", combatLevel: 5, hp: 5, attackSpeed: 4, maxHit: 2,
     attackLevel: 5, strengthLevel: 5, defenceLevel: 5, defBonus: 0, magicDefBonus: -5, rangedDefBonus: 2,

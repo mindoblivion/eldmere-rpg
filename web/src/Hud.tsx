@@ -1,14 +1,14 @@
 import React, { useState, useEffect, useRef } from "react";
 import type { GameState } from "./engine";
-import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal } from "./storyEngine";
+import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, dailyBlessingDue } from "./storyEngine";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { LootUI } from "./components/LootUI";
 import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
 import { equipmentBonusAccessor, newSkillDefs } from "./engine";
-import { getLevelForXp, getXpForLevel, SKILLS } from "./data/gameConfig";
+import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, burnLog, carveYewBow, craftProductionRecipe, countItem } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood } from "./engine";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
 import { t } from "./i18n";
@@ -16,8 +16,10 @@ import { Chatbox } from "./components/Chatbox";
 import { SettingsModal } from "./components/SettingsModal";
 import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog } from "./Dialogs";
 import { soundEngine } from "./audio";
-import { openRiddleScroll, changeZone, summonPet } from "./engine";
+import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
+import { loadSettings } from "./settings";
+import { CHANGELOG } from "./changelog";
 
 interface Props {
   state: GameState;
@@ -73,6 +75,52 @@ function countCoins(player: any): number {
   return player.inventory.reduce((sum: number, s: any) => sum + (s?.itemId === "coins" ? s.amount : 0), 0);
 }
 
+// One card for the quest reward. The HUD draws it from the real story toast or
+// from the HUD test button, so both paths share one shape.
+const QuestToast: React.FC<{
+  toast: { title: string; qp?: number; coins?: number; item?: string; titleUnlocked?: string };
+  top: number;
+  compact: boolean;
+  short: boolean;
+  fs: (n: number) => number;
+  guildLabel?: string | null;
+}> = ({ toast, top, compact, short, fs, guildLabel }) => (
+  <div style={{
+    position: "absolute",
+    // Under the banner, and under the target panel when a fight is on.
+    // The top band is the only free strip on a 640x360 screen.
+    top,
+    left: "50%", transform: "translateX(-50%)", zIndex: 60,
+    background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
+    border: "2px solid #FFD700", borderRadius: 10,
+    // A short screen has one free band, so the card is tighter there.
+    padding: compact || short ? "7px 10px" : "12px 20px", textAlign: "center",
+    boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
+    maxWidth: compact || short ? "min(94%, 520px)" : "92%",
+    animation: "eld-pop 220ms ease-out",
+  }}>
+    <div style={{ color: "#00FF80", fontSize: fs(compact || short ? 13 : 16), fontWeight: 900, letterSpacing: 0.5 }}>🎉 Quest Complete!</div>
+    <div style={{ color: "#FFD700", fontSize: fs(compact || short ? 11 : 13), fontWeight: "bold", marginTop: 1 }}>{toast.title}</div>
+    <div style={{ display: "flex", gap: compact || short ? 3 : 6, justifyContent: "center", flexWrap: "wrap", marginTop: compact || short ? 3 : 4 }}>
+      {typeof toast.qp === "number" && (
+        <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
+      )}
+      {!!toast.coins && (
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
+      )}
+      {toast.item && (
+        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
+      )}
+      {toast.titleUnlocked && (
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
+      )}
+    </div>
+    {guildLabel && (
+      <div style={{ color: "#E040FB", fontSize: fs(9), marginTop: compact || short ? 2 : 4 }}>Guild rank: {guildLabel}</div>
+    )}
+  </div>
+);
+
 export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, setActiveTab, settings, onSettingsChanged }) => {
   const player = state.player;
   const isMainTabOpen = MAIN_TABS.some(t => t.id === activeTab);
@@ -95,6 +143,23 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Narrowest phones: the 7-tab row reaches the chat's filter buttons, so the
   // chat has to start above it (see the BOTTOM-LEFT block below).
   const tiny = vw < 420;
+  // Text size from Options. A missing or unknown value means normal.
+  // Below 400px wide the banner already runs close to the minimap column, so
+  // the largest step is capped there.
+  const textChoice = (settings as any).textScale as "normal" | "large" | "xlarge" | undefined;
+  // A 360px-tall screen has no spare line: the banner, the enemy panel, the
+  // toast and the tab bar already touch. Keep normal sizes there.
+  const noRoomForText = vh < 420;
+  const textMul = noRoomForText ? 1
+    : textChoice === "xlarge" ? (vw < 400 || short ? 1.15 : 1.3)
+    : textChoice === "large" ? (vw < 400 || short ? 1.1 : 1.15)
+    : 1;
+  // Whole sizes only, and never under the 9px floor the HUD already keeps.
+  const fs = (n: number) => Math.max(9, Math.round(n * textMul));
+  // Height of the enemy panel: two label rows, a health bar and padding.
+  // Larger text makes it taller, so the estimate grows with it and the toast
+  // keeps its gap below the panel instead of covering it.
+  const targetPanelHeight = 46 + Math.round((textMul - 1) * 30);
   const [showHerbalismLab, setShowHerbalismLab] = useState(false);
   const [showRiddleDialog, setShowRiddleDialog] = useState(false);
   const [showHouseBuilder, setShowHouseBuilder] = useState(false);
@@ -108,6 +173,54 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showThorns, setShowThorns] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
+  // Developer aid: shows the quest toast and the enemy panel so both can be
+  // read without finishing a quest. Off unless Options turns it on.
+  const [debugHud, setDebugHud] = useState<boolean>(() => !!(settings as any).debugHud);
+  const [demoAt, setDemoAt] = useState(0);
+  // What's new: the gold dot stays until the player reads the note once.
+  const [newsSeen, setNewsSeen] = useState<boolean>(() => {
+    try { return localStorage.getItem("eldmere_news_seen") === "1"; } catch (_e) { return true; }
+  });
+  // The test card clears itself, so it cannot sit on the world for good.
+  useEffect(() => {
+    if (!demoAt) return;
+    const id = window.setTimeout(() => setDemoAt(0), 7000);
+    return () => window.clearTimeout(id);
+  }, [demoAt]);
+  // The objective banner grows when the goal text wraps. The enemy panel and
+  // the quest toast sit under it, so they follow its real bottom edge instead
+  // of a guessed number.
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  const [bannerBottom, setBannerBottom] = useState(144);
+  useEffect(() => {
+    const measure = () => {
+      const el = bannerRef.current;
+      if (!el) return;
+      const bottom = Math.round(el.getBoundingClientRect().bottom);
+      setBannerBottom(prev => (Math.abs(prev - bottom) > 1 ? bottom : prev));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    const id = window.setInterval(measure, 500);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.clearInterval(id);
+    };
+  }, []);
+  const [showGuide, setShowGuide] = useState<boolean>(() => {
+    // Only a brand-new hero sees the guide. An older save already knows how to
+    // play, so the card must not cover the world on the first load after an
+    // update. The flag stops a repeat for the next hero on this device.
+    try {
+      if (localStorage.getItem("eldmere_guide_seen") === "1") return false;
+      const p = state.player;
+      const noQuests = Object.keys(p.storyQuests ?? {}).length === 0;
+      return (p.tutorialStep ?? 0) === 0 && (p.questPoints ?? 0) === 0 && noQuests;
+    } catch (_e) {
+      return false;
+    }
+  });
+  const moreActionsRef = useRef<HTMLDivElement | null>(null);
   const [showJournal, setShowJournal] = useState(false);
   const [showBounties, setShowBounties] = useState(false);
   const [showCharacter, setShowCharacter] = useState(false);
@@ -145,6 +258,39 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       setCurrentTrackPlaying(state.zone.musicTrack);
     }
   }, [state.zoneId]);
+
+  // The "More" drawer closes on a click outside it and on Escape, so a
+  // phone player is never stuck with it open over the game.
+  useEffect(() => {
+    if (!showMoreActions) return;
+    const onPointerDown = (ev: PointerEvent) => {
+      const el = moreActionsRef.current;
+      if (el && ev.target instanceof Node && !el.contains(ev.target)) {
+        setShowMoreActions(false);
+      }
+    };
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === "Escape") setShowMoreActions(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [showMoreActions]);
+
+  // The Options toggle sits behind a modal, so re-read it each time the drawer
+  // opens: the test row appears without a reload.
+  useEffect(() => {
+    if (!showMoreActions) return;
+    try { setDebugHud(!!(loadSettings() as any).debugHud); } catch (_e) { /* keep the last value */ }
+    // The note shows as soon as the drawer opens, so the dot has done its job.
+    if (!newsSeen) {
+      setNewsSeen(true);
+      try { localStorage.setItem("eldmere_news_seen", "1"); } catch (_e) {}
+    }
+  }, [showMoreActions, newsSeen]);
 
   // Options can change the volumes while the Music panel is open.
   useEffect(() => {
@@ -234,6 +380,37 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Once every story quest is done, the tracker carries the next long-term goal.
   const storyDone = storyComplete(player);
   const endgame = storyDone ? nextEndgameGoal(player) : null;
+  // A countable quest step gets a bar, so the goal reads at a glance.
+  const goalProgress = (() => {
+    const objective = activeObjective(state);
+    if (!objective || typeof objective.current !== "number" || !objective.needed || objective.needed <= 1) return null;
+    return { current: objective.current, needed: objective.needed };
+  })();
+  // Target panel: one fixed place to read the fight. Labels in the world
+  // stack up on a small screen, so the numbers belong in the HUD.
+  const targetEntity = state.combatTargetId ? state.entities.find(e => e.id === state.combatTargetId) : undefined;
+  const targetDefurable = targetEntity ? (COMBAT_NPCS as any)[targetEntity.type] : undefined;
+  const targetInfo = targetEntity && !targetEntity.isDead && targetDefurable ? {
+    name: (targetEntity as any).name ?? targetDefurable.name,
+    level: targetDefurable.combatLevel ?? 1,
+    hp: Math.max(0, Math.round((targetEntity as any).currentHp ?? targetDefurable.hp)),
+    max: Math.max(1, Math.round((targetEntity as any).maxHp ?? targetDefurable.hp)),
+    weakness: (targetDefurable.magicDefBonus ?? 0) < 0
+      ? "Weak: magic"
+      : (targetDefurable.rangedDefBonus ?? 0) < 0 ? "Weak: ranged" : "Weak: melee",
+  } : null;
+  // The test card uses the same shape as a real fight, so one render path
+  // draws both.
+  const demoTargetInfo = demoAt > 0
+    ? { name: "Giant rat", level: 3, hp: 3, max: 5, weakness: "Weak: melee" }
+    : null;
+  const targetView = targetInfo ?? demoTargetInfo;
+  // A real quest reward wins over the test card.
+  const realToast = player.storyToast && Date.now() - player.storyToast.at < 7000 ? player.storyToast : null;
+  const demoToast = demoAt > 0
+    ? { title: "The Unlit Hearth", at: demoAt, qp: 1, coins: 500, titleUnlocked: "Hearthtender of Brindle" }
+    : null;
+  const toastView = realToast ?? demoToast;
 
   const handleWalkToGoal = () => {
     if (!targetEntityId) return;
@@ -261,17 +438,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       setShowRiddleDialog(true);
     } else if (isCasketItem(slot.itemId)) {
       setCasketPrompt(slot.itemId); // printed odds first, then confirm
-    } else if (["logs", "oak_logs", "willow_logs", "magic_logs"].includes(slot.itemId) ||
-               (slot.itemId === "yew_logs" && countItem(player, "knife") < 1)) {
-      setState(s => { burnLog(s, slotIndex); }); // Firemaking (tinderbox)
-    } else if (slot.itemId === "yew_logs") {
-      setState(s => { carveYewBow(s, slotIndex); }); // Fletching (knife)
-    } else if (slot.itemId === "unstrung_yew_bow") {
-      setState(s => { craftProductionRecipe(s, "fletch_yew_shortbow"); });
-    } else if (slot.itemId === "green_dragonhide") {
-      setState(s => { craftProductionRecipe(s, "craft_green_body"); });
-    } else if (slot.itemId === "black_dhide") {
-      setState(s => { craftProductionRecipe(s, "craft_black_body"); });
+    } else if (slot.itemId.startsWith("reward_casket")) {
+      setState(s => { openRewardCasket(s, slot.itemId); });
     } else if (slot.itemId === "house_teleport_tab") {
       // A teleport tablet is used up when it works, like any other consumable.
       setState(s => {
@@ -354,20 +522,95 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     <>
       {/* Tab labels must not shrink into the next button: at 9px the row is
           wider than the space, and flex shrink was cutting the last letters. */}
-      <style>{`.hud-quick-actions > button { flex: 0 0 auto; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }`}</style>
+      <style>{`
+        .hud-quick-actions > button { flex: 0 0 auto; white-space: nowrap; text-shadow: 0 1px 2px rgba(0,0,0,0.9); }
+        /* Transparent 44px tap targets on phones. The row keeps its width, so
+           the 860x400 one-row fit (718/718 px) does not change: only the hit
+           area grows. The row is 44px tall so the overlay is not clipped. */
+        .hud-touch > button { position: relative; }
+        .hud-touch > button::after {
+          content: ""; position: absolute; left: 0; right: 0; top: 50%;
+          height: 44px; transform: translateY(-50%);
+        }
+        @keyframes eld-pop {
+          from { transform: translate(-50%, -10px) scale(0.92); opacity: 0; }
+          to { transform: translate(-50%, 0) scale(1); opacity: 1; }
+        }
+        .hud-tab-btn { position: relative; }
+        .hud-touch-tabs .hud-tab-btn::after {
+          content: ""; position: absolute; left: 0; right: 0; top: 50%;
+          height: 44px; transform: translateY(-50%);
+        }
+      `}</style>
+      {/* First-run guide. One card, three lines, one big button. This is the
+          shape every top phone RPG uses: teach by doing, then get out of the
+          way. Shown once, remembered in localStorage. */}
+      {showGuide && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 300,
+          background: "rgba(8,6,4,0.72)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          padding: 12,
+        }}>
+          <div style={{
+            width: "min(420px, 94vw)", maxHeight: "92vh", overflowY: "auto",
+            background: "linear-gradient(180deg, #2A2016 0%, #14100B 100%)",
+            border: "2px solid #C9A227", borderRadius: 14,
+            boxShadow: "0 18px 48px rgba(0,0,0,0.8), 0 0 26px rgba(255,200,60,0.25)",
+            padding: "16px 16px 14px", color: "#F5E9D0",
+          }}>
+            <div style={{ color: "#FFD700", fontSize: 15, fontWeight: 900, letterSpacing: 0.5, textAlign: "center" }}>
+              ⚔️ Welcome to Eldmere
+            </div>
+            <div style={{ color: "#C8B5A2", fontSize: 10, textAlign: "center", margin: "4px 0 12px" }}>
+              Three things and you are playing.
+            </div>
+            {[
+              ["🕹️", "Drag the left circle to walk."],
+              ["👆", "Tap a tree, rock or fish to work."],
+              ["🎯", "Follow the gold bar at the top."],
+            ].map(([icon, line]) => (
+              <div key={line} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 2px" }}>
+                <span style={{ fontSize: 20, flex: "0 0 auto" }}>{icon}</span>
+                <span style={{ fontSize: 12, lineHeight: 1.35, fontWeight: "bold" }}>{line}</span>
+              </div>
+            ))}
+            <button
+              onClick={() => {
+                try { localStorage.setItem("eldmere_guide_seen", "1"); } catch (_e) {}
+                setShowGuide(false);
+              }}
+              style={{
+                width: "100%", marginTop: 12, minHeight: 46,
+                background: "linear-gradient(180deg, #FFD966 0%, #C68A00 100%)",
+                border: "1px solid #FFF3C4", borderRadius: 10,
+                color: "#211406", fontSize: 14, fontWeight: 900, cursor: "pointer",
+                textShadow: "0 1px 0 rgba(255,255,255,0.35)",
+              }}
+            >
+              Let's play ▶
+            </button>
+          </div>
+        </div>
+      )}
       {/* === TOP-CENTER: Direct On-Boarding & Active Goal Banner === */}
-      <div style={{
+      <div ref={bannerRef} style={{
         position: "absolute",
         // Below the top-left toolbar: at top:6 this banner covered the quick
         // tabs (Honours, Log, ...) and swallowed their clicks.
-        top: compact ? 104 : 62,
+        // The 44px quick-action row pushes the utility toolbar down to y=94.
+        // At 640 wide the centered banner reached x=151 and swallowed the
+        // Emotes tap, so on short screens it starts below the toolbar.
+        top: compact ? 104 : short ? 98 : 62,
         // On a phone the banner sits left of the zoom buttons.
         left: compact ? 8 : "50%",
         transform: compact ? "none" : "translateX(-50%)",
         zIndex: 25,
         display: "flex",
         alignItems: "center",
+        flexWrap: "wrap",
         gap: 6,
+        rowGap: 4,
         background: "linear-gradient(180deg, rgba(38, 26, 16, 0.96) 0%, rgba(16, 11, 7, 0.98) 100%)",
         border: "1px solid #C9A227",
         borderRadius: 8,
@@ -385,14 +628,28 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           fontSize: 10,
         }}>🎯</span>
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-          <span style={{ color: "#FFD700", fontSize: 9, fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
+          <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
             OBJECTIVE
           </span>
-          <span style={{ color: "#EAF8FF", fontSize: 9.5, fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span style={{ color: "#EAF8FF", fontSize: fs(10), fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {currentGoalText}
           </span>
+          {goalProgress && (
+            <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2 }}>
+              <div style={{ flex: 1, height: 4, borderRadius: 2, background: "#2A2118", overflow: "hidden", minWidth: 50 }}>
+                <div style={{
+                  width: `${Math.min(100, (goalProgress.current / goalProgress.needed) * 100)}%`,
+                  height: "100%",
+                  background: "linear-gradient(90deg, #E0A106 0%, #FFE082 100%)",
+                }} />
+              </div>
+              <span style={{ color: "#FFE082", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>
+                {goalProgress.current}/{goalProgress.needed}
+              </span>
+            </div>
+          )}
           {targetLocationHint && (
-            <span style={{ color: "#C8B5A2", fontSize: 9, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span style={{ color: "#C8B5A2", fontSize: fs(9), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               📍 {targetLocationHint}
             </span>
           )}
@@ -401,7 +658,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               title={endgame
                 ? `${endgame.goal.description} — ${endgame.progress}/${endgame.goal.target} ${endgame.goal.unit}`
                 : "Every long-term goal is met."}
-              style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+              style={{ color: "#FFD700", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
             >
               🕯️ {endgame
                 ? `${endgame.goal.title} ${endgame.progress}/${endgame.goal.target}: ${endgame.goal.description}`
@@ -419,8 +676,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               border: "1px solid #FFE082",
               color: "#211406",
               fontWeight: 900,
-              fontSize: 9,
-              padding: "6px 8px", minHeight: 32,
+              fontSize: fs(9),
+              padding: "3px 7px",
               borderRadius: 3,
               cursor: "pointer",
               boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
@@ -430,12 +687,59 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             Walk to Goal 🧭
           </button>
         )}
+        {dailyBlessingDue(player) && (
+          <button
+            onClick={() => { if (claimDailyBlessing(state)) forceUpdate(); }}
+            title="Claim once a day: +250 coins"
+            style={{
+              background: "linear-gradient(180deg, #FFE082 0%, #C68A00 100%)",
+              border: "1px solid #FFF3C4", color: "#211406", fontWeight: 900,
+              fontSize: fs(9), padding: "3px 7px", borderRadius: 3, cursor: "pointer",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {compact ? "🕯️ +250" : "🕯️ Daily Oath"}
+          </button>
+        )}
       </div>
+      {targetView && (
+        <div style={{
+          position: "absolute",
+          top: bannerBottom + (compact ? 12 : 6),
+          left: compact ? 8 : "50%",
+          transform: compact ? "none" : "translateX(-50%)",
+          zIndex: 24, pointerEvents: "none",
+          width: compact ? "calc(100vw - 148px)" : 250,
+          background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
+          borderRadius: 6, padding: "4px 8px",
+          boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
+        }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+            <span style={{ color: "#FFF", fontSize: fs(10), fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              ⚔️ {targetView.name}
+            </span>
+            <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: "bold", flex: "0 0 auto", whiteSpace: "nowrap" }}>Lv {targetView.level}</span>
+          </div>
+          <div style={{ height: 5, borderRadius: 3, background: "#3A2B20", overflow: "hidden", marginTop: 2 }}>
+            <div style={{
+              width: `${Math.min(100, (targetView.hp / targetView.max) * 100)}%`,
+              height: "100%",
+              background: "linear-gradient(90deg, #C62828 0%, #FF5252 100%)",
+            }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginTop: 1 }}>
+            <span style={{ color: "#FFAB91", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{targetView.hp}/{targetView.max}</span>
+            <span style={{ color: "#B0BEC5", fontSize: fs(9), whiteSpace: "nowrap" }}>{targetView.weakness}</span>
+          </div>
+        </div>
+      )}
 
       {/* === TOP-LEFT: Status strip & Utility Toolbar === */}
       <div style={{
         // Safe-area insets keep the strip clear of a notch or rounded corner.
-        position: "absolute", top: "calc(4px + env(safe-area-inset-top))", left: "calc(4px + env(safe-area-inset-left))", zIndex: 20,
+        // Above the banner (25): on a 320px screen the More drawer opens over
+        // the banner, and the banner was swallowing the taps on its first rows.
+        position: "absolute", top: "calc(4px + env(safe-area-inset-top))", left: "calc(4px + env(safe-area-inset-left))", zIndex: 30,
         display: "flex", flexDirection: "column", gap: 3,
       }}>
         <div style={{
@@ -467,9 +771,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         {/* Quick System Action Buttons. Primary actions stay in the row; the
             less-used ones move behind a "More" drawer on phone screens so the
             row no longer scrolls or clips. */}
-        <div style={{ position: "relative" }}>
-        <div className="hud-quick-actions" style={{
+        <div ref={moreActionsRef} style={{ position: "relative" }}>
+        <div className={(compact || short ? "hud-touch " : "") + "hud-quick-actions"} style={{
           display: "flex", gap: 2,
+          alignItems: compact || short ? "center" : undefined,
+          minHeight: compact || short ? 44 : undefined,
           flexWrap: compact || short ? "nowrap" : "wrap",
           overflowX: compact || short ? "auto" : "visible",
           width: compact || short ? "calc(100vw - 140px)" : undefined,
@@ -477,42 +783,42 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         }}>
           <button
             onClick={() => setShowCharacter(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: short ? 9 : 8.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Character sheet: attributes, derived stats, all skills"
           >
             🧑 Character
           </button>
           <button
             onClick={() => setShowJournal(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 8.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Quest journal, codex, factions, titles"
           >
             📜 Journal
           </button>
           <button
             onClick={() => setShowBounties(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 8.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Bounty board (also at the Town Guard)"
           >
             🏹 Bounties
           </button>
           <button
             onClick={() => setShowLoot(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 8.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Bestiary drop tables with printed odds + collection log"
           >
             🐲 Bestiary
           </button>
           <button
             onClick={() => setShowHouseBuilder(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 8.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Hero's Cottage Builder"
           >
             🏠 POH
           </button>
           <button
             onClick={() => setShowExpeditionDialog(true)}
-            style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F8BBD0", fontSize: short ? 9 : 8.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+            style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#E040FB", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
             title="Chambers of the Deep Raid"
           >
             🐉 CoX
@@ -520,7 +826,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {player.activeRiddle && (
             <button
               onClick={() => setShowRiddleDialog(true)}
-              style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: short ? 9 : 8.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+              style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
               title="View Active Riddle Scroll Step"
             >
               📜 Riddle Step {player.activeRiddle.stepNumber}/{player.activeRiddle.totalSteps}
@@ -529,51 +835,80 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {(compact || short) && (
             <button
               onClick={() => setShowMoreActions(v => !v)}
-              style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: "4px 6px", minHeight: 28, borderRadius: 3, cursor: "pointer" }}
+              style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
               title="More actions"
             >
               ⋯ More
             </button>
           )}
           {state.zoneId === "deep_emberwilds" && (
-            <span style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: short ? 9 : 7.5, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3 }}>
+            <span style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3 }}>
               ⚠️ EMBERWILDS LVL 45 (MARKED)
             </span>
           )}
           {/* On wider screens keep the secondary actions inline. */}
           {!(compact || short) && (
             <>
-              <button onClick={() => setShowMarket(true)} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
-              <button onClick={() => setShowHonours(true)} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
-              <button onClick={() => setShowAlbum(true)} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
-              <button onClick={() => setShowGuild(true)} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
-              <button onClick={() => setShowThorns(true)} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
-              <button onClick={() => setShowCrypts(true)} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
-              <button onClick={() => setShowRecords(true)} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 7.5, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
+              <button onClick={() => setShowMarket(true)} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
+              <button onClick={() => setShowHonours(true)} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
+              <button onClick={() => setShowAlbum(true)} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
+              <button onClick={() => setShowGuild(true)} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
+              <button onClick={() => setShowThorns(true)} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
+              <button onClick={() => setShowCrypts(true)} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
+              <button onClick={() => setShowRecords(true)} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
             </>
           )}
         </div>
         {(compact || short) && showMoreActions && (
           <div style={{
             position: "absolute", top: "100%", left: 0, marginTop: 2,
-            display: "flex", flexWrap: "wrap", gap: 2,
+            display: "flex", flexDirection: "column", gap: 2,
             background: "rgba(20,16,12,0.96)", border: "1px solid #423525",
             borderRadius: 4, padding: 4, zIndex: 40,
+            minWidth: 176, maxHeight: "calc(100vh - 72px)", overflowY: "auto",
             maxWidth: "calc(100vw - 140px)",
           }}>
-            <button onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "2px 3px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
-            <button onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "2px 3px", borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
-            <button onClick={() => { setShowAlbum(true); setShowMoreActions(false); }} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "2px 3px", borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
-            <button onClick={() => { setShowGuild(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "2px 3px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
-            <button onClick={() => { setShowThorns(true); setShowMoreActions(false); }} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "2px 3px", borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
-            <button onClick={() => { setShowCrypts(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "2px 3px", borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
-            <button onClick={() => { setShowRecords(true); setShowMoreActions(false); }} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 9, fontWeight: "bold", padding: "2px 3px", borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
+            {/* What's new: the newest entry, three short lines. It needs no tap,
+                because a tap here can land on another panel on small screens.
+                The gold dot marks a note the player has not seen yet. */}
+            {CHANGELOG[0] && (
+              <div style={{ padding: "2px 8px 4px", textAlign: "left", borderBottom: "1px solid #423525" }}>
+                <div style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold", display: "flex", alignItems: "center" }}>
+                  📰 What's new · v{CHANGELOG[0].version}
+                  {!newsSeen && (
+                    <span style={{ display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "#FFD700", boxShadow: "0 0 6px #FFD700", marginLeft: 6 }} />
+                  )}
+                </div>
+                {CHANGELOG[0].lines.slice(0, 3).map(line => (
+                  <div key={line} style={{ color: "#C8B5A2", fontSize: 9, lineHeight: 1.35, marginTop: 2 }}>• {line}</div>
+                ))}
+              </div>
+            )}
+            <button className="hud-more-btn" onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Brindle Grand Market">⚖️ Market</button>
+            <button className="hud-more-btn" onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Battle Honours">🏆 Honours</button>
+            <button className="hud-more-btn" onClick={() => { setShowAlbum(true); setShowMoreActions(false); }} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Treasure Album">📖 Log</button>
+            <button className="hud-more-btn" onClick={() => { setShowGuild(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Guild Hall">🚩 Guild</button>
+            <button className="hud-more-btn" onClick={() => { setShowThorns(true); setShowMoreActions(false); }} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
+            <button className="hud-more-btn" onClick={() => { setShowCrypts(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Sunken Crypts">⚰️ Crypts</button>
+            <button className="hud-more-btn" onClick={() => { setShowRecords(true); setShowMoreActions(false); }} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Your Records">🥇 Records</button>
+            {/* The test row sits last: the top rows of the drawer can be
+                covered by the zoom pad on a short screen. */}
+            {debugHud && (
+              <button
+                className="hud-more-btn"
+                onClick={() => { setDemoAt(Date.now()); setShowMoreActions(false); }}
+                style={{ background: "#1A237E", border: "1px solid #5C6BC0", color: "#E8EAF6", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }}
+                title="Show the quest toast and enemy panel for 7 seconds"
+              >
+                🧪 HUD test
+              </button>
+            )}
           </div>
         )}
         </div>
 
         {/* Compact Utility Toolbar (Options, Music, Emotes) */}
-        <nav aria-label="Options, music and emotes" style={{
+        <div style={{
           display: "flex", gap: 2, background: "rgba(20,16,12,0.92)",
           border: "1px solid #423525", borderRadius: 4, padding: "2px 4px",
           width: "fit-content",
@@ -582,9 +917,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <button
               key={tab.id}
               onClick={() => toggleTab(tab.id)}
-              aria-pressed={activeTab === tab.id}
               style={{
-                minHeight: 28,
                 background: activeTab === tab.id ? "#5A442E" : "transparent",
                 border: activeTab === tab.id ? "1.5px solid #FFD700" : "1.5px solid transparent",
                 borderRadius: 3, padding: "1px 4px", cursor: "pointer",
@@ -593,10 +926,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               title={t(tab.label)}
             >
               <span style={{ fontSize: 10 }}>{tab.icon}</span>
-              <span style={{ color: activeTab === tab.id ? "#FFD700" : "#AAA", fontSize: 9, fontWeight: "bold" }}>{t(tab.label)}</span>
+              <span style={{ color: activeTab === tab.id ? "#FFD700" : "#AAA", fontSize: fs(9), fontWeight: "bold" }}>{t(tab.label)}</span>
             </button>
           ))}
-        </nav>
+        </div>
       </div>
 
       {/* === TOP-RIGHT: Minimap & Status Orbs Frame === */}
@@ -790,8 +1123,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               </span>
               <button
                 onClick={() => setActiveTab("")}
-                aria-label="Close tab"
-                style={{ background: "none", border: "none", color: "#FF6666", cursor: "pointer", fontSize: 12, fontWeight: "bold", minWidth: 32, minHeight: 32 }}
+                style={{ background: "none", border: "none", color: "#FF4444", cursor: "pointer", fontSize: 10, fontWeight: "bold" }}
                 title="Close Tab"
               >
                 ✕
@@ -801,6 +1133,35 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Inventory Tab */}
             {activeTab === "inventory" && (
               <div>
+                <div style={{ display: "flex", gap: 2, marginBottom: 4 }}>
+                  <button
+                    onClick={() => {
+                      setState(s => {
+                        const n = equipBestGear(s);
+                        addChat(s, n > 0
+                          ? `⚡ Equipped your best gear (${n} slot${n === 1 ? "" : "s"}).`
+                          : "⚡ You already wear the best gear you carry.", n > 0 ? "#00FF80" : "#FFD700");
+                      });
+                      forceUpdate();
+                    }}
+                    style={{ flex: 1, background: "linear-gradient(180deg, #5A442E 0%, #33261A 100%)", border: "1px solid #C9A227", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
+                    title="Wear the best weapon, armour and shield you carry"
+                  >
+                    ⚡ Equip best
+                  </button>
+                  <button
+                    onClick={() => {
+                      setState(s => {
+                        if (!eatBestFood(s, 1)) addChat(s, "You have no plain food in the bag.", "#FF9800");
+                      });
+                      forceUpdate();
+                    }}
+                    style={{ flex: 1, background: "linear-gradient(180deg, #1B5E20 0%, #0E3A12 100%)", border: "1px solid #4CAF50", color: "#C8F5C8", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
+                    title="Eat the best plain food in the bag"
+                  >
+                    🍗 Eat best
+                  </button>
+                </div>
                 <button
                   onClick={() => setShowHerbalismLab(true)}
                   style={{
@@ -821,16 +1182,14 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 2 }}>
                   {player.inventory.map((slot, i) => (
-                    <button type="button" key={i} onClick={() => handleInvClick(i)} style={invSlotStyle}
-                      aria-label={slot ? `${getItem(slot.itemId).name}${slot.amount > 1 ? ` x${slot.amount}` : ""}` : `Empty inventory slot ${i + 1}`}
-                      title={slot ? getItem(slot.itemId).name : `Empty (${i + 1})`}>
+                    <div key={i} onClick={() => handleInvClick(i)} style={invSlotStyle} title={slot ? getItem(slot.itemId).name : `Empty (${i + 1})`}>
                       {slot && (
                         <>
-                          <span style={{ fontSize: 14 }} aria-hidden="true">{getItem(slot.itemId).iconEmoji}</span>
+                          <span style={{ fontSize: 14 }}>{getItem(slot.itemId).iconEmoji}</span>
                           {slot.amount > 1 && <span style={stackCountStyle}>{slot.amount}</span>}
                         </>
                       )}
-                    </button>
+                    </div>
                   ))}
                 </div>
               </div>
@@ -844,11 +1203,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     const itemId = player.equipment[slot];
                     const def = itemId ? getItem(itemId) : null;
                     return (
-                      <button type="button" key={slot} onClick={() => itemId && handleEquipClick(slot)} style={equipSlotStyle}
-                        aria-label={def ? `${label}: ${def.name} (activate to unequip)` : `${label}: empty`}
-                        title={def ? `${def.name} (tap to unequip)` : label}>
-                        {def ? <span style={{ fontSize: 14 }} aria-hidden="true">{def.iconEmoji}</span> : <span style={{ fontSize: 10, opacity: 0.3 }} aria-hidden="true">{emoji}</span>}
-                      </button>
+                      <div key={slot} onClick={() => itemId && handleEquipClick(slot)} style={equipSlotStyle} title={def ? `${def.name} (tap to unequip)` : label}>
+                        {def ? <span style={{ fontSize: 14 }}>{def.iconEmoji}</span> : <span style={{ fontSize: 10, opacity: 0.3 }}>{emoji}</span>}
+                      </div>
                     );
                   })}
                 </div>
@@ -1238,9 +1595,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>}
 
         {/* Permanently Visible Main Gameplay Tab Buttons Row */}
-        <nav aria-label="Character panels" style={{
+        <div className={compact || short ? "hud-touch-tabs" : undefined} style={{
           display: "flex",
           gap: compact ? 1 : 2,
+          alignItems: "center",
+          minHeight: compact || short ? 48 : undefined,
           background: "rgba(20, 16, 12, 0.96)",
           border: "1.5px solid #5A442E",
           borderRadius: isMainTabOpen ? "0 0 6px 6px" : "6px",
@@ -1258,11 +1617,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             return (
               <button
                 key={tab.id}
+                className="hud-tab-btn"
                 onClick={() => toggleTab(tab.id)}
-                aria-pressed={isActive}
-                aria-label={tab.label}
                 style={{
-                  minHeight: 40,
                   background: isActive ? "linear-gradient(180deg, #6B502F 0%, #2D2015 100%)" : "transparent",
                   border: isActive ? "1px solid #FFD700" : "1px solid transparent",
                   borderRadius: 5,
@@ -1272,7 +1629,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   flexDirection: "column",
                   alignItems: "center",
                   gap: 1,
-                  minWidth: 32,
+                  minWidth: short ? 44 : 26,
                   boxShadow: isActive
                     ? "0 0 10px rgba(255, 215, 0, 0.45), inset 0 1px 0 rgba(255, 245, 200, 0.25), inset 0 -6px 8px rgba(0,0,0,0.35)"
                     : "none",
@@ -1281,11 +1638,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 title={t(tab.label)}
               >
                 <span style={{ fontSize: 13 }}>{tab.icon}</span>
-                <span style={{ color: isActive ? "#FFD700" : "#AAA", fontSize: short ? 8 : 6.5, fontWeight: "bold" }}>{t(tab.label)}</span>
+                <span style={{ color: isActive ? "#FFD700" : "#AAA", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{t(tab.label)}</span>
               </button>
             );
           })}
-        </nav>
+        </div>
       </div>
 
       {/* Utility Tab Modals (Options, Music Player, Emotes) */}
@@ -1308,7 +1665,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>
               {UTILITY_TABS.find(tab => tab.id === activeTab)?.icon} {t(UTILITY_TABS.find(tab => tab.id === activeTab)?.label ?? "")}
             </span>
-            <button aria-label="Close" onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF6666", cursor: "pointer", fontSize: 12, fontWeight: "bold", minWidth: 32, minHeight: 32 }}>✕</button>
+            <button aria-label="Close" onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF4444", cursor: "pointer", fontSize: 10, fontWeight: "bold" }}>✕</button>
           </div>
 
           {activeTab === "music_player" && (
@@ -1622,19 +1979,17 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </div>
         </div>
       )}
-      {player.storyToast && Date.now() - player.storyToast.at < 6000 && (
-        <div style={{
-          position: "absolute", top: "18%", left: "50%", transform: "translateX(-50%)", zIndex: 60,
-          background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
-          border: "2px solid #FFD700", borderRadius: 8, padding: "10px 18px", textAlign: "center",
-          boxShadow: "0 8px 30px rgba(0,0,0,0.85)", pointerEvents: "none", maxWidth: "92%",
-        }}>
-          <div style={{ color: "#00FF80", fontSize: 13, fontWeight: 900 }}>🎉 Quest Complete!</div>
-          <div style={{ color: "#FFD700", fontSize: 12, fontWeight: "bold" }}>{player.storyToast.title}</div>
-          {guildRank(player).current && (
-            <div style={{ color: "#E040FB", fontSize: 9 }}>Guild rank: {rankName(guildRank(player).current)}</div>
-          )}
-        </div>
+      {toastView && (
+        <QuestToast
+          toast={toastView}
+          top={targetView
+            ? bannerBottom + (compact ? 12 : 6) + targetPanelHeight + 6
+            : bannerBottom + 8}
+          compact={compact}
+          short={short}
+          fs={fs}
+          guildLabel={guildRank(player).current ? rankName(guildRank(player).current) : null}
+        />
       )}
       {showAdvanced && (
         <SettingsModal
@@ -1652,7 +2007,7 @@ const invSlotStyle: React.CSSProperties = {
   border: "1px solid #4E3D2A", borderRadius: 4,
   boxShadow: "inset 0 1px 0 rgba(255,235,190,0.07), inset 0 -6px 10px rgba(0,0,0,0.35)",
   display: "flex", alignItems: "center", justifyContent: "center",
-  position: "relative", cursor: "pointer", padding: 0, font: "inherit",
+  position: "relative", cursor: "pointer",
 };
 
 const equipSlotStyle: React.CSSProperties = {
@@ -1661,7 +2016,7 @@ const equipSlotStyle: React.CSSProperties = {
   border: "1px solid #6B5535", borderRadius: 4,
   boxShadow: "inset 0 1px 0 rgba(255,225,160,0.10), inset 0 -6px 10px rgba(0,0,0,0.38)",
   display: "flex", alignItems: "center", justifyContent: "center",
-  cursor: "pointer", padding: 0, font: "inherit",
+  cursor: "pointer",
 };
 
 const stackCountStyle: React.CSSProperties = {

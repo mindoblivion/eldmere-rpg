@@ -117,9 +117,15 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     const onHide = () => { if (document.visibilityState === "hidden") save(); };
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", save);
+    // Chrome on Android fires "freeze" when it parks the page without a
+    // visibility change. Save there too, and on blur as the last safety net.
+    document.addEventListener("freeze", save);
+    window.addEventListener("blur", save);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", save);
+      document.removeEventListener("freeze", save);
+      window.removeEventListener("blur", save);
     };
   }, []);
 
