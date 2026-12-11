@@ -135,6 +135,10 @@ check("complete The Unlit Hearth", completeQuest(s, "act1_the_unlit_hearth") && 
 check("reward is not granted twice", !completeQuest(s, "act1_the_unlit_hearth") && countItem(p, "coins") === coinsBefore + 500);
 check("items are consumed on hand-in", countItem(p, "fresh_milk") === 0);
 check("title awarded", p.titles.includes("Hearthtender of Brindle"));
+check("the quest toast carries the reward",
+  !!p.storyToast && p.storyToast.title === "The Unlit Hearth" && p.storyToast.qp === 1
+  && p.storyToast.coins === 500 && p.storyToast.titleUnlocked === "Hearthtender of Brindle",
+  JSON.stringify(p.storyToast));
 
 // ---- Whispers in the Crypt: amulet gate, skull, ghost turn-in.
 const priestOffers = questsForNpc(s, "brindle_priest", "npc_priest");

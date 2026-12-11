@@ -113,7 +113,7 @@ export interface PlayerState {
   bounties: Record<string, BountyState>;
   storyTrackedQuestId?: string | null;
   clockOffsetTicks?: number; // inn rest shifts the cosmetic day/night clock
-  storyToast?: { title: string; at: number } | null; // transient, not saved
+  storyToast?: { title: string; at: number; qp?: number; coins?: number; item?: string; titleUnlocked?: string } | null; // transient, not saved
   gravestone?: Gravestone | null; // death penalty: reclaimable lost items
   dailyBlessingOn?: string | null; // local date key of the last claimed daily oath
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
