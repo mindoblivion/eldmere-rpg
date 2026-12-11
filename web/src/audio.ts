@@ -527,6 +527,83 @@ class SoundEngine {
   }
 
 
+  // ---- Zone ambience: a quiet bed under the music, one per kind of place.
+  // It is made from noise, so it adds no download size, and it runs through
+  // the SFX gain, so the volume slider and mute already control it.
+  private ambient: { source: AudioBufferSourceNode; timer: any } | null = null;
+  private ambientName: string | null = null;
+
+  public startAmbient(theme: string) {
+    if (this.ambientName === theme && this.ambient) return;
+    this.stopAmbient();
+    this.ambientName = theme;
+    const cave = /DeepChambers|Spooky|Inferno|Emberwilds/i.test(theme);
+    const indoor = /CottageHearth/i.test(theme);
+    const wind = cave ? 210 : indoor ? 130 : 620;
+    const level = cave ? 0.10 : indoor ? 0.035 : 0.06;
+    try {
+      this.init();
+      if (!this.ctx || !this.sfxGain) return;
+      // Two seconds of brown noise, looped: soft wind, not a hiss.
+      const sr = this.ctx.sampleRate;
+      const buffer = this.ctx.createBuffer(1, sr * 2, sr);
+      const data = buffer.getChannelData(0);
+      let lastOut = 0;
+      for (let i = 0; i < data.length; i++) {
+        const white = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.02 * white) / 1.02;
+        data[i] = lastOut * 3.5;
+      }
+      const source = this.ctx.createBufferSource();
+      source.buffer = buffer;
+      source.loop = true;
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.value = wind;
+      const gain = this.ctx.createGain();
+      gain.gain.value = level;
+      source.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.sfxGain);
+      source.start();
+
+      // Birds outdoors, a low drip in caves. Sparse, so it never becomes noise.
+      const chirp = () => {
+        if (!this.ctx || this.isMuted) return;
+        const t = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        const base = cave ? 520 : 2200;
+        osc.frequency.setValueAtTime(base, t);
+        osc.frequency.exponentialRampToValueAtTime(base * (cave ? 0.55 : 1.25), t + 0.09);
+        g.gain.setValueAtTime(0.035, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+        osc.connect(g);
+        g.connect(this.sfxGain!);
+        osc.start(t);
+        osc.stop(t + 0.16);
+      };
+      const next = () => {
+        if (!this.ambient) return;
+        if (Math.random() < 0.6) chirp();
+        this.ambient.timer = setTimeout(next, 5000 + Math.random() * 7000);
+      };
+      this.ambient = { source, timer: setTimeout(next, 3000 + Math.random() * 4000) };
+    } catch (_e) {
+      this.ambient = null;
+    }
+  }
+
+  public stopAmbient() {
+    if (this.ambient) {
+      try { this.ambient.source.stop(); } catch (_e) {}
+      clearTimeout(this.ambient.timer);
+    }
+    this.ambient = null;
+    this.ambientName = null;
+  }
+
   public setMuted(muted: boolean) {
     this.isMuted = muted;
     if (this.musicGain && this.ctx) {

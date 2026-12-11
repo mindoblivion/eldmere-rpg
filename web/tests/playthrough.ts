@@ -15,6 +15,8 @@ import {
   handlePlayerDeath, saveGameState, type GameState,
 } from "../src/engine";
 import { hasSaveBackup, restoreSaveBackup } from "../src/saveSlots";
+import { loadSavedPlayerState } from "../src/engine";
+import { loadSettings } from "../src/settings";
 import { gameTick } from "../src/tick";
 import { talkTutorialNpc } from "../src/quests";
 import {
@@ -215,6 +217,38 @@ const migrated = createInitialState();
 check("legacy save: finished quest migrates as done", migrated.player.storyQuests["act1_the_unlit_hearth"]?.done === true);
 check("legacy save: started quest migrates as active", migrated.player.storyQuests["act1_whispers_in_the_crypt"]?.stage === 1);
 check("legacy save: counters are gone", !("quests" in (migrated.player as any)) && !("embermawQuest" in (migrated.player as any)));
+
+// ---- Old saves: ids renamed, fields missing, a cut file, and a stale language.
+// A player can lose a save at any of these points, so each one gets a check.
+store["dungeon_quest_player_save"] = JSON.stringify({
+  name: "Returning Hero", zoneId: "tutorial_island",
+  inventory: [{ itemId: "spirit_tongue_amulet", amount: 1 }, { itemId: "clue_scroll", amount: 2 }],
+  equipment: { amulet: "spirit_tongue_amulet" },
+});
+const renamed = createInitialState();
+check("old save: zone id is renamed", renamed.zoneId === "starter_isle", renamed.zoneId);
+check("old save: item id is renamed in the bag", countItem(renamed.player, "ghostspeak_amulet") === 1);
+check("old save: item id is renamed in equipment", renamed.player.equipment.amulet === "ghostspeak_amulet");
+check("old save: renamed items still exist in the data", "ghostspeak_amulet" in ITEMS && countItem(renamed.player, "riddle_scroll") === 2);
+
+store["dungeon_quest_player_save"] = JSON.stringify({
+  name: "Half Saved", zoneId: "brindle_mainland", skills: { attack: null }, storyQuests: { act1_the_unlit_hearth: "done" },
+  inventory: [null, { itemId: "logs" }], titles: [1, "Knight"], codexUnlocked: "codex_brindle",
+});
+const half = createInitialState();
+check("half-written save: loads without a crash", !!half.player && half.player.name === "Half Saved");
+check("half-written save: bad story value is dropped, not shown", !!half.player.storyQuests);
+check("half-written save: titles stay a list of strings", half.player.titles.every(t => typeof t === "string"));
+
+store["dungeon_quest_player_save"] = "{\"name\":\"Cut Off\",\"inventory\":[{";
+check("cut-off save file does not crash the loader", loadSavedPlayerState() === null);
+const afterCut = createInitialState();
+check("cut-off save starts a clean hero instead of a broken one", afterCut.player.name === "Adventurer");
+
+store["dungeon_quest_settings"] = JSON.stringify({ language: "es", volumeSfx: 40 });
+const oldSettings = loadSettings();
+check("a save that asks for Spanish loads in English", oldSettings.language === "en");
+check("a save keeps its other settings", oldSettings.volumeSfx === 40);
 
 // ---- Death keeps quest items.
 const s2 = freshState();

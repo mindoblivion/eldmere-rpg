@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "esbuild tests/playthrough.ts --bundle --platform=node --format=esm --outfile=dist-test/playthrough.mjs --log-level=warning && node dist-test/playthrough.mjs",
-    "test:balance": "esbuild tests/balance.ts --bundle --platform=node --format=esm --outfile=dist-test/balance.mjs --log-level=warning && node dist-test/balance.mjs"
+    "test:balance": "esbuild tests/balance.ts --bundle --platform=node --format=esm --outfile=dist-test/balance.mjs --log-level=warning && node dist-test/balance.mjs",
+    "test:first-ten": "esbuild tests/first-ten-minutes.ts --bundle --platform=node --format=esm --outfile=dist-test/first-ten-minutes.mjs --log-level=warning && node dist-test/first-ten-minutes.mjs",
+    "test:release": "esbuild tests/release.ts --bundle --platform=node --format=esm --outfile=dist-test/release.mjs --log-level=warning && node dist-test/release.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

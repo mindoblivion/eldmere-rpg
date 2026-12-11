@@ -66,6 +66,9 @@ function createStarterIsle(): ZoneDefinition {
     { id: "street_lamp", tileX: 10, tileY: 9 },
     { id: "street_lamp", tileX: 8, tileY: 15 },
     { id: "well_stone", tileX: 12, tileY: 16 },
+    { id: "signpost", tileX: 8, tileY: 13 },
+    { id: "hand_cart", tileX: 11, tileY: 17 },
+    { id: "campfire", tileX: 12, tileY: 14 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -233,6 +236,9 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "street_lamp", tileX: 18, tileY: 13 },
     { id: "street_lamp", tileX: 22, tileY: 13 },
     { id: "well_stone", tileX: 18, tileY: 20 },
+    { id: "signpost", tileX: 18, tileY: 18 },
+    { id: "hand_cart", tileX: 22, tileY: 17 },
+    { id: "campfire", tileX: 11, tileY: 9 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
