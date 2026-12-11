@@ -267,9 +267,14 @@ let dangerIdCounter = 0;
 
 let lastBackupAt = 0;
 
+// Bump this when the save shape changes, so a future build can migrate from a
+// known point instead of guessing. A save without the field is version 1.
+export const SAVE_VERSION = 2;
+
 export function saveGameState(state: GameState): void {
   try {
     const saveData = {
+      saveVersion: SAVE_VERSION,
       name: state.player.name,
       tileX: state.player.tileX,
       tileY: state.player.tileY,
@@ -1084,10 +1089,15 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
   if (totalDamage > 0) {
     soundEngine.playHitSound(isSpecHit, false);
     const style = player.combatStyle;
-    if (style === "ACCURATE") addXp(player, "attack", totalDamage * 4);
-    else if (style === "AGGRESSIVE") addXp(player, "strength", totalDamage * 4);
-    else if (style === "DEFENSIVE") addXp(player, "defence", totalDamage * 4);
-    addXp(player, "hitpoints", Math.floor(totalDamage * 1.33));
+    // Early combat training bonus: below combat 20 a hit teaches 4x as much.
+    // The first-ten-minutes probe measured 63.6 minutes from combat 9 to 10,
+    // because a low-level hero misses most swings on a level-5 goblin. Quest
+    // rewards are not boosted, so the story keeps its own pace.
+    const early = (player.combatLevel ?? 3) < 20 ? 4 : 1;
+    if (style === "ACCURATE") addXp(player, "attack", Math.round(totalDamage * 4 * early));
+    else if (style === "AGGRESSIVE") addXp(player, "strength", Math.round(totalDamage * 4 * early));
+    else if (style === "DEFENSIVE") addXp(player, "defence", Math.round(totalDamage * 4 * early));
+    addXp(player, "hitpoints", Math.round(totalDamage * 1.33 * early));
   }
 
   if (target.currentHp <= 0) {

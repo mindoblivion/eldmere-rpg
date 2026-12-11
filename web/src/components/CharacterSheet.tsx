@@ -264,7 +264,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
                   >
                     <span style={{ fontSize: 16, filter: item ? "none" : "grayscale(100%)", opacity: item ? 1 : 0.5 }}>{item ? item.iconEmoji : slot.icon}</span>
                     <div style={{ overflow: "hidden", minWidth: 0 }}>
-                      <div style={{ color: "#7C7268", fontSize: 8, letterSpacing: 0.4 }}>{t(slot.label).toUpperCase()}</div>
+                      <div style={{ color: "#7C7268", fontSize: 9, letterSpacing: 0.4 }}>{t(slot.label).toUpperCase()}</div>
                       <div style={{ color: item ? rarityColor(item.tier) : "#555", fontSize: 10, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         {item ? item.name : t("Empty")}
                       </div>

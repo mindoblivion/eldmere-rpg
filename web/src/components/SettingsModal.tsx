@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { loadSettings, saveSettings, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
 import { t, setLanguage } from "../i18n";
 import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, restoreSaveBackup } from "../saveSlots";
+import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
 
 interface SettingsModalProps {
   onClose: () => void;
@@ -130,7 +131,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
                 <div style={{ marginTop: 24, borderTop: "1px solid #42372A", paddingTop: 12 }}>
                   <label style={{ ...labelStyle, color: "#FF4444" }}>{t("⚠️ Reset Character State:")}</label>
-                  <p style={{ fontSize: 8.5, color: "#8a7a6a", margin: "2px 0 6px 0" }}>
+                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: "2px 0 6px 0" }}>
                     {t("Permanently wipe your adventurer save, items, equipment, and levels to start fresh.")}
                   </p>
                   <button
@@ -253,6 +254,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       location.reload();
                     }
                   }}>🗑️ {t("Delete save")}</button>
+                  {/* The game sends nothing, so a crash report is only possible
+                      if the player can export this file. */}
+                  <button style={{ ...socialLinkBtnStyle }} onClick={() => {
+                    const blob = new Blob([errorLogText()], { type: "text/plain" });
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(blob); a.download = "eldmere-error-log.txt"; a.click();
+                    URL.revokeObjectURL(a.href);
+                  }}>🩺 {t("Export error log")}</button>
+                  {readErrorLog().length > 0 && (
+                    <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
+                      clearErrorLog();
+                      alert(t("Error log cleared."));
+                    }}>🧹 {t("Clear error log")}</button>
+                  )}
                 </div>
               </div>
             )}
@@ -302,7 +317,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       <div key={plugin.id} style={pluginRowStyle}>
                         <div style={{ flex: 1, paddingRight: 8 }}>
                           <div style={{ color: "#FFEE33", fontSize: 11, fontWeight: "bold" }}>{t(plugin.title)}</div>
-                          <div style={{ color: "#bbb", fontSize: 8.5, marginTop: 2 }}>{t(plugin.desc)}</div>
+                          <div style={{ color: "#bbb", fontSize: 9, marginTop: 2 }}>{t(plugin.desc)}</div>
                         </div>
                         <div style={{ alignSelf: "center" }}>
                           <button

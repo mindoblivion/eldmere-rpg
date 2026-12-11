@@ -221,6 +221,26 @@ export const STORY_QUESTS: StoryQuest[] = [
     ],
     giverNpc: "npc_shopkeeper_weapons",
     requires: "act2_fall_of_embermaw",
+    // The first real branch: the player decides how the last lantern is lit.
+    // It sets faction standing and is remembered in the journal.
+    choices: [
+      {
+        id: "relight_with_prayer",
+        label: "Kneel and relight it with prayer",
+        prompt: "How will you light the Ninth Lantern?",
+        factionId: "lantern_keepers",
+        rep: 100,
+        lines: ["You kneel, and the lantern takes the flame from your oath."],
+      },
+      {
+        id: "relight_with_steel",
+        label: "Strike the flint on your blade",
+        prompt: "How will you light the Ninth Lantern?",
+        factionId: "iron_vow",
+        rep: 100,
+        lines: ["You strike steel, and the lantern roars like a forge."],
+      },
+    ],
     objectives: [
       { text: "Reach Wave 5 in the Ember Caves arena", kind: "wave", target: "ember_caves", countNeeded: 5, hint: "Ember Caves" },
       { text: "Slay Skeleton Warlord Malakor in the Graveyard Crypt", kind: "boss", targetId: "boss_malakor", countNeeded: 1, hint: "Graveyard Crypt" },

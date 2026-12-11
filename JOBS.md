@@ -147,13 +147,38 @@ Wave A: jobs 3, 5, 16. Wave B: jobs 1, 4, 10. Wave C: jobs 7, 8, then the
 rotation sprite sheet. Job 6 (props) is done for cart, signpost, campfire, well
 and lamp; a fence, hay bale, sack, pot and log pile remain.
 
+## Wave 4 (head dev, solo — the swarm subagents are unavailable)
+
+- **Early combat XP.** Below combat 20 a hit teaches 4x XP. The probe measured
+  63.6 minutes from combat 9 to 10; after the change it is 14.7 minutes, and the
+  first hour now shows 23 upgrades with a worst gap of 7.6 minutes. Quest
+  rewards are not boosted. `npm run test:first-ten` prints the ladder.
+- **Text floor.** Every text style below 9 px in the HUD, dialogs, chat, settings,
+  character sheet and title screen is now 9 px. Tab labels no longer shrink
+  into the next button. Tighter padding, a 2 px gap and the short labels POH
+  and CoX make all 13 quick-action tabs fit at 860x400 with no scrolling
+  (row 718 px of 718, Records ends at 707). Checked in a true-size frame.
+- **640x360 title.** The play button sat 17 px below the fold even when fixed.
+  The fields now scroll inside the card and the button stays in flow. Checked in
+  a real 640x360 viewport: button bottom 351 of 358.
+- **Save version.** Saves carry `saveVersion: 2`; a save without the field is
+  version 1.
+- **Error log.** `errorLog.ts` keeps the last 20 errors in localStorage and
+  Settings > Save can export them. The game sends nothing, so this is the only
+  crash report a player can give.
+- **Act 3 branch.** The Ninth Lantern asks how it is lit: prayer (Lantern
+  Keepers) or steel (Iron Vow). The choice blocks hand-in and grants standing.
+- **Rotation pipeline.** `art/blender/render_rotations.py` renders 8 yaws and
+  packs a 4x2 sheet. It is art only: the canvas still draws one billboard, so a
+  facing pick has to come first.
+
 ## Checks that cover the release
 
 | script | what it proves |
 |---|---|
 | `npm test` | quests, saves, old saves, data guards |
 | `npm run test:balance` | boss tips and pacing numbers |
-| `npm run test:first-ten` | opening milestones in real tick time |
+| `npm run test:first-ten` | opening milestones and the first-hour upgrade ladder |
 | `npm run test:release` | listing counts, store art, Android settings, size |
 
 `RELEASE.md` holds the steps no script can check: the phone, the signed bundle

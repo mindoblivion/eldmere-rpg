@@ -116,7 +116,7 @@ export const Chatbox: React.FC<Props> = ({ messages, width = "74%", showFilters 
               aria-pressed={active}
               style={{
                 padding: "2px 6px", borderRadius: 8, cursor: "pointer",
-                fontSize: 7.5, fontWeight: active ? "bold" : "normal",
+                fontSize: 9, fontWeight: active ? "bold" : "normal",
                 border: active ? "1px solid #FFEE33" : "1px solid transparent",
                 background: active ? "linear-gradient(180deg, #5A4726 0%, #3A2D18 100%)" : "transparent",
                 color: active ? "#FFEE33" : "#8C8070",

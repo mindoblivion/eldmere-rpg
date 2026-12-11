@@ -41,6 +41,14 @@ Do these once on a real phone before upload. Nothing here has been done yet.
    the build captures in `store-assets/screenshots/` and keep them 320 px or
    larger on the short side.
 
+## Play pre-launch report
+
+This is the only device test this machine cannot run. Upload the signed bundle
+to an internal testing track, then open **Testing > Pre-launch report** and run
+it. Google installs the build on real phones and returns crashes, ANRs, warnings
+and screenshots. Read the screenshots first: they show the HUD at 640x360 and
+860x400 on hardware, which no browser here can prove.
+
 ## Play Console
 
 - App content: Data safety form says **no data collected** (no accounts, no

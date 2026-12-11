@@ -24,6 +24,7 @@ import {
   storyOnKill, storyOnTalk, storyOnWave, journalViewModel, choiceOptions, chooseOption,
   needsItemForActiveQuest, isQuestDone, activeObjective, STORY_QUESTS,
   CODEX_ENTRIES, unlockCodex, guildRank, endgameGoalsFor, nextEndgameGoal, storyComplete,
+  choicePrompt,
 } from "../src/storyEngine";
 import {
   BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, COMBAT_NPCS, COLLECTION_LOG_CATEGORIES,
@@ -200,6 +201,20 @@ check("journal shows the next quest as available", vm.main.find(r => r.quest.id 
 check("tracked flag is off by default", vm.main.every(r => r.tracked === false));
 check("no choices on a plain quest", choiceOptions(STORY_QUESTS[0]).length === 0);
 check("choosing on a plain quest is a no-op", chooseOption(s, "act2_fall_of_embermaw", "nope") === false);
+
+// ---- Act 3 branch: the lantern is lit one way, and the choice sticks.
+const branch = freshState();
+const act3 = STORY_QUESTS.find(q => q.id === "act3_the_ninth_lantern")!;
+check("Act 3 offers two branches", choiceOptions(act3).length === 2, `${choiceOptions(act3).length}`);
+check("Act 3 has a prompt", !!choicePrompt(act3));
+// Wave 5 and the Malakor kill: progress is [wave, boss].
+branch.player.storyQuests["act3_the_ninth_lantern"] = { stage: 1, progress: [5, 1] };
+check("Act 3 cannot be handed in before the branch", !canComplete(branch, "act3_the_ninth_lantern"));
+check("an unknown branch is refused", chooseOption(branch, "act3_the_ninth_lantern", "not_a_branch") === false);
+check("a real branch is recorded", chooseOption(branch, "act3_the_ninth_lantern", "relight_with_prayer"));
+check("the branch is remembered", branch.player.storyQuests["act3_the_ninth_lantern"].choiceId === "relight_with_prayer");
+check("the branch grants faction standing", (branch.player.factionRep["lantern_keepers"] ?? 0) >= 100);
+check("Act 3 can be handed in after the branch", canComplete(branch, "act3_the_ninth_lantern"));
 
 // ---- Save round trip keeps story progress.
 saveGameState(s);

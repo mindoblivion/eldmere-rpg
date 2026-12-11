@@ -184,7 +184,7 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
                 <span style={{ fontSize: 16 }}>{getItem(item.itemId).iconEmoji}</span>
                 <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                   <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{getItem(item.itemId).name}</span>
-                  <span style={{ color: "#A99C8C", fontSize: 8.5, lineHeight: 1.3 }}>{getItem(item.itemId).examine}</span>
+                  <span style={{ color: "#A99C8C", fontSize: 9, lineHeight: 1.3 }}>{getItem(item.itemId).examine}</span>
                 </div>
                 <span style={{ color: isEmberToken ? "#FF5722" : isSlayer ? "#00E5FF" : "#FFD700", fontSize: 10.5, fontWeight: "bold", marginRight: 4 }}>
                   {item.price} {isEmberToken ? "Ember Tokens" : isSlayer ? "Pts" : "gp"}
@@ -304,11 +304,11 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                       <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>{recipe.name}</span>
-                      <span style={{ color: herbLvl >= recipe.levelReq ? "#00FF80" : "#FF4444", fontSize: 8 }}>
+                      <span style={{ color: herbLvl >= recipe.levelReq ? "#00FF80" : "#FF4444", fontSize: 9 }}>
                         (Lvl {recipe.levelReq})
                       </span>
                     </div>
-                    <span style={{ color: "#AAA", fontSize: 7.5 }}>
+                    <span style={{ color: "#AAA", fontSize: 9 }}>
                       Requires: {getItem(recipe.herbId).name} ({hasHerb ? "✅" : "❌"}) + {getItem(recipe.secondaryId).name} ({hasSec ? "✅" : "❌"})
                     </span>
                   </div>
@@ -323,7 +323,7 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
                       background: canBrew ? "linear-gradient(180deg, #00C853 0%, #007E33 100%)" : "#42372A",
                       borderColor: canBrew ? "#00FF80" : "#555",
                       cursor: canBrew ? "pointer" : "not-allowed",
-                      fontSize: 8.5,
+                      fontSize: 9,
                       padding: "4px 8px",
                     }}
                   >
@@ -343,14 +343,14 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
                   <span style={{ fontSize: 16 }}>{def.iconEmoji}</span>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>{def.name}</span>
-                    <span style={{ color: "#81C784", fontSize: 7.5 }}>Req: Lvl {def.levelRequirement ?? 1} Herbalism • +{def.herbalismXp ?? 10} XP</span>
+                    <span style={{ color: "#81C784", fontSize: 9 }}>Req: Lvl {def.levelRequirement ?? 1} Herbalism • +{def.herbalismXp ?? 10} XP</span>
                   </div>
                   <button
                     onClick={() => {
                       setState(s => { cleanHerb(s, idx); });
                       forceUpdate();
                     }}
-                    style={{ ...buyBtn, fontSize: 8.5, padding: "4px 8px" }}
+                    style={{ ...buyBtn, fontSize: 9, padding: "4px 8px" }}
                   >
                     {t("Clean")}
                   </button>
@@ -1124,7 +1124,7 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
                   <span style={{ fontSize: 20 }}>{r.emoji}</span>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <span style={{ color: "#FFF", fontSize: 10, fontWeight: "bold" }}>{r.name}</span>
-                    <span style={{ color: conLevel >= r.reqLvl ? "#00FF80" : "#FF4444", fontSize: 8 }}>
+                    <span style={{ color: conLevel >= r.reqLvl ? "#00FF80" : "#FF4444", fontSize: 9 }}>
                       Req: Lvl {r.reqLvl} Construction • Cost: {r.cost.toLocaleString()}gp
                     </span>
                   </div>
@@ -1137,7 +1137,7 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
                     style={{
                       ...buyBtn,
                       background: alreadyBuilt ? "#333" : canBuild ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#42372A",
-                      fontSize: 8.5,
+                      fontSize: 9,
                       cursor: canBuild ? "pointer" : "not-allowed",
                     }}
                   >
@@ -1154,15 +1154,15 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
                   <span style={{ fontSize: 18 }}>{f.emoji}</span>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>{f.name}</span>
-                    <span style={{ color: "#FFD700", fontSize: 7.5 }}>Req: Lvl {f.levelReq} Con • +{f.xp} XP</span>
-                    <span style={{ color: "#AAA", fontSize: 7 }}>{f.bonusDescription}</span>
+                    <span style={{ color: "#FFD700", fontSize: 9 }}>Req: Lvl {f.levelReq} Con • +{f.xp} XP</span>
+                    <span style={{ color: "#AAA", fontSize: 9 }}>{f.bonusDescription}</span>
                   </div>
                   <button
                     onClick={() => {
                       setState(s => { buildFurniture(s, f.id); });
                       forceUpdate();
                     }}
-                    style={{ ...buyBtn, fontSize: 8.5 }}
+                    style={{ ...buyBtn, fontSize: 9 }}
                   >
                     {t("Craft")}
                   </button>
@@ -1195,18 +1195,18 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
 
           <div style={{ background: "#120D1A", padding: 8, borderRadius: 4, border: "1px solid #7B1FA2" }}>
             <div style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold", marginBottom: 4 }}>🏰 Chamber Progression:</div>
-            <div style={{ color: isRaiding && raid?.currentRoom === 1 ? "#00E5FF" : "#AAA", fontSize: 8.5 }}>
+            <div style={{ color: isRaiding && raid?.currentRoom === 1 ? "#00E5FF" : "#AAA", fontSize: 9 }}>
               1. 🔨 Ferron the Obsidian Smith (Hammer strikes & forge meteors)
             </div>
-            <div style={{ color: isRaiding && raid?.currentRoom === 2 ? "#00E5FF" : "#AAA", fontSize: 8.5 }}>
+            <div style={{ color: isRaiding && raid?.currentRoom === 2 ? "#00E5FF" : "#AAA", fontSize: 9 }}>
               2. 🐊 Mossasaur & Sacred Tree of Life (Tidal surges & healing)
             </div>
-            <div style={{ color: isRaiding && raid?.currentRoom === 3 ? "#00E5FF" : "#AAA", fontSize: 8.5 }}>
+            <div style={{ color: isRaiding && raid?.currentRoom === 3 ? "#00E5FF" : "#AAA", fontSize: 9 }}>
               3. 🐉 The Great Ulm (Crystal rain & lightning surge walls)
             </div>
           </div>
 
-          <div style={{ background: "#1C1424", padding: 6, borderRadius: 4, fontSize: 8, color: "#E040FB" }}>
+          <div style={{ background: "#1C1424", padding: 6, borderRadius: 4, fontSize: 9, color: "#E040FB" }}>
             🌟 <strong>Mythic Unique Spoils:</strong> Warpwood Bow, Primordial Maul, Starwoven Robes, Prayer Scrolls, Pet Ulmlet!
           </div>
 
@@ -1267,8 +1267,8 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
             <div style={{ background: "#0A1F24", border: "1px solid #00838F", borderRadius: 6, padding: 8, textAlign: "center" }}>
               <div style={{ fontSize: 32 }}>{activePet.emoji}</div>
               <div style={{ color: "#00E5FF", fontSize: 11, fontWeight: "bold" }}>{activePet.name}</div>
-              <div style={{ color: "#FFEE33", fontSize: 8.5, marginTop: 2 }}>{activePet.perkDescription}</div>
-              <div style={{ color: "#AAA", fontSize: 8, fontStyle: "italic", marginTop: 4 }}>"{activePet.dialogue}"</div>
+              <div style={{ color: "#FFEE33", fontSize: 9, marginTop: 2 }}>{activePet.perkDescription}</div>
+              <div style={{ color: "#AAA", fontSize: 9, fontStyle: "italic", marginTop: 4 }}>"{activePet.dialogue}"</div>
 
               <div style={{ display: "flex", gap: 4, marginTop: 8 }}>
                 <button
@@ -1276,7 +1276,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                     setState(s => { interactPet(s, "trick"); });
                     forceUpdate();
                   }}
-                  style={{ ...buyBtn, flex: 1, fontSize: 8, padding: "4px 0" }}
+                  style={{ ...buyBtn, flex: 1, fontSize: 9, padding: "4px 0" }}
                 >
                   ✨ {t("Do Trick")}
                 </button>
@@ -1285,7 +1285,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                     setState(s => { interactPet(s, "feed"); });
                     forceUpdate();
                   }}
-                  style={{ ...buyBtn, flex: 1, fontSize: 8, padding: "4px 0", background: "linear-gradient(180deg, #FF9800 0%, #E65100 100%)" }}
+                  style={{ ...buyBtn, flex: 1, fontSize: 9, padding: "4px 0", background: "linear-gradient(180deg, #FF9800 0%, #E65100 100%)" }}
                 >
                   🍖 {t("Feed Treat")}
                 </button>
@@ -1294,7 +1294,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                     setState(s => { summonPet(s, activePet.id); });
                     forceUpdate();
                   }}
-                  style={{ ...tabBtn, flex: 1, fontSize: 8, padding: "4px 0", color: "#FF5252" }}
+                  style={{ ...tabBtn, flex: 1, fontSize: 9, padding: "4px 0", color: "#FF5252" }}
                 >
                   {t("Dismiss")}
                 </button>
@@ -1315,7 +1315,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                 <div key={p.id} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: isCurrent ? "#00363A" : "#1A1A1A", padding: "4px 6px", borderRadius: 4, border: "1px solid #333" }}>
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                     <span style={{ fontSize: 16 }}>{p.emoji}</span>
-                    <span style={{ color: "#FFF", fontSize: 8.5 }}>{p.name}</span>
+                    <span style={{ color: "#FFF", fontSize: 9 }}>{p.name}</span>
                   </div>
                   <button
                     disabled={!hasInInv && !isCurrent}
@@ -1325,7 +1325,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
                     }}
                     style={{
                       ...buyBtn,
-                      fontSize: 8,
+                      fontSize: 9,
                       padding: "2px 6px",
                       background: isCurrent ? "#D32F2F" : hasInInv ? "#00C853" : "#444",
                     }}
@@ -1385,7 +1385,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
 
             <div style={{ display: "flex", gap: 8 }}>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <label style={{ color: "#AAA", fontSize: 8.5 }}>{t("Price per Item (Coins):")}</label>
+                <label style={{ color: "#AAA", fontSize: 9 }}>{t("Price per Item (Coins):")}</label>
                 <input
                   type="number"
                   value={price}
@@ -1394,7 +1394,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
                 />
               </div>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <label style={{ color: "#AAA", fontSize: 8.5 }}>{t("Quantity:")}</label>
+                <label style={{ color: "#AAA", fontSize: 9 }}>{t("Quantity:")}</label>
                 <input
                   type="number"
                   value={quantity}
@@ -1426,13 +1426,13 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
           <div style={{ maxHeight: 110, overflowY: "auto", display: "flex", flexDirection: "column", gap: 4 }}>
             {player.marketOffers.length > 0 ? (
               player.marketOffers.slice().reverse().map(o => (
-                <div key={o.id} style={{ display: "flex", justifyContent: "space-between", background: "#111", padding: "4px 6px", borderRadius: 3, border: "1px solid #333", fontSize: 8 }}>
+                <div key={o.id} style={{ display: "flex", justifyContent: "space-between", background: "#111", padding: "4px 6px", borderRadius: 3, border: "1px solid #333", fontSize: 9 }}>
                   <span style={{ color: o.isBuyOffer ? "#4CAF50" : "#E53935" }}>{o.isBuyOffer ? "[BUY]" : "[SELL]"} {o.totalQty}x {o.itemName}</span>
                   <span style={{ color: "#FFD700" }}>@ {o.pricePerItem} ea</span>
                 </div>
               ))
             ) : (
-              <span style={{ color: "#888", fontSize: 8, textAlign: "center" }}>No active or past trade offers recorded.</span>
+              <span style={{ color: "#888", fontSize: 9, textAlign: "center" }}>No active or past trade offers recorded.</span>
             )}
           </div>
         </div>
@@ -1466,9 +1466,9 @@ export const BattleHonoursDialog: React.FC<DialogProps> = ({ state, onClose }) =
                   <div style={{ display: "flex", flexDirection: "column" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                       <span style={{ color: isDone ? "#00FF80" : "#AAA", fontWeight: "bold", fontSize: 9 }}>{task.name}</span>
-                      <span style={{ background: "#333", color: "#FFD700", fontSize: 7, padding: "1px 4px", borderRadius: 2 }}>{task.tier}</span>
+                      <span style={{ background: "#333", color: "#FFD700", fontSize: 9, padding: "1px 4px", borderRadius: 2 }}>{task.tier}</span>
                     </div>
-                    <span style={{ color: "#888", fontSize: 7.5 }}>{task.desc}</span>
+                    <span style={{ color: "#888", fontSize: 9 }}>{task.desc}</span>
                   </div>
                   <span style={{ color: isDone ? "#00FF80" : "#FF5252", fontWeight: "bold", fontSize: 10 }}>
                     {isDone ? `✓ ${t("DONE")}` : t("LOCKED")}
@@ -1517,8 +1517,8 @@ export const TreasureAlbumDialog: React.FC<DialogProps> = ({ state, onClose }) =
               return (
                 <div key={id} style={{ display: "flex", flexDirection: "column", alignItems: "center", background: obtained ? "#2E241A" : "#181818", border: obtained ? "1px solid #FFD700" : "1px solid #333", borderRadius: 4, padding: 6, opacity: obtained ? 1 : 0.4 }}>
                   <span style={{ fontSize: 20 }}>{item.iconEmoji}</span>
-                  <span style={{ color: obtained ? "#FFF" : "#777", fontSize: 7, textAlign: "center", fontWeight: "bold", marginTop: 2 }}>{item.name}</span>
-                  <span style={{ color: obtained ? "#00FF80" : "#FF5252", fontSize: 7.5, fontWeight: "900" }}>{count}</span>
+                  <span style={{ color: obtained ? "#FFF" : "#777", fontSize: 9, textAlign: "center", fontWeight: "bold", marginTop: 2 }}>{item.name}</span>
+                  <span style={{ color: obtained ? "#00FF80" : "#FF5252", fontSize: 9, fontWeight: "900" }}>{count}</span>
                 </div>
               );
             })}
@@ -1548,7 +1548,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
                 <span style={{ fontSize: 24 }}>{player.guild.bannerEmoji}</span>
                 <div style={{ display: "flex", flexDirection: "column" }}>
                   <span style={{ color: "#FFD700", fontSize: 12, fontWeight: "bold" }}>Guild [{player.guild.name}]</span>
-                  <span style={{ color: "#00E5FF", fontSize: 8.5 }}>Rank: {player.guild.rank} | Solo guild hall (offline, on this device)</span>
+                  <span style={{ color: "#00E5FF", fontSize: 9 }}>Rank: {player.guild.rank} | Solo guild hall (offline, on this device)</span>
                 </div>
               </div>
 
@@ -1602,7 +1602,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ background: "#1A1510", padding: 10, borderRadius: 6, border: "1px solid #8D6E63", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold" }}>{t("Defeat the six Crypt Wardens!")}</span>
-            <span style={{ color: "#AAA", fontSize: 8.5 }}>{t("Total Crypt Chests Looted:")} {bs.chestsLooted}</span>
+            <span style={{ color: "#AAA", fontSize: 9 }}>{t("Total Crypt Chests Looted:")} {bs.chestsLooted}</span>
           </div>
 
           <button
@@ -1632,7 +1632,7 @@ export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, force
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ background: "#1A1010", padding: 10, borderRadius: 6, border: "1px solid #C62828", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ color: "#E53935", fontSize: 11, fontWeight: "bold" }}>Verza Thorne's Sanguine Chamber</span>
-            <span style={{ color: "#AAA", fontSize: 8.5 }}>Face the Thorn Matron, Bramble Hulk, Sothren, and Verza Thorne for Scythe of Thorne & Sanguine Staff!</span>
+            <span style={{ color: "#AAA", fontSize: 9 }}>Face the Thorn Matron, Bramble Hulk, Sothren, and Verza Thorne for Scythe of Thorne & Sanguine Staff!</span>
           </div>
 
           <button
@@ -1672,7 +1672,7 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6 }}>
-          <p style={{ color: "#AAA", fontSize: 8.5, margin: 0 }}>Stored only on this device. Eldmere: The Ninth Oath is single-player and offline — there is no online leaderboard.</p>
+          <p style={{ color: "#AAA", fontSize: 9, margin: 0 }}>Stored only on this device. Eldmere: The Ninth Oath is single-player and offline — there is no online leaderboard.</p>
           {rows.map(([k, v]) => (
             <div key={k} style={{ display: "flex", justifyContent: "space-between", background: "#181410", padding: "6px 8px", borderRadius: 4, border: "1px solid #333", fontSize: 9 }}>
               <span style={{ color: "#AAA" }}>{k}</span><span style={{ color: "#FFF", fontWeight: "bold" }}>{v}</span>
