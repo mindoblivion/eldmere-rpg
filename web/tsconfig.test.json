@@ -1,0 +1,10 @@
+{
+  // Typechecks the test suites too. The base tsconfig includes only src/,
+  // and esbuild strips types without checking them, so a type error in
+  // tests/ (renamed export, wrong argument) was invisible until runtime.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["src", "tests"]
+}
