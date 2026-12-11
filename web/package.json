@@ -1,25 +1,24 @@
 {
   "name": "dungeon-quest-web",
   "private": true,
-  "version": "1.1.0",
+  "version": "1.0.0",
   "type": "module",
-  "engines": {
-    "node": ">=22"
-  },
   "scripts": {
     "dev": "vite --host 0.0.0.0 --port 3000",
     "build": "vite build",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
     "preview": "vite preview",
     "test": "esbuild tests/playthrough.ts --bundle --platform=node --format=esm --outfile=dist-test/playthrough.mjs --log-level=warning && node dist-test/playthrough.mjs",
-    "test:smoke": "node tests/smoke.mjs",
-    "test:all": "npm test && npm run test:balance && npm run test:first-ten && npm run test:first-minute && npm run test:release && npm run test:guard",
     "test:balance": "esbuild tests/balance.ts --bundle --platform=node --format=esm --outfile=dist-test/balance.mjs --log-level=warning && node dist-test/balance.mjs",
     "test:first-ten": "esbuild tests/first-ten-minutes.ts --bundle --platform=node --format=esm --outfile=dist-test/first-ten-minutes.mjs --log-level=warning && node dist-test/first-ten-minutes.mjs",
     "test:first-ten:long": "ELDMERE_PROBE_MINUTES=240 esbuild tests/first-ten-minutes.ts --bundle --platform=node --format=esm --outfile=dist-test/first-ten-minutes.mjs --log-level=warning && ELDMERE_PROBE_MINUTES=240 node dist-test/first-ten-minutes.mjs",
     "test:first-minute": "esbuild tests/first-minute.ts --bundle --platform=node --format=esm --outfile=dist-test/first-minute.mjs --log-level=warning && node dist-test/first-minute.mjs",
     "test:release": "esbuild tests/release.ts --bundle --platform=node --format=esm --outfile=dist-test/release.mjs --log-level=warning && node dist-test/release.mjs",
-    "test:guard": "esbuild tests/guard.ts --bundle --platform=node --format=esm --outfile=dist-test/guard.mjs --log-level=warning && node dist-test/guard.mjs"
+    "test:guard": "esbuild tests/guard.ts --bundle --platform=node --format=esm --outfile=dist-test/guard.mjs --log-level=warning && node dist-test/guard.mjs",
+    "test:save": "esbuild tests/save-system.ts --bundle --platform=node --format=esm --outfile=dist-test/save-system.mjs --log-level=warning && node dist-test/save-system.mjs",
+    "test:combat": "esbuild tests/engine-combat.ts --bundle --platform=node --format=esm --outfile=dist-test/engine-combat.mjs --log-level=warning && node dist-test/engine-combat.mjs",
+    "test:audit": "esbuild tests/audit-loot-progression.ts --bundle --platform=node --format=esm --outfile=dist-test/audit-loot-progression.mjs --log-level=warning && node dist-test/audit-loot-progression.mjs",
+    "test:all": "npm run typecheck && npm test && npm run test:balance && npm run test:first-ten && npm run test:first-minute && npm run test:release && npm run test:guard && npm run test:save && npm run test:combat && npm run test:audit"
   },
   "dependencies": {
     "react": "^18.3.1",
@@ -29,9 +28,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@vitejs/plugin-react": "^4.3.4",
-    "@types/node": "^22.20.8",
     "esbuild": "^0.25.12",
-    "playwright": "1.65.2",
     "typescript": "^5.6.3",
     "vite": "^6.4.5"
   }
