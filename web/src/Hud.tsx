@@ -18,6 +18,8 @@ import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDial
 import { soundEngine } from "./audio";
 import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
+import { loadSettings } from "./settings";
+import { CHANGELOG } from "./changelog";
 
 interface Props {
   state: GameState;
@@ -73,6 +75,52 @@ function countCoins(player: any): number {
   return player.inventory.reduce((sum: number, s: any) => sum + (s?.itemId === "coins" ? s.amount : 0), 0);
 }
 
+// One card for the quest reward. The HUD draws it from the real story toast or
+// from the HUD test button, so both paths share one shape.
+const QuestToast: React.FC<{
+  toast: { title: string; qp?: number; coins?: number; item?: string; titleUnlocked?: string };
+  top: number;
+  compact: boolean;
+  short: boolean;
+  fs: (n: number) => number;
+  guildLabel?: string | null;
+}> = ({ toast, top, compact, short, fs, guildLabel }) => (
+  <div style={{
+    position: "absolute",
+    // Under the banner, and under the target panel when a fight is on.
+    // The top band is the only free strip on a 640x360 screen.
+    top,
+    left: "50%", transform: "translateX(-50%)", zIndex: 60,
+    background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
+    border: "2px solid #FFD700", borderRadius: 10,
+    // A short screen has one free band, so the card is tighter there.
+    padding: compact || short ? "7px 10px" : "12px 20px", textAlign: "center",
+    boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
+    maxWidth: compact || short ? "min(94%, 520px)" : "92%",
+    animation: "eld-pop 220ms ease-out",
+  }}>
+    <div style={{ color: "#00FF80", fontSize: fs(compact || short ? 13 : 16), fontWeight: 900, letterSpacing: 0.5 }}>🎉 Quest Complete!</div>
+    <div style={{ color: "#FFD700", fontSize: fs(compact || short ? 11 : 13), fontWeight: "bold", marginTop: 1 }}>{toast.title}</div>
+    <div style={{ display: "flex", gap: compact || short ? 3 : 6, justifyContent: "center", flexWrap: "wrap", marginTop: compact || short ? 3 : 4 }}>
+      {typeof toast.qp === "number" && (
+        <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
+      )}
+      {!!toast.coins && (
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
+      )}
+      {toast.item && (
+        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
+      )}
+      {toast.titleUnlocked && (
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
+      )}
+    </div>
+    {guildLabel && (
+      <div style={{ color: "#E040FB", fontSize: fs(9), marginTop: compact || short ? 2 : 4 }}>Guild rank: {guildLabel}</div>
+    )}
+  </div>
+);
+
 export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, setActiveTab, settings, onSettingsChanged }) => {
   const player = state.player;
   const isMainTabOpen = MAIN_TABS.some(t => t.id === activeTab);
@@ -95,6 +143,23 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Narrowest phones: the 7-tab row reaches the chat's filter buttons, so the
   // chat has to start above it (see the BOTTOM-LEFT block below).
   const tiny = vw < 420;
+  // Text size from Options. A missing or unknown value means normal.
+  // Below 400px wide the banner already runs close to the minimap column, so
+  // the largest step is capped there.
+  const textChoice = (settings as any).textScale as "normal" | "large" | "xlarge" | undefined;
+  // A 360px-tall screen has no spare line: the banner, the enemy panel, the
+  // toast and the tab bar already touch. Keep normal sizes there.
+  const noRoomForText = vh < 420;
+  const textMul = noRoomForText ? 1
+    : textChoice === "xlarge" ? (vw < 400 || short ? 1.15 : 1.3)
+    : textChoice === "large" ? (vw < 400 || short ? 1.1 : 1.15)
+    : 1;
+  // Whole sizes only, and never under the 9px floor the HUD already keeps.
+  const fs = (n: number) => Math.max(9, Math.round(n * textMul));
+  // Height of the enemy panel: two label rows, a health bar and padding.
+  // Larger text makes it taller, so the estimate grows with it and the toast
+  // keeps its gap below the panel instead of covering it.
+  const targetPanelHeight = 46 + Math.round((textMul - 1) * 30);
   const [showHerbalismLab, setShowHerbalismLab] = useState(false);
   const [showRiddleDialog, setShowRiddleDialog] = useState(false);
   const [showHouseBuilder, setShowHouseBuilder] = useState(false);
@@ -108,6 +173,20 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showThorns, setShowThorns] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
+  // Developer aid: shows the quest toast and the enemy panel so both can be
+  // read without finishing a quest. Off unless Options turns it on.
+  const [debugHud, setDebugHud] = useState<boolean>(() => !!(settings as any).debugHud);
+  const [demoAt, setDemoAt] = useState(0);
+  // What's new: the gold dot stays until the player reads the note once.
+  const [newsSeen, setNewsSeen] = useState<boolean>(() => {
+    try { return localStorage.getItem("eldmere_news_seen") === "1"; } catch (_e) { return true; }
+  });
+  // The test card clears itself, so it cannot sit on the world for good.
+  useEffect(() => {
+    if (!demoAt) return;
+    const id = window.setTimeout(() => setDemoAt(0), 7000);
+    return () => window.clearTimeout(id);
+  }, [demoAt]);
   // The objective banner grows when the goal text wraps. The enemy panel and
   // the quest toast sit under it, so they follow its real bottom edge instead
   // of a guessed number.
@@ -200,6 +279,18 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [showMoreActions]);
+
+  // The Options toggle sits behind a modal, so re-read it each time the drawer
+  // opens: the test row appears without a reload.
+  useEffect(() => {
+    if (!showMoreActions) return;
+    try { setDebugHud(!!(loadSettings() as any).debugHud); } catch (_e) { /* keep the last value */ }
+    // The note shows as soon as the drawer opens, so the dot has done its job.
+    if (!newsSeen) {
+      setNewsSeen(true);
+      try { localStorage.setItem("eldmere_news_seen", "1"); } catch (_e) {}
+    }
+  }, [showMoreActions, newsSeen]);
 
   // Options can change the volumes while the Music panel is open.
   useEffect(() => {
@@ -308,6 +399,18 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       ? "Weak: magic"
       : (targetDefurable.rangedDefBonus ?? 0) < 0 ? "Weak: ranged" : "Weak: melee",
   } : null;
+  // The test card uses the same shape as a real fight, so one render path
+  // draws both.
+  const demoTargetInfo = demoAt > 0
+    ? { name: "Giant rat", level: 3, hp: 3, max: 5, weakness: "Weak: melee" }
+    : null;
+  const targetView = targetInfo ?? demoTargetInfo;
+  // A real quest reward wins over the test card.
+  const realToast = player.storyToast && Date.now() - player.storyToast.at < 7000 ? player.storyToast : null;
+  const demoToast = demoAt > 0
+    ? { title: "The Unlit Hearth", at: demoAt, qp: 1, coins: 500, titleUnlocked: "Hearthtender of Brindle" }
+    : null;
+  const toastView = realToast ?? demoToast;
 
   const handleWalkToGoal = () => {
     if (!targetEntityId) return;
@@ -525,10 +628,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           fontSize: 10,
         }}>🎯</span>
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
-          <span style={{ color: "#FFD700", fontSize: 9, fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
+          <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
             OBJECTIVE
           </span>
-          <span style={{ color: "#EAF8FF", fontSize: 10, fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span style={{ color: "#EAF8FF", fontSize: fs(10), fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {currentGoalText}
           </span>
           {goalProgress && (
@@ -540,13 +643,13 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   background: "linear-gradient(90deg, #E0A106 0%, #FFE082 100%)",
                 }} />
               </div>
-              <span style={{ color: "#FFE082", fontSize: 9, fontWeight: "bold" }}>
+              <span style={{ color: "#FFE082", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>
                 {goalProgress.current}/{goalProgress.needed}
               </span>
             </div>
           )}
           {targetLocationHint && (
-            <span style={{ color: "#C8B5A2", fontSize: 9, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span style={{ color: "#C8B5A2", fontSize: fs(9), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               📍 {targetLocationHint}
             </span>
           )}
@@ -555,7 +658,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               title={endgame
                 ? `${endgame.goal.description} — ${endgame.progress}/${endgame.goal.target} ${endgame.goal.unit}`
                 : "Every long-term goal is met."}
-              style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+              style={{ color: "#FFD700", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
             >
               🕯️ {endgame
                 ? `${endgame.goal.title} ${endgame.progress}/${endgame.goal.target}: ${endgame.goal.description}`
@@ -573,7 +676,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               border: "1px solid #FFE082",
               color: "#211406",
               fontWeight: 900,
-              fontSize: 9,
+              fontSize: fs(9),
               padding: "3px 7px",
               borderRadius: 3,
               cursor: "pointer",
@@ -591,7 +694,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             style={{
               background: "linear-gradient(180deg, #FFE082 0%, #C68A00 100%)",
               border: "1px solid #FFF3C4", color: "#211406", fontWeight: 900,
-              fontSize: 9, padding: "3px 7px", borderRadius: 3, cursor: "pointer",
+              fontSize: fs(9), padding: "3px 7px", borderRadius: 3, cursor: "pointer",
               whiteSpace: "nowrap",
             }}
           >
@@ -599,7 +702,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </button>
         )}
       </div>
-      {targetInfo && (
+      {targetView && (
         <div style={{
           position: "absolute",
           top: bannerBottom + (compact ? 12 : 6),
@@ -612,21 +715,21 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
         }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-            <span style={{ color: "#FFF", fontSize: 10, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              ⚔️ {targetInfo.name}
+            <span style={{ color: "#FFF", fontSize: fs(10), fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+              ⚔️ {targetView.name}
             </span>
-            <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold", flex: "0 0 auto" }}>Lv {targetInfo.level}</span>
+            <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: "bold", flex: "0 0 auto", whiteSpace: "nowrap" }}>Lv {targetView.level}</span>
           </div>
           <div style={{ height: 5, borderRadius: 3, background: "#3A2B20", overflow: "hidden", marginTop: 2 }}>
             <div style={{
-              width: `${Math.min(100, (targetInfo.hp / targetInfo.max) * 100)}%`,
+              width: `${Math.min(100, (targetView.hp / targetView.max) * 100)}%`,
               height: "100%",
               background: "linear-gradient(90deg, #C62828 0%, #FF5252 100%)",
             }} />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginTop: 1 }}>
-            <span style={{ color: "#FFAB91", fontSize: 9, fontWeight: "bold" }}>{targetInfo.hp}/{targetInfo.max}</span>
-            <span style={{ color: "#B0BEC5", fontSize: 9 }}>{targetInfo.weakness}</span>
+            <span style={{ color: "#FFAB91", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{targetView.hp}/{targetView.max}</span>
+            <span style={{ color: "#B0BEC5", fontSize: fs(9), whiteSpace: "nowrap" }}>{targetView.weakness}</span>
           </div>
         </div>
       )}
@@ -634,7 +737,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       {/* === TOP-LEFT: Status strip & Utility Toolbar === */}
       <div style={{
         // Safe-area insets keep the strip clear of a notch or rounded corner.
-        position: "absolute", top: "calc(4px + env(safe-area-inset-top))", left: "calc(4px + env(safe-area-inset-left))", zIndex: 20,
+        // Above the banner (25): on a 320px screen the More drawer opens over
+        // the banner, and the banner was swallowing the taps on its first rows.
+        position: "absolute", top: "calc(4px + env(safe-area-inset-top))", left: "calc(4px + env(safe-area-inset-left))", zIndex: 30,
         display: "flex", flexDirection: "column", gap: 3,
       }}>
         <div style={{
@@ -763,6 +868,22 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             minWidth: 176, maxHeight: "calc(100vh - 72px)", overflowY: "auto",
             maxWidth: "calc(100vw - 140px)",
           }}>
+            {/* What's new: the newest entry, three short lines. It needs no tap,
+                because a tap here can land on another panel on small screens.
+                The gold dot marks a note the player has not seen yet. */}
+            {CHANGELOG[0] && (
+              <div style={{ padding: "2px 8px 4px", textAlign: "left", borderBottom: "1px solid #423525" }}>
+                <div style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold", display: "flex", alignItems: "center" }}>
+                  📰 What's new · v{CHANGELOG[0].version}
+                  {!newsSeen && (
+                    <span style={{ display: "inline-block", width: 6, height: 6, borderRadius: "50%", background: "#FFD700", boxShadow: "0 0 6px #FFD700", marginLeft: 6 }} />
+                  )}
+                </div>
+                {CHANGELOG[0].lines.slice(0, 3).map(line => (
+                  <div key={line} style={{ color: "#C8B5A2", fontSize: 9, lineHeight: 1.35, marginTop: 2 }}>• {line}</div>
+                ))}
+              </div>
+            )}
             <button className="hud-more-btn" onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Brindle Grand Market">⚖️ Market</button>
             <button className="hud-more-btn" onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Battle Honours">🏆 Honours</button>
             <button className="hud-more-btn" onClick={() => { setShowAlbum(true); setShowMoreActions(false); }} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Treasure Album">📖 Log</button>
@@ -770,6 +891,18 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <button className="hud-more-btn" onClick={() => { setShowThorns(true); setShowMoreActions(false); }} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
             <button className="hud-more-btn" onClick={() => { setShowCrypts(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Sunken Crypts">⚰️ Crypts</button>
             <button className="hud-more-btn" onClick={() => { setShowRecords(true); setShowMoreActions(false); }} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Your Records">🥇 Records</button>
+            {/* The test row sits last: the top rows of the drawer can be
+                covered by the zoom pad on a short screen. */}
+            {debugHud && (
+              <button
+                className="hud-more-btn"
+                onClick={() => { setDemoAt(Date.now()); setShowMoreActions(false); }}
+                style={{ background: "#1A237E", border: "1px solid #5C6BC0", color: "#E8EAF6", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }}
+                title="Show the quest toast and enemy panel for 7 seconds"
+              >
+                🧪 HUD test
+              </button>
+            )}
           </div>
         )}
         </div>
@@ -793,7 +926,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               title={t(tab.label)}
             >
               <span style={{ fontSize: 10 }}>{tab.icon}</span>
-              <span style={{ color: activeTab === tab.id ? "#FFD700" : "#AAA", fontSize: 9, fontWeight: "bold" }}>{t(tab.label)}</span>
+              <span style={{ color: activeTab === tab.id ? "#FFD700" : "#AAA", fontSize: fs(9), fontWeight: "bold" }}>{t(tab.label)}</span>
             </button>
           ))}
         </div>
@@ -1505,7 +1638,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 title={t(tab.label)}
               >
                 <span style={{ fontSize: 13 }}>{tab.icon}</span>
-                <span style={{ color: isActive ? "#FFD700" : "#AAA", fontSize: 9, fontWeight: "bold" }}>{t(tab.label)}</span>
+                <span style={{ color: isActive ? "#FFD700" : "#AAA", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{t(tab.label)}</span>
               </button>
             );
           })}
@@ -1846,42 +1979,17 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </div>
         </div>
       )}
-      {player.storyToast && Date.now() - player.storyToast.at < 7000 && (
-        <div style={{
-          position: "absolute",
-          // Under the banner, and under the target panel when a fight is on.
-          // The top band is the only free strip on a 640x360 screen.
-          top: targetInfo
-            ? bannerBottom + (compact ? 12 : 6) + 42 + 6
-            : bannerBottom + 8,
-          left: "50%", transform: "translateX(-50%)", zIndex: 60,
-          background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
-          border: "2px solid #FFD700", borderRadius: 10,
-          padding: compact ? "7px 10px" : "12px 20px", textAlign: "center",
-          boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
-          maxWidth: compact || short ? "min(94%, 520px)" : "92%",
-          animation: "eld-pop 220ms ease-out",
-        }}>
-          <div style={{ color: "#00FF80", fontSize: compact || short ? 13 : 16, fontWeight: 900, letterSpacing: 0.5 }}>🎉 Quest Complete!</div>
-          <div style={{ color: "#FFD700", fontSize: compact || short ? 11 : 13, fontWeight: "bold", marginTop: 1 }}>{player.storyToast.title}</div>
-          <div style={{ display: "flex", gap: compact || short ? 4 : 6, justifyContent: "center", flexWrap: "wrap", marginTop: 4 }}>
-            {typeof player.storyToast.qp === "number" && (
-              <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>⭐ +{player.storyToast.qp} QP</span>
-            )}
-            {!!player.storyToast.coins && (
-              <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🪙 +{player.storyToast.coins}</span>
-            )}
-            {player.storyToast.item && (
-              <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🎁 {player.storyToast.item}</span>
-            )}
-            {player.storyToast.titleUnlocked && (
-              <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: compact || short ? 9 : 10, fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>👑 {player.storyToast.titleUnlocked}</span>
-            )}
-          </div>
-          {guildRank(player).current && (
-            <div style={{ color: "#E040FB", fontSize: 9, marginTop: 4 }}>Guild rank: {rankName(guildRank(player).current)}</div>
-          )}
-        </div>
+      {toastView && (
+        <QuestToast
+          toast={toastView}
+          top={targetView
+            ? bannerBottom + (compact ? 12 : 6) + targetPanelHeight + 6
+            : bannerBottom + 8}
+          compact={compact}
+          short={short}
+          fs={fs}
+          guildLabel={guildRank(player).current ? rankName(guildRank(player).current) : null}
+        />
       )}
       {showAdvanced && (
         <SettingsModal

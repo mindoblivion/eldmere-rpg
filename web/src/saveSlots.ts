@@ -32,6 +32,68 @@ export function saveHealthText(): string {
   }
 }
 
+/** File name for a save copy: eldmere-save-2026-12-11.json. */
+export function saveFileName(date: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `eldmere-save-${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}.json`;
+}
+
+/** True when the text holds a hero save. Nothing is written here. */
+function looksLikeSave(text: string): boolean {
+  let data: any = null;
+  try {
+    data = JSON.parse(text);
+  } catch (_e) {
+    return false;
+  }
+  // A hero save is an object with a name, a zone, a pack or skills.
+  return !!data && typeof data === "object" && !Array.isArray(data) &&
+    (typeof data.name === "string" || typeof data.zoneId === "string" ||
+      Array.isArray(data.inventory) || (!!data.skills && typeof data.skills === "object"));
+}
+
+/** Write the hero save to a file on the device. False when there is no save. */
+export function saveToFile(): boolean {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return false;
+    const blob = new Blob([raw], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = saveFileName();
+    a.style.display = "none";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    return true;
+  } catch (_e) {
+    return false;
+  }
+}
+
+/**
+ * Put a file's save back on this device. The file is checked first: a bad file
+ * must leave the current hero alone. The caller reloads on ok.
+ */
+export function loadSaveFromText(text: string): { ok: boolean; error?: string } {
+  if (!looksLikeSave(text)) {
+    return { ok: false, error: "That file is not an Eldmere save. Your hero is unchanged." };
+  }
+  try {
+    // Keep the current hero as a rollback copy before the file replaces it.
+    const current = localStorage.getItem(SAVE_KEY);
+    if (current) {
+      localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), data: current }));
+    }
+    localStorage.setItem(SAVE_KEY, text);
+    return { ok: true };
+  } catch (_e) {
+    return { ok: false, error: "This device refused the save. Your hero is unchanged." };
+  }
+}
+
 export function restoreSaveBackup(): boolean {
   try {
     const raw = localStorage.getItem(BACKUP_KEY);

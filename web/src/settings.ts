@@ -5,6 +5,9 @@ export type ScreenFilter = "none" | "retro" | "vintage" | "crt";
 // The game ships in English only. The type keeps one value so old saves that
 // still hold "es" load as English instead of showing Spanish text.
 export type Language = "en";
+// Size of the HUD labels. "normal" is the shipped look.
+export type TextScale = "normal" | "large" | "xlarge";
+export const TEXT_SCALES: TextScale[] = ["normal", "large", "xlarge"];
 
 export interface GameSettings {
   videoQuality: VideoQuality;
@@ -18,6 +21,9 @@ export interface GameSettings {
   reduceMotion: boolean;
   showFps: boolean; // small frame-rate readout, off by default
   autoEat: boolean; // eat the best food under half health
+  textScale: TextScale; // HUD label size for players who need bigger text
+  batterySaver: boolean; // draw at 30 frames per second to save battery
+  debugHud: boolean; // show a test button for the quest toast and the enemy panel
   playerName: string;
   language: Language; // always "en"
   socialAccounts: {
@@ -47,6 +53,9 @@ const DEFAULT_SETTINGS: GameSettings = {
   reduceMotion: false,
   showFps: false,
   autoEat: false,
+  textScale: "normal",
+  batterySaver: false,
+  debugHud: false,
   playerName: "Adventurer",
   language: "en",
   socialAccounts: {
@@ -86,6 +95,10 @@ export function loadSettings(): GameSettings {
         ...parsed,
         // A saved choice wins; else follow the phone.
         reduceMotion: typeof parsed.reduceMotion === "boolean" ? parsed.reduceMotion : prefersReducedMotion(),
+        // A hand-edited file must not give the HUD an unknown size.
+        textScale: TEXT_SCALES.includes(parsed.textScale) ? parsed.textScale : "normal",
+        batterySaver: parsed.batterySaver === true,
+        debugHud: parsed.debugHud === true,
         language: "en",
         socialAccounts: { ...DEFAULT_SETTINGS.socialAccounts, ...parsed.socialAccounts },
         plugins: { ...DEFAULT_SETTINGS.plugins, ...parsed.plugins },

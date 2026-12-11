@@ -40,7 +40,10 @@ function createStarterIsle(): ZoneDefinition {
     { id: "tut_tin_rock", entityType: "tin_rock", name: "Tin Rock", emoji: "🪨", tileX: 4, tileY: 13, examineText: "A rock vein containing tin.", isResource: true, isBlocked: true },
     { id: "tut_furnace", entityType: "furnace", name: "Furnace", emoji: "🔥", tileX: 6, tileY: 11, examineText: "A furnace for smelting.", isInteractiveObject: true, isBlocked: true },
     { id: "tut_anvil", entityType: "anvil", name: "Anvil", emoji: "⚒️", tileX: 7, tileY: 12, examineText: "An anvil for smithing.", isInteractiveObject: true, isBlocked: true },
-    { id: "tut_rat_1", entityType: "giant_rat", name: "Giant rat", emoji: "🐀", tileX: 5, tileY: 8, examineText: "A vicious rodent.", combatLevel: 3, wanderRadius: 2, isCombatNpc: true },
+    { id: "tut_rat_1", entityType: "giant_rat", name: "Giant rat", emoji: "🐀", tileX: 5, tileY: 8, examineText: "A vicious rodent.", combatLevel: 3, wanderRadius: 1, isCombatNpc: true },
+    // Safe practice target in the combat pit, one tile from the instructor.
+    // Hit it as often as you like: it cannot hit back and never dies.
+    { id: "tut_practice_dummy", entityType: "practice_dummy", name: "Practice Dummy", emoji: "🎯", tileX: 7, tileY: 8, examineText: "A straw dummy for safe practice. It cannot hurt you.", combatLevel: 1, wanderRadius: 0, isCombatNpc: true },
     { id: "tut_chicken_1", entityType: "chicken", name: "Chicken", emoji: "🐔", tileX: 12, tileY: 14, examineText: "A feathery bird.", combatLevel: 1, wanderRadius: 2, isCombatNpc: true },
     { id: "tut_altar", entityType: "altar", name: "Altar", emoji: "✨", tileX: 13, tileY: 5, examineText: "Pray here to recharge prayer.", isInteractiveObject: true, isBlocked: true },
     { id: "tut_dock", entityType: "dock_landmark", name: "Departure Dock", emoji: "⛵", tileX: 9, tileY: 17, examineText: "Take the ferry to the mainland.", isInteractiveObject: true },

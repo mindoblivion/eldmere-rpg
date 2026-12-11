@@ -1669,12 +1669,24 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     let cursor = 0;
     let seen = 0;
     const showPerf = typeof window !== "undefined" && /(^|[?&])perf=1/.test(window.location.search);
+    // Battery saver draws 30 times a second instead of 60. The map is mostly
+    // still, so the eye barely sees the change and the phone stays cooler.
+    const frameGap = settings.batterySaver ? 34 : 0;
+    let nextDraw = 0;
     const loop = () => {
       // A hidden app (Android freeze, background tab) needs no drawing. Skip
       // the frame so the phone saves battery and heat.
       if (typeof document !== "undefined" && document.hidden) {
         raf = requestAnimationFrame(loop);
         return;
+      }
+      if (frameGap) {
+        const gate = performance.now();
+        if (gate < nextDraw) {
+          raf = requestAnimationFrame(loop);
+          return;
+        }
+        nextDraw = gate + frameGap;
       }
       const now = performance.now();
       const dt = now - last;
@@ -1706,7 +1718,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [draw]);
+  }, [draw, settings.batterySaver]);
 
   // Resize
   useEffect(() => {

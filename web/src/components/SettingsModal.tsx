@@ -1,7 +1,7 @@
 import React, { useState } from "react";
-import { loadSettings, saveSettings, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
+import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
 import { t, setLanguage } from "../i18n";
-import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, restoreSaveBackup, saveHealthText } from "../saveSlots";
+import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile } from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
 
 interface SettingsModalProps {
@@ -16,6 +16,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
     return loaded;
   });
   const [activeTab, setActiveTab] = useState<"video" | "audio" | "social" | "extras">("video");
+  // One line under the save buttons: what the file copy did, or why it failed.
+  const [fileMsg, setFileMsg] = useState("");
 
   const updateSetting = (updater: (s: GameSettings) => void) => {
     const copy = JSON.parse(JSON.stringify(settings)) as GameSettings;
@@ -183,6 +185,57 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </p>
                 </div>
 
+                <div style={{ ...controlRowStyle, marginTop: 16 }}>
+                  <label style={labelStyle}>{t("Text size:")}</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    {TEXT_SCALES.map(scale => (
+                      <button
+                        key={scale}
+                        onClick={() => updateSetting(s => { s.textScale = scale; })}
+                        style={{
+                          ...buttonStyle,
+                          background: settings.textScale === scale ? "#4caf50" : "#2e251f",
+                          borderColor: settings.textScale === scale ? "#FFEE33" : "#5a4a3a",
+                        }}
+                      >
+                        {scale === "normal" ? t("Normal") : scale === "large" ? t("Large") : t("Biggest")}
+                      </button>
+                    ))}
+                  </div>
+                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                    {t("Makes the labels at the top of the game bigger. Use it when the small text is hard to read.")}
+                  </p>
+                </div>
+
+                <div style={{ ...controlRowStyle, marginTop: 16 }}>
+                  <label style={labelStyle}>{t("Battery saver:")}</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      onClick={() => updateSetting(s => { s.batterySaver = true; })}
+                      style={{
+                        ...buttonStyle,
+                        background: settings.batterySaver ? "#4caf50" : "#2e251f",
+                        borderColor: settings.batterySaver ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("ON")}
+                    </button>
+                    <button
+                      onClick={() => updateSetting(s => { s.batterySaver = false; })}
+                      style={{
+                        ...buttonStyle,
+                        background: !settings.batterySaver ? "#2196F3" : "#2e251f",
+                        borderColor: !settings.batterySaver ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("OFF")}
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                    {t("Draws at 30 frames per second. The phone stays cooler and the battery lasts longer.")}
+                  </p>
+                </div>
+
                 <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 12 }}>
                   {t("💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.")}
                 </p>
@@ -274,31 +327,34 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <button style={socialLinkBtnStyle} onClick={() => {
-                    const data = localStorage.getItem("dungeon_quest_player_save") || "";
-                    const blob = new Blob([data], { type: "application/json" });
-                    const a = document.createElement("a");
-                    a.href = URL.createObjectURL(blob); a.download = "dungeon-quest-save.json"; a.click();
-                    URL.revokeObjectURL(a.href);
-                  }}>⬇️ {t("Export save backup")}</button>
+                    if (saveToFile()) setFileMsg(t("Save copied. Keep the file somewhere safe."));
+                    else setFileMsg(t("There is no save to copy yet."));
+                  }}>⬇️ {t("Save to file")}</button>
                   <label style={{ ...socialLinkBtnStyle, textAlign: "center", cursor: "pointer" }}>
-                    ⬆️ {t("Import save backup")}
-                    <input type="file" accept="application/json" style={{ display: "none" }} onChange={e => {
+                    ⬆️ {t("Load from file")}
+                    <input type="file" accept="application/json,.json" style={{ display: "none" }} onChange={e => {
+                      const input = e.currentTarget;
                       const f = e.target.files?.[0]; if (!f) return;
                       f.text().then(text => {
-                        const data = JSON.parse(text);
-                        // A hero save is an object with a name, a zone or a pack.
-                        const isSave = !!data && typeof data === "object" && !Array.isArray(data) &&
-                          (typeof data.name === "string" || typeof data.zoneId === "string" ||
-                            Array.isArray(data.inventory) || (!!data.skills && typeof data.skills === "object"));
-                        if (!isSave) throw new Error("not a save");
-                        // Keep the current hero as a rollback before replacing it.
-                        const current = localStorage.getItem(SAVE_KEY);
-                        if (current) localStorage.setItem(BACKUP_KEY, JSON.stringify({ at: Date.now(), data: current }));
-                        localStorage.setItem(SAVE_KEY, text);
+                        // The file is checked first, so a bad file keeps this hero.
+                        const result = loadSaveFromText(text);
+                        if (!result.ok) {
+                          setFileMsg(t(result.error));
+                          input.value = "";
+                          return;
+                        }
                         location.reload();
-                      }).catch(() => alert(t("That file is not a valid Eldmere save.")));
+                      }).catch(() => {
+                        setFileMsg(t("That file could not be read. Your hero is unchanged."));
+                        input.value = "";
+                      });
                     }} />
                   </label>
+                  {fileMsg && (
+                    <p style={{ fontSize: 10, color: fileMsg.startsWith(t("Save copied")) ? "#8BC34A" : "#FF8A80", margin: 0 }}>
+                      {fileMsg}
+                    </p>
+                  )}
                   {hasSaveBackup() && (
                     <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227" }} onClick={() => {
                       if (confirm(t("Restore the last backup? Your current save is kept as the new backup."))) {
@@ -376,6 +432,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </div>
                   <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
                     {t("Eats the best plain food in your bag under half health. Potions stay yours to use.")}
+                  </p>
+                </div>
+
+                <div style={{ ...controlRowStyle, marginBottom: 10, marginTop: 10 }}>
+                  <label style={labelStyle}>{t("Show HUD test button:")}</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      onClick={() => updateSetting(s => { s.debugHud = true; })}
+                      style={{
+                        ...buttonStyle,
+                        background: settings.debugHud ? "#4caf50" : "#2e251f",
+                        borderColor: settings.debugHud ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("ON")}
+                    </button>
+                    <button
+                      onClick={() => updateSetting(s => { s.debugHud = false; })}
+                      style={{
+                        ...buttonStyle,
+                        background: !settings.debugHud ? "#2196F3" : "#2e251f",
+                        borderColor: !settings.debugHud ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("OFF")}
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                    {t("Adds a small test button. It shows the quest toast and the enemy panel for a few seconds.")}
                   </p>
                 </div>
 

@@ -1,0 +1,18 @@
+{
+  "name": "Eldmere: The Ninth Oath",
+  "short_name": "Eldmere",
+  "description": "A cosy single-player fantasy RPG. Explore Starter Isle, master 27 skills and swear the ninth oath. Offline, saves on the device.",
+  "id": "/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#140E0A",
+  "theme_color": "#140E0A",
+  "categories": ["games", "roleplaying"],
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

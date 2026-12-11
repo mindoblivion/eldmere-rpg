@@ -1087,6 +1087,8 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
   }
 
   soundEngine.playAttackSound(isSpecHit ? "spec" : (weapon?.attackRanged ? "ranged" : "melee"));
+  // The practice dummy takes hits and never hits back, so it must not train a
+  // skill: free, endless XP would break the level curve.
   if (totalDamage > 0) {
     soundEngine.playHitSound(isSpecHit, false);
     const style = player.combatStyle;
@@ -1095,10 +1097,12 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     // because a low-level hero misses most swings on a level-5 goblin. Quest
     // rewards are not boosted, so the story keeps its own pace.
     const early = (player.combatLevel ?? 3) < 20 ? 4 : 1;
-    if (style === "ACCURATE") addXp(player, "attack", Math.round(totalDamage * 4 * early));
-    else if (style === "AGGRESSIVE") addXp(player, "strength", Math.round(totalDamage * 4 * early));
-    else if (style === "DEFENSIVE") addXp(player, "defence", Math.round(totalDamage * 4 * early));
-    addXp(player, "hitpoints", Math.round(totalDamage * 1.33 * early));
+    if (target.type !== "practice_dummy") {
+      if (style === "ACCURATE") addXp(player, "attack", Math.round(totalDamage * 4 * early));
+      else if (style === "AGGRESSIVE") addXp(player, "strength", Math.round(totalDamage * 4 * early));
+      else if (style === "DEFENSIVE") addXp(player, "defence", Math.round(totalDamage * 4 * early));
+      addXp(player, "hitpoints", Math.round(totalDamage * 1.33 * early));
+    }
   }
 
   if (target.currentHp <= 0) {
@@ -1131,8 +1135,10 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
     target.frozenTicks = 8; // Freeze for 8 ticks
     soundEngine.playMagicCast("glacial_barrage");
     addHitMarker(state, target.tileX, target.tileY, damage, false, true);
-    addXp(player, "magic", damage * 4 + 52);
-    addXp(player, "hitpoints", Math.floor(damage * 1.33));
+    if (target.type !== "practice_dummy") {
+      addXp(player, "magic", damage * 4 + 52);
+      addXp(player, "hitpoints", Math.floor(damage * 1.33));
+    }
     addChat(state, `❄️ Glacial Barrage froze ${target.name} for 8 ticks! (Hit: ${damage})`, "#00E5FF");
   } else if (spellId === "fire_blast") {
     if (countItem(player, "fire_rune") < 4 || countItem(player, "air_rune") < 3 || countItem(player, "chaos_rune") < 1) {
@@ -1151,8 +1157,10 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
     target.currentHp -= damage;
     soundEngine.playMagicCast("fire_blast");
     addHitMarker(state, target.tileX, target.tileY, damage, false, true);
-    addXp(player, "magic", damage * 4 + 35);
-    addXp(player, "hitpoints", Math.floor(damage * 1.33));
+    if (target.type !== "practice_dummy") {
+      addXp(player, "magic", damage * 4 + 35);
+      addXp(player, "hitpoints", Math.floor(damage * 1.33));
+    }
     addChat(state, `🔥 Fire Blast struck ${target.name} for ${damage} damage!`, "#FF5722");
   } else {
     // Wind Strike
@@ -1171,8 +1179,10 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
     target.currentHp -= damage;
     soundEngine.playMagicCast("wind_strike");
     addHitMarker(state, target.tileX, target.tileY, damage, false, false);
-    addXp(player, "magic", damage * 4 + 10);
-    addXp(player, "hitpoints", Math.floor(damage * 1.33));
+    if (target.type !== "practice_dummy") {
+      addXp(player, "magic", damage * 4 + 10);
+      addXp(player, "hitpoints", Math.floor(damage * 1.33));
+    }
     addChat(state, `💨 Wind Strike dealt ${damage} damage!`, "#81D4FA");
   }
 
