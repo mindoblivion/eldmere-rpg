@@ -26,6 +26,53 @@ export const NEW_SKILLS = [
   { id: "cartography", name: "Cartography", iconEmoji: "🗺️" },
 ];
 
+export interface CottageBonuses {
+  radianceBonus: number;
+  hasGildedAltar: boolean;
+  hasOakAltar: boolean;
+  hasRepairStand: boolean;
+  hasPetCushion: boolean;
+  hasCombatDummy: boolean;
+  hasWorkbench: boolean;
+  hasPortalBrindle: boolean;
+  hasPortalVolcano: boolean;
+  builtCount: number;
+}
+
+export function getCottageBonuses(player: PlayerState): CottageBonuses {
+  const rooms = player.house?.rooms ?? [];
+  const builtFurniture = new Set<string>();
+  for (const room of rooms) {
+    if (!room?.furniture) continue;
+    for (const itemId of Object.values(room.furniture)) {
+      if (typeof itemId === "string" && itemId) builtFurniture.add(itemId);
+    }
+  }
+  const hasGildedAltar = builtFurniture.has("gilded_altar");
+  const hasOakAltar = builtFurniture.has("oak_altar");
+  const radianceBonus = hasGildedAltar ? 2 : hasOakAltar ? 1 : 0;
+  const hasRepairStand = builtFurniture.has("repair_stand");
+  const hasPetCushion = builtFurniture.has("pet_bed_cushion")
+    || rooms.some(r => r.type === "MENAGERIE" && Object.keys(r.furniture ?? {}).length > 0);
+  const hasCombatDummy = builtFurniture.has("combat_dummy");
+  const hasWorkbench = builtFurniture.has("workbench");
+  const hasPortalBrindle = builtFurniture.has("teleport_portal_brindle");
+  const hasPortalVolcano = builtFurniture.has("teleport_portal_volcano");
+
+  return {
+    radianceBonus,
+    hasGildedAltar,
+    hasOakAltar,
+    hasRepairStand,
+    hasPetCushion,
+    hasCombatDummy,
+    hasWorkbench,
+    hasPortalBrindle,
+    hasPortalVolcano,
+    builtCount: builtFurniture.size,
+  };
+}
+
 /**
  * Derives comprehensive RPG combat attributes from player levels, equipped gear,
  * active affixes, and sworn oath titles.
@@ -135,6 +182,13 @@ export function deriveStats(player: PlayerState): CombatStats {
     resistances.fire = Math.min(0.85, resistances.fire + 0.15);
     resistances.void = Math.min(0.85, resistances.void + 0.15);
   }
+
+  // Built Hero's Cottage furniture bonuses (zero when nothing is built)
+  const cottage = getCottageBonuses(player);
+  if (cottage.hasRepairStand) {
+    armorDefense += 2;
+  }
+  radianceRegen += cottage.radianceBonus;
 
   return {
     attackPower,

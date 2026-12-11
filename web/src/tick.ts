@@ -8,7 +8,8 @@ import {
   addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
-import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, BRINDLE_AGILITY_OBSTACLES } from "./data/gameConfig";
+import { getCottageBonuses } from "./characterStats";
+import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import { soundEngine } from "./audio";
 import { loadSettings } from "./settings";
@@ -25,7 +26,7 @@ let skillingCooldown = 0;
 let lastSkillingTargetId = "";
 
 /** A depleted tree, rock or fishing spot refills after this many ticks. */
-const DEPLETION_RESPAWN_TICKS = 10;
+export const DEPLETION_RESPAWN_TICKS = 10;
 /** Last melee attack tick per creature: one shared timer starved packs. */
 const npcAttackTicks = new Map<string, number>();
 /** Tick of the last state seen; a fresh state (reload/new hero) restarts
@@ -70,6 +71,18 @@ export function gameTick(state: GameState): string | null {
     player.hp = Math.min(player.maxHp, player.hp + 1);
   }
 
+  // Hero's Cottage passive furniture blessings
+  const cottage = getCottageBonuses(player);
+  if (state.tick % 12 === 0 && cottage.hasPetCushion && player.activePet && player.hp > 0 && player.hp < player.maxHp) {
+    player.hp = Math.min(player.maxHp, player.hp + 1);
+  }
+  if (cottage.radianceBonus > 0 && !(player.activeSigils && player.activeSigils.length > 0)) {
+    const interval = cottage.radianceBonus >= 2 ? 16 : 24;
+    if (state.tick % interval === 0 && player.prayer < player.maxPrayer) {
+      player.prayer = Math.min(player.maxPrayer, player.prayer + 1);
+    }
+  }
+
   // Lantern Sigils & Oath Radiance ticks (every 6 ticks / ~3.6s)
   if (player.activeSigils && player.activeSigils.length > 0) {
     if (state.tick % 6 === 0) {
@@ -97,6 +110,13 @@ export function gameTick(state: GameState): string | null {
   // Decrement freeze on player
   if (player.frozenTicks && player.frozenTicks > 0) {
     player.frozenTicks--;
+  }
+
+  // Expire temporary potion combat boosts
+  if (player.combatBoost && state.tick >= player.combatBoost.expiresTick) {
+    const faded = player.combatBoost.label;
+    player.combatBoost = null;
+    addChat(state, `⚗️ Your ${faded} boost has worn off.`, "#9E9E9E");
   }
 
   // Resolve Boss Danger Tiles
@@ -247,6 +267,7 @@ export function gameTick(state: GameState): string | null {
       if (state.tick % 14 === 0) {
         // Grimjaw Ground Slam
         addChat(state, `⚠️ ${npc.name} winds up a seismic Ground Slam! Move away from the red danger zone!`, "#FF9800");
+        soundEngine.playDangerWarning("seismic");
         for (let dx = -1; dx <= 1; dx++) {
           for (let dy = -1; dy <= 1; dy++) {
             addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 18, "Ground Slam", npc.name);
@@ -259,6 +280,7 @@ export function gameTick(state: GameState): string | null {
       if (state.tick % 20 === 0) {
         // Cinderwyrm Dragonfire Torrent
         addChat(state, `🔥 ${npc.name} inhales deeply to unleash an incinerating Dragonfire Torrent!`, "#FF1744");
+        soundEngine.playDangerWarning("fire");
         const px = player.tileX, py = player.tileY;
         addDangerTile(state, px, py, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
         addDangerTile(state, px + 1, py, state.tick + 3, 20, "Dragonfire Torrent", npc.name);
@@ -270,6 +292,7 @@ export function gameTick(state: GameState): string | null {
       if (state.tick % 13 === 0) {
         // Malakor Bone Spikes
         addChat(state, `💀 ${npc.name} raises sharp necrotic bone spikes from beneath the crypt!`, "#E040FB");
+        soundEngine.playDangerWarning("void");
         for (let i = 0; i < 4; i++) {
           const rx = npc.tileX + Math.floor(Math.random() * 5) - 2;
           const ry = npc.tileY + Math.floor(Math.random() * 5) - 2;
@@ -301,6 +324,7 @@ export function gameTick(state: GameState): string | null {
     } else if (bossType === "boss_tekton" && player.hp > 0 && bossNear) {
       if (state.tick % 7 === 0) {
         addChat(state, `🔨 ${npc.name} hammers burning sparks across the forge floor!`, "#FF5722");
+        soundEngine.playDangerWarning("fire");
         for (let i = 0; i < 3; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 5) - 2;
           const ry = player.tileY + Math.floor(Math.random() * 5) - 2;
@@ -310,6 +334,7 @@ export function gameTick(state: GameState): string | null {
     } else if (bossType === "boss_mutadile" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🐊 ${npc.name} unleashes a sweeping tidal chomp from the water!`, "#00BCD4");
+        soundEngine.playDangerWarning("lightning");
         for (let i = 0; i < 3; i++) {
           addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", npc.name);
         }
@@ -327,6 +352,7 @@ export function gameTick(state: GameState): string | null {
           }
         } else {
           addChat(state, `⚡ ${npc.name.toUpperCase()} CHARGES A LIGHTNING SURGE WALL!`, "#00E5FF");
+          soundEngine.playDangerWarning("lightning");
           for (let i = -2; i <= 2; i++) {
             addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 32, "Lightning Surge", npc.name);
           }
@@ -335,16 +361,19 @@ export function gameTick(state: GameState): string | null {
     } else if (bossType === "boss_chaos_elemental" && player.hp > 0 && bossNear) {
       if (state.tick % 9 === 0) {
         addChat(state, `🌌 ${npc.name} warps space and fires chaotic vortexes!`, "#9C27B0");
+        soundEngine.playDangerWarning("void");
         addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", npc.name);
       }
     } else if (bossType === "boss_venenatis" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🕷️ ${npc.name} spits a sticky suffocating web blast!`, "#4CAF50");
+        soundEngine.playDangerWarning("seismic");
         addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", npc.name);
       }
     } else if (bossType === "boss_callisto" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🐻 ${npc.name} slams the earth with a terrifying shockwave!`, "#795548");
+        soundEngine.playDangerWarning("seismic");
         for (let dx = -1; dx <= 1; dx++) {
           addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", npc.name);
         }
@@ -352,6 +381,7 @@ export function gameTick(state: GameState): string | null {
     } else if (bossType === "boss_magmaw" && player.hp > 0 && bossNear) {
       if (state.tick % 9 === 0) {
         addChat(state, `🌋 ${npc.name} cracks the arena floor — lava vents erupt!`, "#FF5722");
+        soundEngine.playDangerWarning("fire");
         for (let i = 0; i < 4; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 3) - 1;
           const ry = player.tileY + Math.floor(Math.random() * 3) - 1;
@@ -361,6 +391,7 @@ export function gameTick(state: GameState): string | null {
     } else if (bossType === "boss_graardor" && player.hp > 0 && bossNear) {
       if (state.tick % 9 === 0) {
         addChat(state, `🛡️ ${npc.name} winds up a crushing War Slam!`, "#FF9800");
+        soundEngine.playDangerWarning("seismic");
         for (let dx = -1; dx <= 1; dx++) {
           for (let dy = -1; dy <= 1; dy++) {
             addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 30, "War Slam", npc.name);
@@ -370,6 +401,7 @@ export function gameTick(state: GameState): string | null {
     } else if (bossType === "boss_zilyana" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `⚔️ ${npc.name} calls a Dawnlight Lightning cross!`, "#00E5FF");
+        soundEngine.playDangerWarning("lightning");
         for (let i = -2; i <= 2; i++) {
           addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
           if (i !== 0) addDangerTile(state, player.tileX, player.tileY + i, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
@@ -410,6 +442,16 @@ export function gameTick(state: GameState): string | null {
           npcAttackTicks.set(npc.id, state.tick);
           state.npcAttackTick = state.tick;
           npcAttackPlayer(state, npc);
+          if (
+            player.hp > 0 &&
+            player.autoRetaliate !== false &&
+            !state.combatTargetId &&
+            !state.skillingTargetId &&
+            state.path.length === 0 &&
+            !npc.isDead
+          ) {
+            state.combatTargetId = npc.id;
+          }
         }
       }
     } else if (!engaged && npc.wanderRange > 0 && state.tick % 10 === 0 && Math.random() < 0.3) {
@@ -727,6 +769,16 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     if (!offered) {
       addChat(state, "You have no bones to offer! Bring Bones or Dragon Bones to offer on your sacred altar.", "#FF9800");
     }
+    state.skillingTargetId = null;
+    return;
+  }
+  if (target.type === "poh_menagerie_bed") {
+    player.hp = player.maxHp;
+    player.prayer = player.maxPrayer;
+    player.runEnergy = 100;
+    soundEngine.playPetTrick();
+    const petName = player.activePet ? (PETS_DATABASE[player.activePet]?.name ?? "Your companion") : "The cozy cottage hearth";
+    addChat(state, `🛋️ ${petName} greets you by the cushion! Hitpoints, Oath Radiance & Run Energy restored.`, "#00FF80");
     state.skillingTargetId = null;
     return;
   }

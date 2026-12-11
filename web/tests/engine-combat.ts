@@ -15,11 +15,12 @@ import {
   equipItem, unequipItem, calcHitChance, calcMaxHit, playerAttackNpc,
   npcAttackPlayer, castSpell, handlePlayerDeath, reclaimGravestone,
   addXp, changeZone, pickpocketTarget, addHitsplat, findPath, addDangerTile,
-  recalcCombatLevel, type GameState,
+  recalcCombatLevel, sawPlankAtWorkbench, dropInventoryItem, pickupGroundItem,
+  homeTeleport, consumeItem, type GameState,
 } from "../src/engine";
 import { gameTick } from "../src/tick";
-import { deriveStats, mitigateDamage } from "../src/characterStats";
-import { canEnterZone } from "../src/progressionEngine";
+import { deriveStats, getCottageBonuses, mitigateDamage } from "../src/characterStats";
+import { canEnterZone, deathReclaimFee } from "../src/progressionEngine";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -334,6 +335,101 @@ function restoreRandom() { Math.random = realRandom; }
   gameTick(s);
   check("sigil upkeep trains Oathkeeping", (p.skills.oathkeeping?.xp ?? 0) > 0);
   recalcCombatLevel(p);
+}
+
+// ---- Hero's Cottage perks, Undead Combat Dummy & Pet Menagerie Cushion.
+{
+  const s = fresh(); const p = s.player;
+  p.tutorialStep = 7;
+  changeZone(s, "hero_cottage");
+  const dummy = s.entities.find(e => e.type === "poh_dummy")!;
+  check("poh_dummy spawns with 120 HP instead of 1", !!dummy && dummy.maxHp === 120, `${dummy?.maxHp}`);
+  p.specEnergy = 10;
+  p.house.rooms[0].furniture.dummy = "combat_dummy";
+  p.house.rooms[0].furniture.repair = "repair_stand";
+  p.house.rooms[0].furniture.altar = "gilded_altar";
+  p.house.rooms[0].furniture.pet_bed = "pet_bed_cushion";
+  check("cottage bonuses detect built furniture", getCottageBonuses(p).builtCount === 4 && deriveStats(p).radianceRegen >= 3);
+  p.gravestone = { items: [], zoneId: "brindle_mainland", deaths: 1, expiresAt: Date.now() + 60000 };
+  check("repair stand halves gravestone reclaim fee", deathReclaimFee(p) === 125, `${deathReclaimFee(p)}`);
+  stubRandom(0.1);
+  playerAttackNpc(s, dummy);
+  restoreRandom();
+  check("poh_dummy survives hit and recharges spec to 100%", !dummy.isDead && dummy.currentHp === dummy.maxHp && p.specEnergy === 100, `spec=${p.specEnergy}`);
+  const bed = s.entities.find(e => e.type === "poh_menagerie_bed")!;
+  p.hp = 2; p.prayer = 0; p.runEnergy = 15;
+  p.tileX = bed.tileX; p.tileY = bed.tileY;
+  s.skillingTargetId = bed.id;
+  gameTick(s);
+  check("poh_menagerie_bed restores vitals and clears target", p.hp === p.maxHp && p.prayer === p.maxPrayer && p.runEnergy === 100 && s.skillingTargetId === null);
+
+  // Workbench plank crafting & Volcano portal gating
+  addToInventory(p, "logs", 1);
+  check("sawPlankAtWorkbench requires built workbench", !sawPlankAtWorkbench(s, "logs") && countItem(p, "logs") === 1);
+  p.house.rooms[0].furniture.workbench = "workbench";
+  check("sawPlankAtWorkbench crafts wooden plank and trains Construction", sawPlankAtWorkbench(s, "logs") && countItem(p, "logs") === 0 && countItem(p, "plank_wood") === 1 && p.skills.construction.xp > 0);
+  check("volcano portal respects Anti-Dragon Shield gate", !canEnterZone(s, "cindervale_isle").ok);
+}
+
+// ---- Drop item preserves affixes on pickup & blocks bound items.
+{
+  const s = fresh(); const p = s.player;
+  const slotIdx = p.inventory.findIndex(x => x === null);
+  p.inventory[slotIdx] = {
+    itemId: "iron_scimitar",
+    amount: 1,
+    affix: { displayName: "Blazing Iron Scimitar", rarity: "RARE", mods: { attackPower: 5 } },
+  } as any;
+  check("dropInventoryItem drops affixed gear onto tile", dropInventoryItem(s, slotIdx) && !p.inventory[slotIdx] && s.groundItems.length === 1);
+  pickupGroundItem(s, s.groundItems[0]);
+  check("pickupGroundItem restores affix after drop", s.groundItems.length === 0 && s.player.inventory.some(x => x?.itemId === "iron_scimitar" && x.affix?.mods?.attackPower === 5));
+  const coinIdx = p.inventory.findIndex(x => x?.itemId === "coins");
+  check("bound currency cannot be dropped", coinIdx >= 0 && !dropInventoryItem(s, coinIdx) && countItem(p, "coins") === 100);
+}
+
+// ---- Auto-retaliate toggles idle counter-attack without interrupting walking.
+{
+  const s = fresh(); const p = s.player;
+  p.tutorialStep = 7; p.combatLevel = 99;
+  changeZone(s, "deep_emberwilds");
+  const wisp = s.entities.find(e => e.id === "emberwilds_chaos_wisp")!;
+  p.tileX = wisp.tileX; p.tileY = wisp.tileY + 1;
+  p.hp = p.maxHp = 200;
+  s.combatTargetId = null; s.skillingTargetId = null; s.path = [];
+  p.autoRetaliate = true;
+  stubRandom(0.5);
+  for (let i = 0; i < 6 && !s.combatTargetId; i++) gameTick(s);
+  restoreRandom();
+  check("autoRetaliate ON acquires attacker when idle", s.combatTargetId === wisp.id);
+
+  const t = fresh(); const tp = t.player;
+  tp.tutorialStep = 7; tp.combatLevel = 99;
+  changeZone(t, "deep_emberwilds");
+  const tw = t.entities.find(e => e.id === "emberwilds_chaos_wisp")!;
+  tp.tileX = tw.tileX; tp.tileY = tw.tileY + 1;
+  tp.hp = tp.maxHp = 200;
+  t.combatTargetId = null; tp.autoRetaliate = false;
+  stubRandom(0.5);
+  for (let i = 0; i < 6; i++) gameTick(t);
+  restoreRandom();
+  check("autoRetaliate OFF stays disengaged", t.combatTargetId === null);
+}
+
+// ---- Home Teleport & Super Battle Potion boost timer.
+{
+  const s = fresh(); const p = s.player;
+  check("homeTeleport respects tutorial gate", !homeTeleport(s));
+  p.tutorialStep = 7;
+  changeZone(s, "hero_cottage");
+  check("homeTeleport returns player to Brindle Mainland", homeTeleport(s) && s.zoneId === "brindle_mainland");
+  check("homeTeleport enforces cooldown", !homeTeleport(s));
+  addToInventory(p, "super_combat_potion", 1);
+  const potIdx = p.inventory.findIndex(x => x?.itemId === "super_combat_potion");
+  consumeItem(s, potIdx);
+  check("combat potion activates timed combatBoost", !!p.combatBoost && p.combatBoost.expiresTick > s.tick);
+  s.tick = p.combatBoost!.expiresTick;
+  gameTick(s);
+  check("combatBoost expires cleanly after duration", p.combatBoost === null);
 }
 
 console.log(failures === 0 ? "\nAll engine/combat checks passed." : `\n${failures} check(s) failed.`);

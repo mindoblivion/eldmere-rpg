@@ -8,13 +8,13 @@ import { equipmentBonusAccessor, newSkillDefs } from "./engine";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots } from "./engine";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
 import { t } from "./i18n";
 import { Chatbox } from "./components/Chatbox";
 import { SettingsModal } from "./components/SettingsModal";
-import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog } from "./Dialogs";
+import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog, ArtisanWorkshopDialog, ZoneMapDialog } from "./Dialogs";
 import { soundEngine } from "./audio";
 import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
@@ -99,7 +99,7 @@ const QuestToast: React.FC<{
     bottom: tight ? "calc(104px + env(safe-area-inset-bottom))" : undefined,
     // Right of the chat, which ends near 240px on the narrow layouts.
     left: tight ? "auto" : "50%",
-    right: tight ? 8 : "auto",
+    right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
     transform: tight ? "none" : "translateX(-50%)",
     zIndex: 60,
     background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
@@ -203,6 +203,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showCrypts, setShowCrypts] = useState(false);
   const [showThorns, setShowThorns] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
+  const [showWorkshopDialog, setShowWorkshopDialog] = useState(false);
+  const [showZoneMap, setShowZoneMap] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   // Developer aid: shows the quest toast and the enemy panel so both can be
   // read without finishing a quest. Off unless Options turns it on.
@@ -268,6 +270,13 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showCharacter, setShowCharacter] = useState(false);
   const [showLoot, setShowLoot] = useState(false);
   const [casketPrompt, setCasketPrompt] = useState<string | null>(null);
+  const [inspectMode, setInspectMode] = useState(false);
+  const [inspectedSlot, setInspectedSlot] = useState<number | null>(null);
+  const [moveMode, setMoveMode] = useState(false);
+  const [moveSourceSlot, setMoveSourceSlot] = useState<number | null>(null);
+  const invPressTimerRef = useRef<number | null>(null);
+  const invPressStartRef = useRef<{ x: number; y: number } | null>(null);
+  const invLongPressedRef = useRef(false);
   // Start from the saved Options volumes, so the Music panel and Options
   // cannot show two different levels.
   const [musicVol, setMusicVol] = useState<number>(() => Math.min(1, Math.max(0, (settings.volumeMusic ?? 70) / 100)));
@@ -757,18 +766,121 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </button>
         )}
       </div>
-      {targetView && (
-        <div data-hud="target" style={{
-          position: "absolute",
-          top: bannerBottom + (compact ? 12 : 6),
-          left: compact ? 8 : "50%",
-          transform: compact ? "none" : "translateX(-50%)",
-          zIndex: 24, pointerEvents: "none",
-          width: compact ? "calc(100vw - 148px)" : 250,
-          background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
-          borderRadius: 6, padding: "4px 8px",
-          boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
-        }}>
+      {/* === ACTIVE BUFF STRIP (Oaths, Potions, Dragonfire Ward, Autocast) === */}
+      {(() => {
+        const buffs: { key: string; icon: string; label: string; color: string; bg: string; onClick?: () => void }[] = [];
+        const sigils = player.activeSigils ?? [];
+        if (sigils.length > 0) {
+          const sigilNames: Record<string, string> = {
+            sigil_hearth: "Hearth",
+            sigil_cinder: "Cinder",
+            sigil_iron_ward: "Ward",
+            sigil_sylvan_eye: "Eagle",
+            sigil_astral_surge: "Astral",
+            sigil_ninth_oath: "9th Oath",
+          };
+          buffs.push({
+            key: "sigils",
+            icon: "🕯️",
+            label: sigils.length === 1 ? (sigilNames[sigils[0]] ?? "Oath") : `${sigils.length} Oaths`,
+            color: "#00E5FF",
+            bg: "rgba(0, 77, 64, 0.92)",
+            onClick: () => setActiveTab("prayer"),
+          });
+        }
+        if (player.combatBoost && player.combatBoost.expiresTick > state.tick) {
+          const secs = Math.max(1, Math.ceil((player.combatBoost.expiresTick - state.tick) * 0.6));
+          const shortStat = player.combatBoost.stat === "COMBAT"
+            ? "Battle"
+            : player.combatBoost.stat.charAt(0) + player.combatBoost.stat.slice(1).toLowerCase();
+          buffs.push({
+            key: "boost",
+            icon: "⚗️",
+            label: `${shortStat} ${secs}s`,
+            color: "#FFD700",
+            bg: "rgba(62, 39, 35, 0.94)",
+          });
+        }
+        if (player.equipment.SHIELD === "dragonscale_shield" || player.equipment.SHIELD === "anti_dragon_shield") {
+          buffs.push({
+            key: "fire_ward",
+            icon: "🛡️",
+            label: "Fire Ward",
+            color: "#81C784",
+            bg: "rgba(27, 94, 32, 0.90)",
+            onClick: () => setActiveTab("worn_equipment"),
+          });
+        }
+        if (player.autocastSpell) {
+          const spellInfo: Record<string, [string, string]> = {
+            wind_strike: ["💨", "Wind"],
+            fire_blast: ["🔥", "Fire"],
+            glacial_barrage: ["❄️", "Glacial"],
+          };
+          const [icon, label] = spellInfo[player.autocastSpell] ?? ["✨", "Spell"];
+          buffs.push({
+            key: "autocast",
+            icon,
+            label,
+            color: "#80DEEA",
+            bg: "rgba(13, 71, 161, 0.90)",
+            onClick: () => setActiveTab("magic_spellbook"),
+          });
+        }
+        return (
+          <>
+            {buffs.length > 0 && (
+              <div data-hud="buffs" style={{
+                position: "absolute",
+                top: bannerBottom + (compact ? 6 : 4),
+                left: compact ? 8 : "50%",
+                transform: compact ? "none" : "translateX(-50%)",
+                zIndex: 24,
+                display: "flex",
+                flexWrap: "wrap",
+                gap: 4,
+                maxWidth: compact ? "calc(100vw - 148px)" : 360,
+                pointerEvents: "auto",
+              }}>
+                {buffs.map(b => (
+                  <button
+                    key={b.key}
+                    type="button"
+                    onClick={b.onClick}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 3,
+                      background: b.bg,
+                      border: `1px solid ${b.color}`,
+                      color: b.color,
+                      borderRadius: 999,
+                      padding: "1px 6px",
+                      fontSize: fs(9),
+                      fontWeight: "bold",
+                      cursor: b.onClick ? "pointer" : "default",
+                      boxShadow: "0 2px 6px rgba(0,0,0,0.45)",
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    <span>{b.icon}</span>
+                    <span>{b.label}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+            {targetView && (
+              <div data-hud="target" style={{
+                position: "absolute",
+                top: bannerBottom + (compact ? 12 : 6) + (buffs.length > 0 ? 24 : 0),
+                left: compact ? 8 : "50%",
+                transform: compact ? "none" : "translateX(-50%)",
+                zIndex: 24, pointerEvents: "none",
+                width: compact ? "calc(100vw - 148px)" : 250,
+                background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
+                borderRadius: 6, padding: "4px 8px",
+                boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
+              }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
             <span style={{ color: "#FFF", fontSize: fs(10), fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               ⚔️ {targetView.name}
@@ -786,6 +898,31 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <span style={{ color: "#FFAB91", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{targetView.hp}/{targetView.max}</span>
             <span style={{ color: "#B0BEC5", fontSize: fs(9), whiteSpace: "nowrap" }}>{targetView.weakness}</span>
           </div>
+        </div>
+            )}
+          </>
+        );
+      })()}
+
+      {state.dangerTiles && state.dangerTiles.length > 0 && (
+        <div style={{
+          position: "absolute",
+          top: bannerBottom + (compact ? 34 : 28),
+          left: "50%",
+          transform: "translateX(-50%)",
+          zIndex: 26,
+          background: "linear-gradient(180deg, #B71C1C 0%, #7F0000 100%)",
+          border: "2px solid #FF1744",
+          borderRadius: 6,
+          padding: "3px 12px",
+          color: "#FFF",
+          fontSize: fs(10),
+          fontWeight: 900,
+          boxShadow: "0 0 14px rgba(255, 23, 68, 0.75)",
+          whiteSpace: "nowrap",
+          pointerEvents: "none",
+        }}>
+          ⚠️ DANGER: BOSS AOE INCOMING — STEP ASIDE! ⚠️
         </div>
       )}
 
@@ -910,6 +1047,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <button onClick={() => setShowGuild(true)} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
               <button onClick={() => setShowThorns(true)} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
               <button onClick={() => setShowCrypts(true)} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
+              <button onClick={() => setShowWorkshopDialog(true)} style={{ background: "#4E342E", border: "1px solid #FFAB91", color: "#FFE0B2", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Artisan Crafting & Fletching">🛠️ Craft</button>
               <button onClick={() => setShowRecords(true)} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
             </>
           )}
@@ -939,6 +1077,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 ))}
               </div>
             )}
+            <button className="hud-more-btn" onClick={() => { setShowWorkshopDialog(true); setShowMoreActions(false); }} style={{ background: "#4E342E", border: "1px solid #FFAB91", color: "#FFE0B2", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Artisan Crafting & Fletching">🛠️ Craft &amp; Fletch</button>
             <button className="hud-more-btn" onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Brindle Grand Market">⚖️ Market</button>
             <button className="hud-more-btn" onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Battle Honours">🏆 Honours</button>
             <button className="hud-more-btn" onClick={() => { setShowAlbum(true); setShowMoreActions(false); }} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "0 10px", borderRadius: 3, cursor: "pointer", width: "100%", minHeight: 44, display: "flex", alignItems: "center", justifyContent: "flex-start", textAlign: "left" }} title="Treasure Album">📖 Log</button>
@@ -989,13 +1128,26 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
       {/* === TOP-RIGHT: Minimap & Status Orbs Frame === */}
       <div style={{
-        position: "absolute", top: 4, right: 4, zIndex: 15,
+        position: "absolute",
+        top: "calc(4px + env(safe-area-inset-top))",
+        right: "calc(4px + env(safe-area-inset-right))",
+        zIndex: 15,
         pointerEvents: "auto",
       }}>
         <div style={{ position: "relative", width: 122, height: 112 }}>
-          {/* Minimap Circle */}
-          <div style={{ position: "absolute", top: 8, right: 0 }}>
+          {/* Minimap Circle (tap to open interactive zone map & world atlas) */}
+          <div
+            onClick={() => setShowZoneMap(true)}
+            style={{ position: "absolute", top: 8, right: 0, cursor: "pointer" }}
+            title="Tap to open Zone Map & World Atlas"
+          >
             <Minimap state={state} size={88} />
+            <span style={{
+              position: "absolute", bottom: -2, right: 0,
+              background: "rgba(18, 13, 10, 0.92)", border: "1px solid #8D6E63",
+              borderRadius: 999, padding: "1px 4px", fontSize: 9, lineHeight: 1.1,
+              pointerEvents: "none",
+            }}>🗺️</span>
           </div>
 
           {/* Status Orbs wrapping around the circular Minimap rim */}
@@ -1202,7 +1354,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     style={{ flex: 1, background: "linear-gradient(180deg, #5A442E 0%, #33261A 100%)", border: "1px solid #C9A227", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
                     title="Wear the best weapon, armour and shield you carry"
                   >
-                    ⚡ Equip best
+                    ⚡ Best
                   </button>
                   <button
                     onClick={() => {
@@ -1214,7 +1366,46 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     style={{ flex: 1, background: "linear-gradient(180deg, #1B5E20 0%, #0E3A12 100%)", border: "1px solid #4CAF50", color: "#C8F5C8", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
                     title="Eat the best plain food in the bag"
                   >
-                    🍗 Eat best
+                    🍗 Eat
+                  </button>
+                  <button
+                    onClick={() => {
+                      setMoveMode(v => !v);
+                      setInspectMode(false);
+                      setMoveSourceSlot(null);
+                    }}
+                    style={{
+                      flex: 1,
+                      background: moveMode
+                        ? "linear-gradient(180deg, #0D47A1 0%, #07285C 100%)"
+                        : "linear-gradient(180deg, #2C221A 0%, #19130E 100%)",
+                      border: moveMode ? "1px solid #00E5FF" : "1px solid #6D4C41",
+                      color: moveMode ? "#E1F5FE" : "#D7CCC8",
+                      fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer",
+                    }}
+                    title="Toggle Move Mode to rearrange pack slots"
+                  >
+                    {moveMode ? "🔄 Move ✓" : "🔄 Move"}
+                  </button>
+                  <button
+                    onClick={() => {
+                      setInspectMode(v => !v);
+                      setMoveMode(false);
+                      setInspectedSlot(null);
+                      setMoveSourceSlot(null);
+                    }}
+                    style={{
+                      flex: 1,
+                      background: inspectMode
+                        ? "linear-gradient(180deg, #00695C 0%, #003D33 100%)"
+                        : "linear-gradient(180deg, #2C221A 0%, #19130E 100%)",
+                      border: inspectMode ? "1px solid #00E5FF" : "1px solid #6D4C41",
+                      color: inspectMode ? "#E0F7FA" : "#D7CCC8",
+                      fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer",
+                    }}
+                    title="Toggle Inspect Mode (or long-press any item)"
+                  >
+                    {inspectMode ? "🔍 Info ✓" : "🔍 Info"}
                   </button>
                 </div>
                 <button
@@ -1235,17 +1426,215 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   🧪 Open Herbalism Laboratory ⚗️
                 </button>
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 2 }}>
-                  {player.inventory.map((slot, i) => (
-                    <div key={i} onClick={() => handleInvClick(i)} style={invSlotStyle} title={slot ? getItem(slot.itemId).name : `Empty (${i + 1})`}>
-                      {slot && (
-                        <>
-                          <span style={{ fontSize: 14 }}>{getItem(slot.itemId).iconEmoji}</span>
-                          {slot.amount > 1 && <span style={stackCountStyle}>{slot.amount}</span>}
-                        </>
+                {/* Item Inspector Card (long-press or Info mode) */}
+                {inspectedSlot !== null && player.inventory[inspectedSlot] && (() => {
+                  const slot = player.inventory[inspectedSlot]!;
+                  const def = getItem(slot.itemId);
+                  const affix = (slot as any).affix as { displayName: string; rarity: string; mods: Record<string, number> } | undefined;
+                  const rarity = (affix?.rarity ?? def.tier ?? "COMMON").toUpperCase();
+                  const tierColor = rarity === "MYTHIC" || rarity === "LEGENDARY"
+                    ? "#FF9100"
+                    : rarity === "RARE" || rarity === "EPIC"
+                      ? "#E040FB"
+                      : rarity === "UNCOMMON" ? "#4CAF50" : "#D7CCC8";
+                  const bound = isBoundItem(slot.itemId);
+                  const primaryLabel =
+                    (slot.itemId.startsWith("riddle_scroll") || slot.itemId.startsWith("clue_scroll")) ? "📜 Read"
+                      : (isCasketItem(slot.itemId) || slot.itemId.startsWith("reward_casket") || def.isSurpriseChest) ? "🎁 Open"
+                        : slot.itemId === "house_teleport_tab" ? "🌀 Teleport"
+                          : def.isPet ? (player.activePet === slot.itemId ? "🐾 Dismiss" : "🐾 Summon")
+                            : slot.itemId.startsWith("grimy_") ? "🌿 Clean"
+                              : def.slot ? "⚔️ Equip"
+                                : def.prayerXp ? "🕯️ Bury"
+                                  : (def.isPotion || slot.itemId.includes("potion") || slot.itemId.includes("brew")) ? "🧪 Drink"
+                                    : (def.isConsumable || def.healAmount) ? "🍗 Eat"
+                                      : null;
+                  const statTags: string[] = [];
+                  const atk = Math.max(def.attackBonus ?? 0, def.attackSlash ?? 0, def.attackCrush ?? 0, def.attackStab ?? 0);
+                  if (atk > 0) statTags.push(`ATK +${atk}`);
+                  if ((def.strengthBonus ?? 0) > 0) statTags.push(`STR +${def.strengthBonus}`);
+                  if ((def.attackRanged ?? 0) > 0) statTags.push(`RNG +${def.attackRanged}`);
+                  if ((def.attackMagic ?? 0) > 0) statTags.push(`MAG +${def.attackMagic}`);
+                  const armor = Math.max(def.defenceBonus ?? 0, def.defenceMelee ?? 0);
+                  if (armor > 0) statTags.push(`DEF +${armor}`);
+                  if ((def.healAmount ?? 0) > 0) statTags.push(`+${def.healAmount} HP`);
+                  if ((def.prayerRestore ?? 0) > 0) statTags.push(`+${def.prayerRestore} Pray`);
+                  if ((def.levelRequirement ?? 0) > 1) statTags.push(`Req Lv ${def.levelRequirement}`);
+                  return (
+                    <div style={{
+                      marginBottom: 5,
+                      background: "rgba(18, 13, 10, 0.98)",
+                      border: `1px solid ${tierColor}`,
+                      borderRadius: 5,
+                      padding: 6,
+                    }}>
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 4, minWidth: 0 }}>
+                          <span style={{ fontSize: 16 }}>{def.iconEmoji}</span>
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ color: tierColor, fontSize: 10, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                              {affix?.displayName ?? def.name}{slot.amount > 1 ? ` ×${slot.amount}` : ""}
+                            </div>
+                            <div style={{ color: "#9E9E9E", fontSize: 8 }}>
+                              {rarity} · {def.value.toLocaleString()} gp{bound ? " · 🔒 Bound" : ""}
+                            </div>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => setInspectedSlot(null)}
+                          style={{ background: "none", border: "none", color: "#EF9A9A", fontSize: 11, fontWeight: "bold", cursor: "pointer", padding: "0 2px" }}
+                          title="Close inspector"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                      <div style={{ color: "#D7CCC8", fontSize: 8.5, lineHeight: 1.25, marginTop: 3 }}>
+                        {def.examine}
+                      </div>
+                      {statTags.length > 0 && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 4 }}>
+                          {statTags.map(tag => (
+                            <span key={tag} style={{ background: "#2A2018", border: "1px solid #5A442E", color: "#FFE082", fontSize: 8, padding: "1px 4px", borderRadius: 3 }}>
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
                       )}
+                      {affix?.mods && Object.keys(affix.mods).length > 0 && (
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 3 }}>
+                          {Object.entries(affix.mods).map(([k, v]) => (
+                            <span key={k} style={{ background: "rgba(171,71,188,0.18)", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 8, padding: "1px 4px", borderRadius: 3 }}>
+                              ✨ +{typeof v === "number" && v < 1 ? `${Math.round(v * 100)}%` : v} {k}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                      <div style={{ display: "flex", gap: 4, marginTop: 5 }}>
+                        {primaryLabel && (
+                          <button
+                            onClick={() => {
+                              handleInvClick(inspectedSlot);
+                              setInspectedSlot(null);
+                            }}
+                            style={{ flex: 1, background: "linear-gradient(180deg, #1B5E20 0%, #0E3A12 100%)", border: "1px solid #4CAF50", color: "#E8F5E9", fontSize: 9, fontWeight: "bold", padding: "5px 4px", borderRadius: 3, cursor: "pointer" }}
+                          >
+                            {primaryLabel}
+                          </button>
+                        )}
+                        <button
+                          disabled={bound}
+                          onClick={() => {
+                            setState(s => { dropInventoryItem(s, inspectedSlot); });
+                            setInspectedSlot(null);
+                            forceUpdate();
+                          }}
+                          style={{
+                            flex: 1,
+                            background: bound ? "#211B17" : "linear-gradient(180deg, #5D1A1A 0%, #3A0E0E 100%)",
+                            border: bound ? "1px solid #4A3A2A" : "1px solid #EF5350",
+                            color: bound ? "#777" : "#FFCDD2",
+                            fontSize: 9, fontWeight: "bold", padding: "5px 4px", borderRadius: 3,
+                            cursor: bound ? "not-allowed" : "pointer",
+                          }}
+                        >
+                          {bound ? "🔒 Bound" : "🗑️ Drop"}
+                        </button>
+                      </div>
                     </div>
-                  ))}
+                  );
+                })()}
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 2 }}>
+                  {player.inventory.map((slot, i) => {
+                    const hasAffix = !!(slot as any)?.affix;
+                    const isSelected = inspectedSlot === i;
+                    const isMoveSrc = moveSourceSlot === i;
+                    return (
+                      <div
+                        key={i}
+                        onPointerDown={e => {
+                          if (!slot) return;
+                          invLongPressedRef.current = false;
+                          invPressStartRef.current = { x: e.clientX, y: e.clientY };
+                          if (invPressTimerRef.current) window.clearTimeout(invPressTimerRef.current);
+                          invPressTimerRef.current = window.setTimeout(() => {
+                            invLongPressedRef.current = true;
+                            setInspectedSlot(i);
+                            if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);
+                          }, 380);
+                        }}
+                        onPointerMove={e => {
+                          if (!invPressStartRef.current || !invPressTimerRef.current) return;
+                          const dx = e.clientX - invPressStartRef.current.x;
+                          const dy = e.clientY - invPressStartRef.current.y;
+                          if (Math.hypot(dx, dy) > 10) {
+                            window.clearTimeout(invPressTimerRef.current);
+                            invPressTimerRef.current = null;
+                          }
+                        }}
+                        onPointerUp={() => {
+                          if (invPressTimerRef.current) {
+                            window.clearTimeout(invPressTimerRef.current);
+                            invPressTimerRef.current = null;
+                          }
+                        }}
+                        onPointerCancel={() => {
+                          if (invPressTimerRef.current) {
+                            window.clearTimeout(invPressTimerRef.current);
+                            invPressTimerRef.current = null;
+                          }
+                        }}
+                        onContextMenu={e => {
+                          if (!slot) return;
+                          e.preventDefault();
+                          setInspectedSlot(i);
+                        }}
+                        onClick={() => {
+                          if (invLongPressedRef.current) {
+                            invLongPressedRef.current = false;
+                            return;
+                          }
+                          if (moveMode) {
+                            if (moveSourceSlot === null) {
+                              if (slot) setMoveSourceSlot(i);
+                            } else {
+                              setState(s => { swapInventorySlots(s, moveSourceSlot, i); });
+                              setMoveSourceSlot(null);
+                              forceUpdate();
+                            }
+                            return;
+                          }
+                          if (!slot) return;
+                          if (inspectMode) {
+                            setInspectedSlot(isSelected ? null : i);
+                            return;
+                          }
+                          handleInvClick(i);
+                        }}
+                        style={{
+                          ...invSlotStyle,
+                          border: isMoveSrc
+                            ? "1.5px solid #00FF80"
+                            : isSelected
+                              ? "1.5px solid #00E5FF"
+                              : hasAffix
+                                ? "1px solid #AB47BC"
+                                : invSlotStyle.border,
+                        }}
+                        title={slot ? `${(slot as any).affix?.displayName ?? getItem(slot.itemId).name} (hold to inspect)` : `Empty (${i + 1})`}
+                      >
+                        {slot && (
+                          <>
+                            <span style={{ fontSize: 14 }}>{getItem(slot.itemId).iconEmoji}</span>
+                            {hasAffix && (
+                              <span style={{ position: "absolute", top: 1, left: 2, fontSize: 7, color: "#EA80FC", pointerEvents: "none" }}>✨</span>
+                            )}
+                            {slot.amount > 1 && <span style={stackCountStyle}>{slot.amount}</span>}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             )}
@@ -1342,6 +1731,33 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     {style}
                   </button>
                 ))}
+
+                <button
+                  onClick={() => {
+                    setState(s => {
+                      s.player.autoRetaliate = !(s.player.autoRetaliate !== false);
+                    });
+                    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);
+                    forceUpdate();
+                  }}
+                  style={{
+                    marginTop: 4,
+                    width: "100%",
+                    padding: "4px 6px",
+                    borderRadius: 4,
+                    fontSize: 9,
+                    fontWeight: "bold",
+                    cursor: "pointer",
+                    background: player.autoRetaliate !== false
+                      ? "linear-gradient(180deg, #1B5E20 0%, #0E3A12 100%)"
+                      : "#261E18",
+                    border: player.autoRetaliate !== false ? "1px solid #4CAF50" : "1px solid #5A442E",
+                    color: player.autoRetaliate !== false ? "#C8F5C8" : "#B0BEC5",
+                  }}
+                  title="Automatically strike back when attacked while idle"
+                >
+                  {player.autoRetaliate !== false ? "⚔️ Auto-Retaliate: ON" : "🛡️ Auto-Retaliate: OFF"}
+                </button>
               </div>
             )}
 
@@ -1350,11 +1766,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                   {[
-                    { id: "wind_strike", name: "Wind Strike", icon: "💨", desc: "1 Air, 1 Mind rune", max: "8 dmg", color: "#81D4FA" },
-                    { id: "fire_blast", name: "Fire Blast", icon: "🔥", desc: "4 Fire, 3 Air, 1 Chaos", max: "18 dmg", color: "#FF7043" },
-                    { id: "glacial_barrage", name: "Glacial Barrage", icon: "❄️", desc: "6 Water, 4 Death, 2 Blood", max: "30 dmg + Freeze", color: "#00E5FF" },
+                    { id: "wind_strike", name: "Wind Strike", icon: "💨", runes: [["air_rune", "Air", 1], ["mind_rune", "Mind", 1]] as const, max: "8 dmg", color: "#81D4FA" },
+                    { id: "fire_blast", name: "Fire Blast", icon: "🔥", runes: [["fire_rune", "Fire", 4], ["air_rune", "Air", 3], ["chaos_rune", "Chaos", 1]] as const, max: "18 dmg", color: "#FF7043" },
+                    { id: "glacial_barrage", name: "Glacial Barrage", icon: "❄️", runes: [["water_rune", "Water", 6], ["death_rune", "Death", 4], ["blood_rune", "Blood", 2]] as const, max: "30 dmg + Freeze", color: "#00E5FF" },
                   ].map(spell => {
                     const isAutocasting = player.autocastSpell === spell.id;
+                    const canCast = spell.runes.every(([id, , need]) => countItem(player, id) >= need);
                     return (
                       <div
                         key={spell.id}
@@ -1370,6 +1787,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           borderRadius: 3,
                           padding: "3px 5px",
                           cursor: "pointer",
+                          opacity: canCast || isAutocasting ? 1 : 0.78,
                         }}
                       >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -1380,11 +1798,54 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                             {isAutocasting ? "AUTOCASTING" : spell.max}
                           </span>
                         </div>
-                        <div style={{ color: "#888", fontSize: 9 }}>{spell.desc}</div>
+                        <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 2 }}>
+                          {spell.runes.map(([runeId, label, need]) => {
+                            const have = countItem(player, runeId);
+                            const ok = have >= need;
+                            return (
+                              <span key={runeId} style={{
+                                fontSize: 8.5,
+                                fontWeight: "bold",
+                                color: ok ? "#81C784" : "#EF9A9A",
+                              }}>
+                                {label} {have}/{need}
+                              </span>
+                            );
+                          })}
+                        </div>
                       </div>
                     );
                   })}
                 </div>
+                {(() => {
+                  const cdTicks = Math.max(0, (state.homeTeleportReadyTick ?? 0) - state.tick);
+                  const cdSecs = Math.ceil(cdTicks * 0.6);
+                  const disabled = cdTicks > 0 || state.zoneId === "deep_emberwilds";
+                  return (
+                    <button
+                      onClick={() => {
+                        setState(s => { homeTeleport(s); });
+                        if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+                        forceUpdate();
+                      }}
+                      style={{
+                        marginTop: 5,
+                        width: "100%",
+                        padding: "5px 6px",
+                        borderRadius: 4,
+                        fontSize: 9,
+                        fontWeight: "bold",
+                        cursor: disabled ? "not-allowed" : "pointer",
+                        background: disabled ? "#211B17" : "linear-gradient(180deg, #0D47A1 0%, #07285C 100%)",
+                        border: disabled ? "1px solid #4A3A2A" : "1px solid #4FC3F7",
+                        color: disabled ? "#9E9E9E" : "#E1F5FE",
+                      }}
+                      title="Free teleport back to Brindle Town (30s cooldown)"
+                    >
+                      {cdTicks > 0 ? `🏠 Home Teleport (${cdSecs}s)` : "🏠 Brindle Home Teleport"}
+                    </button>
+                  );
+                })()}
               </div>
             )}
 
@@ -1474,27 +1935,51 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
             {/* Stats Tab */}
             {activeTab === "skills" && (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "2px 4px" }}>
-                                  {[...SKILLS, ...newSkillDefs()].map(skill => {
-                  const s = player.skills[skill.id];
-                  if (!s) return null;
-                  const level = getLevelForXp(s.xp);
-                  const floorXp = getXpForLevel(level);
-                  const nextXp = getXpForLevel(level + 1);
-                  const pct = nextXp > floorXp ? Math.min(100, Math.max(0, ((s.xp - floorXp) / (nextXp - floorXp)) * 100)) : 100;
-                  return (
-                    <div key={skill.id} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "1px 0 2px" }} title={`${skill.name}: ${s.xp.toLocaleString()} XP (next level at ${nextXp.toLocaleString()})`}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
-                        <span style={{ fontSize: 9 }}>{skill.iconEmoji}</span>
-                        <span style={{ color: "#FFF", fontSize: 9, width: 42, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
-                        <span style={{ color: "#FFEE33", fontSize: 9, fontWeight: "bold", marginLeft: "auto" }}>{level}</span>
+              <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                <div style={{ display: "flex", gap: 4 }}>
+                  <button
+                    onClick={() => setShowWorkshopDialog(true)}
+                    style={{
+                      flex: 1, background: "linear-gradient(180deg, #4E342E 0%, #2C1D18 100%)",
+                      border: "1px solid #8D6E63", color: "#FFE0B2", fontSize: 9, fontWeight: "bold",
+                      borderRadius: 4, padding: "3px 4px", cursor: "pointer",
+                    }}
+                  >
+                    🛠️ Craft &amp; Fletch
+                  </button>
+                  <button
+                    onClick={() => setShowHerbalismLab(true)}
+                    style={{
+                      flex: 1, background: "linear-gradient(180deg, #004D40 0%, #00251A 100%)",
+                      border: "1px solid #26A69A", color: "#B2DFDB", fontSize: 9, fontWeight: "bold",
+                      borderRadius: 4, padding: "3px 4px", cursor: "pointer",
+                    }}
+                  >
+                    🧪 Brew Herbs
+                  </button>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "2px 4px" }}>
+                                    {[...SKILLS, ...newSkillDefs()].map(skill => {
+                    const s = player.skills[skill.id];
+                    if (!s) return null;
+                    const level = getLevelForXp(s.xp);
+                    const floorXp = getXpForLevel(level);
+                    const nextXp = getXpForLevel(level + 1);
+                    const pct = nextXp > floorXp ? Math.min(100, Math.max(0, ((s.xp - floorXp) / (nextXp - floorXp)) * 100)) : 100;
+                    return (
+                      <div key={skill.id} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "1px 0 2px" }} title={`${skill.name}: ${s.xp.toLocaleString()} XP (next level at ${nextXp.toLocaleString()})`}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
+                          <span style={{ fontSize: 9 }}>{skill.iconEmoji}</span>
+                          <span style={{ color: "#FFF", fontSize: 9, width: 42, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
+                          <span style={{ color: "#FFEE33", fontSize: 9, fontWeight: "bold", marginLeft: "auto" }}>{level}</span>
+                        </div>
+                        <div style={{ height: 1.5, background: "rgba(0,0,0,0.5)", borderRadius: 2, overflow: "hidden", opacity: 0.8 }}>
+                          <div style={{ width: `${pct}%`, height: "100%", background: "linear-gradient(90deg, #7A5C14, #D9B94A)" }} />
+                        </div>
                       </div>
-                      <div style={{ height: 1.5, background: "rgba(0,0,0,0.5)", borderRadius: 2, overflow: "hidden", opacity: 0.8 }}>
-                        <div style={{ width: `${pct}%`, height: "100%", background: "linear-gradient(90deg, #7A5C14, #D9B94A)" }} />
-                      </div>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
               </div>
             )}
 
@@ -1647,6 +2132,64 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <span>⚡</span>
             <span>Spec {player.specEnergy ?? 100}%</span>
           </button>
+
+          {/* Quick Oath Sigil Toggle */}
+          {(() => {
+            const oathActive = (player.activeSigils ?? []).length > 0;
+            return (
+              <button
+                onClick={() => {
+                  if (oathActive) {
+                    setState(s => { s.player.activeSigils = []; });
+                    soundEngine.playUiClick();
+                    if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);
+                    forceUpdate();
+                    return;
+                  }
+                  if (player.prayer <= 0) {
+                    addChat(state, "You have no Oath Radiance left! Visit a shrine or drink a potion.", "#FF4444");
+                    forceUpdate();
+                    return;
+                  }
+                  const oathLvl = player.skills["prayer"]?.level ?? 1;
+                  const wpn = player.equipment.WEAPON ? getItem(player.equipment.WEAPON) : null;
+                  const isRanged = !!(wpn && (wpn.attackRanged ?? 0) > (wpn.attackBonus ?? 0));
+                  const isMage = !!player.autocastSpell || !!(wpn && (wpn.attackMagic ?? 0) > (wpn.attackBonus ?? 0));
+                  let sigilId = "sigil_hearth";
+                  if (oathLvl >= 50) sigilId = "sigil_ninth_oath";
+                  else if (isMage && oathLvl >= 40) sigilId = "sigil_astral_surge";
+                  else if (isRanged && oathLvl >= 30) sigilId = "sigil_sylvan_eye";
+                  else if (oathLvl >= 20) sigilId = "sigil_iron_ward";
+                  else if (oathLvl >= 10) sigilId = "sigil_cinder";
+                  setState(s => { s.player.activeSigils = [sigilId]; });
+                  soundEngine.playPrayerSound();
+                  if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20);
+                  forceUpdate();
+                }}
+                style={{
+                  background: oathActive
+                    ? "linear-gradient(180deg, #00695C 0%, #003D33 100%)"
+                    : "linear-gradient(180deg, #2A2018 0%, #19130E 100%)",
+                  border: oathActive ? "1.5px solid #00E5FF" : "1px solid #5A442E",
+                  color: oathActive ? "#E0F7FA" : "#C5B9AD",
+                  boxShadow: oathActive ? "0 0 8px rgba(0,229,255,0.45)" : "none",
+                  borderRadius: 4,
+                  padding: "4px 8px",
+                  minHeight: 32,
+                  cursor: "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 3,
+                  fontSize: 10,
+                  fontWeight: "bold",
+                }}
+                title="Toggle Best Unlocked Oath Sigil"
+              >
+                <span>🕯️</span>
+                <span>{oathActive ? "Oath ON" : "Oath"}</span>
+              </button>
+            );
+          })()}
         </div>}
 
         {/* Permanently Visible Main Gameplay Tab Buttons Row */}
@@ -1704,8 +2247,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       {isUtilityTabOpen && (
         <div style={{
           position: "absolute",
-          top: 36,
-          left: 6,
+          top: "calc(36px + env(safe-area-inset-top))",
+          left: "calc(6px + env(safe-area-inset-left))",
           // On a 320px screen 235 wide covered the minimap and its orbs.
           width: compact ? "min(235px, calc(100vw - 150px))" : 235,
           background: "linear-gradient(180deg, rgba(28, 20, 14, 0.98) 0%, rgba(16, 12, 8, 0.99) 100%)",
@@ -1870,8 +2413,54 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           )}
 
           {activeTab === "emotes" && (
-            <div style={{ color: "#AAA", fontSize: 9, textAlign: "center", padding: 12 }}>
-              Single-player: emotes play on this device only.
+            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ color: "#FFD700", fontSize: 9.5, fontWeight: "bold", textAlign: "center", borderBottom: "1px solid #4A3A2A", paddingBottom: 3 }}>
+                🕺 Hero Emotes
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
+                {[
+                  { emoji: "⚔️", label: "Battle Cry" },
+                  { emoji: "🛡️", label: "Shield Up" },
+                  { emoji: "💃", label: "Dance" },
+                  { emoji: "🎉", label: "Cheer" },
+                  { emoji: "🕯️", label: "Oath Salute" },
+                  { emoji: "🔥", label: "Roar" },
+                  { emoji: "👋", label: "Wave" },
+                  { emoji: "🍺", label: "Toast" },
+                  { emoji: "💤", label: "Rest" },
+                ].map(em => (
+                  <button
+                    key={em.label}
+                    onClick={() => {
+                      setState(s => {
+                        s.activeEmote = { emoji: em.emoji, label: em.label, untilMs: Date.now() + 2600 };
+                        addChat(s, `✨ ${em.emoji} ${em.label}!`, "#FFD54F");
+                      });
+                      soundEngine.playUiClick();
+                      forceUpdate();
+                    }}
+                    style={{
+                      background: "linear-gradient(180deg, #37281C 0%, #1F1710 100%)",
+                      border: "1px solid #6A4E38",
+                      borderRadius: 4,
+                      padding: "6px 4px",
+                      color: "#F5EDE1",
+                      fontSize: 9,
+                      fontWeight: "bold",
+                      cursor: "pointer",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      gap: 2,
+                      minHeight: 40,
+                      justifyContent: "center",
+                    }}
+                  >
+                    <span style={{ fontSize: 15 }}>{em.emoji}</span>
+                    <span>{em.label}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </div>
@@ -1883,6 +2472,24 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           setState={setState}
           forceUpdate={forceUpdate}
           onClose={() => setShowHerbalismLab(false)}
+        />
+      )}
+
+      {showWorkshopDialog && (
+        <ArtisanWorkshopDialog
+          state={state}
+          setState={setState}
+          forceUpdate={forceUpdate}
+          onClose={() => setShowWorkshopDialog(false)}
+        />
+      )}
+
+      {showZoneMap && (
+        <ZoneMapDialog
+          state={state}
+          setState={setState}
+          forceUpdate={forceUpdate}
+          onClose={() => setShowZoneMap(false)}
         />
       )}
 

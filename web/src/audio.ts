@@ -7,6 +7,7 @@ class SoundEngine {
   private currentTrack: string | null = null;
   private isMusicPlaying = false;
   private isMuted = false;
+  private isPausedForBg = false;
   private musicInterval: any = null;
   private musicVolume = 0.5;
   private sfxVolume = 0.7;
@@ -25,9 +26,27 @@ class SoundEngine {
         this.musicGain.connect(this.ctx.destination);
       }
     }
-    if (this.ctx && this.ctx.state === "suspended") {
+    if (this.ctx && this.ctx.state === "suspended" && !this.isPausedForBg) {
       this.ctx.resume().catch(() => {});
     }
+  }
+
+  public suspendForBackground() {
+    this.isPausedForBg = true;
+    try {
+      if (this.ctx && this.ctx.state === "running") {
+        this.ctx.suspend().catch(() => {});
+      }
+    } catch (_e) {}
+  }
+
+  public resumeFromBackground() {
+    this.isPausedForBg = false;
+    try {
+      if (this.ctx && this.ctx.state === "suspended" && !this.isMuted) {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch (_e) {}
   }
 
   /** Call from the first real tap: mobile browsers start audio only after one. */
@@ -477,6 +496,20 @@ class SoundEngine {
   public playPlayerDeath() { this.blip("sawtooth", 320, 55, 0.7, 0.3); this.blip("triangle", 160, 40, 0.7, 0.25, 0.05); }
   public playError() { this.blip("square", 160, 110, 0.14, 0.16); }
 
+  public playDangerWarning(kind: "fire" | "void" | "lightning" | "seismic" = "seismic") {
+    if (this.isMuted || this.isPausedForBg) return;
+    if (kind === "fire") {
+      this.blip("sawtooth", 280, 620, 0.18, 0.18);
+    } else if (kind === "void") {
+      this.blip("triangle", 390, 210, 0.22, 0.18);
+    } else if (kind === "lightning") {
+      this.blip("sine", 880, 440, 0.16, 0.18);
+    } else {
+      this.blip("triangle", 120, 62, 0.14, 0.2);
+      this.blip("triangle", 100, 52, 0.16, 0.18, 0.12);
+    }
+  }
+
   public startBackgroundMusic(trackName = "Harmony") {
     if (this.currentTrack === trackName && this.isMusicPlaying) return;
     this.stopBackgroundMusic();
@@ -502,7 +535,7 @@ class SoundEngine {
     let step = 0;
 
     this.musicInterval = setInterval(() => {
-      if (!this.isMusicPlaying || !this.ctx || !this.musicGain || this.isMuted) return;
+      if (!this.isMusicPlaying || !this.ctx || !this.musicGain || this.isMuted || this.isPausedForBg || this.ctx.state !== "running") return;
       try {
         const freq = notes[step % notes.length];
         const osc = this.ctx.createOscillator();
@@ -572,7 +605,7 @@ class SoundEngine {
 
       // Birds outdoors, a low drip in caves. Sparse, so it never becomes noise.
       const chirp = () => {
-        if (!this.ctx || this.isMuted) return;
+        if (!this.ctx || this.isMuted || this.isPausedForBg || this.ctx.state !== "running") return;
         const t = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();

@@ -18,15 +18,15 @@ register(item("coins", "Coins", "Lovely money!", "COMMON", 1, { isStackable: tru
 
 // Runes
 register(item("air_rune", "Air rune", "One of the 4 basic elemental Runes.", "COMMON", 4, { isStackable: true, iconEmoji: "💨" }));
-register(item("mind_rune", "Mind rune", "Used for basic combat magic.", "COMMON", 3, { isStackable: true, iconEmoji: "🧠" }));
+register(item("mind_rune", "Thought rune", "A rune resonating with mental focus.", "COMMON", 3, { isStackable: true, iconEmoji: "🧠" }));
 register(item("water_rune", "Water rune", "One of the 4 basic elemental Runes.", "COMMON", 4, { isStackable: true, iconEmoji: "💧" }));
 register(item("earth_rune", "Earth rune", "One of the 4 basic elemental Runes.", "COMMON", 4, { isStackable: true, iconEmoji: "🪨" }));
 register(item("fire_rune", "Fire rune", "One of the 4 basic elemental Runes.", "COMMON", 4, { isStackable: true, iconEmoji: "🔥" }));
-register(item("chaos_rune", "Chaos rune", "Used for medium-level combat magic.", "UNCOMMON", 100, { isStackable: true, iconEmoji: "🌀" }));
-register(item("nature_rune", "Nature rune", "Used for alchemy and transmutation.", "UNCOMMON", 180, { isStackable: true, iconEmoji: "🌿" }));
-register(item("law_rune", "Law rune", "Used for teleportation magic.", "UNCOMMON", 200, { isStackable: true, iconEmoji: "⚖️" }));
-register(item("death_rune", "Death rune", "A powerful catalyst of necrotic death magic.", "UNCOMMON", 240, { isStackable: true, iconEmoji: "💀" }));
-register(item("blood_rune", "Blood rune", "The dark essence of ancient blood magic.", "RARE", 450, { isStackable: true, iconEmoji: "🩸" }));
+register(item("chaos_rune", "Vortex rune", "A rune humming with untamed entropy.", "UNCOMMON", 100, { isStackable: true, iconEmoji: "🌀" }));
+register(item("nature_rune", "Wild rune", "A rune infused with organic vitality.", "UNCOMMON", 180, { isStackable: true, iconEmoji: "🌿" }));
+register(item("law_rune", "Aegis rune", "A rune bound by binding celestial order.", "UNCOMMON", 200, { isStackable: true, iconEmoji: "⚖️" }));
+register(item("death_rune", "Nether rune", "A heavy rune crackling with necrotic void.", "UNCOMMON", 240, { isStackable: true, iconEmoji: "💀" }));
+register(item("blood_rune", "Crimson rune", "A pulsing rune soaked in vital essence.", "RARE", 450, { isStackable: true, iconEmoji: "🩸" }));
 
 // Bones & Drops
 register(item("bones", "Bones", "Bones are for burying.", "COMMON", 10, { prayerXp: 4.5, iconEmoji: "🦴" }));
@@ -134,10 +134,10 @@ register(item("steel_platebody", "Steel platebody", "Provides excellent protecti
 register(item("steel_platelegs", "Steel platelegs", "These look pretty protective.", "COMMON", 800, { slot: "LEGS", defenceBonus: 18, defenceMelee: 18, levelRequirement: 5, iconEmoji: "👖" }));
 register(item("steel_kiteshield", "Steel kiteshield", "A large steel shield.", "COMMON", 650, { slot: "SHIELD", defenceBonus: 15, defenceMelee: 15, levelRequirement: 5, iconEmoji: "🛡️" }));
 
-// Dragon Armor
-register(item("dragon_full_helm", "Dragon Full Helm", "A magnificent helmet forged from Cindersteel.", "RARE", 250000, { slot: "HEAD", defenceBonus: 25, defenceMelee: 25, defenceRanged: 22, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🪖" }));
-register(item("dragon_platebody", "Dragon Platebody", "A prestigious suit of crimson dragon armor.", "RARE", 750000, { slot: "BODY", defenceBonus: 65, defenceMelee: 65, defenceRanged: 58, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🛡️" }));
-register(item("dragon_platelegs", "Dragon Platelegs", "Reinforced dragon metal greaves.", "RARE", 400000, { slot: "LEGS", defenceBonus: 40, defenceMelee: 40, defenceRanged: 35, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "👖" }));
+// Cindersteel Armor
+register(item("dragon_full_helm", "Cindersteel Full Helm", "A magnificent helmet forged from volatile magma metal.", "RARE", 250000, { slot: "HEAD", defenceBonus: 25, defenceMelee: 25, defenceRanged: 22, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🪖" }));
+register(item("dragon_platebody", "Cindersteel Platebody", "A prestigious suit of crimson Cindersteel armor.", "RARE", 750000, { slot: "BODY", defenceBonus: 65, defenceMelee: 65, defenceRanged: 58, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "🛡️" }));
+register(item("dragon_platelegs", "Cindersteel Platelegs", "Reinforced Cindersteel greaves.", "RARE", 400000, { slot: "LEGS", defenceBonus: 40, defenceMelee: 40, defenceRanged: 35, levelRequirement: 25, skillRequirement: "Defence", iconEmoji: "👖" }));
 
 // Leather / Wizard
 register(item("leather_gloves", "Leather gloves", "A pair of thin leather gloves.", "COMMON", 6, { slot: "GLOVES", defenceBonus: 2, defenceMelee: 2, levelRequirement: 1, iconEmoji: "🧤" }));

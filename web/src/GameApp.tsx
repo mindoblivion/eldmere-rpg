@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
+import { getCottageBonuses } from "./characterStats";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";
 import { GameCanvas } from "./GameCanvas";
@@ -10,6 +11,7 @@ import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, saveSettings, type GameSettings } from "./settings";
 import { hasValidSave } from "./saveSlots";
 import { soundEngine } from "./audio";
+import { stopNpcVoice } from "./npcVoice";
 
 export interface GameAppProps {
   playerName: string;
@@ -114,18 +116,35 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // app goes to the back, so no progress is lost.
   useEffect(() => {
     const save = () => saveGameState(stateRef.current);
-    const onHide = () => { if (document.visibilityState === "hidden") save(); };
-    document.addEventListener("visibilitychange", onHide);
-    window.addEventListener("pagehide", save);
+    const pauseAll = () => {
+      save();
+      soundEngine.suspendForBackground();
+      stopNpcVoice();
+    };
+    const resumeAll = () => {
+      if (document.visibilityState !== "hidden") {
+        soundEngine.resumeFromBackground();
+      }
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") pauseAll();
+      else soundEngine.resumeFromBackground();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("pagehide", pauseAll);
+    window.addEventListener("pageshow", resumeAll);
     // Chrome on Android fires "freeze" when it parks the page without a
     // visibility change. Save there too, and on blur as the last safety net.
-    document.addEventListener("freeze", save);
-    window.addEventListener("blur", save);
+    document.addEventListener("freeze", pauseAll);
+    window.addEventListener("blur", pauseAll);
+    window.addEventListener("focus", resumeAll);
     return () => {
-      document.removeEventListener("visibilitychange", onHide);
-      window.removeEventListener("pagehide", save);
-      document.removeEventListener("freeze", save);
-      window.removeEventListener("blur", save);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("pagehide", pauseAll);
+      window.removeEventListener("pageshow", resumeAll);
+      document.removeEventListener("freeze", pauseAll);
+      window.removeEventListener("blur", pauseAll);
+      window.removeEventListener("focus", resumeAll);
     };
   }, []);
 
@@ -343,6 +362,24 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       return;
     }
     // Interactive objects (cooking range, furnace, altar, zone transitions)
+    if (entity.type === "poh_teleport_portal" && getCottageBonuses(state.player).hasPortalVolcano) {
+      const d = Math.max(
+        Math.abs(state.player.tileX - entity.tileX),
+        Math.abs(state.player.tileY - entity.tileY),
+      );
+      if (d <= 1) {
+        setDialogEntity(entity);
+        return;
+      }
+      pendingDialogRef.current = entity.id;
+      setState(s => {
+        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.combatTargetId = null;
+        s.skillingTargetId = null;
+      });
+      forceUpdate();
+      return;
+    }
     if (entity.isInteractiveObject) {
       setState(s => {
         s.skillingTargetId = entity.id;
@@ -475,9 +512,9 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       {/* Floating Mobile Virtual Thumbstick */}
       <div style={{
         position: "absolute",
-        // Above the chat box (bottom-left), which the stick used to cover.
-        bottom: 132,
-        left: 16,
+        // Above the chat box (bottom-left), respecting Android notch/gesture insets.
+        bottom: "calc(132px + env(safe-area-inset-bottom))",
+        left: "calc(16px + env(safe-area-inset-left))",
         zIndex: 35,
         display: "flex",
         flexDirection: "column",
@@ -492,12 +529,12 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         <button
           onClick={() => setShowJoystick(v => !v)}
           style={{
-            background: "rgba(25, 20, 15, 0.85)",
+            background: "rgba(25, 20, 15, 0.9)",
             border: "1px solid #8D6E63",
-            color: showJoystick ? "#FFD700" : "#AAA",
+            color: showJoystick ? "#FFD700" : "#C5B9AD",
             borderRadius: 14,
-            padding: "3px 8px",
-            fontSize: 9,
+            padding: "4px 9px",
+            fontSize: 10,
             fontWeight: "bold",
             cursor: "pointer",
             display: "flex",

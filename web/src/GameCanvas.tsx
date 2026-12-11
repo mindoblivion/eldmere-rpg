@@ -1,8 +1,11 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { GameState, WorldEntity } from "./engine";
 import { activeObjective } from "./storyEngine";
-import { findPath } from "./engine";
+import { findPath, addChat } from "./engine";
+import { DEPLETION_RESPAWN_TICKS } from "./tick";
 import { getItem } from "./data/items";
+import { SKILLS } from "./data/gameConfig";
+import { NEW_SKILLS } from "./characterStats";
 import type { ZoneTileType, ZoneDefinition } from "./types";
 import type { GameSettings } from "./settings";
 import barrelUrl from "./assets/props/barrel.webp";
@@ -719,12 +722,57 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const saved = localStorage.getItem("dq_camera_zoom");
     return saved ? parseFloat(saved) : 1.8;
   });
+  const camOffsetRef = useRef({ x: 0, y: 0 });
+  const [isPanned, setIsPanned] = useState(false);
+  const pointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const dragOriginRef = useRef<{ x: number; y: number; camX: number; camY: number } | null>(null);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(zoom);
+  const suppressClickRef = useRef(false);
+  const longPressTimerRef = useRef<number | null>(null);
+  const [tileMenu, setTileMenu] = useState<{
+    sx: number;
+    sy: number;
+    w: number;
+    h: number;
+    tx: number;
+    ty: number;
+    entities: WorldEntity[];
+    items: any[];
+  } | null>(null);
+  const xpDropsRef = useRef<{ id: number; text: string; createdAt: number }[]>([]);
+  const prevSkillsXpRef = useRef<Record<string, number> | null>(null);
+  const nextDropIdRef = useRef(1);
+
+  const cancelLongPress = useCallback(() => {
+    if (longPressTimerRef.current !== null) {
+      window.clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => cancelLongPress(), [cancelLongPress]);
 
   const updateZoom = useCallback((newZoom: number) => {
     const clamped = Math.min(3.5, Math.max(0.8, +newZoom.toFixed(2)));
     setZoom(clamped);
     localStorage.setItem("dq_camera_zoom", clamped.toString());
   }, []);
+
+  const recenterCamera = useCallback(() => {
+    camOffsetRef.current = { x: 0, y: 0 };
+    setIsPanned(false);
+  }, []);
+
+  useEffect(() => {
+    recenterCamera();
+  }, [state.zoneId, recenterCamera]);
+
+  useEffect(() => {
+    if (state.isMoving && isPanned) {
+      recenterCamera();
+    }
+  }, [state.isMoving, isPanned, recenterCamera]);
 
   const TILE_W = BASE_TILE_W * zoom;
   const TILE_H = BASE_TILE_H * zoom;
@@ -780,8 +828,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     ptCount = 0;
     MOTION_REDUCED = !!settings.reduceMotion;
 
-    const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2;
-    const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2;
+    const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2 + camOffsetRef.current.x;
+    const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2 + camOffsetRef.current.y;
 
     const toScreen = (tx: number, ty: number) => pt(
       W / 2 + (tx - ty) * TILE_W / 2 - camX,
@@ -1163,14 +1211,39 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     if (state.dangerTiles) {
       for (const d of state.dangerTiles) {
         const s = toScreen(d.x, d.y);
-        const pulse = 0.5 + Math.sin(nowMs / 150) * 0.3;
-        drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, `rgba(255, 23, 68, ${pulse})`);
-        drawDiamondStroke(ctx, s.x, s.y, TILE_W + 2, TILE_H + 2, "#FF1744", 2);
+        const ticksLeft = Math.max(0, d.explodeTick - state.tick);
+        const progress = Math.min(1, Math.max(0.22, 1 - ticksLeft / 3));
+        const pulse = 0.28 + Math.sin(nowMs / (ticksLeft <= 1 ? 85 : 150)) * 0.22;
+        const label = d.label ?? "";
+        let stroke = "#FF1744";
+        let rgb = "255, 23, 68";
+        let icon = "⚠️";
+        if (/(fire|lava|molten)/i.test(label)) {
+          stroke = "#FF5722";
+          rgb = "255, 87, 34";
+          icon = "🔥";
+        } else if (/(void|chaos|crystal|bone)/i.test(label)) {
+          stroke = "#E040FB";
+          rgb = "224, 64, 251";
+          icon = "🔮";
+        } else if (/(lightning|water)/i.test(label)) {
+          stroke = "#00E5FF";
+          rgb = "0, 229, 255";
+          icon = "⚡";
+        }
 
-        ctx.font = `bold ${Math.max(9, Math.round(9 * zoom))}px monospace`;
-        ctx.fillStyle = "#FFF";
+        drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, `rgba(${rgb}, ${pulse})`);
+        drawDiamond(ctx, s.x, s.y, TILE_W * progress, TILE_H * progress, `rgba(${rgb}, ${Math.min(0.75, 0.35 + progress * 0.4)})`);
+        drawDiamondStroke(ctx, s.x, s.y, TILE_W + 2, TILE_H + 2, stroke, 2);
+
+        const text = `${icon} ${ticksLeft <= 0 ? "!" : ticksLeft}`;
+        ctx.font = `bold ${Math.max(10, Math.round(10 * zoom))}px monospace`;
         ctx.textAlign = "center";
-        ctx.fillText("⚠️ DANGER", s.x, s.y);
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "rgba(0,0,0,0.85)";
+        ctx.strokeText(text, s.x, s.y + 3 * zoom);
+        ctx.fillStyle = "#FFF";
+        ctx.fillText(text, s.x, s.y + 3 * zoom);
       }
     }
 
@@ -1343,11 +1416,27 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         ctx.fillText("🐾 Pet", cx, petLabelY);
       } else if (obj.kind === "item") {
         const item = obj.data;
+        const def = getItem(item.itemId);
+        const rarity = (item.rarity ?? def.tier ?? "COMMON").toUpperCase();
+        const isSpecial = rarity === "RARE" || rarity === "EPIC" || rarity === "LEGENDARY" || rarity === "MYTHIC" || !!item.affix;
+        if (isSpecial) {
+          const isMythicLegend = rarity === "MYTHIC" || rarity === "LEGENDARY";
+          const rgb = isMythicLegend ? "255, 145, 0" : rarity === "RARE" || rarity === "EPIC" ? "224, 64, 251" : "0, 229, 255";
+          const pulse = 0.35 + Math.sin(nowMs / 180) * 0.25;
+          drawDiamond(ctx, cx, cy, TILE_W * 0.88, TILE_H * 0.88, `rgba(${rgb}, ${pulse * 0.45})`);
+          const grad = ctx.createLinearGradient(cx, cy, cx, cy - 70 * zoom);
+          grad.addColorStop(0, `rgba(${rgb}, ${pulse * 0.85})`);
+          grad.addColorStop(1, `rgba(${rgb}, 0)`);
+          ctx.save();
+          ctx.fillStyle = grad;
+          ctx.fillRect(cx - 6 * zoom, cy - 70 * zoom, 12 * zoom, 70 * zoom);
+          ctx.restore();
+        }
         drawShadow(ctx, cx, cy + 2 * zoom, TILE_W * 0.25, TILE_H * 0.25);
         ctx.font = `${Math.round(28 * zoom)}px serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(getItem(item.itemId).iconEmoji, cx, cy - 6 * zoom);
+        ctx.fillText(def.iconEmoji, cx, cy - 6 * zoom);
         if (item.qty > 1) {
           ctx.font = `bold ${Math.max(10, Math.round(11 * zoom))}px sans-serif`;
           ctx.fillStyle = "#FFD700";
@@ -1386,6 +1475,30 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.textBaseline = "middle";
           ctx.fillText(e.emoji, cx, cy - 12 * zoom);
           ctx.globalAlpha = 1;
+        }
+
+        // Subtle regrowth progress ring on depleted trees, rocks, and fishing spots
+        if (e.isResource && e.depleted) {
+          const prog = Math.min(1, Math.max(0, (e.depletedTicks ?? 0) / DEPLETION_RESPAWN_TICKS));
+          const rx = cx;
+          const ry = cy - 12 * zoom;
+          const rad = Math.max(5.5, 7.5 * zoom);
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(0, 0, 0, 0.65)";
+          ctx.lineWidth = Math.max(2, 2.5 * zoom);
+          ctx.stroke();
+
+          if (prog > 0) {
+            ctx.beginPath();
+            ctx.arc(rx, ry, rad, -Math.PI / 2, -Math.PI / 2 + prog * Math.PI * 2);
+            ctx.strokeStyle = prog >= 0.8 ? "#00FF80" : "#81C784";
+            ctx.lineWidth = Math.max(2, 2.5 * zoom);
+            ctx.lineCap = "round";
+            ctx.stroke();
+          }
+          ctx.restore();
         }
 
         // Frozen ice overlay
@@ -1531,6 +1644,74 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.textAlign = "center";
       ctx.fillStyle = h.isHeal ? `rgba(0,255,0,${alpha})` : h.isSpec ? `rgba(255, 215, 0, ${alpha})` : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
       ctx.fillText(h.damage === 0 ? "0" : h.isSpec ? `⚡${h.damage}` : `${h.damage}`, s.x, s.y - TILE_H / 2 - yOff);
+    }
+
+    // Floating XP Drops (diff player skills cleanly without altering addXp signature)
+    if (!prevSkillsXpRef.current) {
+      const init: Record<string, number> = {};
+      for (const [k, v] of Object.entries(state.player.skills)) init[k] = v.xp;
+      prevSkillsXpRef.current = init;
+    } else {
+      const prev = prevSkillsXpRef.current;
+      for (const [sk, v] of Object.entries(state.player.skills)) {
+        const oldXp = prev[sk];
+        if (oldXp !== undefined && v.xp > oldXp + 0.05) {
+          const gained = Math.round(v.xp - oldXp);
+          const def = SKILLS.find(s => s.id === sk) ?? NEW_SKILLS.find(s => s.id === sk);
+          const emoji = def?.iconEmoji ?? "✨";
+          const label = def?.name ?? sk;
+          xpDropsRef.current.push({
+            id: nextDropIdRef.current++,
+            text: `+${gained} ${emoji} ${label}`,
+            createdAt: now,
+          });
+          if (xpDropsRef.current.length > 6) {
+            xpDropsRef.current.splice(0, xpDropsRef.current.length - 6);
+          }
+        }
+        prev[sk] = v.xp;
+      }
+    }
+    xpDropsRef.current = xpDropsRef.current.filter(d => now - d.createdAt < 1850);
+    if (xpDropsRef.current.length > 0) {
+      const hs = toScreen(state.player.tileX, state.player.tileY);
+      const dropFont = Math.max(11, Math.round(11 * Math.min(1.4, zoom * 0.72)));
+      ctx.font = `bold ${dropFont}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      xpDropsRef.current.forEach((drop, idx) => {
+        const age = now - drop.createdAt;
+        const alpha = Math.max(0, Math.min(1, 1 - Math.max(0, age - 950) / 900));
+        const floatY = MOTION_REDUCED ? 0 : (age / 1850) * 30;
+        const dy = hs.y - TILE_H * 1.15 - idx * (dropFont + 6) - floatY;
+        const tw = ctx.measureText(drop.text).width;
+        ctx.fillStyle = `rgba(14, 18, 12, ${(0.82 * alpha).toFixed(2)})`;
+        ctx.fillRect(hs.x - tw / 2 - 6, dy - dropFont * 0.65, tw + 12, dropFont * 1.3);
+        ctx.strokeStyle = `rgba(0, 230, 118, ${(0.65 * alpha).toFixed(2)})`;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(hs.x - tw / 2 - 6, dy - dropFont * 0.65, tw + 12, dropFont * 1.3);
+        ctx.fillStyle = `rgba(165, 255, 190, ${alpha.toFixed(2)})`;
+        ctx.fillText(drop.text, hs.x, dy);
+      });
+    }
+
+    // Active Hero Overhead Emote Bubble
+    if (state.activeEmote && state.activeEmote.untilMs > now) {
+      const hs = toScreen(state.player.tileX, state.player.tileY);
+      const msg = `${state.activeEmote.emoji} ${state.activeEmote.label}!`;
+      const emoteFont = Math.max(11, Math.round(11 * Math.min(1.35, zoom * 0.7)));
+      ctx.font = `bold ${emoteFont}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      const tw = ctx.measureText(msg).width;
+      const by = hs.y - TILE_H * 0.9 - 22 * zoom;
+      ctx.fillStyle = "rgba(25, 18, 10, 0.92)";
+      ctx.fillRect(hs.x - tw / 2 - 8, by - emoteFont * 0.72, tw + 16, emoteFont * 1.44);
+      ctx.strokeStyle = "#FFD700";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(hs.x - tw / 2 - 8, by - emoteFont * 0.72, tw + 16, emoteFont * 1.44);
+      ctx.fillStyle = "#FFF8E1";
+      ctx.fillText(msg, hs.x, by);
     }
 
     // === PASS 4: Day-Night Cycle Lighting Overlay ===
@@ -1746,19 +1927,39 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     };
   }, [settings.videoQuality]);
 
-  const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+  const screenToTile = useCallback((clientX: number, clientY: number) => {
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const sx = e.clientX - rect.left;
-    const sy = e.clientY - rect.top;
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+    const w = canvas.clientWidth;
+    const h = canvas.clientHeight;
+    const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2 + camOffsetRef.current.x;
+    const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2 + camOffsetRef.current.y;
+    const a = (sx - w / 2 + camX) / (TILE_W / 2);
+    const b = (sy - h / 2 + camY) / (TILE_H / 2);
+    return { sx, sy, w, h, tx: Math.round((a + b) / 2), ty: Math.round((b - a) / 2) };
+  }, [state.player.tileX, state.player.tileY, TILE_W, TILE_H]);
 
-    const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2;
-    const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2;
-    const a = (sx - canvas.clientWidth / 2 + camX) / (TILE_W / 2);
-    const b = (sy - canvas.clientHeight / 2 + camY) / (TILE_H / 2);
-    const tx = Math.round((a + b) / 2);
-    const ty = Math.round((b - a) / 2);
+  const openTileMenuAt = useCallback((clientX: number, clientY: number) => {
+    const hit = screenToTile(clientX, clientY);
+    if (!hit) return;
+    const { sx, sy, w, h, tx, ty } = hit;
+    if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) return;
+    const entities = state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty);
+    const items = state.groundItems.filter(g => g.tileX === tx && g.tileY === ty);
+    setTileMenu({ sx, sy, w, h, tx, ty, entities, items });
+  }, [screenToTile, state.zone.width, state.zone.height, state.entities, state.groundItems]);
+
+  const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    const hit = screenToTile(e.clientX, e.clientY);
+    if (!hit) return;
+    const { tx, ty } = hit;
 
     const clickedEntity = state.entities.find(en => !en.isDead && en.tileX === tx && en.tileY === ty);
     if (clickedEntity) { onEntityClick(clickedEntity); return; }
@@ -1770,7 +1971,78 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       setState(s => { s.combatTargetId = null; s.skillingTargetId = null; s.path = findPath(s, s.player.tileX, s.player.tileY, tx, ty); });
       forceUpdate();
     }
-  }, [state, setState, forceUpdate, onEntityClick, onGroundItemClick, TILE_W, TILE_H]);
+  }, [screenToTile, state, setState, forceUpdate, onEntityClick, onGroundItemClick]);
+
+  const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    cancelLongPress();
+    if (tileMenu) setTileMenu(null);
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointersRef.current.size === 1) {
+      suppressClickRef.current = false;
+      const cx = e.clientX;
+      const cy = e.clientY;
+      dragOriginRef.current = {
+        x: cx,
+        y: cy,
+        camX: camOffsetRef.current.x,
+        camY: camOffsetRef.current.y,
+      };
+      if (e.button === 0 || e.pointerType !== "mouse") {
+        longPressTimerRef.current = window.setTimeout(() => {
+          longPressTimerRef.current = null;
+          suppressClickRef.current = true;
+          if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(25);
+          openTileMenuAt(cx, cy);
+        }, 420);
+      }
+    } else if (pointersRef.current.size === 2) {
+      const pts = Array.from(pointersRef.current.values());
+      pinchStartDistRef.current = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      pinchStartZoomRef.current = zoom;
+      dragOriginRef.current = null;
+      suppressClickRef.current = true;
+    }
+  }, [zoom, cancelLongPress, openTileMenuAt, tileMenu]);
+
+  const handlePointerMove = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (!pointersRef.current.has(e.pointerId)) return;
+    pointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+    if (pointersRef.current.size === 2 && pinchStartDistRef.current) {
+      cancelLongPress();
+      const pts = Array.from(pointersRef.current.values());
+      const dist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+      if (pinchStartDistRef.current > 10) {
+        updateZoom(pinchStartZoomRef.current * (dist / pinchStartDistRef.current));
+      }
+      suppressClickRef.current = true;
+      return;
+    }
+
+    if (pointersRef.current.size === 1 && dragOriginRef.current) {
+      const dx = e.clientX - dragOriginRef.current.x;
+      const dy = e.clientY - dragOriginRef.current.y;
+      if (Math.hypot(dx, dy) > 8) {
+        cancelLongPress();
+        suppressClickRef.current = true;
+        const nextX = Math.max(-720, Math.min(720, dragOriginRef.current.camX - dx));
+        const nextY = Math.max(-520, Math.min(520, dragOriginRef.current.camY - dy));
+        camOffsetRef.current = { x: nextX, y: nextY };
+        setIsPanned(Math.abs(nextX) > 2 || Math.abs(nextY) > 2);
+      }
+    }
+  }, [updateZoom, cancelLongPress]);
+
+  const handlePointerUp = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
+    cancelLongPress();
+    pointersRef.current.delete(e.pointerId);
+    if (pointersRef.current.size < 2) {
+      pinchStartDistRef.current = null;
+    }
+    if (pointersRef.current.size === 0) {
+      dragOriginRef.current = null;
+    }
+  }, [cancelLongPress]);
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -1783,6 +2055,15 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       <canvas
         ref={canvasRef}
         onClick={handleClick}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          cancelLongPress();
+          openTileMenuAt(e.clientX, e.clientY);
+        }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
         style={{ width: "100%", height: "100%", display: "block", cursor: "pointer", touchAction: "none" }}
       />
 
@@ -1791,7 +2072,10 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         <div
           ref={perfRef}
           style={{
-            position: "absolute", bottom: 6, left: 8, zIndex: 60,
+            position: "absolute",
+            bottom: "calc(6px + env(safe-area-inset-bottom))",
+            left: "calc(8px + env(safe-area-inset-left))",
+            zIndex: 60,
             font: "bold 10px monospace", color: "#9CFF9C",
             background: "rgba(0,0,0,0.6)", padding: "2px 5px", borderRadius: 3,
             pointerEvents: "none",
@@ -1803,8 +2087,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           never covers the top-left status strip (title, coins, combat level). */}
       <div style={{
         position: "absolute",
-        top: 112,
-        right: 10,
+        top: "calc(112px + env(safe-area-inset-top))",
+        right: "calc(10px + env(safe-area-inset-right))",
         display: "flex",
         alignItems: "center",
         gap: 3,
@@ -1815,6 +2099,24 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         boxShadow: "0 2px 6px rgba(0,0,0,0.6)",
         zIndex: 50,
       }}>
+        {isPanned && (
+          <button
+            onClick={recenterCamera}
+            title="Recenter Camera on Hero"
+            style={{
+              background: "linear-gradient(180deg, #1B5E20 0%, #0D3B12 100%)",
+              border: "1px solid #66BB6A",
+              color: "#E8F5E9",
+              fontSize: 10,
+              fontWeight: "bold",
+              padding: "1px 6px",
+              borderRadius: 3,
+              cursor: "pointer",
+            }}
+          >
+            🎯 Center
+          </button>
+        )}
         <button
           onClick={() => updateZoom(zoom - 0.15)}
           title="Zoom Out (−)"
@@ -1863,6 +2165,144 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ➕
         </button>
       </div>
+
+      {/* Long-Press / Right-Click Touch Action Context Menu */}
+      {tileMenu && (
+        <div
+          onClick={() => setTileMenu(null)}
+          style={{ position: "absolute", inset: 0, zIndex: 90 }}
+        >
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              position: "absolute",
+              left: Math.max(8, Math.min(tileMenu.w - 228, tileMenu.sx - 40)),
+              top: Math.max(8, Math.min(tileMenu.h - 210, tileMenu.sy - 16)),
+              width: 220,
+              maxHeight: Math.max(150, tileMenu.h - 24),
+              overflowY: "auto",
+              background: "rgba(22, 16, 12, 0.96)",
+              border: "1.5px solid #A9825B",
+              borderRadius: 8,
+              boxShadow: "0 10px 28px rgba(0,0,0,0.85)",
+              padding: 6,
+              display: "flex",
+              flexDirection: "column",
+              gap: 4,
+              userSelect: "none",
+            }}
+          >
+            <div style={{ color: "#FFD700", fontSize: 10, fontWeight: "bold", padding: "2px 4px", borderBottom: "1px solid #4A3A2A" }}>
+              Choose Action · Tile ({tileMenu.tx}, {tileMenu.ty})
+            </div>
+            {tileMenu.items.map(item => {
+              const def = getItem(item.itemId);
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => { onGroundItemClick(item); setTileMenu(null); }}
+                  style={{
+                    background: "linear-gradient(180deg, #2E241A 0%, #1C150E 100%)",
+                    border: "1px solid #8D6E63",
+                    color: "#A5D6A7",
+                    fontSize: 10.5,
+                    fontWeight: "bold",
+                    padding: "6px 8px",
+                    borderRadius: 5,
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
+                >
+                  🎒 Take {def.name}{item.amount > 1 ? ` ×${item.amount}` : ""}
+                </button>
+              );
+            })}
+            {tileMenu.entities.map(en => (
+              <div key={en.id} style={{ display: "flex", gap: 4 }}>
+                <button
+                  onClick={() => { onEntityClick(en); setTileMenu(null); }}
+                  style={{
+                    flex: 1,
+                    background: en.isCombatNpc
+                      ? "linear-gradient(180deg, #6D1B1B 0%, #3E0F0F 100%)"
+                      : "linear-gradient(180deg, #2E241A 0%, #1C150E 100%)",
+                    border: en.isCombatNpc ? "1px solid #EF5350" : "1px solid #6A4E38",
+                    color: "#FFF",
+                    fontSize: 10,
+                    fontWeight: "bold",
+                    padding: "6px 8px",
+                    borderRadius: 5,
+                    textAlign: "left",
+                    cursor: "pointer",
+                  }}
+                >
+                  {en.isCombatNpc ? "⚔️ Attack" : en.isNpc ? "💬 Talk" : "⚒️ Use"} {en.name}
+                  {en.combatLevel > 0 ? ` (Lv.${en.combatLevel})` : ""}
+                </button>
+                <button
+                  onClick={() => {
+                    setState(s => {
+                      addChat(s, `🔍 ${en.emoji} ${en.name}: ${en.examineText || "An object of interest."}`, "#B3E5FC");
+                    });
+                    forceUpdate();
+                    setTileMenu(null);
+                  }}
+                  title={`Examine ${en.name}`}
+                  style={{
+                    background: "#263238",
+                    border: "1px solid #607D8B",
+                    color: "#E0F7FA",
+                    fontSize: 10,
+                    fontWeight: "bold",
+                    padding: "6px 8px",
+                    borderRadius: 5,
+                    cursor: "pointer",
+                  }}
+                >
+                  🔍
+                </button>
+              </div>
+            ))}
+            <button
+              onClick={() => {
+                setState(s => {
+                  s.combatTargetId = null;
+                  s.skillingTargetId = null;
+                  s.path = findPath(s, s.player.tileX, s.player.tileY, tileMenu.tx, tileMenu.ty);
+                });
+                forceUpdate();
+                setTileMenu(null);
+              }}
+              style={{
+                background: "#1B1510",
+                border: "1px solid #4A3A2A",
+                color: "#D7CCC8",
+                fontSize: 10,
+                padding: "5px 8px",
+                borderRadius: 5,
+                textAlign: "left",
+                cursor: "pointer",
+              }}
+            >
+              👣 Walk Here ({tileMenu.tx}, {tileMenu.ty})
+            </button>
+            <button
+              onClick={() => setTileMenu(null)}
+              style={{
+                background: "transparent",
+                border: "1px solid #3A2A1A",
+                color: "#9E9E9E",
+                fontSize: 9.5,
+                padding: "4px 8px",
+                borderRadius: 5,
+                cursor: "pointer",
+              }}
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Keyframes for the idle flash; kept local so no global stylesheet is needed. */}
       <style>{"@keyframes eldmereIdlePulse{0%,100%{opacity:.35}50%{opacity:1}}"}</style>

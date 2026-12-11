@@ -91,7 +91,7 @@ val buildWeb = tasks.register<Exec>("buildWeb") {
     outputs.dir(root.dir("web/dist"))
     // npm ci, not npm install: the lockfile is the contract; install can
     // silently resolve different versions than CI tested.
-    commandLine("sh", "-c", "if [ ! -d web/node_modules ]; then npm ci --prefix web; fi && npm run build --prefix web")
+    commandLine("sh", "-c", "if [ ! -d web/node_modules ]; then if [ -f web/package-lock.json ]; then npm ci --prefix web; else npm install --prefix web; fi; fi && npm run build --prefix web")
 }
 tasks.named("preBuild") {
     dependsOn(buildWeb)

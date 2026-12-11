@@ -7,9 +7,11 @@ import {
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
   finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, openRewardCasket, summonPet, interactPet,
   createMarketOffer, createGuild, openCryptChest, finishThornsRaid, pickpocketTarget,
-  reclaimGravestone
+  reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath
 } from "./engine";
+import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
+import { ZONES } from "./data/zones";
 
 // Tutorial speech is rebuilt on every render and the game renders once per
 // tick, so a bare setTimeout here advanced the step again and again and
@@ -33,7 +35,7 @@ import {
   questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt,
   objectiveRows, canComplete, npcDialogueLines, npcDialogueTopics, storyOnTalk, journalViewModel,
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
-  rankName, isQuestDone, endgameGoalsFor, type StoryQuest,
+  rankName, isQuestDone, endgameGoalsFor, activeObjective, type StoryQuest,
 } from "./storyEngine";
 import { playNpcVoice, stopNpcVoice } from "./npcVoice";
 import { isUniqueItem } from "./lootEngine";
@@ -106,7 +108,7 @@ const activeTabBtn: React.CSSProperties = {
 };
 
 const listStyle: React.CSSProperties = {
-  overflowY: "auto", flex: 1, maxHeight: 220, padding: 8,
+  overflowY: "auto", flex: 1, minHeight: 0, padding: 8,
 };
 
 const listItemStyle: React.CSSProperties = {
@@ -225,20 +227,100 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
 
 export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
   const [selected, setSelected] = useState<string | null>(null);
-  const bankEntries = Object.entries(state.player.bank).filter(([_, qty]) => qty > 0);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [qtyMode, setQtyMode] = useState<1 | 5 | 10 | "all">("all");
+  const q = searchQuery.trim().toLowerCase();
+
+  const bankEntries = Object.entries(state.player.bank).filter(([itemId, qty]) => {
+    if (qty <= 0) return false;
+    if (!q) return true;
+    return getItem(itemId).name.toLowerCase().includes(q);
+  });
+
+  const invEntries = state.player.inventory
+    .map((slot, idx) => ({ slot, idx }))
+    .filter(({ slot }) => {
+      if (!slot) return false;
+      if (!q) return true;
+      return getItem(slot.itemId).name.toLowerCase().includes(q);
+    });
 
   return (
     <div style={overlayStyle}>
-      <div style={dialogStyle}>
+      <div style={{ ...dialogStyle, width: "min(96vw, 480px)" }}>
         <div style={dialogHeader}>
           <span style={dialogTitle}>{t("🏦 Bank Vault")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ display: "flex", gap: 8, padding: 4, height: 250 }}>
+
+        {/* Search, Qty Mode, and Deposit Pack bar */}
+        <div style={{
+          display: "flex", alignItems: "center", gap: 6, padding: "6px 8px",
+          borderBottom: "1px solid #3A2F24", flexWrap: "wrap", background: "#1B1510",
+        }}>
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={e => setSearchQuery(e.target.value)}
+            placeholder="🔍 Search bank or pack..."
+            style={{
+              flex: "1 1 120px", minWidth: 100, background: "#251E17",
+              border: "1px solid #5A442E", color: "#FFF", borderRadius: 6,
+              padding: "4px 8px", fontSize: 10.5,
+            }}
+          />
+          <div style={{ display: "flex", gap: 3 }}>
+            {([1, 5, 10, "all"] as const).map(mode => (
+              <button
+                key={String(mode)}
+                onClick={() => setQtyMode(mode)}
+                style={{
+                  ...(qtyMode === mode ? activeTabBtn : tabBtn),
+                  padding: "3px 7px", fontSize: 9.5,
+                }}
+                title={`Set transfer quantity to ${mode === "all" ? "All" : mode}`}
+              >
+                {mode === "all" ? t("All") : `${mode}×`}
+              </button>
+            ))}
+          </div>
+          <button
+            onClick={() => {
+              setState(s => {
+                let moved = 0;
+                for (const slot of [...s.player.inventory]) {
+                  if (slot && !(slot as any).affix) {
+                    const before = s.player.bank[slot.itemId] ?? 0;
+                    depositToBank(s, slot.itemId, slot.amount);
+                    if ((s.player.bank[slot.itemId] ?? 0) > before) moved++;
+                  }
+                }
+                if (moved > 0) {
+                  addChat(s, `🏦 Deposited ${moved} plain stack(s) from your pack.`, "#00E5FF");
+                } else {
+                  addChat(s, "No plain pack items available to deposit.", "#FF9800");
+                }
+              });
+              forceUpdate();
+            }}
+            style={{
+              ...buyBtn,
+              padding: "4px 8px", fontSize: 9.5,
+              background: "linear-gradient(180deg, #5D4037 0%, #3E2723 100%)",
+              border: "1px solid #A1887F",
+            }}
+            title="Deposit all non-affixed items in pack"
+          >
+            📥 {t("Deposit Pack")}
+          </button>
+        </div>
+
+        <div style={{ display: "flex", gap: 8, padding: 4, flex: 1, minHeight: 0, maxHeight: "min(58vh, 260px)" }}>
           <div style={{ flex: 1, ...listStyle }}>
             <div style={{ color: "#888", fontSize: 10, padding: 4 }}>{t("Inventory")}</div>
-            {state.player.inventory.map((slot, i) => slot && (
-              <div key={i} onClick={() => setSelected(slot.itemId)} style={{
+            {invEntries.length === 0 && <div style={{ color: "#666", fontSize: 10, padding: 4 }}>{q ? t("No match") : t("Empty")}</div>}
+            {invEntries.map(({ slot, idx }) => slot && (
+              <div key={idx} onClick={() => setSelected(slot.itemId)} style={{
                 ...listItemStyle,
                 background: selected === slot.itemId ? "#4a3a2a" : "transparent",
                 cursor: "pointer",
@@ -247,7 +329,12 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
                 <span style={{ color: "#FFF", fontSize: 10, flex: 1 }}>{getItem(slot.itemId).name}</span>
                 <span style={{ color: "#aaa", fontSize: 10 }}>{slot.amount}</span>
                 <button
-                  onClick={(e) => { e.stopPropagation(); setState(s => { depositToBank(s, slot.itemId, slot.amount); }); forceUpdate(); }}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const amt = qtyMode === "all" ? slot.amount : Math.min(slot.amount, qtyMode);
+                    setState(s => { depositToBank(s, slot.itemId, amt); });
+                    forceUpdate();
+                  }}
                   style={buyBtn}
                 >→</button>
               </div>
@@ -255,18 +342,21 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
           </div>
           <div style={{ flex: 1, ...listStyle }}>
             <div style={{ color: "#888", fontSize: 10, padding: 4 }}>{t("Bank")}</div>
-            {bankEntries.length === 0 && <div style={{ color: "#666", fontSize: 10, padding: 4 }}>{t("Empty")}</div>}
-            {bankEntries.map(([itemId, qty]) => (
-              <div key={itemId} style={listItemStyle}>
-                <span style={{ fontSize: 14 }}>{getItem(itemId).iconEmoji}</span>
-                <span style={{ color: "#FFF", fontSize: 10, flex: 1 }}>{getItem(itemId).name}</span>
-                <span style={{ color: "#aaa", fontSize: 10 }}>{qty}</span>
-                <button
-                  onClick={() => { setState(s => { withdrawFromBank(s, itemId, qty); }); forceUpdate(); }}
-                  style={buyBtn}
-                >←</button>
-              </div>
-            ))}
+            {bankEntries.length === 0 && <div style={{ color: "#666", fontSize: 10, padding: 4 }}>{q ? t("No match") : t("Empty")}</div>}
+            {bankEntries.map(([itemId, qty]) => {
+              const amt = qtyMode === "all" ? qty : Math.min(qty, qtyMode);
+              return (
+                <div key={itemId} style={listItemStyle}>
+                  <span style={{ fontSize: 14 }}>{getItem(itemId).iconEmoji}</span>
+                  <span style={{ color: "#FFF", fontSize: 10, flex: 1 }}>{getItem(itemId).name}</span>
+                  <span style={{ color: "#aaa", fontSize: 10 }}>{qty}</span>
+                  <button
+                    onClick={() => { setState(s => { withdrawFromBank(s, itemId, amt); }); forceUpdate(); }}
+                    style={buyBtn}
+                  >←</button>
+                </div>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -281,7 +371,7 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>{t("🧪 Herbalism Laboratory")}</span>
           <span style={{ color: "#FFEE33", fontSize: 10, marginLeft: 8 }}>Lvl: {herbLvl}</span>
@@ -645,6 +735,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
   const [openSubShop, setOpenSubShop] = useState<string | null>(null);
   const [openBank, setOpenBank] = useState(false);
   const [openBounties, setOpenBounties] = useState(false);
+  const [openWorkshop, setOpenWorkshop] = useState(false);
   const [openTopic, setOpenTopic] = useState<number | null>(null);
   const isBanker = entity.type.includes("banker") || entity.type === "bank_booth";
   const isShopkeeper = entity.type.includes("shopkeeper") || entity.type === "npc_shopkeeper_weapons";
@@ -655,7 +746,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
   // routing, so talk objectives count for every NPC).
   const talkedRef = useRef(false);
   useEffect(() => {
-    if (talkedRef.current) return;
+    if (talkedRef.current || !entity.isNpc) return;
     talkedRef.current = true;
     setState(s => { storyOnTalk(s, entity.id, entity.type); });
     forceUpdate();
@@ -665,6 +756,74 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
 
   useEffect(() => () => stopNpcVoice(), []);
 
+  if (entity.type === "poh_teleport_portal") {
+    const bonuses = getCottageBonuses(state.player);
+    return (
+      <div style={overlayStyle}>
+        <div style={{ ...dialogStyle, width: "min(94vw, 360px)" }}>
+          <div style={dialogHeader}>
+            <span style={dialogTitle}>{t("🌀 Cottage Nexus Portal")}</span>
+            <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+          </div>
+          <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
+            <div style={{ color: "#D7CCC8", fontSize: 10.5, lineHeight: 1.4 }}>
+              Choose a destination anchored to your Hero&apos;s Cottage Portal Chamber:
+            </div>
+            <button
+              onClick={() => {
+                setState(s => {
+                  changeZone(s, "brindle_mainland");
+                  addChat(s, "🌀 Teleported to Brindle Mainland village.", "#00FF80");
+                  s.skillingTargetId = null;
+                });
+                forceUpdate();
+                onClose();
+              }}
+              style={{ ...buyBtn, padding: "8px 10px", textAlign: "center" }}
+            >
+              🏘️ {t("Teleport to Brindle Mainland")}
+            </button>
+            <button
+              disabled={!bonuses.hasPortalVolcano}
+              onClick={() => {
+                setState(s => {
+                  if (changeZone(s, "cindervale_isle")) {
+                    addChat(s, "🌋 Stepped through the Volcano Portal to Cindervale Isle!", "#FF7043");
+                  }
+                  s.skillingTargetId = null;
+                });
+                forceUpdate();
+                onClose();
+              }}
+              style={{
+                ...buyBtn,
+                padding: "8px 10px",
+                textAlign: "center",
+                background: bonuses.hasPortalVolcano
+                  ? "linear-gradient(180deg, #E65100 0%, #BF360C 100%)"
+                  : "#332B24",
+                border: bonuses.hasPortalVolcano ? "1px solid #FFAB91" : "1px solid #55473A",
+                opacity: bonuses.hasPortalVolcano ? 1 : 0.6,
+                cursor: bonuses.hasPortalVolcano ? "pointer" : "not-allowed",
+              }}
+            >
+              🌋 {t("Teleport to Cindervale Volcano")}
+            </button>
+            <button
+              onClick={() => setOpenWorkshop(true)}
+              style={{ ...tabBtn, padding: "6px 10px", textAlign: "center", color: "#FFD700" }}
+            >
+              ⚒️ {t("Open Cottage Workshop")}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (openWorkshop) {
+    return <HouseBuilderDialog state={state} setState={setState} forceUpdate={forceUpdate} onClose={() => setOpenWorkshop(false)} initialTab="workshop" />;
+  }
   if (openSubShop) {
     return <ShopDialog state={state} setState={setState} forceUpdate={forceUpdate} onClose={() => setOpenSubShop(null)} shopType={openSubShop} />;
   }
@@ -933,12 +1092,20 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
             )}
 
             {entity.type === "npc_estate_agent" && (
-              <button
-                onClick={() => setOpenSubShop("npc_estate_agent")}
-                style={{ ...buyBtn, padding: "6px 0", textAlign: "center", background: "linear-gradient(180deg, #795548 0%, #4E342E 100%)" }}
-              >
-                🏠 Estate Construction Store & Materials
-              </button>
+              <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+                <button
+                  onClick={() => setOpenSubShop("npc_estate_agent")}
+                  style={{ ...buyBtn, flex: 1, padding: "6px 0", textAlign: "center", background: "linear-gradient(180deg, #795548 0%, #4E342E 100%)" }}
+                >
+                  🏠 Estate Supply Store
+                </button>
+                <button
+                  onClick={() => setOpenWorkshop(true)}
+                  style={{ ...activeTabBtn, flex: 1, padding: "6px 0", textAlign: "center" }}
+                >
+                  ⚒️ Cottage Workshop
+                </button>
+              </div>
             )}
 
             {entity.type === "npc_kolvar" && (
@@ -1039,13 +1206,13 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 340, background: "linear-gradient(180deg, #F3E5AB 0%, #D4B26F 100%)", border: "2px solid #8D6E63", color: "#3E2723" }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 340px)", background: "linear-gradient(180deg, #F3E5AB 0%, #D4B26F 100%)", border: "2px solid #8D6E63", color: "#3E2723" }}>
         <div style={{ ...dialogHeader, background: "#8D6E63" }}>
           <span style={{ color: "#FFF", fontWeight: "bold", fontSize: 11 }}>{t("📜 Riddle Scroll")} ({clue.tier})</span>
           <span style={{ color: "#FFE082", fontSize: 9.5, marginLeft: 8 }}>{t("Step")} {clue.stepNumber}/{clue.totalSteps}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", flex: 1 }}>
           <div style={{ fontStyle: "italic", fontSize: 11.5, lineHeight: 1.5, background: "rgba(255,255,255,0.45)", padding: 10, borderRadius: 6, border: "1px dashed #8D6E63", textAlign: "center" }}>
             "{riddleTextOf(currentStep)}"
           </div>
@@ -1085,10 +1252,11 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
   );
 };
 
-export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
-  const [tab, setTab] = useState<"rooms" | "furniture">("rooms");
+export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" | "furniture" | "workshop" }> = ({ state, setState, forceUpdate, onClose, initialTab = "rooms" }) => {
+  const [tab, setTab] = useState<"rooms" | "furniture" | "workshop">(initialTab);
   const player = state.player;
   const conLevel = getSkillLevel(player, "construction");
+  const cottageBonuses = getCottageBonuses(player);
 
   const availableRooms: { type: HouseRoomType; name: string; reqLvl: number; cost: number; emoji: string }[] = [
     { type: "GARDEN", name: "Formal Garden", reqLvl: 1, cost: 1000, emoji: "🌳" },
@@ -1101,16 +1269,17 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 12 }}>{t("🏠 Estate Architecture Workshop")}</span>
           <span style={{ color: "#00E5FF", fontSize: 10, marginLeft: 8 }}>Con Lvl: {conLevel}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
-        <div style={{ display: "flex", gap: 4, padding: 4 }}>
+        <div style={{ display: "flex", gap: 4, padding: 4, flexWrap: "wrap" }}>
           <button onClick={() => setTab("rooms")} style={tab === "rooms" ? activeTabBtn : tabBtn}>{t("Build Rooms 🏛️")}</button>
           <button onClick={() => setTab("furniture")} style={tab === "furniture" ? activeTabBtn : tabBtn}>{t("Craft Furniture 🪚")}</button>
+          <button onClick={() => setTab("workshop")} style={tab === "workshop" ? activeTabBtn : tabBtn}>{t("Workshop & Portals 🌀")}</button>
         </div>
 
         <div style={listStyle}>
@@ -1146,29 +1315,138 @@ export const HouseBuilderDialog: React.FC<DialogProps> = ({ state, setState, for
                 </div>
               );
             })
-          ) : (
+          ) : tab === "furniture" ? (
             FURNITURE_RECIPES.map(f => {
-              const canCraft = conLevel >= f.levelReq;
+              const alreadyBuilt = player.house.rooms.some(rm => Object.values(rm.furniture ?? {}).includes(f.id));
+              const meetsLevel = conLevel >= f.levelReq;
+              const canBuild = !alreadyBuilt && meetsLevel;
+              const matList = f.materials.map(m => `${m.qty}x ${getItem(m.itemId).name}`).join(", ");
               return (
                 <div key={f.id} style={listItemStyle}>
                   <span style={{ fontSize: 18 }}>{f.emoji}</span>
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>{f.name}</span>
-                    <span style={{ color: "#FFD700", fontSize: 9 }}>Req: Lvl {f.levelReq} Con • +{f.xp} XP</span>
+                    <span style={{ color: meetsLevel ? "#00FF80" : "#FF4444", fontSize: 9 }}>
+                      Req: Lvl {f.levelReq} Con • {matList} • +{f.xp} XP
+                    </span>
                     <span style={{ color: "#AAA", fontSize: 9 }}>{f.bonusDescription}</span>
                   </div>
                   <button
+                    disabled={!canBuild}
                     onClick={() => {
                       setState(s => { buildFurniture(s, f.id); });
                       forceUpdate();
                     }}
-                    style={{ ...buyBtn, fontSize: 9 }}
+                    style={{
+                      ...buyBtn,
+                      background: alreadyBuilt ? "#333" : canBuild ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#42372A",
+                      fontSize: 9,
+                      cursor: canBuild ? "pointer" : "not-allowed",
+                    }}
                   >
-                    {t("Craft")}
+                    {alreadyBuilt ? `${t("Built")} ✅` : t("Craft")}
                   </button>
                 </div>
               );
             })
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+              <div style={cardStyle}>
+                <div style={{ color: "#00E5FF", fontSize: 10.5, fontWeight: "bold", marginBottom: 6 }}>
+                  🌀 {t("Cottage Nexus Portals")}
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                  <button
+                    disabled={!cottageBonuses.hasPortalBrindle}
+                    onClick={() => {
+                      setState(s => { changeZone(s, "brindle_mainland"); addChat(s, "🌀 Nexus teleport to Brindle Mainland!", "#00FF80"); });
+                      forceUpdate();
+                      onClose();
+                    }}
+                    style={{
+                      ...buyBtn,
+                      padding: "6px 8px",
+                      opacity: cottageBonuses.hasPortalBrindle ? 1 : 0.55,
+                      background: cottageBonuses.hasPortalBrindle ? "linear-gradient(180deg, #1E88E5 0%, #0D47A1 100%)" : "#332B24",
+                      cursor: cottageBonuses.hasPortalBrindle ? "pointer" : "not-allowed",
+                    }}
+                  >
+                    {cottageBonuses.hasPortalBrindle
+                      ? `🏘️ ${t("Teleport: Brindle Mainland")}`
+                      : `🔒 ${t("Brindle Portal (Build in Furniture tab)")}`}
+                  </button>
+                  <button
+                    disabled={!cottageBonuses.hasPortalVolcano}
+                    onClick={() => {
+                      setState(s => {
+                        if (changeZone(s, "cindervale_isle")) {
+                          addChat(s, "🌋 Nexus teleport to Cindervale Volcano!", "#FF7043");
+                        }
+                      });
+                      forceUpdate();
+                      onClose();
+                    }}
+                    style={{
+                      ...buyBtn,
+                      padding: "6px 8px",
+                      opacity: cottageBonuses.hasPortalVolcano ? 1 : 0.55,
+                      background: cottageBonuses.hasPortalVolcano ? "linear-gradient(180deg, #E65100 0%, #BF360C 100%)" : "#332B24",
+                      cursor: cottageBonuses.hasPortalVolcano ? "pointer" : "not-allowed",
+                    }}
+                  >
+                    {cottageBonuses.hasPortalVolcano
+                      ? `🌋 ${t("Teleport: Cindervale Volcano")}`
+                      : `🔒 ${t("Volcano Portal (Build Lvl 70 Con in Furniture)")}`}
+                  </button>
+                </div>
+              </div>
+
+              <div style={cardStyle}>
+                <div style={{ color: "#FFD700", fontSize: 10.5, fontWeight: "bold", marginBottom: 4 }}>
+                  ⚒️ {t("Plank Workbench (Saw Logs at Home)")}
+                </div>
+                {!cottageBonuses.hasWorkbench ? (
+                  <div style={{ color: "#AAA", fontSize: 9.5 }}>
+                    🔒 Build the Workshop room &amp; Plank Workbench (Lvl 15 Construction) to saw logs into planks for free.
+                  </div>
+                ) : (
+                  WORKBENCH_PLANK_RECIPES.map(r => {
+                    const logDef = getItem(r.logId);
+                    const plankDef = getItem(r.plankId);
+                    const have = countItem(player, r.logId);
+                    const canSaw = conLevel >= r.levelReq && have > 0;
+                    return (
+                      <div key={r.logId} style={listItemStyle}>
+                        <span style={{ fontSize: 16 }}>{plankDef.iconEmoji}</span>
+                        <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                          <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>
+                            1× {logDef.name} → {plankDef.name}
+                          </span>
+                          <span style={{ color: conLevel >= r.levelReq ? "#00FF80" : "#FF4444", fontSize: 9 }}>
+                            Lvl {r.levelReq} Con • Have: {have} • +{r.xp} XP
+                          </span>
+                        </div>
+                        <button
+                          disabled={!canSaw}
+                          onClick={() => {
+                            setState(s => { sawPlankAtWorkbench(s, r.logId); });
+                            forceUpdate();
+                          }}
+                          style={{
+                            ...buyBtn,
+                            fontSize: 9,
+                            background: canSaw ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#42372A",
+                            cursor: canSaw ? "pointer" : "not-allowed",
+                          }}
+                        >
+                          {t("Saw")}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
           )}
         </div>
       </div>
@@ -1182,13 +1460,13 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380, border: "2px solid #E040FB" }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 380px)", border: "2px solid #E040FB" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #4A148C 0%, #1A0033 100%)" }}>
           <span style={{ color: "#E040FB", fontWeight: "bold", fontSize: 12 }}>{t("🐉 Chambers of the Deep Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
           <p style={{ color: "#FFF", fontSize: 9.5, lineHeight: 1.4 }}>
             Delve deep into the ancient Mount Quillmere ruins. Battle through 3 chambers of mythical titans to claim legendary rewards!
           </p>
@@ -1256,13 +1534,13 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 360, border: "2px solid #00BCD4" }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 360px)", border: "2px solid #00BCD4" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #006064 0%, #002224 100%)" }}>
           <span style={{ color: "#00E5FF", fontWeight: "bold", fontSize: 12 }}>{t("🐾 Pet Menagerie & Companions")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
           {activePet ? (
             <div style={{ background: "#0A1F24", border: "1px solid #00838F", borderRadius: 6, padding: 8, textAlign: "center" }}>
               <div style={{ fontSize: 32 }}>{activePet.emoji}</div>
@@ -1353,12 +1631,12 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 400 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚖️ Brindle Grand Market")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", flex: 1 }}>
           <div style={{ display: "flex", gap: 8 }}>
             <button
               onClick={() => setIsBuy(true)}
@@ -1447,12 +1725,12 @@ export const BattleHonoursDialog: React.FC<DialogProps> = ({ state, onClose }) =
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 400 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🏆 Battle Honours")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
           <div style={{ display: "flex", justifyContent: "space-between", background: "#1A1A1A", padding: "6px 10px", borderRadius: 4, border: "1px solid #333" }}>
             <span style={{ color: "#00E5FF", fontSize: 9, fontWeight: "bold" }}>{t("Tasks Completed:")} {ca.completedTasks.length}/{BATTLE_HONOURS.length}</span>
             <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>Ghalak Hilts Unlocked: {ca.completedTasks.length}</span>
@@ -1491,12 +1769,12 @@ export const TreasureAlbumDialog: React.FC<DialogProps> = ({ state, onClose }) =
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 420 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 420px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("📖 Universal Treasure Album")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
           <div style={{ display: "flex", gap: 4, overflowX: "auto", paddingBottom: 4 }}>
             {TREASURE_ALBUM_CATEGORIES.map(c => (
               <button
@@ -1536,12 +1814,12 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🚩 Guild Hall & Registrar")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", flex: 1 }}>
           {player.guild ? (
             <div style={{ display: "flex", flexDirection: "column", gap: 8, background: "#1A1510", padding: 10, borderRadius: 6, border: "1px solid #8D6E63" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
@@ -1594,12 +1872,12 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚰️ Sunken Crypts Mound")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", flex: 1 }}>
           <div style={{ background: "#1A1510", padding: 10, borderRadius: 6, border: "1px solid #8D6E63", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ color: "#FFD700", fontSize: 11, fontWeight: "bold" }}>{t("Defeat the six Crypt Wardens!")}</span>
             <span style={{ color: "#AAA", fontSize: 9 }}>{t("Total Crypt Chests Looted:")} {bs.chestsLooted}</span>
@@ -1624,12 +1902,12 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
 export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 380 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🩸 Theatre of Thorns Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", flex: 1 }}>
           <div style={{ background: "#1A1010", padding: 10, borderRadius: 6, border: "1px solid #C62828", display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ color: "#E53935", fontSize: 11, fontWeight: "bold" }}>Verza Thorne's Sanguine Chamber</span>
             <span style={{ color: "#AAA", fontSize: 9 }}>Face the Thorn Matron, Bramble Hulk, Sothren, and Verza Thorne for Scythe of Thorne & Sanguine Staff!</span>
@@ -1666,18 +1944,274 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
   ];
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: 360 }}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 360px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🥇 Your Records")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 6, overflowY: "auto", flex: 1 }}>
           <p style={{ color: "#AAA", fontSize: 9, margin: 0 }}>Stored only on this device. Eldmere: The Ninth Oath is single-player and offline — there is no online leaderboard.</p>
           {rows.map(([k, v]) => (
             <div key={k} style={{ display: "flex", justifyContent: "space-between", background: "#181410", padding: "6px 8px", borderRadius: 4, border: "1px solid #333", fontSize: 9 }}>
               <span style={{ color: "#AAA" }}>{k}</span><span style={{ color: "#FFF", fontWeight: "bold" }}>{v}</span>
             </div>
           ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// === Artisan Crafting & Fletching Workshop Dialog ===
+export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
+  const [filter, setFilter] = useState<"all" | "Crafting" | "Fletching">("all");
+  const player = state.player;
+  const craftLvl = getSkillLevel(player, "crafting");
+  const fletchLvl = getSkillLevel(player, "fletching");
+  const allRecipes = [...CRAFTING_RECIPES, ...FLETCHING_RECIPES];
+  const shown = filter === "all" ? allRecipes : allRecipes.filter(r => r.skillName === filter);
+
+  return (
+    <div style={overlayStyle}>
+      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
+        <div style={dialogHeader}>
+          <span style={dialogTitle}>{t("🛠️ Artisan Crafting & Fletching")}</span>
+          <span style={{ color: "#00E5FF", fontSize: 9.5 }}>
+            Craft {craftLvl} · Fletch {fletchLvl}
+          </span>
+          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+        </div>
+
+        <div style={{ display: "flex", gap: 4, padding: 6, borderBottom: "1px solid #3A2F24", flexWrap: "wrap" }}>
+          {(["all", "Crafting", "Fletching"] as const).map(f => (
+            <button key={f} onClick={() => setFilter(f)} style={filter === f ? activeTabBtn : tabBtn}>
+              {f === "all" ? t("All Recipes") : f === "Crafting" ? "🧵 Crafting" : "🏹 Fletching"}
+            </button>
+          ))}
+        </div>
+
+        <div style={listStyle}>
+          {shown.map(recipe => {
+            const skillLvl = getSkillLevel(player, recipe.skillName.toLowerCase());
+            const meetsLevel = skillLvl >= recipe.reqLevel;
+            const hasMats = recipe.inputs.every(inp => countItem(player, inp.itemId) >= inp.qty);
+            const canCraft = meetsLevel && hasMats;
+            return (
+              <div key={recipe.id} style={{ ...listItemStyle, opacity: meetsLevel ? 1 : 0.72 }}>
+                <span style={{ fontSize: 20 }}>{recipe.emoji}</span>
+                <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                  <span style={{ color: "#FFF", fontSize: 10.5, fontWeight: "bold" }}>{recipe.name}</span>
+                  <span style={{ color: meetsLevel ? "#00FF80" : "#FF5252", fontSize: 9 }}>
+                    Req: Lvl {recipe.reqLevel} {recipe.skillName} · +{recipe.xp} XP
+                  </span>
+                  <span style={{ color: "#BCA98F", fontSize: 9 }}>
+                    {recipe.inputs.map(inp => {
+                      const have = countItem(player, inp.itemId);
+                      return `${inp.qty}× ${getItem(inp.itemId).name} (${have}/${inp.qty} ${have >= inp.qty ? "✅" : "❌"})`;
+                    }).join(" + ")}
+                  </span>
+                </div>
+                <button
+                  disabled={!canCraft}
+                  onClick={() => {
+                    setState(s => { craftProductionRecipe(s, recipe.id); });
+                    forceUpdate();
+                  }}
+                  style={{
+                    ...buyBtn,
+                    fontSize: 9.5,
+                    background: canCraft ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#42372A",
+                    cursor: canCraft ? "pointer" : "not-allowed",
+                  }}
+                >
+                  {t("Craft")}
+                </button>
+              </div>
+            );
+          })}
+          <div style={{ ...cardStyle, marginTop: 8, fontSize: 9.5, color: "#C5B9AD", lineHeight: 1.45 }}>
+            💡 <strong>Tip:</strong> Keep a Knife in your pack to carve Yew Logs directly into an Unstrung Yew Shortbow at Fletching 60, or saw logs into planks at your Cottage Workbench.
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// === Interactive Zone & World Atlas Dialog ===
+const ZONE_CONNECTIONS: Record<string, string> = {
+  starter_isle: "Starter region · Board Ferry at South Dock to Brindle",
+  brindle_mainland: "Central hub · Connects to Crypts, Cottage, Farms & Ferries",
+  hero_cottage: "Private estate · Enter from Brindle Cottage Portal",
+  grimjaw_lair: "Cave dungeon · Enter from Brindle Goblin Cave",
+  skeleton_crypt: "Crypt dungeon · Enter from Brindle Graveyard Gate",
+  dragon_crypt: "Volcanic cavern · Sail on Brindle East Expedition Ship",
+  cindervale_isle: "Volcanic island · Requires Anti-Dragon Shield (Ship or Volcano Portal)",
+  ember_caves: "10-wave survival arena · Enter via Brindle Southeast Arena Portal",
+  slayer_crypt: "Slayer dungeon · Enter from Slayer Master's Crypt Gate",
+  deep_emberwilds: "High-risk frontier · Cross North Boundary in Brindle",
+  chambers_of_the_deep: "3-boss expedition · Mount Quillmere Raid Portal",
+  farming_guild: "Herb & crop sanctuary · North Farming Gate",
+  guild_hall: "Private guild coffer · Guild Registrar in Brindle",
+  sunken_crypts: "Six-warden crypt · Sunken Mound",
+  theatre_of_thorns: "Sanguine raid · Verza Thorne's Arena",
+  shattered_gods_dungeon: "Twin warlords · Shattered Gods Rift",
+};
+
+export const ZoneMapDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
+  const [tab, setTab] = useState<"zone" | "atlas">("zone");
+  const zone = state.zone;
+  const targetEntityId = activeObjective(state)?.targetEntityId;
+  const allZones = Object.values(ZONES);
+
+  const tileColor = (tx: number, ty: number) => {
+    const tType = zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS";
+    switch (tType) {
+      case "WATER":
+      case "OCEAN_WATER": return "#1E5B88";
+      case "LAVA": return "#C62828";
+      case "WALL_STONE":
+      case "WALL_WOOD": return "#3B2B22";
+      case "FENCE": return "#6D4C41";
+      case "DIRT":
+      case "AUTUMN_DIRT": return "#8D6E63";
+      case "PATH_COBBLE":
+      case "BRIDGE": return "#757575";
+      case "SAND":
+      case "BEACH_SAND": return "#C9A26B";
+      case "FLOOR_WOOD": return "#7A4B2A";
+      case "FLOOR_STONE":
+      case "MARBLE_STONE": return "#525661";
+      case "SWAMP_MUCK": return "#3E4A2A";
+      case "SNOW": return "#CFD8DC";
+      case "JUNGLE": return "#1B5E20";
+      default: return "#2F4E24";
+    }
+  };
+
+  return (
+    <div style={overlayStyle}>
+      <div style={{ ...dialogStyle, width: "min(96vw, 460px)" }}>
+        <div style={dialogHeader}>
+          <span style={dialogTitle}>🗺️ {zone.name}</span>
+          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+        </div>
+
+        <div style={{ display: "flex", gap: 4, padding: 6, borderBottom: "1px solid #3A2F24", flexWrap: "wrap" }}>
+          <button onClick={() => setTab("zone")} style={tab === "zone" ? activeTabBtn : tabBtn}>
+            📍 {t("Zone Map")}
+          </button>
+          <button onClick={() => setTab("atlas")} style={tab === "atlas" ? activeTabBtn : tabBtn}>
+            🌍 {t("World Atlas")} ({allZones.length})
+          </button>
+        </div>
+
+        <div style={{ padding: 10, overflowY: "auto", flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
+          {tab === "zone" ? (
+            <>
+              <div style={{ display: "flex", justifyContent: "center" }}>
+                <svg
+                  viewBox={`0 0 ${zone.width} ${zone.height}`}
+                  onClick={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const tx = Math.floor(((e.clientX - rect.left) / rect.width) * zone.width);
+                    const ty = Math.floor(((e.clientY - rect.top) / rect.height) * zone.height);
+                    if (tx < 0 || ty < 0 || tx >= zone.width || ty >= zone.height) return;
+                    const path = findPath(state, state.player.tileX, state.player.tileY, tx, ty);
+                    if (path.length === 0 && (tx !== state.player.tileX || ty !== state.player.tileY)) {
+                      setState(s => { addChat(s, `🗺️ (${tx}, ${ty}) is blocked or unreachable from here.`, "#FF9800"); });
+                      forceUpdate();
+                      return;
+                    }
+                    setState(s => {
+                      s.combatTargetId = null;
+                      s.skillingTargetId = null;
+                      s.path = path;
+                      addChat(s, `🗺️ Walking toward (${tx}, ${ty}) on the map.`, "#00E5FF");
+                    });
+                    forceUpdate();
+                    onClose();
+                  }}
+                  style={{
+                    width: "min(76vw, 290px)",
+                    maxHeight: "48vh",
+                    aspectRatio: `${zone.width} / ${zone.height}`,
+                    border: "2px solid #8D6E63",
+                    borderRadius: 6,
+                    background: "#121610",
+                    cursor: "crosshair",
+                    touchAction: "manipulation",
+                  }}
+                >
+                  {Array.from({ length: zone.height }, (_, ty) =>
+                    Array.from({ length: zone.width }, (_, tx) => (
+                      <rect key={`${tx},${ty}`} x={tx} y={ty} width={1.03} height={1.03} fill={tileColor(tx, ty)} />
+                    ))
+                  )}
+                  {state.entities.filter(en => !en.isDead).map(en => {
+                    const isQuestTarget = targetEntityId === en.id;
+                    const fill = en.isBoss
+                      ? "#FFD700"
+                      : en.type.includes("portal") || en.type.includes("ferry") || en.type.includes("ship") || en.type.includes("door") || en.type.includes("gate") || en.type.includes("dock") || en.type.includes("cave")
+                      ? "#E040FB"
+                      : en.isCombatNpc
+                      ? "#FF5252"
+                      : en.isNpc
+                      ? "#4FC3F7"
+                      : "#66BB6A";
+                    return (
+                      <g key={en.id}>
+                        {isQuestTarget && (
+                          <circle cx={en.tileX + 0.5} cy={en.tileY + 0.5} r={1.35} fill="none" stroke="#FFD700" strokeWidth={0.45} />
+                        )}
+                        <circle cx={en.tileX + 0.5} cy={en.tileY + 0.5} r={en.isBoss ? 0.72 : 0.48} fill={fill} />
+                      </g>
+                    );
+                  })}
+                  <circle cx={state.player.tileX + 0.5} cy={state.player.tileY + 0.5} r={0.95} fill="rgba(0,229,255,0.32)" />
+                  <circle cx={state.player.tileX + 0.5} cy={state.player.tileY + 0.5} r={0.55} fill="#FFF" stroke="#00E5FF" strokeWidth={0.3} />
+                </svg>
+              </div>
+              <div style={{
+                display: "flex", flexWrap: "wrap", gap: "4px 10px", justifyContent: "center",
+                fontSize: 9.5, color: "#D7CCC8", background: "#16110D", padding: "6px 8px", borderRadius: 6, border: "1px solid #3A2F24",
+              }}>
+                <span>🔵 Hero ({state.player.tileX},{state.player.tileY})</span>
+                <span>🟣 Portal/Ship</span>
+                <span>🟡 Boss</span>
+                <span>🔴 Enemy</span>
+                <span>🔵 NPC</span>
+                <span>🟢 Resource</span>
+                <span style={{ color: "#00E5FF" }}>Tap map to walk</span>
+              </div>
+            </>
+          ) : (
+            allZones.map(z => {
+              const isCurrent = z.id === state.zoneId;
+              return (
+                <div
+                  key={z.id}
+                  style={{
+                    ...cardStyle,
+                    marginBottom: 4,
+                    border: isCurrent ? "1.5px solid #00E5FF" : "1px solid #4A3A2A",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                    <span style={{ color: isCurrent ? "#00E5FF" : "#FFF", fontSize: 10.5, fontWeight: "bold" }}>
+                      {isCurrent ? "📍 " : "🗺️ "}{z.name}
+                    </span>
+                    <span style={{ color: "#FFD700", fontSize: 9 }}>
+                      {z.width}×{z.height} · 🎵 {z.musicTrack}
+                    </span>
+                  </div>
+                  <div style={{ color: "#BCA98F", fontSize: 9.5, marginTop: 3 }}>
+                    {ZONE_CONNECTIONS[z.id] ?? "Accessible realm region."}
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import React from "react";
 import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
-import { deriveStats } from "../characterStats";
+import { deriveStats, getCottageBonuses } from "../characterStats";
 import { t } from "../i18n";
 
 interface CharacterSheetProps {
@@ -50,6 +50,7 @@ const VitalsBar: React.FC<{ label: string; value: string; percent: number; from:
 
 export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBonus, onClose }) => {
   const stats = deriveStats(player);
+  const cottage = getCottageBonuses(player);
   const title = player.activeTitle || "Squire of the Ninth Oath";
   const heroClass = player.class || "Warrior";
   const heroEmoji = player.emoji || "⚔️";
@@ -239,6 +240,44 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
                 <span style={{ color: "#B388FF", fontWeight: "bold" }}>{(stats.resistances.void * 100).toFixed(0)}%</span>
               </div>
             </div>
+          </div>
+
+          {/* Hero's Cottage Furniture Blessings */}
+          <div style={{ background: "#18120E", padding: 10, borderRadius: 8, border: "1px solid #3A2B20" }}>
+            <SectionTitle icon="🏡">{t("Cottage Blessings")}</SectionTitle>
+            {cottage.builtCount === 0 ? (
+              <div style={{ color: "#9E958C", fontSize: 10, lineHeight: 1.4 }}>
+                {t("Craft furniture in Hero's Cottage (POH) to unlock passive blessings.")}
+              </div>
+            ) : (
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 10.5 }}>
+                {cottage.radianceBonus > 0 && (
+                  <div style={{ color: "#40C4FF" }}>
+                    ✝️ {cottage.hasGildedAltar ? "Gilded Altar" : "Oak Altar"}: +{cottage.radianceBonus} Oath Radiance regen & passive Prayer restore
+                  </div>
+                )}
+                {cottage.hasRepairStand && (
+                  <div style={{ color: "#69F0AE" }}>
+                    🛡️ Armour Repair Stand: +2 Armor Defense & 50% Gravestone reclaim fee discount
+                  </div>
+                )}
+                {cottage.hasPetCushion && (
+                  <div style={{ color: "#FFD700" }}>
+                    🛋️ Luxury Pet Cushion: +1 HP regen every 12 ticks while companion follows
+                  </div>
+                )}
+                {cottage.hasCombatDummy && (
+                  <div style={{ color: "#FFB300" }}>
+                    🎯 Undead Combat Dummy: Instant 100% Special Attack recharge on practice strikes
+                  </div>
+                )}
+                {cottage.radianceBonus === 0 && !cottage.hasRepairStand && !cottage.hasPetCushion && !cottage.hasCombatDummy && (
+                  <div style={{ color: "#B8AEA4" }}>
+                    🏠 {cottage.builtCount} cottage furnishing(s) installed.
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Equipped Armaments */}

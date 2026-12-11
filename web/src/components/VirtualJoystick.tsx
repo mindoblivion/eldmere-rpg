@@ -161,10 +161,10 @@ export const VirtualJoystick: React.FC<VirtualJoystickProps> = ({
       />
 
       {/* Direction indicators */}
-      <span style={{ position: "absolute", top: 3, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>▲</span>
-      <span style={{ position: "absolute", bottom: 3, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>▼</span>
-      <span style={{ position: "absolute", left: 5, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>◀</span>
-      <span style={{ position: "absolute", right: 5, color: isActive ? "#FFD700" : "#8D6E63", fontSize: 8, fontWeight: "bold", opacity: isActive ? 0.9 : 0.6 }}>▶</span>
+      <span style={{ position: "absolute", top: 3, color: isActive ? "#FFD700" : "rgba(226, 204, 178, 0.72)", fontSize: 10, fontWeight: "bold", opacity: isActive ? 0.95 : 0.78, pointerEvents: "none" }}>▲</span>
+      <span style={{ position: "absolute", bottom: 3, color: isActive ? "#FFD700" : "rgba(226, 204, 178, 0.72)", fontSize: 10, fontWeight: "bold", opacity: isActive ? 0.95 : 0.78, pointerEvents: "none" }}>▼</span>
+      <span style={{ position: "absolute", left: 5, color: isActive ? "#FFD700" : "rgba(226, 204, 178, 0.72)", fontSize: 10, fontWeight: "bold", opacity: isActive ? 0.95 : 0.78, pointerEvents: "none" }}>◀</span>
+      <span style={{ position: "absolute", right: 5, color: isActive ? "#FFD700" : "rgba(226, 204, 178, 0.72)", fontSize: 10, fontWeight: "bold", opacity: isActive ? 0.95 : 0.78, pointerEvents: "none" }}>▶</span>
 
       {/* Draggable Knob */}
       <div

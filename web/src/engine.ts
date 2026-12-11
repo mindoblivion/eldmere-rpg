@@ -15,7 +15,7 @@ import {
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
 import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave } from "./storyEngine";
-import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage } from "./characterStats";
+import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage, getCottageBonuses } from "./characterStats";
 import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
 import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem } from "./lootEngine";
 import {
@@ -90,6 +90,8 @@ export interface PlayerState {
   questPoints: number;
   activePet?: string | null;
   autocastSpell?: string | null;
+  autoRetaliate?: boolean;
+  combatBoost?: { label: string; stat: string; expiresTick: number } | null; // transient
   frozenTicks?: number;
   activeSigils?: string[];
   activeRiddle?: ActiveRiddle | null;
@@ -144,6 +146,8 @@ export interface GameState {
   lastAttackedTick: number;
   npcAttackTick: number;
   isMoving: boolean;
+  activeEmote?: { emoji: string; label: string; untilMs: number } | null;
+  homeTeleportReadyTick?: number;
 }
 
 export interface ShopItem {
@@ -282,7 +286,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "saveVersion", "savedAt", "name", "tileX", "tileY", "hp", "maxHp", "prayer",
   "maxPrayer", "specEnergy", "specActive", "runEnergy", "skills", "inventory",
   "equipment", "bank", "combatStyle", "combatLevel", "class", "emoji",
-  "zoneId", "tutorialStep", "questPoints", "activePet", "autocastSpell",
+  "zoneId", "tutorialStep", "questPoints", "activePet", "autocastSpell", "autoRetaliate",
   "farmingPatches", "slayerTask", "slayerPoints", "emberCave", "house",
   "storyQuests", "factionRep", "titles", "activeTitle", "codexUnlocked",
   "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
@@ -330,6 +334,7 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       questPoints: state.player.questPoints ?? 0,
       activePet: state.player.activePet ?? null,
       autocastSpell: state.player.autocastSpell ?? null,
+      autoRetaliate: state.player.autoRetaliate !== false,
       farmingPatches: state.player.farmingPatches ?? [],
       slayerTask: state.player.slayerTask ?? null,
       slayerPoints: state.player.slayerPoints ?? 0,
@@ -889,6 +894,8 @@ export function createInitialState(): GameState {
     questPoints: int(saved?.questPoints, 0, 0, 9999),
     activePet: strOrNull(saved?.activePet),
     autocastSpell: strOrNull(saved?.autocastSpell),
+    autoRetaliate: saved?.autoRetaliate !== false,
+    combatBoost: null,
     frozenTicks: 0,
     activeSigils: stringList(saved?.activeSigils, 64),
     activeRiddle: sanitizeRiddle(saved?.activeRiddle),
@@ -992,7 +999,7 @@ export function spawnEntities(zone: ZoneDefinition): WorldEntity[] {
     const isObj = !!s.isInteractiveObject;
     const isNpcOnly = !!s.isNpc && !isCombat;
     const combatConf = COMBAT_NPCS[s.entityType];
-    const tunedHp = combatConf?.hp ?? 1;
+    const tunedHp = combatConf?.hp ?? (s.entityType === "poh_dummy" ? 120 : 1);
     const tunedMaxHit = combatConf?.maxHit ?? 1;
 
     return {
@@ -1270,6 +1277,14 @@ export function countItem(player: PlayerState, itemId: string): number {
   return count;
 }
 
+export function swapInventorySlots(state: GameState, a: number, b: number) {
+  const p = state.player;
+  if (a < 0 || b < 0 || a >= p.inventory.length || b >= p.inventory.length) return;
+  const temp = p.inventory[a];
+  p.inventory[a] = p.inventory[b];
+  p.inventory[b] = temp;
+}
+
 export function addChat(state: GameState, message: string, color = "#FFF") {
   state.chatLogs.push({ id: chatIdCounter++, message, color });
   if (state.chatLogs.length > 50) state.chatLogs.shift();
@@ -1359,6 +1374,9 @@ export function mitigatePlayerDamage(player: PlayerState, damage: number, damage
   let reduction = frac(stats.damageReduction) ?? 0;
   const res = damageType ? frac(stats.resistances?.[damageType]) : null;
   if (res !== null) reduction = 1 - (1 - reduction) * (1 - res);
+  if (player.combatBoost && (player.combatBoost.stat === "COMBAT" || player.combatBoost.stat === "DEFENCE")) {
+    reduction = 1 - (1 - reduction) * 0.9;
+  }
   reduction = Math.min(0.75, reduction); // balance cap: derived stats soften, never negate a fight
   return Math.max(0, Math.round(damage * (1 - reduction)));
 }
@@ -1388,6 +1406,9 @@ export function calcMaxHit(player: PlayerState): number {
   if (!ranged && player.activeSigils?.includes("sigil_cinder")) {
     maxHit = Math.max(maxHit + 1, Math.floor(maxHit * 1.15));
   }
+  if (player.combatBoost && (player.combatBoost.stat === "COMBAT" || player.combatBoost.stat === "STRENGTH")) {
+    maxHit = Math.max(maxHit + 1, Math.floor(maxHit * 1.15));
+  }
   return maxHit;
 }
 
@@ -1412,6 +1433,7 @@ export function calcHitChance(player: PlayerState, target: WorldEntity): number 
   // a flat nudge here (deriveStats accuracy fields are display-only sums of
   // the same level+gear already counted above).
   if (ranged && player.activeSigils?.includes("sigil_sylvan_eye")) baseChance += 0.05;
+  if (player.combatBoost && (player.combatBoost.stat === "COMBAT" || player.combatBoost.stat === "ATTACK")) baseChance += 0.06;
   return Math.max(0.2, Math.min(0.95, baseChance));
 }
 
@@ -1523,12 +1545,24 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     // because a low-level hero misses most swings on a level-5 goblin. Quest
     // rewards are not boosted, so the story keeps its own pace.
     const early = (player.combatLevel ?? 3) < 20 ? 4 : 1;
-    if (target.type === "practice_dummy") { /* safe practice: no XP */ }
+    const isDummy = target.type === "practice_dummy" || target.type === "poh_dummy";
+    if (isDummy) { /* safe practice: no XP */ }
     else if (rangedWeapon && style !== "DEFENSIVE") addXp(player, "ranged", Math.round(totalDamage * 4 * early));
     else if (style === "ACCURATE") addXp(player, "attack", Math.round(totalDamage * 4 * early));
     else if (style === "AGGRESSIVE") addXp(player, "strength", Math.round(totalDamage * 4 * early));
     else if (style === "DEFENSIVE") addXp(player, "defence", Math.round(totalDamage * 4 * early));
-    if (target.type !== "practice_dummy") addXp(player, "hitpoints", Math.round(totalDamage * 1.33 * early));
+    if (!isDummy) addXp(player, "hitpoints", Math.round(totalDamage * 1.33 * early));
+  }
+
+  if (target.type === "poh_dummy") {
+    target.currentHp = target.maxHp;
+    const prevSpec = player.specEnergy ?? 0;
+    const fullRecharge = getCottageBonuses(player).hasCombatDummy;
+    player.specEnergy = fullRecharge ? 100 : Math.min(100, prevSpec + 25);
+    if (player.specEnergy > prevSpec) {
+      addChat(state, `🎯 Combat dummy strike recharged your Special Attack (${player.specEnergy}%).`, "#00E5FF");
+    }
+    return;
   }
 
   if (target.currentHp <= 0) {
@@ -1580,13 +1614,25 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
   }
   soundEngine.playMagicCast(spell.sound);
   addHitMarker(state, target.tileX, target.tileY, damage, false, spellId !== "wind_strike");
-  if (target.type !== "practice_dummy") {
+  const isDummy = target.type === "practice_dummy" || target.type === "poh_dummy";
+  if (!isDummy) {
     addXp(player, "magic", damage * 4 + spell.baseXp);
     addXp(player, "hitpoints", Math.floor(damage * 1.33));
   }
   addChat(state, hit
     ? `${spell.emoji} ${spell.label} struck ${target.name} for ${damage} damage!${spell.freezeTicks ? ` Frozen ${target.frozenTicks ?? 0} ticks.` : ""}`
     : `${spell.emoji} ${spell.label} splashed off ${target.name}.`, spell.color);
+
+  if (target.type === "poh_dummy") {
+    target.currentHp = target.maxHp;
+    const prevSpec = player.specEnergy ?? 0;
+    const fullRecharge = getCottageBonuses(player).hasCombatDummy;
+    player.specEnergy = fullRecharge ? 100 : Math.min(100, prevSpec + 25);
+    if (player.specEnergy > prevSpec) {
+      addChat(state, `🎯 Combat dummy strike recharged your Special Attack (${player.specEnergy}%).`, "#00E5FF");
+    }
+    return;
+  }
 
   if (target.currentHp <= 0) {
     target.currentHp = 0;
@@ -1898,6 +1944,61 @@ export function changeZone(state: GameState, zoneId: string): boolean {
   return true;
 }
 
+const HOME_TELEPORT_COOLDOWN_TICKS = 50; // 30s cooldown
+
+export function homeTeleport(state: GameState): boolean {
+  const player = state.player;
+  if (player.emberCave?.active || player.raidState?.active || player.thornsRaidState?.active) {
+    addChat(state, "⚠️ Exit or finish your active instance before casting Home Teleport!", "#FF9800");
+    return false;
+  }
+  if (state.zoneId === "deep_emberwilds") {
+    addChat(state, "🚫 Deep Emberwilds wards jam Home Teleport! Head south past the ditch.", "#FF4444");
+    return false;
+  }
+  const readyAt = state.homeTeleportReadyTick ?? 0;
+  if (state.tick < readyAt) {
+    const secs = Math.max(1, Math.ceil((readyAt - state.tick) * 0.6));
+    addChat(state, `⏳ Home Teleport is recharging (${secs}s remaining).`, "#FF9800");
+    return false;
+  }
+  if (!changeZone(state, "brindle_mainland")) return false;
+  state.homeTeleportReadyTick = state.tick + HOME_TELEPORT_COOLDOWN_TICKS;
+  soundEngine.playMagicCast("wind_strike");
+  addChat(state, "🏠 Home Teleport whisked you back to Brindle Town!", "#00E5FF");
+  return true;
+}
+
+export function dropInventoryItem(state: GameState, slotIndex: number): boolean {
+  const player = state.player;
+  if (slotIndex < 0 || slotIndex >= player.inventory.length) return false;
+  const slot = player.inventory[slotIndex];
+  if (!slot) return false;
+  if (isBoundItem(slot.itemId)) {
+    addChat(state, "🔒 Bound items cannot be dropped.", "#FFD700");
+    return false;
+  }
+  const def = getItem(slot.itemId);
+  const affix = (slot as any).affix;
+  const displayName = affix?.displayName ?? def.name;
+  state.groundItems.push({
+    id: `ground_drop_${Date.now()}_${Math.random()}`,
+    itemId: slot.itemId,
+    name: displayName,
+    qty: slot.amount,
+    tileX: player.tileX,
+    tileY: player.tileY,
+    value: def.value,
+    despawnTick: state.tick + 200,
+    rarity: affix?.rarity ?? def.tier,
+    ...(affix ? { affix } : {}),
+  });
+  player.inventory[slotIndex] = null;
+  addChat(state, `🗑️ Dropped ${slot.amount > 1 ? `${slot.amount}x ` : ""}${displayName}.`, "#BDBDBD");
+  soundEngine.playUiClick();
+  return true;
+}
+
 export function pickupGroundItem(state: GameState, item: GroundItem) {
   const player = state.player;
   const affix = (item as any).affix;
@@ -2077,6 +2178,15 @@ export function consumeItem(state: GameState, slotIndex: number) {
     }
     if (def.boostStat) {
       soundEngine.playPotionDrink();
+      if (def.boostStat === "runEnergy") {
+        player.runEnergy = Math.min(100, (player.runEnergy ?? 100) + 40);
+      } else {
+        player.combatBoost = {
+          label: def.name.replace(/\s*\(\d+\)$/, ""),
+          stat: def.boostStat,
+          expiresTick: state.tick + 100,
+        };
+      }
       addChat(state, `✨ The potion surges through your veins! Your ${def.boostStat} stats are elevated.`, "#FFD700");
     }
     removeFromInventory(player, slot.itemId, 1);
@@ -2734,6 +2844,49 @@ export function offerBonesAtCottageAltar(state: GameState, boneItemId: string): 
   player.prayer = player.maxPrayer;
   soundEngine.playSkillSound("Prayer");
   addChat(state, `✨ The gods are pleased with your offering! (+${bonusXp} Prayer XP, Multiplier: x${multiplier})`, "#00E5FF");
+  return true;
+}
+
+export const WORKBENCH_PLANK_RECIPES: { logId: string; plankId: string; levelReq: number; xp: number }[] = [
+  { logId: "logs", plankId: "plank_wood", levelReq: 1, xp: 18 },
+  { logId: "oak_logs", plankId: "plank_oak", levelReq: 15, xp: 35 },
+  { logId: "willow_logs", plankId: "plank_teak", levelReq: 35, xp: 65 },
+  { logId: "magic_logs", plankId: "plank_mahogany", levelReq: 55, xp: 110 },
+];
+
+export function sawPlankAtWorkbench(state: GameState, logItemId: string): boolean {
+  const player = state.player;
+  if (!getCottageBonuses(player).hasWorkbench) {
+    addChat(state, "Build a Plank Workbench in your Workshop first!", "#FF4444");
+    return false;
+  }
+  const recipe = WORKBENCH_PLANK_RECIPES.find(r => r.logId === logItemId);
+  if (!recipe) return false;
+
+  const conLvl = getSkillLevel(player, "construction");
+  if (conLvl < recipe.levelReq) {
+    addChat(state, `Requires Level ${recipe.levelReq} Construction to saw ${getItem(recipe.plankId).name}.`, "#FF4444");
+    return false;
+  }
+  if (countItem(player, recipe.logId) < 1) {
+    addChat(state, `You need ${getItem(recipe.logId).name} in your pack.`, "#FF9800");
+    return false;
+  }
+  const logDef = getItem(recipe.logId);
+  const canFitAfterRemoval =
+    !logDef.isStackable ||
+    player.inventory.some(s => s === null) ||
+    player.inventory.some(s => s?.itemId === recipe.plankId);
+  if (!canFitAfterRemoval) {
+    addChat(state, "Your inventory is full!", "#FF4444");
+    return false;
+  }
+
+  removeFromInventory(player, recipe.logId, 1);
+  addToInventory(player, recipe.plankId, 1);
+  addXp(player, "construction", recipe.xp);
+  soundEngine.playConstructionHammer();
+  addChat(state, `🪚 Crafted 1x ${getItem(recipe.plankId).name} at your Workbench! (+${recipe.xp} Construction XP)`, "#00FF80");
   return true;
 }
 

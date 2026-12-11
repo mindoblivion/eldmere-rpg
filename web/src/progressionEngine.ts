@@ -1,5 +1,6 @@
 // Progression & World Gating Engine for Eldmere: The Ninth Oath
 import type { GameState, PlayerState } from "./engine";
+import { getCottageBonuses } from "./characterStats";
 import { COMBAT_NPCS } from "./data/gameConfig";
 
 export interface Gravestone {
@@ -18,12 +19,15 @@ export const deathPenalty = {
 
 export function deathReclaimFee(player: PlayerState): number {
   const deaths = player.gravestone?.deaths ?? 1;
-  const baseFee = 250 * Math.min(deaths, 4);
+  let fee = 250 * Math.min(deaths, 4);
   // Guildmasters and high-standing squires get a discount
   if (player.guild?.rank === "Owner" || player.activeTitle === "Grandmaster of Eldmere") {
-    return Math.floor(baseFee * 0.5);
+    fee = Math.floor(fee * 0.5);
   }
-  return baseFee;
+  if (getCottageBonuses(player).hasRepairStand) {
+    fee = Math.floor(fee * 0.5);
+  }
+  return fee;
 }
 
 export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; message: string } {

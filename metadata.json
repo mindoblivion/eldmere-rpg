@@ -1,6 +1,6 @@
 {
-  "name": "Dungeon Quest",
-  "description": "Cute Fantasy style MMORPG (alpha)",
+  "name": "Eldmere: The Ninth Oath",
+  "description": "Offline single-player fantasy RPG with quests, 24 skills, lantern sigils, and dungeon expeditions.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
