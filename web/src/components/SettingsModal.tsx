@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { loadSettings, saveSettings, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
 import { t, setLanguage } from "../i18n";
-import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, restoreSaveBackup } from "../saveSlots";
+import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, restoreSaveBackup, saveHealthText } from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
 
 interface SettingsModalProps {
@@ -125,6 +125,64 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </div>
                 </div>
 
+                <div style={{ ...controlRowStyle, marginTop: 16 }}>
+                  <label style={labelStyle}>{t("Reduce Motion:")}</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      onClick={() => updateSetting(s => { s.reduceMotion = true; })}
+                      style={{
+                        ...buttonStyle,
+                        background: settings.reduceMotion ? "#4caf50" : "#2e251f",
+                        borderColor: settings.reduceMotion ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("ON")}
+                    </button>
+                    <button
+                      onClick={() => updateSetting(s => { s.reduceMotion = false; })}
+                      style={{
+                        ...buttonStyle,
+                        background: !settings.reduceMotion ? "#2196F3" : "#2e251f",
+                        borderColor: !settings.reduceMotion ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("OFF")}
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                    {t("Stops bobbing, drifting sparks and rising damage numbers. The phone setting is used on first load.")}
+                  </p>
+                </div>
+
+                <div style={{ ...controlRowStyle, marginTop: 16 }}>
+                  <label style={labelStyle}>{t("Show FPS:")}</label>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button
+                      onClick={() => updateSetting(s => { s.showFps = true; })}
+                      style={{
+                        ...buttonStyle,
+                        background: settings.showFps ? "#4caf50" : "#2e251f",
+                        borderColor: settings.showFps ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("ON")}
+                    </button>
+                    <button
+                      onClick={() => updateSetting(s => { s.showFps = false; })}
+                      style={{
+                        ...buttonStyle,
+                        background: !settings.showFps ? "#2196F3" : "#2e251f",
+                        borderColor: !settings.showFps ? "#FFEE33" : "#5a4a3a",
+                      }}
+                    >
+                      {t("OFF")}
+                    </button>
+                  </div>
+                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                    {t("Small frame-rate readout at the bottom left. Use it to report a slow phone.")}
+                  </p>
+                </div>
+
                 <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 12 }}>
                   {t("💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.")}
                 </p>
@@ -211,6 +269,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 <p style={{ fontSize: 10, color: "#aaa", marginBottom: 12 }}>
                   {t("Eldmere: The Ninth Oath is offline with no accounts. Your hero is stored only on this device. Export a backup file before switching devices or clearing app data.")}
                 </p>
+                <p style={{ fontSize: 9, color: "#8a7a6a", marginBottom: 8 }}>
+                  {saveHealthText()}
+                </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   <button style={socialLinkBtnStyle} onClick={() => {
                     const data = localStorage.getItem("dungeon_quest_player_save") || "";
@@ -262,6 +323,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     a.href = URL.createObjectURL(blob); a.download = "eldmere-error-log.txt"; a.click();
                     URL.revokeObjectURL(a.href);
                   }}>🩺 {t("Export error log")}</button>
+                  <button style={{ ...socialLinkBtnStyle, borderColor: "#4CAF50" }} onClick={async () => {
+                    // Save health plus the error log, in one paste-able block.
+                    const text = `${saveHealthText()}\n\n${errorLogText()}`;
+                    try {
+                      await navigator.clipboard.writeText(text);
+                      alert(t("Diagnostics copied. Paste them into your bug report."));
+                    } catch (_e) {
+                      alert(text);
+                    }
+                  }}>📋 {t("Copy diagnostics")}</button>
                   {readErrorLog().length > 0 && (
                     <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                       clearErrorLog();

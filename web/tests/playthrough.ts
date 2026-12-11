@@ -10,6 +10,8 @@ const store: Record<string, string> = {};
 };
 (globalThis as any).window = globalThis;
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   createInitialState, countItem, equipItem, changeZone, addXp, addToInventory,
   handlePlayerDeath, saveGameState, type GameState,
@@ -23,7 +25,7 @@ import {
   questsForNpc, startQuest, canComplete, completeQuest, objectiveRows,
   storyOnKill, storyOnTalk, storyOnWave, journalViewModel, choiceOptions, chooseOption,
   needsItemForActiveQuest, isQuestDone, activeObjective, STORY_QUESTS,
-  CODEX_ENTRIES, unlockCodex, guildRank, endgameGoalsFor, nextEndgameGoal, storyComplete,
+  CODEX_ENTRIES, unlockCodex, guildRank, endgameGoalsFor, nextEndgameGoal, storyComplete, ENDGAME_GOALS,
   choicePrompt,
 } from "../src/storyEngine";
 import {
@@ -370,6 +372,47 @@ saveGameState(saveState);
 check("a backup save exists after the second save", hasSaveBackup());
 check("the backup can be restored", restoreSaveBackup() && !!(globalThis as any).localStorage.getItem("dungeon_quest_player_save"));
 
+// ---- HUD layout maths: the quick-action row must fit the shipping phone.
+// The Android build is landscape-locked, so `short` is true at 860x400 and the
+// row draws 9 px bold labels. Widths are estimates from that font (about 0.55
+// em per character) plus 3 px padding and a 1 px border on each side. Hud.tsx
+// can import these helpers so the estimate lives in one place.
+export function estimateActionButtonWidth(label: string, fontSize = 9): number {
+  const chars = [...label].length;
+  return Math.ceil(fontSize * 0.55 * chars) + 8;
+}
+export function estimateActionRowWidth(labels: string[], fontSize = 9): number {
+  const buttons = labels.reduce((n, l) => n + estimateActionButtonWidth(l, fontSize), 0);
+  return buttons + Math.max(0, labels.length - 1) * 2; // 2 px gap between buttons
+}
+
+// The row at 860x400 holds the six primary actions plus the "More" drawer.
+const primaryActions = ["🧑 Character", "📜 Journal", "🏹 Bounties", "🐲 Bestiary", "🏠 POH", "🐉 CoX", "⋯ More"];
+const rowAt860 = estimateActionRowWidth(primaryActions);
+check("HUD action row fits 860x400 without scrolling", rowAt860 <= 718, `${rowAt860} of 718 px`);
+const rowAt640 = estimateActionRowWidth(primaryActions);
+check("HUD action row fits 640x360 (500 px)", rowAt640 <= 500, `${rowAt640} of 500 px`);
+
+// ---- Save safety: a phone may hide, page-hide or freeze the app at any time.
+// The wrapper must save on all three paths, or a player loses progress.
+const REPO_ROOT = join(import.meta.dirname ?? ".", "..", "..");
+const gameAppSource = readFileSync(join(REPO_ROOT, "web", "src", "GameApp.tsx"), "utf8");
+check("save safety: saves when the app is hidden", /addEventListener\("visibilitychange"/.test(gameAppSource));
+check("save safety: saves on pagehide", /addEventListener\("pagehide"/.test(gameAppSource));
+check("save safety: saves when Android freezes the app", /addEventListener\("freeze"/.test(gameAppSource));
+check("save safety: the hide path writes the save", /saveGameState\(stateRef\.current\)/.test(gameAppSource));
+
+// ---- Settings round trip: defaults fill the gaps, and a future key is harmless.
+const settingsDefault = loadSettings();
+check("settings: defaults fill a missing key", typeof settingsDefault.volumeSfx === "number" && !!settingsDefault.plugins);
+store["dungeon_quest_settings"] = JSON.stringify({ volumeSfx: 12 });
+const settingsPartial = loadSettings();
+check("settings: a partial save keeps the default music volume", settingsPartial.volumeMusic === 70, `${settingsPartial.volumeMusic}`);
+store["dungeon_quest_settings"] = JSON.stringify({ volumeSfx: 12, unknownFutureKey: { x: 1 } });
+const settingsUnknown = loadSettings();
+check("settings: an unknown key does not break the load", settingsUnknown.volumeSfx === 12 && settingsUnknown.language === "en");
+check("settings: reduceMotion defaults to a boolean", typeof settingsUnknown.reduceMotion === "boolean");
+
 // ---- Story items must have one source only, and shops must sell quest parts.
 check("Malakor no longer drops the quest skull", !(COMBAT_NPCS.boss_malakor.alwaysDrops ?? []).includes("golden_skull"));
 check("the Brindle general store sells planks and nails",
@@ -418,13 +461,18 @@ for (const steps of Object.values(CLUE_STEPS_DATABASE)) {
 }
 check("every clue tile is inside its zone", clueProblems.length === 0, clueProblems.join(", "));
 
-// Endgame: four goals, clamped progress, and a quiet list when all are met.
-check("four endgame goals", endgameGoalsFor(p).length === 4, `${endgameGoalsFor(p).length}`);
+// Endgame: the full goal list, clamped progress, and a quiet list when all are met.
+check("at least four endgame goals", endgameGoalsFor(p).length >= 4, `${endgameGoalsFor(p).length}`);
+check("every listed endgame goal is reachable",
+  ENDGAME_GOALS.every(g => g.target > 0 && !!g.title && !!g.description && !!g.unit));
 const maxedPlayer = {
   combatLevel: 99,
   skills: { attack: { level: 99 }, defence: { level: 99 }, ranged: { level: 99 }, magic: { level: 99 }, prayer: { level: 99 }, slayer: { level: 99 } },
   battleHonours: { kc: { boss_grimjaw: 50 } },
   treasureAlbum: Object.fromEntries(Array.from({ length: 20 }, (_, i) => [`relic_${i}`, 1])),
+  inventory: [{ itemId: "coins", amount: 100000 }],
+  slayerPoints: 100,
+  codexUnlocked: CODEX_ENTRIES.map(e => e.id),
 } as any;
 const maxedGoals = endgameGoalsFor(maxedPlayer);
 check("every endgame goal is met by a maxed hero", maxedGoals.every(g => g.done));

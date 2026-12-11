@@ -116,6 +116,24 @@ function walk(dir: string) {
 walk(join(ROOT, "app", "src"));
 check("no native .so files, so the 16 KB page rule does not apply", nativeLibs.length === 0, nativeLibs.join(", "));
 
+// ---- Offline claim: a save that stays on the device needs no network code.
+// The listing says "offline", so any fetch, XHR, socket or beacon breaks it.
+const netCalls: string[] = [];
+function scanForNetwork(dir: string) {
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, entry.name);
+    if (entry.isDirectory()) { scanForNetwork(full); continue; }
+    if (!/\.[tj]sx?$/.test(entry.name)) continue;
+    const text = readFileSync(full, "utf8");
+    if (/\bfetch\(|XMLHttpRequest|new WebSocket|navigator\.sendBeacon/.test(text)) {
+      netCalls.push(full.slice(ROOT.length + 1));
+    }
+  }
+}
+scanForNetwork(join(ROOT, "web", "src"));
+check("the game has no network calls (offline claim holds)", netCalls.length === 0, netCalls.join(", "));
+
 // ---- Download size: the WebView payload is what the player installs.
 const assetDir = join(ROOT, "web", "src", "assets");
 let bytes = 0;

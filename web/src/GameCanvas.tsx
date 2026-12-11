@@ -3,7 +3,7 @@ import type { GameState, WorldEntity } from "./engine";
 import { activeObjective } from "./storyEngine";
 import { findPath } from "./engine";
 import { getItem } from "./data/items";
-import type { ZoneTileType } from "./types";
+import type { ZoneTileType, ZoneDefinition } from "./types";
 import type { GameSettings } from "./settings";
 import barrelUrl from "./assets/props/barrel.webp";
 import crateWoodenUrl from "./assets/props/crate_wooden.webp";
@@ -203,7 +203,7 @@ function drawNature(
       ellipse(ctx, cx, cy - h, w / 2, 2.8 * zoom, "#c2a878");
       return true;
     }
-    const wob = Math.sin(nowMs / 900 + cx * 0.05) * 1.2 * zoom;
+    const wob = MOTION_REDUCED ? 0 : Math.sin(nowMs / 900 + cx * 0.05) * 1.2 * zoom;
     const trunkH = (st.shape === "conifer" ? 20 : 24) * zoom;
     // Trunk, with a shaded right side.
     ctx.fillStyle = st.trunk;
@@ -431,8 +431,9 @@ function drawHumanoid(
   const phase = (opts.seed ?? 0) % 7;
   const moving = !!opts.moving;
   // Idle: a slow breath. Walking: a faster bounce and a leg swing.
-  const bob = (moving ? Math.abs(Math.sin(t * 10)) * 1.6 : Math.sin(t * 1.8 + phase) * 0.6) * zoom;
-  const swing = moving ? Math.sin(t * 10) : 0;
+  const bob = MOTION_REDUCED ? 0
+    : (moving ? Math.abs(Math.sin(t * 10)) * 1.6 : Math.sin(t * 1.8 + phase) * 0.6) * zoom;
+  const swing = MOTION_REDUCED ? 0 : moving ? Math.sin(t * 10) : 0;
   const base = cy - bob;
   const u = zoom * (pal.small ? 0.82 : 1);
   const ink = "rgba(0,0,0,0.45)";
@@ -604,6 +605,60 @@ interface RenderObj { depth: number; kind: string; tx: number; ty: number; data?
 // Reused each frame: no array allocation at 60fps.
 const renderQueue: RenderObj[] = [];
 
+// Reused points for the tile projection. The pool grows to the busiest frame,
+// then every frame writes into the same objects, so the draw loop makes no
+// point garbage. Each call hands out a distinct object, so no value is lost.
+const ptPool: { x: number; y: number }[] = [];
+let ptCount = 0;
+function pt(x: number, y: number): { x: number; y: number } {
+  let p = ptPool[ptCount];
+  if (!p) { p = { x: 0, y: 0 }; ptPool[ptCount] = p; }
+  ptCount++;
+  p.x = x; p.y = y;
+  return p;
+}
+
+// Building footprints never change at runtime, so build them once per zone
+// instead of once per frame.
+interface Footprint { tiles: Set<string>; depth: Map<string, number> }
+const footprintCache = new Map<string, Footprint>();
+function footprintFor(zone: ZoneDefinition): Footprint {
+  const hit = footprintCache.get(zone.id);
+  if (hit) return hit;
+  const tiles = new Set<string>();
+  const depth = new Map<string, number>();
+  for (const b of zone.buildings ?? []) {
+    const d = (b.x + b.w - 1) + (b.y + b.h - 1) + 0.4;
+    for (let x = b.x; x < b.x + b.w; x++)
+      for (let y = b.y; y < b.y + b.h; y++) {
+        depth.set(`${x},${y}`, d);
+        if (x === b.x || x === b.x + b.w - 1 || y === b.y || y === b.y + b.h - 1) {
+          tiles.add(`${x},${y}`);
+        }
+      }
+  }
+  const rec = { tiles, depth };
+  footprintCache.set(zone.id, rec);
+  return rec;
+}
+
+// Three pre-lightened shades per tile type. The old code built a new colour
+// string for every visible tile on every frame.
+const tileShadeCache = new Map<string, string[]>();
+function tileShade(tileType: ZoneTileType, idx: number): string {
+  let arr = tileShadeCache.get(tileType);
+  if (!arr) {
+    const base = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
+    arr = [0, 1, 2].map(i => lighten(base, i * 0.016));
+    tileShadeCache.set(tileType, arr);
+  }
+  return arr[idx] ?? TILE_COLORS.GRASS;
+}
+
+// Set from the saved setting at the top of every frame. Idle bobbing, tree
+// sway, rising damage numbers and fireflies stand still when it is on.
+let MOTION_REDUCED = false;
+
 function drawWallBlock(ctx: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, height: number, topColor: string) {
   // Left face
   ctx.beginPath();
@@ -721,14 +776,17 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const W = canvas.clientWidth, H = canvas.clientHeight;
     // One clock read per frame instead of one per decoration.
     const nowMs = Date.now();
+    // Reset the point pool once per frame.
+    ptCount = 0;
+    MOTION_REDUCED = !!settings.reduceMotion;
 
     const camX = (state.player.tileX - state.player.tileY) * TILE_W / 2;
     const camY = (state.player.tileX + state.player.tileY) * TILE_H / 2;
 
-    const toScreen = (tx: number, ty: number) => ({
-      x: W / 2 + (tx - ty) * TILE_W / 2 - camX,
-      y: H / 2 + (tx + ty) * TILE_H / 2 - camY,
-    });
+    const toScreen = (tx: number, ty: number) => pt(
+      W / 2 + (tx - ty) * TILE_W / 2 - camX,
+      H / 2 + (tx + ty) * TILE_H / 2 - camY,
+    );
 
     // Sky/void background
     const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
@@ -742,18 +800,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
     // Building footprints: their wall tiles are drawn as one whole structure
     // below, so the town shows houses and a castle, not rows of wall blocks.
-    const buildingTiles = new Set<string>();
-    const buildingDepth = new Map<string, number>();
-    for (const b of zone.buildings ?? []) {
-      const depth = (b.x + b.w - 1) + (b.y + b.h - 1) + 0.4;
-      for (let x = b.x; x < b.x + b.w; x++)
-        for (let y = b.y; y < b.y + b.h; y++) {
-          buildingDepth.set(`${x},${y}`, depth);
-          if (x === b.x || x === b.x + b.w - 1 || y === b.y || y === b.y + b.h - 1) {
-            buildingTiles.add(`${x},${y}`);
-          }
-        }
-    }
+    const { tiles: buildingTiles, depth: buildingDepth } = footprintFor(zone);
 
     /** One building: walls, a pitched roof, a door, lit windows and a chimney. */
     const drawBuilding = (b: { x: number; y: number; w: number; h: number; style?: string }) => {
@@ -1033,10 +1080,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
         const tileKey = `${tx},${ty}`;
         const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
-        const baseColor = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
         // Soft per-tile variation so a field does not read as a flat grid.
-        const shade = ((tx * 7 + ty * 13) % 3) * 0.016;
-        const color = lighten(baseColor, shade);
+        const color = tileShade(tileType, (tx * 7 + ty * 13) % 3);
 
         if (WATER_TILES.has(tileType)) {
           drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.15));
@@ -1284,7 +1329,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         }
       } else if (obj.kind === "pet") {
         const petDef = obj.data;
-        const bob = Math.sin(nowMs / 250) * 4 * zoom;
+        const bob = MOTION_REDUCED ? 0 : Math.sin(nowMs / 250) * 4 * zoom;
         drawShadow(ctx, cx, cy + 2 * zoom, TILE_W * 0.2, TILE_H * 0.2);
         ctx.font = `${Math.round(26 * zoom)}px serif`;
         ctx.textAlign = "center";
@@ -1351,7 +1396,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
         // Floating Waypoint Arrow directly over goal target
         if (isGoalTarget) {
-          const arrowBob = Math.sin(nowMs / 200) * 5 * zoom;
+          const arrowBob = MOTION_REDUCED ? 0 : Math.sin(nowMs / 200) * 5 * zoom;
           ctx.font = `bold ${Math.max(12, Math.round(14 * zoom))}px sans-serif`;
           ctx.fillStyle = "#FFD700";
           ctx.textAlign = "center";
@@ -1481,7 +1526,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       const s = toScreen(h.tileX, h.tileY);
       const age = now - h.timestamp;
       const alpha = Math.max(0, 1 - age / 2000);
-      const yOff = (age / 2000) * 28 * zoom;
+      const yOff = MOTION_REDUCED ? 0 : (age / 2000) * 28 * zoom;
       ctx.font = `bold ${Math.round(h.isSpec ? 22 * zoom : 18 * zoom)}px sans-serif`;
       ctx.textAlign = "center";
       ctx.fillStyle = h.isHeal ? `rgba(0,255,0,${alpha})` : h.isSpec ? `rgba(255, 215, 0, ${alpha})` : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
@@ -1532,7 +1577,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     // Night fireflies: slow drifting sparks over open ground.
-    if (OUTDOOR_ZONES.has(state.zoneId) && cycleTick >= 150 && cycleTick < 240) {
+    if (!MOTION_REDUCED && OUTDOOR_ZONES.has(state.zoneId) && cycleTick >= 150 && cycleTick < 240) {
       const t = nowMs / 1000;
       for (let i = 0; i < 14; i++) {
         const fx = W * (0.1 + 0.8 * ((Math.sin(t * 0.21 + i * 2.4) + 1) / 2));
@@ -1625,6 +1670,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     let seen = 0;
     const showPerf = typeof window !== "undefined" && /(^|[?&])perf=1/.test(window.location.search);
     const loop = () => {
+      // A hidden app (Android freeze, background tab) needs no drawing. Skip
+      // the frame so the phone saves battery and heat.
+      if (typeof document !== "undefined" && document.hidden) {
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       const now = performance.now();
       const dt = now - last;
       last = now;
@@ -1724,7 +1775,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       />
 
       {/* Frame-time readout, on only with ?perf=1. */}
-      {/(^|[?&])perf=1/.test(typeof window !== "undefined" ? window.location.search : "") && (
+      {(settings.showFps || /(^|[?&])perf=1/.test(typeof window !== "undefined" ? window.location.search : "")) && (
         <div
           ref={perfRef}
           style={{

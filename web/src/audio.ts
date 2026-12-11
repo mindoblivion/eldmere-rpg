@@ -30,6 +30,9 @@ class SoundEngine {
     }
   }
 
+  /** Call from the first real tap: mobile browsers start audio only after one. */
+  public unlock() { this.init(); }
+
   public playAttackSound(style: "melee" | "ranged" | "magic" | "spec" = "melee") {
     try {
       this.init();

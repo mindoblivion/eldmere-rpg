@@ -13,6 +13,10 @@ export interface GameSettings {
   npcVoice: boolean; // Piper NPC lines, default on
   muted: boolean; // master mute, remembered between sessions
   screenFilter: ScreenFilter;
+  // Cuts bobbing, drifting sparks and rising damage numbers. Default comes
+  // from the phone's own reduce-motion setting on first load.
+  reduceMotion: boolean;
+  showFps: boolean; // small frame-rate readout, off by default
   playerName: string;
   language: Language; // always "en"
   socialAccounts: {
@@ -39,6 +43,8 @@ const DEFAULT_SETTINGS: GameSettings = {
   npcVoice: true,
   muted: false,
   screenFilter: "none",
+  reduceMotion: false,
+  showFps: false,
   playerName: "Adventurer",
   language: "en",
   socialAccounts: {
@@ -58,6 +64,16 @@ const DEFAULT_SETTINGS: GameSettings = {
   },
 };
 
+/** The phone's own "reduce motion" setting, if it has one. */
+function prefersReducedMotion(): boolean {
+  try {
+    return typeof window !== "undefined" && !!window.matchMedia &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
 export function loadSettings(): GameSettings {
   try {
     const saved = localStorage.getItem("dungeon_quest_settings");
@@ -66,6 +82,8 @@ export function loadSettings(): GameSettings {
       return {
         ...DEFAULT_SETTINGS,
         ...parsed,
+        // A saved choice wins; else follow the phone.
+        reduceMotion: typeof parsed.reduceMotion === "boolean" ? parsed.reduceMotion : prefersReducedMotion(),
         language: "en",
         socialAccounts: { ...DEFAULT_SETTINGS.socialAccounts, ...parsed.socialAccounts },
         plugins: { ...DEFAULT_SETTINGS.plugins, ...parsed.plugins },
@@ -74,7 +92,7 @@ export function loadSettings(): GameSettings {
   } catch (e) {
     console.error("Failed to load settings:", e);
   }
-  return { ...DEFAULT_SETTINGS };
+  return { ...DEFAULT_SETTINGS, reduceMotion: prefersReducedMotion() };
 }
 
 export function saveSettings(settings: GameSettings): void {

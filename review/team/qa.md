@@ -1,12 +1,34 @@
-# qa — wave 3 note (solo, subagents unavailable)
+# qa — wave 5 note
 
 ## What I changed
-- No test edits this wave; `npm test`, `npm run test:balance`, `npm run test:release` all pass after the Hud and progressionEngine edits.
-- Counts stay in sync: 8 quests, 20 codex entries, 27 QP (verified by release gate and playthrough).
+- `web/tests/playthrough.ts`:
+  - HUD layout maths, with two exported helpers (`estimateActionButtonWidth`,
+    `estimateActionRowWidth`) so Hud can reuse the estimate later. The primary
+    row (Character, Journal, Bounties, Bestiary, POH, CoX, More) is 348 px. That
+    fits 718 px at 860x400 and 500 px at 640x360.
+  - Save safety: reads `GameApp.tsx` and requires a save on `visibilitychange`,
+    `pagehide` and `freeze`, and a `saveGameState(stateRef.current)` call.
+  - Settings round trip: defaults fill a missing key, a partial save keeps the
+    default music volume (70), an unknown future key does not break the load,
+    and `reduceMotion` loads as a boolean.
+- `web/tests/release.ts`: new check that `web/src` has no `fetch`, `XMLHttpRequest`,
+  `WebSocket` or `sendBeacon`, so the "offline" listing claim stays true.
+- The 8 quest / 27 QP / 20 codex counts still pass.
+
+## Output (tail)
+- `PASS  HUD action row fits 860x400 without scrolling  (348 of 718 px)`
+- `PASS  HUD action row fits 640x360 (500 px)  (348 of 500 px)`
+- `PASS  save safety: saves when Android freezes the app`
+- `PASS  settings: reduceMotion defaults to a boolean`
+- `PASS  the game has no network calls (offline claim holds)`
+- `All playthrough checks passed.` and `Release gate passed.`
 
 ## What I saw in peer areas
-- balance: new `boss tip fits one row` assertion passes for all four story bosses.
-- hud: 9 px text floor now covers all labels.
+- systems added a real `freeze` listener in `GameApp.tsx` (line 123), next to
+  `pagehide`. That closes the Android freeze gap.
+- canvas/settings added `reduceMotion` with a `prefers-reduced-motion` fallback.
+- The test bundle is not type-checked, so both helpers stay inside the test file.
 
 ## One thing blocking a Play Store release
-- No layout-math unit test for the HUD row at 860/640; the check is still visual only.
+- Still no real-phone run: fps, daylight contrast and a signed AAB come from a
+  device and the Play Console, not from this repo.

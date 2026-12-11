@@ -10,13 +10,15 @@ interface LootUIProps {
 }
 
 // Rarity colours, so a relic reads the same here as in the pack.
+// Colour-blind-safe palette (Okabe-Ito). Rarity never relies on colour
+// alone: the tier word is printed next to every name.
 const RARITY_COLOR: Record<string, string> = {
   COMMON: "#B0A99F",
-  UNCOMMON: "#66BB6A",
-  RARE: "#42A5F5",
-  EPIC: "#AB47BC",
-  LEGENDARY: "#FFB300",
-  MYTHIC: "#FF5252",
+  UNCOMMON: "#009E73",
+  RARE: "#0072B2",
+  EPIC: "#CC79A7",
+  LEGENDARY: "#E69F00",
+  MYTHIC: "#D55E00",
 };
 function rarityColor(rarity?: string): string {
   return RARITY_COLOR[(rarity ?? "").toUpperCase()] ?? "#8D6E63";
@@ -226,6 +228,9 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
                   </span>
                   <div style={{ color: isFound ? rarityColor(item.tier) : "#777", fontSize: 11, fontWeight: "bold", marginTop: 4, lineHeight: 1.2 }}>
                     {item.name}
+                    {isFound && item.tier && (
+                      <span style={{ color: "#B0A99F", fontSize: 9, fontWeight: "normal" }}> · {String(item.tier).toUpperCase()}</span>
+                    )}
                   </div>
                   <div style={{ color: isFound ? "#00FF80" : "#555", fontSize: 10, marginTop: 2 }}>
                     {isFound ? `${t("Obtained:")} x${count}` : t("Undiscovered")}

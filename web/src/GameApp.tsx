@@ -101,15 +101,31 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   }, []);
 
   // A phone can close or freeze the tab without warning. Save the moment the
-  // app goes to the back, so no progress is lost.
+  // app goes to the back, so no progress is lost. A blur save is throttled to
+  // one every 2 seconds: the WebView fires blur often, and a save is cheap but
+  // not free.
   useEffect(() => {
+    let lastBlurSaveAt = 0;
     const save = () => saveGameState(stateRef.current);
+    const saveOnBlur = () => {
+      const now = Date.now();
+      if (now - lastBlurSaveAt < 2000) return;
+      lastBlurSaveAt = now;
+      saveGameState(stateRef.current);
+    };
     const onHide = () => { if (document.visibilityState === "hidden") save(); };
+    // `freeze` is a non-standard Android WebView lifecycle event. The DOM
+    // typings do not know it, so it is passed as a plain string.
+    const onFreeze = () => save();
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", save);
+    window.addEventListener("blur", saveOnBlur);
+    document.addEventListener("freeze", onFreeze);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", save);
+      window.removeEventListener("blur", saveOnBlur);
+      document.removeEventListener("freeze", onFreeze);
     };
   }, []);
 
