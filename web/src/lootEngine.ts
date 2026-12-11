@@ -28,29 +28,26 @@ export function isCasketItem(itemId: string): boolean {
 }
 
 export function casketOddsText(casketItemId: string): { label: string; odds: string }[] {
+  // Printed odds must match openCasketItem below exactly: one uniformly
+  // chosen pool item, a guaranteed rune stack, and a guaranteed coin range.
   if (casketItemId.includes("master")) {
     return [
-      { label: "Twisted Relic Bow / Elder Warhammer", odds: "1 in 12 (8.3%)" },
-      { label: "Ancestral Robe Vestments", odds: "1 in 8 (12.5%)" },
-      { label: "Draconic Visage of Cindervale", odds: "1 in 15 (6.7%)" },
-      { label: "Blood Runes & Death Runes (x200)", odds: "1 in 2 (50.0%)" },
-      { label: "Oathsworn Treasure Coins (100k - 250k)", odds: "Guaranteed (100%)" },
+      { label: "One of: Twisted Relic Bow, Elder Warhammer, Ancestral Robe Top, Ancestral Robe Bottom, Dragon Scimitar (each)", odds: "1 in 5 (20.0%)" },
+      { label: "Blood Runes ×150", odds: "Guaranteed (100%)" },
+      { label: "Gold Coins (100,000 - 249,999)", odds: "Guaranteed (100%)" },
     ];
   }
   if (casketItemId.includes("hard")) {
     return [
-      { label: "Dragon Scimitar / Platelegs", odds: "1 in 10 (10.0%)" },
-      { label: "Trimmed Rune Armor Piece", odds: "1 in 6 (16.7%)" },
-      { label: "Prayer Potions & Super Combat Stash", odds: "1 in 3 (33.3%)" },
-      { label: "Gold Coins (25,000 - 75,000)", odds: "Guaranteed (100%)" },
+      { label: "One of: Dragon Scimitar, Dragon Platelegs, Trimmed Rune Armor, Prayer Potion (each)", odds: "1 in 4 (25.0%)" },
+      { label: "Death Runes ×50", odds: "Guaranteed (100%)" },
+      { label: "Gold Coins (25,000 - 74,999)", odds: "Guaranteed (100%)" },
     ];
   }
-  // Default easy / medium
   return [
-    { label: "Gilded / Trimmed Weaponry", odds: "1 in 15 (6.7%)" },
-    { label: "Steel or Mithril Armor Piece", odds: "1 in 4 (25.0%)" },
-    { label: "Elemental Runes & Feathers (x50)", odds: "1 in 2 (50.0%)" },
-    { label: "Gold Coins (2,500 - 15,000)", odds: "Guaranteed (100%)" },
+    { label: "One of: Steel Scimitar, Iron Full Helm, Prayer Potion, Cooked Shark (each)", odds: "1 in 4 (25.0%)" },
+    { label: "Air Runes ×100", odds: "Guaranteed (100%)" },
+    { label: "Gold Coins (2,500 - 12,499)", odds: "Guaranteed (100%)" },
   ];
 }
 

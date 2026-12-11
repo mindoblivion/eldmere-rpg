@@ -1,13 +1,14 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
 import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
-import { startGameLoop, setAutoEatEnabled } from "./tick";
+import { startGameLoop } from "./tick";
 import { GameCanvas } from "./GameCanvas";
 import { Hud } from "./Hud";
 import { NpcDialog } from "./Dialogs";
 import { LevelUpCelebration } from "./components/LevelUpCelebration";
 import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, saveSettings, type GameSettings } from "./settings";
+import { hasValidSave } from "./saveSlots";
 import { soundEngine } from "./audio";
 
 export interface GameAppProps {
@@ -64,6 +65,15 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       }
     }
   }, [forceUpdate]);
+  // Escape closes the NPC dialogue (which also stops its voice line).
+  useEffect(() => {
+    if (!dialogEntity) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDialogEntity(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [dialogEntity]);
 
   const setState = useCallback((updater: (s: GameState) => void) => {
     updater(stateRef.current);
@@ -91,11 +101,6 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     return stop;
   }, [forceUpdate]);
 
-  // The Options switch must work at once, not after a restart.
-  useEffect(() => {
-    setAutoEatEnabled(!!settings.autoEat);
-  }, [settings.autoEat]);
-
   // Apply the saved mute and volume once on entry: after a reload the music
   // used to come back at the engine defaults, not the player's levels.
   useEffect(() => {
@@ -106,31 +111,15 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   }, []);
 
   // A phone can close or freeze the tab without warning. Save the moment the
-  // app goes to the back, so no progress is lost. A blur save is throttled to
-  // one every 2 seconds: the WebView fires blur often, and a save is cheap but
-  // not free.
+  // app goes to the back, so no progress is lost.
   useEffect(() => {
-    let lastBlurSaveAt = 0;
     const save = () => saveGameState(stateRef.current);
-    const saveOnBlur = () => {
-      const now = Date.now();
-      if (now - lastBlurSaveAt < 2000) return;
-      lastBlurSaveAt = now;
-      saveGameState(stateRef.current);
-    };
     const onHide = () => { if (document.visibilityState === "hidden") save(); };
-    // `freeze` is a non-standard Android WebView lifecycle event. The DOM
-    // typings do not know it, so it is passed as a plain string.
-    const onFreeze = () => save();
     document.addEventListener("visibilitychange", onHide);
     window.addEventListener("pagehide", save);
-    window.addEventListener("blur", saveOnBlur);
-    document.addEventListener("freeze", onFreeze);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
       window.removeEventListener("pagehide", save);
-      window.removeEventListener("blur", saveOnBlur);
-      document.removeEventListener("freeze", onFreeze);
     };
   }, []);
 
@@ -249,8 +238,10 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     player.class = characterClass || "Wizard";
     player.emoji = characterEmoji || "🧙‍♂️";
 
-    // Set up custom starter class kits inside inventory if starting fresh
-    const hasExistingSave = localStorage.getItem("dungeon_quest_player_save") !== null;
+    // Set up custom starter class kits inside inventory if starting fresh.
+    // Corrupt text in the save slot is not an existing hero: that player
+    // starts fresh (the unreadable text was quarantined on load).
+    const hasExistingSave = hasValidSave();
     if (!hasExistingSave) {
       if (characterClass === "Warrior") {
         addToInventory(player, "bronze_scimitar", 1);
@@ -516,6 +507,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       </div>
       {dialogEntity && (
         <NpcDialog
+          key={dialogEntity.id}
           state={stateRef.current}
           setState={setState}
           forceUpdate={forceUpdate}
