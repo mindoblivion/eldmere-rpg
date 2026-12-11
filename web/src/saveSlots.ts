@@ -296,3 +296,38 @@ export function saveExportFilename(now: Date = new Date()): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `eldmere-save-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
 }
+
+/**
+ * One-line, player-facing summary of save health for the Options panel.
+ * With no argument it inspects the stored main slot (plus backup /
+ * quarantine); pass explicit text to describe that text instead.
+ */
+export function saveHealthText(text?: string | null): string {
+  const raw = text === undefined ? readSaveText() : text;
+  if (raw === null || raw.trim() === "") {
+    return hasSaveBackup()
+      ? "No hero save found, but a backup is available to restore."
+      : "No hero save found yet.";
+  }
+  const checked = validateSaveText(raw);
+  if (checked.ok) {
+    const at = saveBackupAt();
+    return at
+      ? `Save is healthy. Backup from ${new Date(at).toLocaleString()} is available.`
+      : "Save is healthy. No backup yet — one is taken automatically as you play.";
+  }
+  switch ((checked as { problem: SaveProblem }).problem) {
+    case "future-version":
+      return "This save was written by a newer version of the game. Update the game to load it; it has not been changed.";
+    case "too-large":
+      return "This save file is too large to be a hero save and was not loaded.";
+    case "not-json":
+      return hasSaveBackup()
+        ? "The save is unreadable, but a backup is available to restore."
+        : "The save is unreadable. Export it for recovery before starting a new hero.";
+    default:
+      return hasSaveBackup()
+        ? "The save does not look like a hero save, but a backup is available to restore."
+        : "The save does not look like a hero save and was not loaded.";
+  }
+}

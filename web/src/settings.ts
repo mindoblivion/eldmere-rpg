@@ -12,6 +12,8 @@ export interface GameSettings {
   volumeSfx: number;
   npcVoice: boolean; // Piper NPC lines, default on
   muted: boolean; // master mute, remembered between sessions
+  showFps: boolean; // FPS counter overlay, default off
+  reduceMotion: boolean; // dampen screen shake / animated effects, default off
   screenFilter: ScreenFilter;
   playerName: string;
   language: Language; // always "en"
@@ -38,6 +40,8 @@ const DEFAULT_SETTINGS: GameSettings = {
   volumeSfx: 80,
   npcVoice: true,
   muted: false,
+  showFps: false,
+  reduceMotion: false,
   screenFilter: "none",
   playerName: "Adventurer",
   language: "en",
@@ -85,6 +89,8 @@ export function sanitizeSettings(value: any): GameSettings {
     volumeSfx: volume(parsed.volumeSfx, DEFAULT_SETTINGS.volumeSfx),
     npcVoice: typeof parsed.npcVoice === "boolean" ? parsed.npcVoice : DEFAULT_SETTINGS.npcVoice,
     muted: typeof parsed.muted === "boolean" ? parsed.muted : DEFAULT_SETTINGS.muted,
+    showFps: typeof parsed.showFps === "boolean" ? parsed.showFps : DEFAULT_SETTINGS.showFps,
+    reduceMotion: typeof parsed.reduceMotion === "boolean" ? parsed.reduceMotion : DEFAULT_SETTINGS.reduceMotion,
     screenFilter: (["none", "retro", "vintage", "crt"].includes(parsed.screenFilter)
       ? parsed.screenFilter : DEFAULT_SETTINGS.screenFilter) as ScreenFilter,
     playerName: typeof parsed.playerName === "string" && parsed.playerName.trim() !== ""
