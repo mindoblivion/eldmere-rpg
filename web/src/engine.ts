@@ -4,20 +4,26 @@ import type {
   SlayerTask, EmberCaveState, HouseState, ActiveRiddle, RiddleStep, RaidState, HouseRoomType,
   GuildState, GrandMarketOffer, StoryQuestState, BountyState
 } from "./types";
-import { getZone } from "./data/zones";
+import { getZone, ZONES } from "./data/zones";
 import {
   COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG,
   SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
   RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
   BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES,
-  THIEVING_TARGETS, getLevelForXp, getXpForLevel
+  THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
 import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave } from "./storyEngine";
 import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage } from "./characterStats";
 import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
-import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem } from "./lootEngine";
+import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem } from "./lootEngine";
+import {
+  SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave,
+  readSaveText, suspendAutosave, validateSaveText, writeSaveText,
+} from "./saveSlots";
+
+export { SAVE_VERSION };
 
 export interface WorldEntity {
   id: string;
@@ -53,6 +59,9 @@ export interface WorldEntity {
   depletedTicks: number;
   attackStyle?: string;
   attackRange?: number;
+  defBonus?: number;
+  rangedDefBonus?: number;
+  magicDefBonus?: number;
   chatterLines: string[];
   isBoss?: boolean;
   frozenTicks?: number;
@@ -114,8 +123,8 @@ export interface PlayerState {
   storyTrackedQuestId?: string | null;
   clockOffsetTicks?: number; // inn rest shifts the cosmetic day/night clock
   storyToast?: { title: string; at: number; qp?: number; coins?: number; item?: string; titleUnlocked?: string } | null; // transient, not saved
+  dailyBlessingOn?: string; // local day key of last daily oath claim
   gravestone?: Gravestone | null; // death penalty: reclaimable lost items
-  dailyBlessingOn?: string | null; // local date key of the last claimed daily oath
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
@@ -266,16 +275,38 @@ let hitIdCounter = 0;
 let chatIdCounter = 0;
 let dangerIdCounter = 0;
 
-let lastBackupAt = 0;
+// Fields this build writes. Anything else found in a loaded save (written
+// by a newer minor build, say) is carried through untouched instead of
+// being silently dropped on the next autosave.
+const KNOWN_SAVE_FIELDS = new Set([
+  "saveVersion", "savedAt", "name", "tileX", "tileY", "hp", "maxHp", "prayer",
+  "maxPrayer", "specEnergy", "specActive", "runEnergy", "skills", "inventory",
+  "equipment", "bank", "combatStyle", "combatLevel", "class", "emoji",
+  "zoneId", "tutorialStep", "questPoints", "activePet", "autocastSpell",
+  "farmingPatches", "slayerTask", "slayerPoints", "emberCave", "house",
+  "storyQuests", "factionRep", "titles", "activeTitle", "codexUnlocked",
+  "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
+  "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount",
+  "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
+  "activeRiddle", "completedRiddles", "raidState", "thornsRaidState",
+  // Legacy fields consumed by migration; never resurrect them.
+  "quests", "embermawQuest",
+]);
+let loadedUnknownFields: Record<string, any> = {};
 
-// Bump this when the save shape changes, so a future build can migrate from a
-// known point instead of guessing. A save without the field is version 1.
-export const SAVE_VERSION = 2;
-
-export function saveGameState(state: GameState): void {
+/**
+ * Persist the hero. Returns false when storage refused the write (quota /
+ * unavailable) or autosave is suspended (import/delete/restore reload, or a
+ * newer-version save this build must not overwrite). Callers may ignore the
+ * result; the next autosave retries.
+ */
+export function saveGameState(state: GameState, now: number = Date.now()): boolean {
+  if (isAutosaveSuspended()) return false;
   try {
     const saveData = {
+      ...loadedUnknownFields,
       saveVersion: SAVE_VERSION,
+      savedAt: now,
       name: state.player.name,
       tileX: state.player.tileX,
       tileY: state.player.tileY,
@@ -324,54 +355,90 @@ export function saveGameState(state: GameState): void {
       guild: state.player.guild ?? null,
       marketOffers: state.player.marketOffers ?? [],
       cryptState: state.player.cryptState ?? { wardensDefeated: {}, chestsLooted: 0 },
+      // Riddle trails and raid progress used to vanish on reload too, even
+      // though the scroll / raid entry had already been consumed.
+      activeRiddle: state.player.activeRiddle ?? null,
+      completedRiddles: state.player.completedRiddles ?? {},
+      raidState: state.player.raidState ?? null,
+      thornsRaidState: state.player.thornsRaidState ?? null,
     };
-    const previous = localStorage.getItem("dungeon_quest_player_save");
-    if (previous && Date.now() - lastBackupAt > 60_000) {
-      // Keep the last good save as a rollback point (one per minute).
-      localStorage.setItem("dungeon_quest_player_backup", JSON.stringify({ at: Date.now(), data: previous }));
-      lastBackupAt = Date.now();
-    }
-    localStorage.setItem("dungeon_quest_player_save", JSON.stringify(saveData));
+    return writeSaveText(JSON.stringify(saveData), now);
   } catch (_e) {
-    // Ignore storage issues in sandbox
+    // A state that cannot be serialized must not crash the game loop.
+    return false;
   }
 }
 
 // Save migration: pre-1.0 builds used different internal IDs. Rename old
 // IDs/keys in an imported or existing save so progress is never lost.
+// NOTE: "herblore" is deliberately absent. It is the live skill id, and an
+// earlier map entry renaming it to "herbalism" silently reset Herblore XP
+// on every load. Saves that already hold a "herbalism" skill key are
+// folded back in createInitialState.
 const LEGACY_SAVE_IDS: Record<string, string> = {
   tutorial_island: "starter_isle", cooks_assistant: "cooks_errand",
   restless_ghost: "restless_spirit", dragon_slayer: "embermaw_quest",
   spirit_tongue_amulet: "ghostspeak_amulet", anti_dragon_shield: "dragonscale_shield",
-  clue_scroll: "riddle_scroll", clue_scroll_easy: "riddle_scroll_easy",
-  clue_scroll_medium: "riddle_scroll_medium", clue_scroll_hard: "riddle_scroll_hard",
-  clue_scroll_master: "riddle_scroll_master", blood_money: "bounty_tokens",
-  armadyl_godsword: "skywarden_godblade", bandos_godsword: "warbringer_godblade",
-  saradomin_godsword: "dawnlight_godblade", ancient_godsword: "ancient_godblade",
-  abyssal_whip_blood: "voidlash_whip", draconic_visage: "ember_dragon_crest",
+  blood_money: "bounty_tokens",
+  bandos_godsword: "warbringer_godblade", saradomin_godsword: "dawnlight_godblade",
   fire_cape: "ember_cape", tokkul: "ember_tokens", tzhaar_ket_om: "emberkin_maul",
-  pet_tztok_jad: "pet_magmaw", pet_olmlet: "pet_ulmlet", pet_chaos_elemental: "pet_chaos_wisp",
-  pet_venenatis: "pet_venomara", pet_callisto: "pet_ursalor", pet_lil_zik: "pet_lil_thorn",
   clan_charter: "guild_charter", clan_hall: "guild_hall", player_house: "hero_cottage",
   deep_wilderness: "deep_emberwilds", barrows_crypts: "sunken_crypts",
   chambers_of_xeric: "chambers_of_the_deep", theatre_of_blood: "theatre_of_thorns",
   god_wars_dungeon: "shattered_gods_dungeon", crandor_isle: "cindervale_isle",
-  crandor_ticket: "cindervale_ticket", mark_of_grace: "rooftop_token",
-  herblore: "herbalism", marksOfGrace: "rooftopTokens", clan: "guild",
+  marksOfGrace: "rooftopTokens", clan: "guild",
   geOffers: "marketOffers", collectionLog: "treasureAlbum",
   combatAchievements: "battleHonours", barrowsState: "cryptState",
   fightCave: "emberCave",
   tz_kih: "ember_bat", tz_kek: "ember_slug",
   tok_xil: "ember_ranger", yt_mejkot: "molten_healer",
+  // Repairs: an earlier map renamed live item ids to ids that do not exist
+  // in the item data (clue_scroll -> riddle_scroll, armadyl_godsword ->
+  // skywarden_godblade, pet_olmlet -> pet_ulmlet, ...), turning real gear
+  // into unknown fallback items on every load. Fold those damaged ids back
+  // to the live items; the live ids themselves are never renamed away.
+  riddle_scroll: "clue_scroll", riddle_scroll_easy: "clue_scroll_easy",
+  riddle_scroll_medium: "clue_scroll_medium", riddle_scroll_hard: "clue_scroll_hard",
+  riddle_scroll_master: "clue_scroll_master",
+  skywarden_godblade: "armadyl_godsword", ancient_godblade: "ancient_godsword",
+  voidlash_whip: "abyssal_whip_blood", ember_dragon_crest: "draconic_visage",
+  cindervale_ticket: "crandor_ticket", rooftop_token: "mark_of_grace",
+  pet_magmaw: "pet_tztok_jad", pet_ulmlet: "pet_olmlet",
+  pet_chaos_wisp: "pet_chaos_elemental", pet_venomara: "pet_venenatis",
+  pet_ursalor: "pet_callisto", pet_lil_thorn: "pet_lil_zik",
 };
-function migrateLegacySave(value: any): any {
-  if (Array.isArray(value)) return value.map(migrateLegacySave);
+// String values are renamed only where they hold an id. Free text (the
+// hero's name, a guild name, titles, display names) must survive migration
+// untouched: a hero actually called "clan" stays "clan".
+const ID_VALUE_KEYS = new Set([
+  "itemId", "zoneId", "id", "activePet", "autocastSpell", "storyTrackedQuestId",
+  "seedId", "harvestItemId", "monsterType", "targetZone", "targetEntityId",
+]);
+const ID_CONTAINER_KEYS = new Set([
+  "equipment", "codexUnlocked", "activeSigils", "housedPets", "completedTasks",
+  "furniture",
+]);
+const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+
+function migrateLegacySave(value: any, keyHint = ""): any {
+  if (Array.isArray(value)) return value.map((v) => migrateLegacySave(v, keyHint));
   if (value && typeof value === "object") {
+    const entries = Object.entries(value).filter(([k]) => !DANGEROUS_KEYS.has(k));
+    const present = new Set(entries.map(([k]) => k));
     const out: Record<string, any> = {};
-    for (const [k, v] of Object.entries(value)) out[LEGACY_SAVE_IDS[k] ?? k] = migrateLegacySave(v);
+    for (const [k, v] of entries) {
+      const renamed = LEGACY_SAVE_IDS[k];
+      // When a save somehow holds both the old and new spelling, the new
+      // one is authoritative; the old must not overwrite it by ordering.
+      if (renamed && renamed !== k && present.has(renamed)) continue;
+      const outKey = renamed ?? k;
+      out[outKey] = migrateLegacySave(v, ID_CONTAINER_KEYS.has(keyHint) ? keyHint : ID_CONTAINER_KEYS.has(k) ? k : outKey);
+    }
     return out;
   }
-  if (typeof value === "string") return LEGACY_SAVE_IDS[value] ?? value;
+  if (typeof value === "string" && (ID_VALUE_KEYS.has(keyHint) || ID_CONTAINER_KEYS.has(keyHint))) {
+    return LEGACY_SAVE_IDS[value] ?? value;
+  }
   return value;
 }
 
@@ -405,14 +472,46 @@ function migrateLegacyQuests(saved: any): any {
   return saved;
 }
 
+export type SaveLoadStatus = "none" | "ok" | "corrupt" | "future-version";
+let saveLoadStatus: SaveLoadStatus = "none";
+
+/** How the last load went, so the UI can warn instead of silently resetting. */
+export function getSaveLoadStatus(): SaveLoadStatus {
+  return saveLoadStatus;
+}
+
 export function loadSavedPlayerState(): Partial<PlayerState> | null {
-  try {
-    const raw = localStorage.getItem("dungeon_quest_player_save");
-    if (!raw) return null;
-    return migrateLegacyQuests(migrateLegacySave(JSON.parse(raw)));
-  } catch (_e) {
+  const raw = readSaveText();
+  if (!raw) {
+    saveLoadStatus = "none";
+    loadedUnknownFields = {};
     return null;
   }
+  const checked = validateSaveText(raw);
+  if (checked.ok === false) {
+    loadedUnknownFields = {};
+    if (checked.problem === "future-version") {
+      // A newer build wrote this hero. Play a fresh in-memory hero if the
+      // player insists, but never autosave over the newer save.
+      saveLoadStatus = "future-version";
+      suspendAutosave();
+      return null;
+    }
+    // Corrupt / cut-off / not-a-save text. Park it for recovery (a good
+    // rollback copy is never evicted) before a fresh hero takes the slot;
+    // the old code overwrote both the main save and the good backup with
+    // a blank hero on the first autosave.
+    saveLoadStatus = "corrupt";
+    quarantineCorruptSave(raw);
+    return null;
+  }
+  saveLoadStatus = "ok";
+  const migrated = migrateLegacyQuests(migrateLegacySave(checked.save));
+  loadedUnknownFields = {};
+  for (const [k, v] of Object.entries(migrated)) {
+    if (!KNOWN_SAVE_FIELDS.has(k) && !DANGEROUS_KEYS.has(k)) loadedUnknownFields[k] = v;
+  }
+  return migrated;
 }
 
 /** NEW_SKILLS as a flat list, whether characterStats exports an array or a record. */
@@ -424,53 +523,208 @@ export function newSkillDefs(): { id: string; name: string; iconEmoji: string }[
     .map(d => ({ id: d.id.toLowerCase(), name: d.name ?? d.id, iconEmoji: d.iconEmoji ?? d.icon ?? d.emoji ?? "✨" }));
 }
 
+// ---- Save sanitizers -----------------------------------------------------
+// A save is untrusted input: it may be half-written, hand-edited, imported
+// from another device, or written by a much older build. Every field that
+// reaches React or the tick loop is coerced to its declared shape here, so
+// one bad field degrades to a default instead of crashing the hero. Valid
+// progress (including item ids this build does not know) is preserved.
+const MAX_AMOUNT = 999_999_999;
+function isRecord(v: any): v is Record<string, any> {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+function num(v: any, fallback: number, min: number, max: number): number {
+  const n = typeof v === "number" ? v : Number(v);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+function int(v: any, fallback: number, min: number, max: number): number {
+  return Math.floor(num(v, fallback, min, max));
+}
+function str(v: any, fallback: string, maxLen = 64): string {
+  return typeof v === "string" && v.trim() !== "" ? v.slice(0, maxLen) : fallback;
+}
+function strOrNull(v: any, maxLen = 128): string | null {
+  return typeof v === "string" && v !== "" ? v.slice(0, maxLen) : null;
+}
+function stringList(v: any, cap = 200): string[] {
+  if (!Array.isArray(v)) return [];
+  return [...new Set(v.filter((t: any) => typeof t === "string" && t !== "")
+    .map((t: string) => t.slice(0, 128)))].slice(0, cap);
+}
+function numericRecord(v: any, min: number, max: number, cap = 2000): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!isRecord(v)) return out;
+  for (const [k, val] of Object.entries(v)) {
+    if (DANGEROUS_KEYS.has(k) || Object.keys(out).length >= cap) continue;
+    const n = typeof val === "number" ? val : Number(val);
+    if (Number.isFinite(n) && n > min) out[k.slice(0, 128)] = Math.min(max, Math.floor(n));
+    else if (Number.isFinite(n) && min < 0) out[k.slice(0, 128)] = Math.max(min, Math.floor(n));
+  }
+  return out;
+}
+function sanitizeItem(v: any): InventoryItem | null {
+  if (!isRecord(v) || typeof v.itemId !== "string" || v.itemId === "") return null;
+  const amount = int(v.amount, 0, 0, MAX_AMOUNT);
+  if (amount <= 0) return null;
+  const item: InventoryItem = { itemId: v.itemId.slice(0, 128), amount };
+  if (isRecord(v.affix)) item.affix = v.affix as InventoryItem["affix"];
+  return item;
+}
+function sanitizeGravestone(v: any): Gravestone | null {
+  if (!isRecord(v) || !Array.isArray(v.items)) return null;
+  const merged = new Map<string, number>();
+  for (const raw of v.items) {
+    const item = sanitizeItem(raw);
+    if (item) merged.set(item.itemId, Math.min(MAX_AMOUNT, (merged.get(item.itemId) ?? 0) + item.amount));
+  }
+  if (merged.size === 0) return null;
+  return {
+    items: [...merged.entries()].slice(0, 56).map(([itemId, amount]) => ({ itemId, amount })),
+    zoneId: typeof v.zoneId === "string" ? v.zoneId.slice(0, 128) : "",
+    deaths: int(v.deaths, 1, 1, 999),
+    // A gravestone with no readable expiry gets one fresh window from load:
+    // neither immortal nor instantly lost.
+    expiresAt: Number.isFinite(v.expiresAt) && v.expiresAt > 0
+      ? v.expiresAt
+      : Date.now() + deathPenalty.gravestoneMinutes * 60_000,
+    ...(v.feePaid === true ? { feePaid: true } : {}),
+  };
+}
+
 /**
  * Default-init / sanitize story + expanded-skill state. Safe on old saves,
  * imported saves, and partially-shaped objects; never wipes valid progress.
  */
 export function ensureStoryState(player: PlayerState): PlayerState {
   const p: any = player;
-  if (!p.storyQuests || typeof p.storyQuests !== "object" || Array.isArray(p.storyQuests)) p.storyQuests = {};
+  if (!isRecord(p.storyQuests)) p.storyQuests = {};
   for (const [id, v] of Object.entries<any>(p.storyQuests)) {
-    if (!v || typeof v !== "object") { p.storyQuests[id] = { stage: 0, progress: [] }; continue; }
-    if (typeof v.stage !== "number") v.stage = 0;
-    if (!Array.isArray(v.progress)) v.progress = [];
-    v.progress = v.progress.map((n: any) => (typeof n === "number" && n > 0 ? n : 0));
+    if (!isRecord(v)) { p.storyQuests[id] = { stage: 0, progress: [] }; continue; }
+    v.stage = int(v.stage, 0, 0, 999);
+    v.progress = Array.isArray(v.progress)
+      ? v.progress.slice(0, 64).map((n: any) => int(n, 0, 0, MAX_AMOUNT))
+      : [];
+    if (typeof v.done !== "boolean") delete v.done;
+    if (typeof v.choiceId !== "string") delete v.choiceId;
+    else v.choiceId = v.choiceId.slice(0, 128);
   }
-  if (!p.factionRep || typeof p.factionRep !== "object" || Array.isArray(p.factionRep)) p.factionRep = {};
-  for (const [id, v] of Object.entries<any>(p.factionRep)) if (typeof v !== "number") delete p.factionRep[id];
-  if (!Array.isArray(p.titles)) p.titles = [];
-  p.titles = p.titles.filter((t: any) => typeof t === "string");
-  if (typeof p.activeTitle !== "string") p.activeTitle = null;
-  if (!Array.isArray(p.codexUnlocked)) p.codexUnlocked = [];
-  p.codexUnlocked = p.codexUnlocked.filter((t: any) => typeof t === "string");
-  if (!p.bounties || typeof p.bounties !== "object" || Array.isArray(p.bounties)) p.bounties = {};
+  p.factionRep = numericRecord(p.factionRep, -999_999, 999_999, 200);
+  p.titles = stringList(p.titles, 100);
+  if (typeof p.activeTitle !== "string" || !p.titles.includes(p.activeTitle)) {
+    // Keep a title the list lost only when it is at least readable text.
+    p.activeTitle = strOrNull(p.activeTitle);
+  }
+  p.codexUnlocked = stringList(p.codexUnlocked, 500);
+  if (!isRecord(p.bounties)) p.bounties = {};
   for (const [id, v] of Object.entries<any>(p.bounties)) {
-    if (!v || typeof v !== "object") { p.bounties[id] = { progress: 0 }; continue; }
-    if (typeof v.progress !== "number" || v.progress < 0) v.progress = 0;
+    if (!isRecord(v)) { p.bounties[id] = { progress: 0 }; continue; }
+    v.progress = int(v.progress, 0, 0, MAX_AMOUNT);
+    if (typeof v.done !== "boolean") delete v.done;
+    if (typeof v.claimed !== "boolean") delete v.claimed;
   }
-  if (typeof p.storyTrackedQuestId !== "string") p.storyTrackedQuestId = null;
-  if (typeof p.clockOffsetTicks !== "number") p.clockOffsetTicks = 0;
-  if (p.gravestone !== null && p.gravestone !== undefined) {
-    const g = p.gravestone;
-    if (!g || typeof g !== "object" || !Array.isArray(g.items)) p.gravestone = null;
-    else {
-      g.items = g.items.filter((i: any) => i && typeof i.itemId === "string" && i.amount > 0);
-      if (g.items.length === 0) p.gravestone = null;
+  p.storyTrackedQuestId = strOrNull(p.storyTrackedQuestId);
+  p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
+  p.gravestone = sanitizeGravestone(p.gravestone);
+  p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
+  if (!isRecord(p.equipmentAffixes)) p.equipmentAffixes = {};
+  for (const [slot, v] of Object.entries<any>(p.equipmentAffixes)) {
+    if (!isRecord(v) || !isRecord(v.mods)) { delete p.equipmentAffixes[slot]; continue; }
+    v.displayName = str(v.displayName, "Affixed gear", 80);
+    v.rarity = str(v.rarity, "COMMON", 32);
+    const mods: Record<string, number> = {};
+    for (const [k, mod] of Object.entries<any>(v.mods)) {
+      if (typeof mod === "number" && Number.isFinite(mod)) mods[k.slice(0, 64)] = Math.max(-9999, Math.min(9999, mod));
     }
-  } else p.gravestone = null;
-  if (!p.treasureAlbum || typeof p.treasureAlbum !== "object") p.treasureAlbum = {};
-  if (!p.equipmentAffixes || typeof p.equipmentAffixes !== "object") p.equipmentAffixes = {};
-  if (!p.skills || typeof p.skills !== "object") p.skills = {};
-  for (const s of SKILLS) if (!p.skills[s.id]) p.skills[s.id] = { xp: s.defaultXp, level: s.defaultLevel };
-  for (const s of newSkillDefs()) if (!p.skills[s.id]) p.skills[s.id] = { xp: 0, level: 1 };
+    v.mods = mods;
+  }
+  if (!isRecord(p.skills)) p.skills = {};
+  for (const s of SKILLS) if (!isRecord(p.skills[s.id])) p.skills[s.id] = { xp: s.defaultXp, level: s.defaultLevel };
+  for (const s of newSkillDefs()) if (!isRecord(p.skills[s.id])) p.skills[s.id] = { xp: 0, level: 1 };
   return player;
+}
+
+const DEFAULT_PATCHES = (): FarmingPatchState[] => [
+  { id: "herb_patch_1", patchType: "HERB", seedId: null, stage: 0, plantedTick: 0, harvestItemId: null, harvestQty: 0 },
+  { id: "tree_patch_1", patchType: "TREE", seedId: null, stage: 0, plantedTick: 0, harvestItemId: null, harvestQty: 0 },
+];
+const DEFAULT_HOUSE = (): HouseState => ({
+  hasHouse: true,
+  rooms: [
+    { id: "room_garden", type: "GARDEN", name: "Formal Garden", gridX: 1, gridY: 1, furniture: {} },
+    { id: "room_parlour", type: "PARLOUR", name: "Parlour", gridX: 1, gridY: 0, furniture: {} },
+  ],
+  housedPets: [],
+});
+
+function sanitizePatches(v: any): FarmingPatchState[] {
+  if (!Array.isArray(v)) return DEFAULT_PATCHES();
+  const patches = v.slice(0, 16).filter(isRecord).map((patch: any) => ({
+    id: str(patch.id, "patch", 64),
+    patchType: (["HERB", "ALLOTMENT", "TREE"].includes(patch.patchType) ? patch.patchType : "HERB") as FarmingPatchState["patchType"],
+    seedId: strOrNull(patch.seedId),
+    stage: int(patch.stage, 0, 0, 3),
+    plantedTick: int(patch.plantedTick, 0, 0, MAX_AMOUNT),
+    harvestItemId: strOrNull(patch.harvestItemId),
+    harvestQty: int(patch.harvestQty, 0, 0, MAX_AMOUNT),
+  }));
+  return patches.length > 0 ? patches : DEFAULT_PATCHES();
+}
+
+function sanitizeHouse(v: any): HouseState {
+  if (!isRecord(v) || !Array.isArray(v.rooms)) return DEFAULT_HOUSE();
+  const roomTypes = ["GARDEN", "PARLOUR", "CHAPEL", "PORTAL_CHAMBER", "WORKSHOP", "MENAGERIE"];
+  const rooms = v.rooms.slice(0, 9).filter(isRecord).map((room: any, i: number) => ({
+    id: str(room.id, `room_${i}`, 64),
+    type: (roomTypes.includes(room.type) ? room.type : "PARLOUR") as HouseRoomType,
+    name: str(room.name, "Room", 48),
+    gridX: int(room.gridX, 0, 0, 2),
+    gridY: int(room.gridY, 0, 0, 2),
+    furniture: Object.fromEntries(
+      Object.entries(isRecord(room.furniture) ? room.furniture : {})
+        .filter(([k, val]) => !DANGEROUS_KEYS.has(k) && typeof val === "string")
+        .slice(0, 32)
+        .map(([k, val]) => [k.slice(0, 64), (val as string).slice(0, 128)]),
+    ),
+  }));
+  if (rooms.length === 0) return DEFAULT_HOUSE();
+  return { hasHouse: v.hasHouse !== false, rooms, housedPets: stringList(v.housedPets, 64) };
+}
+
+function sanitizeRiddle(v: any): ActiveRiddle | null {
+  if (!isRecord(v) || typeof v.itemId !== "string" || !isRecord(v.currentStep)) return null;
+  const tier = ["EASY", "MEDIUM", "HARD", "MASTER"].includes(v.tier) ? v.tier : "EASY";
+  const totalSteps = int(v.totalSteps, 2, 1, 20);
+  const step = v.currentStep;
+  return {
+    itemId: v.itemId.slice(0, 128),
+    tier,
+    stepNumber: int(v.stepNumber, 1, 1, totalSteps),
+    totalSteps,
+    currentStep: {
+      ...step,
+      id: str(step.id, "riddle_step", 128),
+      tier: ["EASY", "MEDIUM", "HARD", "MASTER"].includes(step.tier) ? step.tier : tier,
+      type: ["RIDDLE", "COORDINATE", "ANAGRAM", "SEARCH"].includes(step.type) ? step.type : "RIDDLE",
+      riddleText: typeof step.riddleText === "string" ? step.riddleText.slice(0, 500)
+        : typeof step.clueText === "string" ? step.clueText.slice(0, 500) : "",
+      targetZone: str(step.targetZone, "", 128),
+      hint: typeof step.hint === "string" ? step.hint.slice(0, 500) : "",
+      ...(Number.isFinite(step.targetX) ? { targetX: step.targetX } : {}),
+      ...(Number.isFinite(step.targetY) ? { targetY: step.targetY } : {}),
+      ...(typeof step.targetEntityId === "string" ? { targetEntityId: step.targetEntityId.slice(0, 128) } : {}),
+    },
+  };
 }
 
 export function createInitialState(): GameState {
   registerLootItems();
-  const saved = loadSavedPlayerState();
-  const zoneId = (saved as any)?.zoneId ?? "starter_isle";
+  const saved: any = loadSavedPlayerState();
+  // An unknown zone id (renamed content, hand-edited save) lands in Brindle
+  // with a corrected zoneId, not in a phantom zone that re-saves forever.
+  const zoneId = typeof saved?.zoneId === "string" && saved.zoneId in ZONES
+    ? saved.zoneId
+    : saved ? "brindle_mainland" : "starter_isle";
   const zone = getZone(zoneId);
 
   // Initialize all skills
@@ -486,22 +740,33 @@ export function createInitialState(): GameState {
 
   // Restore skills if saved. A cut-off or half-written save can hold null or
   // text here; keep the default skill instead of crashing the whole game.
-  if (saved?.skills && typeof saved.skills === "object") {
-    for (const [k, v] of Object.entries(saved.skills as Record<string, any>)) {
-      if (!skills[k] || !v || typeof v !== "object") continue;
-      const xp = Number(v.xp);
-      const level = Number(v.level);
-      if (!Number.isFinite(xp) || !Number.isFinite(level)) continue;
-      skills[k] = { xp: Math.max(0, xp), level: Math.max(1, Math.min(99, Math.floor(level))) };
+  // Level and XP are reconciled upward so neither can contradict the other.
+  if (isRecord(saved?.skills)) {
+    const savedSkills = { ...saved.skills };
+    // Fold the orphaned "herbalism" key back into the live "herblore" id,
+    // unless the canonical key is also present (it wins).
+    if (isRecord(savedSkills.herbalism) && !isRecord(savedSkills.herblore)) {
+      savedSkills.herblore = savedSkills.herbalism;
+    }
+    for (const [k, v] of Object.entries<any>(savedSkills)) {
+      if (!skills[k] || !isRecord(v)) continue;
+      const xp = num(v.xp, NaN, 0, 200_000_000);
+      const level = num(v.level, NaN, 1, 99);
+      if (!Number.isFinite(xp) && !Number.isFinite(level)) continue;
+      const safeXp = Number.isFinite(xp) ? xp : getXpForLevel(Math.floor(level));
+      const safeLevel = Math.max(
+        Number.isFinite(level) ? Math.floor(level) : 1,
+        getLevelForXp(safeXp),
+      );
+      skills[k] = { xp: safeXp, level: Math.min(99, safeLevel) };
     }
   }
 
-  // Starter inventory
+  // Starter inventory. A saved pack must be a list of readable stacks;
+  // anything else (a string indexed by position, say) is not a pack.
   const inv: (InventoryItem | null)[] = new Array(28).fill(null);
-  if (saved?.inventory) {
-    for (let i = 0; i < 28; i++) {
-      inv[i] = saved.inventory[i] ?? null;
-    }
+  if (Array.isArray(saved?.inventory)) {
+    for (let i = 0; i < 28; i++) inv[i] = sanitizeItem(saved.inventory[i]);
   } else {
     inv[0] = { itemId: "bronze_axe", amount: 1 };
     inv[1] = { itemId: "tinderbox", amount: 1 };
@@ -514,97 +779,183 @@ export function createInitialState(): GameState {
     inv[8] = { itemId: "pot", amount: 1 };
   }
 
-  const initialPatches: FarmingPatchState[] = saved?.farmingPatches ?? [
-    {
-      id: "herb_patch_1",
-      patchType: "HERB",
-      seedId: null,
-      stage: 0, // 0 = empty/weeds, 1 = seeded, 2 = growing, 3 = harvestable
-      plantedTick: 0,
-      harvestItemId: null,
-      harvestQty: 0,
-    },
-    {
-      id: "tree_patch_1",
-      patchType: "TREE",
-      seedId: null,
-      stage: 0,
-      plantedTick: 0,
-      harvestItemId: null,
-      harvestQty: 0,
-    },
-  ];
+  const equipment: Partial<Record<EquipmentSlot, string>> = {};
+  if (isRecord(saved?.equipment)) {
+    for (const [slot, itemId] of Object.entries<any>(saved.equipment).slice(0, 32)) {
+      if (!DANGEROUS_KEYS.has(slot) && typeof itemId === "string" && itemId !== "") {
+        const normSlot = slot.slice(0, 32).toUpperCase();
+        if (["HEAD","CAPE","AMULET","WEAPON","BODY","SHIELD","LEGS","GLOVES","BOOTS","RING","AMMO"].includes(normSlot)) {
+          (equipment as Record<string, string>)[normSlot] = itemId.slice(0, 128);
+        }
+      }
+    }
+  }
+
+  // Position: inside the zone and not inside a wall, or back at spawn.
+  let tileX = int(saved?.tileX, zone.spawnTileX, 0, Math.max(0, zone.width - 1));
+  let tileY = int(saved?.tileY, zone.spawnTileY, 0, Math.max(0, zone.height - 1));
+  if (zone.blockedTiles.has(`${tileX},${tileY}`)) {
+    tileX = zone.spawnTileX;
+    tileY = zone.spawnTileY;
+  }
+
+  const slayerTask: SlayerTask | null = isRecord(saved?.slayerTask)
+    && typeof saved.slayerTask.monsterType === "string"
+    ? {
+        monsterType: saved.slayerTask.monsterType.slice(0, 128),
+        monsterName: str(saved.slayerTask.monsterName, "Monster", 64),
+        countRemaining: int(saved.slayerTask.countRemaining, 0, 0, MAX_AMOUNT),
+        totalCount: int(saved.slayerTask.totalCount, 0, 0, MAX_AMOUNT),
+        xpReward: int(saved.slayerTask.xpReward, 0, 0, MAX_AMOUNT),
+        pointsReward: int(saved.slayerTask.pointsReward, 0, 0, MAX_AMOUNT),
+      }
+    : null;
+
+  const emberCave: EmberCaveState = isRecord(saved?.emberCave)
+    ? {
+        active: saved.emberCave.active === true,
+        wave: int(saved.emberCave.wave, 0, 0, 999),
+        totalWaves: int(saved.emberCave.totalWaves, 10, 1, 999),
+        killsThisWave: int(saved.emberCave.killsThisWave, 0, 0, MAX_AMOUNT),
+        totalKillsNeeded: int(saved.emberCave.totalKillsNeeded, 0, 0, MAX_AMOUNT),
+        emberTokensEarned: int(saved.emberCave.emberTokensEarned, 0, 0, MAX_AMOUNT),
+      }
+    : { active: false, wave: 0, totalWaves: 10, killsThisWave: 0, totalKillsNeeded: 0, emberTokensEarned: 0 };
+
+  const guild: GuildState | null = isRecord(saved?.guild)
+    ? {
+        name: str(saved.guild.name, "Guild", 48),
+        bannerEmoji: str(saved.guild.bannerEmoji, "🛡️", 16),
+        rank: str(saved.guild.rank, "Member", 48),
+        memberCount: int(saved.guild.memberCount, 1, 0, MAX_AMOUNT),
+        guildBank: Array.isArray(saved.guild.guildBank)
+          ? saved.guild.guildBank.slice(0, 200).map(sanitizeItem).filter(Boolean) as InventoryItem[]
+          : [],
+      }
+    : null;
+
+  const marketOffers: GrandMarketOffer[] = Array.isArray(saved?.marketOffers)
+    ? saved.marketOffers.slice(0, 100).filter(isRecord)
+        .filter((o: any) => typeof o.itemId === "string")
+        .map((o: any, i: number) => ({
+          id: str(o.id, `offer_${i}`, 128),
+          itemId: o.itemId.slice(0, 128),
+          itemName: str(o.itemName, o.itemId, 80),
+          pricePerItem: int(o.pricePerItem, 0, 0, MAX_AMOUNT),
+          totalQty: int(o.totalQty, 0, 0, MAX_AMOUNT),
+          fulfilledQty: int(o.fulfilledQty, 0, 0, MAX_AMOUNT),
+          isBuyOffer: o.isBuyOffer === true,
+          isCompleted: o.isCompleted === true,
+          timestamp: int(o.timestamp, 0, 0, Number.MAX_SAFE_INTEGER),
+        }))
+    : [];
+
+  const raidState: RaidState | null = isRecord(saved?.raidState)
+    ? {
+        active: saved.raidState.active === true,
+        currentRoom: int(saved.raidState.currentRoom, 1, 1, 99),
+        raidPoints: int(saved.raidState.raidPoints, 0, 0, MAX_AMOUNT),
+        bossHp: int(saved.raidState.bossHp, 0, 0, MAX_AMOUNT),
+        bossMaxHp: int(saved.raidState.bossMaxHp, 0, 0, MAX_AMOUNT),
+        ulmPhase: int(saved.raidState.ulmPhase, 1, 1, 99),
+        ulmLeftHandHp: int(saved.raidState.ulmLeftHandHp, 0, 0, MAX_AMOUNT),
+        ulmRightHandHp: int(saved.raidState.ulmRightHandHp, 0, 0, MAX_AMOUNT),
+        deaths: int(saved.raidState.deaths, 0, 0, MAX_AMOUNT),
+        completed: saved.raidState.completed === true,
+      }
+    : null;
 
   const player: PlayerState = {
-    name: saved?.name ?? "Adventurer",
-    tileX: saved?.tileX ?? zone.spawnTileX,
-    tileY: saved?.tileY ?? zone.spawnTileY,
-    hp: saved?.hp ?? 10,
-    maxHp: saved?.maxHp ?? 10,
-    prayer: saved?.prayer ?? 1,
-    maxPrayer: saved?.maxPrayer ?? 1,
-    specEnergy: saved?.specEnergy ?? 100,
-    specActive: saved?.specActive ?? false,
-    runEnergy: saved?.runEnergy ?? 100,
+    name: str(saved?.name, "Adventurer", 32),
+    tileX,
+    tileY,
+    hp: num(saved?.hp, 10, -MAX_AMOUNT, MAX_AMOUNT),
+    maxHp: num(saved?.maxHp, 10, 1, 9999),
+    prayer: num(saved?.prayer, 1, -MAX_AMOUNT, MAX_AMOUNT),
+    maxPrayer: num(saved?.maxPrayer, 1, 0, 9999),
+    specEnergy: num(saved?.specEnergy, 100, 0, 100),
+    specActive: saved?.specActive === true,
+    runEnergy: num(saved?.runEnergy, 100, 0, 100),
     skills,
     inventory: inv,
-    equipment: saved?.equipment ?? {},
-    bank: saved?.bank ?? {},
-    combatStyle: saved?.combatStyle ?? "ACCURATE",
+    equipment,
+    bank: numericRecord(saved?.bank, 0, MAX_AMOUNT),
+    combatStyle: (["ACCURATE", "AGGRESSIVE", "DEFENSIVE"].includes(saved?.combatStyle)
+      ? saved.combatStyle : "ACCURATE") as CombatStyle,
     combatLevel: 3,
-    class: saved?.class ?? "Wizard",
-    emoji: saved?.emoji ?? "🧙‍♂️",
-    tutorialStep: saved?.tutorialStep ?? 0,
-    questPoints: saved?.questPoints ?? 0,
-    activePet: saved?.activePet ?? null,
-    autocastSpell: saved?.autocastSpell ?? null,
+    class: str(saved?.class, "Wizard", 32),
+    emoji: str(saved?.emoji, "🧙‍♂️", 16),
+    tutorialStep: int(saved?.tutorialStep, 0, 0, 999),
+    questPoints: int(saved?.questPoints, 0, 0, 9999),
+    activePet: strOrNull(saved?.activePet),
+    autocastSpell: strOrNull(saved?.autocastSpell),
     frozenTicks: 0,
-    activeSigils: saved?.activeSigils ?? [],
-    activeRiddle: null,
+    activeSigils: stringList(saved?.activeSigils, 64),
+    activeRiddle: sanitizeRiddle(saved?.activeRiddle),
+    completedRiddles: numericRecord(saved?.completedRiddles, 0, MAX_AMOUNT, 64),
     levelUpEvent: null,
-    farmingPatches: initialPatches,
-    slayerTask: saved?.slayerTask ?? null,
-    slayerPoints: saved?.slayerPoints ?? 0,
-    emberCave: saved?.emberCave ?? { active: false, wave: 0, totalWaves: 10, killsThisWave: 0, totalKillsNeeded: 0, emberTokensEarned: 0 },
-    house: saved?.house ?? {
-      hasHouse: true,
-      rooms: [
-        { id: "room_garden", type: "GARDEN", name: "Formal Garden", gridX: 1, gridY: 1, furniture: {} },
-        { id: "room_parlour", type: "PARLOUR", name: "Parlour", gridX: 1, gridY: 0, furniture: {} },
-      ],
-      housedPets: [],
-    },
-    raidState: null,
-    rooftopTokens: saved?.rooftopTokens ?? 0,
-    agilityLapCount: saved?.agilityLapCount ?? 0,
+    farmingPatches: sanitizePatches(saved?.farmingPatches),
+    slayerTask: slayerTask && slayerTask.countRemaining > 0 ? slayerTask : null,
+    slayerPoints: int(saved?.slayerPoints, 0, 0, MAX_AMOUNT),
+    emberCave,
+    house: sanitizeHouse(saved?.house),
+    raidState,
+    rooftopTokens: int(saved?.rooftopTokens, 0, 0, MAX_AMOUNT),
+    agilityLapCount: int(saved?.agilityLapCount, 0, 0, MAX_AMOUNT),
     inEmberwilds: false,
     emberwildsLevel: 0,
     isMarked: false,
     markedTicks: 0,
     treasureAlbum: saved?.treasureAlbum ?? {},
-    battleHonours: saved?.battleHonours ?? { completedTasks: [], kc: {} },
-    guild: saved?.guild ?? null,
-    marketOffers: saved?.marketOffers ?? [],
-    cryptState: saved?.cryptState ?? { wardensDefeated: {}, chestsLooted: 0 },
-    thornsRaidState: null,
-    storyQuests: (saved as any)?.storyQuests ?? {},
-    factionRep: (saved as any)?.factionRep ?? {},
-    titles: (saved as any)?.titles ?? [],
-    activeTitle: (saved as any)?.activeTitle ?? null,
-    codexUnlocked: (saved as any)?.codexUnlocked ?? [],
-    bounties: (saved as any)?.bounties ?? {},
-    storyTrackedQuestId: (saved as any)?.storyTrackedQuestId ?? null,
-    clockOffsetTicks: (saved as any)?.clockOffsetTicks ?? 0,
+    battleHonours: isRecord(saved?.battleHonours)
+      ? {
+          completedTasks: stringList(saved.battleHonours.completedTasks, 500),
+          kc: numericRecord(saved.battleHonours.kc, 0, MAX_AMOUNT),
+        }
+      : { completedTasks: [], kc: {} },
+    guild,
+    marketOffers,
+    cryptState: isRecord(saved?.cryptState)
+      ? {
+          wardensDefeated: Object.fromEntries(
+            Object.entries(isRecord(saved.cryptState.wardensDefeated) ? saved.cryptState.wardensDefeated : {})
+              .filter(([k, v]) => !DANGEROUS_KEYS.has(k) && v === true)
+              .slice(0, 200)
+              .map(([k]) => [k.slice(0, 128), true]),
+          ),
+          chestsLooted: int(saved.cryptState.chestsLooted, 0, 0, MAX_AMOUNT),
+        }
+      : { wardensDefeated: {}, chestsLooted: 0 },
+    thornsRaidState: isRecord(saved?.thornsRaidState)
+      ? {
+          active: saved.thornsRaidState.active === true,
+          currentRoom: int(saved.thornsRaidState.currentRoom, 0, 0, 99),
+          verzaPhase: int(saved.thornsRaidState.verzaPhase, 0, 0, 99),
+          raidPoints: int(saved.thornsRaidState.raidPoints, 0, 0, MAX_AMOUNT),
+          deaths: int(saved.thornsRaidState.deaths, 0, 0, MAX_AMOUNT),
+          completed: saved.thornsRaidState.completed === true,
+        }
+      : null,
+    storyQuests: saved?.storyQuests ?? {},
+    factionRep: saved?.factionRep ?? {},
+    titles: saved?.titles ?? [],
+    activeTitle: saved?.activeTitle ?? null,
+    codexUnlocked: saved?.codexUnlocked ?? [],
+    bounties: saved?.bounties ?? {},
+    storyTrackedQuestId: saved?.storyTrackedQuestId ?? null,
+    clockOffsetTicks: saved?.clockOffsetTicks ?? 0,
     storyToast: null,
-    gravestone: (saved as any)?.gravestone ?? null,
-    equipmentAffixes: (saved as any)?.equipmentAffixes ?? {},
+    gravestone: saved?.gravestone ?? null,
+    equipmentAffixes: saved?.equipmentAffixes ?? {},
   };
   ensureStoryState(player);
 
   recalcCombatLevel(player);
-  // Old saves could hold more HP or prayer than the skill level allows.
-  if (player.hp > player.maxHp) player.hp = player.maxHp;
-  if (player.prayer > player.maxPrayer) player.prayer = player.maxPrayer;
+  // Old saves could hold more HP or prayer than the skill level allows, and
+  // a hero saved at 0 HP would load already dead. Death respawns at full,
+  // so a non-positive value is corruption, not a state to preserve.
+  player.hp = player.hp > 0 ? Math.min(player.hp, player.maxHp) : player.maxHp;
+  player.prayer = Math.max(0, Math.min(player.prayer, player.maxPrayer));
 
   const state: GameState = {
     zoneId,
@@ -616,13 +967,17 @@ export function createInitialState(): GameState {
     dangerTiles: [],
     chatLogs: [
       { id: chatIdCounter++, message: "⚔️ Welcome to Eldmere: The Ninth Oath!", color: "#FFD700" },
-      { id: chatIdCounter++, message: "💾 Auto-save active: Progress saves to local state.", color: "#4CAF50" },
+      ...(saveLoadStatus === "corrupt"
+        ? [{ id: chatIdCounter++, message: "⚠️ Your saved hero could not be read, so a fresh hero has started. The unreadable save was kept aside: Settings → Save can export it, or restore the last backup.", color: "#FF9800" }]
+        : saveLoadStatus === "future-version"
+          ? [{ id: chatIdCounter++, message: "⚠️ Your saved hero was written by a newer version of Eldmere. It has NOT been overwritten; update the game to keep playing that hero. Progress in this session will not be saved.", color: "#FF9800" }]
+          : [{ id: chatIdCounter++, message: "💾 Auto-save active: Progress saves to local state.", color: "#4CAF50" }]),
     ],
     path: [],
     combatTargetId: null,
     skillingTargetId: null,
     tick: 0,
-    lastAttackedTick: 0,
+    lastAttackedTick: -99,
     npcAttackTick: 0,
     isMoving: false,
   };
@@ -673,6 +1028,10 @@ export function spawnEntities(zone: ZoneDefinition): WorldEntity[] {
       depleted: false,
       depletedTicks: 0,
       attackStyle: combatConf?.attackStyle ?? "MELEE",
+      attackRange: combatConf?.attackRange,
+      defBonus: combatConf?.defBonus ?? 0,
+      rangedDefBonus: combatConf?.rangedDefBonus ?? combatConf?.defBonus ?? 0,
+      magicDefBonus: combatConf?.magicDefBonus ?? combatConf?.defBonus ?? 0,
       chatterLines: s.chatterLines ?? [],
       isBoss: combatConf?.isBoss ?? false,
       frozenTicks: 0,
@@ -697,6 +1056,21 @@ export function dist(x1: number, y1: number, x2: number, y2: number): number {
 // A* pathfinding
 export function findPath(state: GameState, sx: number, sy: number, gx: number, gy: number): { x: number; y: number }[] {
   if (sx === gx && sy === gy) return [];
+  // A creature/object goal tile is blocked by its occupant: path to the
+  // nearest reachable tile beside it instead of returning no path (the
+  // hero stepped off a telegraph and could never walk back into melee).
+  if (isBlocked(state, gx, gy)) {
+    const around = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
+      .map(([dx, dy]) => ({ x: gx + dx, y: gy + dy }))
+      .filter(t => !isBlocked(state, t.x, t.y))
+      .sort((a, b) => dist(sx, sy, a.x, a.y) - dist(sx, sy, b.x, b.y));
+    for (const t of around) {
+      if (sx === t.x && sy === t.y) return [];
+      const path = findPath(state, sx, sy, t.x, t.y);
+      if (path.length > 0) return path;
+    }
+    return [];
+  }
   const startKey = `${sx},${sy}`;
   const openSet = new Set<string>([startKey]);
   const cameFrom = new Map<string, string>();
@@ -740,7 +1114,14 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
     for (const n of neighbors) {
       if (n.x !== gx || n.y !== gy) {
         if (isBlocked(state, n.x, n.y)) continue;
+        // No diagonal corner-cutting through walls.
+        if (n.x !== cx && n.y !== cy
+            && (isBlocked(state, n.x, cy) || isBlocked(state, cx, n.y))) continue;
       }
+      // No diagonal corner-cutting between two blocked orthogonal tiles
+      // (door frames, prop+wall corners): the sprite would clip through.
+      if (n.x !== cx && n.y !== cy &&
+          isBlocked(state, n.x, cy) && isBlocked(state, cx, n.y)) continue;
       const nKey = `${n.x},${n.y}`;
       const isDiag = n.x !== cx && n.y !== cy;
       const tentativeG = (gScore.get(currentKey) ?? Infinity) + (isDiag ? 1.4 : 1.0);
@@ -754,16 +1135,9 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
     }
   }
 
-  // Fallback straight line
-  const directPath: { x: number; y: number }[] = [];
-  let cx = sx, cy = sy;
-  while (cx !== gx || cy !== gy) {
-    if (cx < gx) cx++; else if (cx > gx) cx--;
-    if (cy < gy) cy++; else if (cy > gy) cy--;
-    directPath.push({ x: cx, y: cy });
-    if (directPath.length > 20) break;
-  }
-  return directPath;
+  // Unreachable (or search budget spent): no path. The old straight-line
+  // fallback walked the hero through walls and out of the zone.
+  return [];
 }
 
 export function recalcCombatLevel(player: PlayerState) {
@@ -790,15 +1164,20 @@ export function getSkillLevel(player: PlayerState, skill: string): number {
 }
 
 export function addXp(player: PlayerState, skillName: string, xp: number) {
+  // A NaN/negative grant must never corrupt a save or de-level a skill.
+  if (!Number.isFinite(xp) || xp <= 0) return;
   const sk = skillName.toLowerCase();
   if (!player.skills[sk]) player.skills[sk] = { xp: 0, level: 1 };
   const oldLevel = player.skills[sk].level;
-  player.skills[sk].xp += xp;
+  // Lore's displayed XP bonus (characterStats xpBonus, capped 25%) is real:
+  // it applies to every grant, including Lore's own.
+  const bonus = frac(playerDerivedStats(player).xpBonus) ?? 0;
+  player.skills[sk].xp += xp * (1 + Math.min(0.25, bonus));
   const newLevel = getLevelForXp(player.skills[sk].xp);
   if (newLevel > oldLevel) {
     player.skills[sk].level = newLevel;
     recalcCombatLevel(player);
-    const def = SKILLS.find(s => s.id === sk);
+    const def = SKILLS.find(s => s.id === sk) ?? NEW_SKILLS.find(s => s.id === sk);
     player.levelUpEvent = {
       skillName: def?.name ?? skillName,
       oldLevel,
@@ -831,50 +1210,56 @@ export function getWeaponDef(player: PlayerState) {
   return weaponId ? getItem(weaponId) : null;
 }
 
+const validAmount = (amount: number): boolean =>
+  Number.isFinite(amount) && Number.isInteger(amount) && amount > 0;
+
 export function addToInventory(player: PlayerState, itemId: string, amount = 1): boolean {
+  if (!Number.isFinite(amount) || amount <= 0) return false;
+  amount = Math.floor(amount);
   const def = getItem(itemId);
   if (def.isStackable) {
-    const existing = player.inventory.find(s => s && s.itemId === itemId);
+    const existing = player.inventory.find(s => s && s.itemId === itemId && !(s as any).affix);
     if (existing) {
       existing.amount += amount;
       return true;
     }
+    const emptyIdx = player.inventory.findIndex(s => s === null);
+    if (emptyIdx === -1) return false;
+    player.inventory[emptyIdx] = { itemId, amount };
+    return true;
   }
-  // Find empty slot
-  const emptyIdx = player.inventory.findIndex(s => s === null);
-  if (emptyIdx === -1) return false;
-  player.inventory[emptyIdx] = { itemId, amount };
+  // Non-stackables take one slot each. All-or-nothing, so a reward of
+  // 15 sharks cannot land as one slot of 15 that eating deletes whole.
+  const empty = player.inventory.filter(s => s === null).length;
+  if (empty < amount) return false;
+  let left = amount;
+  for (let i = 0; i < player.inventory.length && left > 0; i++) {
+    if (player.inventory[i] === null) { player.inventory[i] = { itemId, amount: 1 }; left--; }
+  }
   return true;
 }
 
 export function removeFromInventory(player: PlayerState, itemId: string, amount = 1): boolean {
-  const def = getItem(itemId);
-  if (def.isStackable) {
-    const slot = player.inventory.find(s => s && s.itemId === itemId);
-    if (!slot || slot.amount < amount) return false;
-    slot.amount -= amount;
-    if (slot.amount <= 0) {
-      const idx = player.inventory.indexOf(slot);
-      player.inventory[idx] = null;
-    }
-    return true;
-  }
-  // Remove non-stackable items one at a time. A slot can still hold more than
-  // one (the starting bread gives five in one slot), and emptying the whole
-  // slot made the hero lose the pile when they ate one.
-  let have = 0;
-  for (const slot of player.inventory) if (slot?.itemId === itemId) have += slot.amount;
-  if (have < amount) return false;
+  if (!Number.isFinite(amount) || amount <= 0) return false;
+  amount = Math.floor(amount);
+  // Pre-count across every slot: a failed removal must remove nothing
+  // (callers charge/refund based on this boolean).
+  if (countItem(player, itemId) < amount) return false;
+  // Plain copies are consumed before affixed instances so ingredient /
+  // sale removal never silently eats a one-of-a-kind affixed item.
   let remaining = amount;
-  for (let i = 0; i < player.inventory.length && remaining > 0; i++) {
-    const slot = player.inventory[i];
-    if (!slot || slot.itemId !== itemId) continue;
-    const take = Math.min(slot.amount, remaining);
-    slot.amount -= take;
+  const order = player.inventory
+    .map((slot, i) => ({ slot, i }))
+    .filter(({ slot }) => slot?.itemId === itemId)
+    .sort((a, b) => Number(!!(a.slot as any).affix) - Number(!!(b.slot as any).affix));
+  for (const { slot, i } of order) {
+    if (remaining <= 0) break;
+    const take = Math.min(slot!.amount, remaining);
+    slot!.amount -= take;
     remaining -= take;
-    if (slot.amount <= 0) player.inventory[i] = null;
+    if (slot!.amount <= 0) player.inventory[i] = null;
   }
-  return true;
+  return remaining === 0;
 }
 
 export function countItem(player: PlayerState, itemId: string): number {
@@ -896,6 +1281,10 @@ export function addHitMarker(state: GameState, tileX: number, tileY: number, dam
 }
 
 export function addDangerTile(state: GameState, x: number, y: number, explodeTick: number, damage: number, label: string, sourceNpcName: string) {
+  // One tile, one detonation: random-tile abilities (Magmaw vents,
+  // Malakor spikes) could stack duplicates on the hero's tile and burst
+  // through the telegraph damage cap in a single tick.
+  if (state.dangerTiles.some(d => d.x === x && d.y === y && d.explodeTick === explodeTick)) return;
   state.dangerTiles.push({
     id: `danger_${dangerIdCounter++}`,
     x,
@@ -971,7 +1360,7 @@ export function mitigatePlayerDamage(player: PlayerState, damage: number, damage
   const res = damageType ? frac(stats.resistances?.[damageType]) : null;
   if (res !== null) reduction = 1 - (1 - reduction) * (1 - res);
   reduction = Math.min(0.75, reduction); // balance cap: derived stats soften, never negate a fight
-  return Math.max(0, Math.floor(damage * (1 - reduction)));
+  return Math.max(0, Math.round(damage * (1 - reduction)));
 }
 
 /** A bow or crossbow uses the Ranged skill and ranged bonuses, not melee. */
@@ -980,23 +1369,49 @@ function weaponIsRanged(player: PlayerState): boolean {
   return !!w && (w.attackRanged ?? 0) > (w.attackBonus ?? 0);
 }
 
+/** Bows/crossbows train and scale with Ranged, not Attack/Strength. */
+export function isRangedWeapon(player: PlayerState): boolean {
+  const w = getWeaponDef(player);
+  return !!w && (w.skillRequirement === "Ranged" ||
+    ((w.attackRanged ?? 0) > 0 && !(w.attackSlash || w.attackCrush || w.attackStab)));
+}
+
 export function calcMaxHit(player: PlayerState): number {
   const ranged = weaponIsRanged(player);
   const level = getSkillLevel(player, ranged ? "ranged" : "strength");
-  const bonus = getEquipmentBonus(player, ranged ? "rangedStrengthBonus" : "strengthBonus");
-  return Math.max(1, Math.floor((level * (bonus + 64)) / 640 + 1));
+  // Rolled affixes carry attackPower, not strengthBonus; count both or the
+  // affix (and its Character Sheet line) does nothing.
+  const bonus = getEquipmentBonus(player, ranged ? "rangedStrengthBonus" : "strengthBonus")
+    + getEquipmentBonus(player, "attackPower" as any);
+  let maxHit = Math.max(1, Math.floor((level * (bonus + 64)) / 640 + 1));
+  // Cinderstrike Oath promises +15% damage in the sigil panel.
+  if (!ranged && player.activeSigils?.includes("sigil_cinder")) {
+    maxHit = Math.max(maxHit + 1, Math.floor(maxHit * 1.15));
+  }
+  return maxHit;
 }
 
 export function calcHitChance(player: PlayerState, target: WorldEntity): number {
   const ranged = weaponIsRanged(player);
   const atkLevel = getSkillLevel(player, ranged ? "ranged" : "attack");
+  // Best attack style only: attackBonus duplicates attackSlash on low-tier
+  // weapons (summing double-counted them), while crush/stab weapons
+  // (granite maul, dragon dagger) were ignored entirely.
   const atkBonus = ranged
     ? getEquipmentBonus(player, "attackRanged")
-    : getEquipmentBonus(player, "attackBonus") + getEquipmentBonus(player, "attackSlash");
-  const defLevel = target.defenceLevel;
-  let baseChance = 0.6 + (atkLevel + atkBonus - defLevel) * 0.003;
-  const acc = frac(playerDerivedStats(player).accuracy);
-  if (acc !== null) baseChance += (acc - 0.75) * 0.2; // small nudge, capped by clamp below
+    : Math.max(
+        getEquipmentBonus(player, "attackBonus"),
+        getEquipmentBonus(player, "attackSlash"),
+        getEquipmentBonus(player, "attackCrush"),
+        getEquipmentBonus(player, "attackStab"),
+      );
+  const styleDefBonus = ranged ? (target.rangedDefBonus ?? target.defBonus ?? 0) : (target.defBonus ?? 0);
+  const defEffective = target.defenceLevel + Math.floor(styleDefBonus / 2);
+  let baseChance = 0.6 + (atkLevel + atkBonus - defEffective) * 0.003;
+  // Sylvan Eagle Eye promises +20% ranged focus; as accuracy points that is
+  // a flat nudge here (deriveStats accuracy fields are display-only sums of
+  // the same level+gear already counted above).
+  if (ranged && player.activeSigils?.includes("sigil_sylvan_eye")) baseChance += 0.05;
   return Math.max(0.2, Math.min(0.95, baseChance));
 }
 
@@ -1045,6 +1460,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
   if (player.specActive && weapon?.specialAttackCost) {
     if (player.specEnergy >= weapon.specialAttackCost) {
       player.specEnergy -= weapon.specialAttackCost;
+      player.specActive = false; // one activation, one special attack
       isSpecHit = true;
       addChat(state, `⚡ Special Attack: ${weapon.specialAttackName}!`, "#FFD700");
 
@@ -1074,8 +1490,12 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     const crit = applyPlayerCrit(player, damage);
     damage = crit.damage;
     if (crit.crit) addChat(state, `💥 Critical hit on ${target.name} for ${damage}!`, "#FFEE33");
-    target.currentHp -= damage;
-    totalDamage += damage;
+    // XP/healing count damage actually dealt, not overkill on a corpse,
+    // and later spec hits do not strike a target already dead.
+    const applied = Math.min(damage, Math.max(0, target.currentHp));
+    target.currentHp -= applied;
+    totalDamage += applied;
+    damage = applied;
     addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit);
 
     // Special attacks that drain life or run energy.
@@ -1090,25 +1510,25 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
         player.runEnergy = Math.min(100, (player.runEnergy ?? 100) + 30);
       }
     }
+    if (target.currentHp <= 0) break;
   }
 
   soundEngine.playAttackSound(isSpecHit ? "spec" : (weapon?.attackRanged ? "ranged" : "melee"));
-  // The practice dummy takes hits and never hits back, so it must not train a
-  // skill: free, endless XP would break the level curve.
   if (totalDamage > 0) {
     soundEngine.playHitSound(isSpecHit, false);
     const style = player.combatStyle;
+    const rangedWeapon = weaponIsRanged(player);
     // Early combat training bonus: below combat 20 a hit teaches 4x as much.
     // The first-ten-minutes probe measured 63.6 minutes from combat 9 to 10,
     // because a low-level hero misses most swings on a level-5 goblin. Quest
     // rewards are not boosted, so the story keeps its own pace.
     const early = (player.combatLevel ?? 3) < 20 ? 4 : 1;
-    if (target.type !== "practice_dummy") {
-      if (style === "ACCURATE") addXp(player, "attack", Math.round(totalDamage * 4 * early));
-      else if (style === "AGGRESSIVE") addXp(player, "strength", Math.round(totalDamage * 4 * early));
-      else if (style === "DEFENSIVE") addXp(player, "defence", Math.round(totalDamage * 4 * early));
-      addXp(player, "hitpoints", Math.round(totalDamage * 1.33 * early));
-    }
+    if (target.type === "practice_dummy") { /* safe practice: no XP */ }
+    else if (rangedWeapon && style !== "DEFENSIVE") addXp(player, "ranged", Math.round(totalDamage * 4 * early));
+    else if (style === "ACCURATE") addXp(player, "attack", Math.round(totalDamage * 4 * early));
+    else if (style === "AGGRESSIVE") addXp(player, "strength", Math.round(totalDamage * 4 * early));
+    else if (style === "DEFENSIVE") addXp(player, "defence", Math.round(totalDamage * 4 * early));
+    if (target.type !== "practice_dummy") addXp(player, "hitpoints", Math.round(totalDamage * 1.33 * early));
   }
 
   if (target.currentHp <= 0) {
@@ -1122,75 +1542,51 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
 export function castSpell(state: GameState, spellId: string, target: WorldEntity) {
   const player = state.player;
   if (target.isDead) return;
-
-  if (spellId === "glacial_barrage") {
-    if (countItem(player, "water_rune") < 6 || countItem(player, "death_rune") < 4 || countItem(player, "blood_rune") < 2) {
-      addChat(state, "You need 6 Water, 4 Death, and 2 Blood runes for Glacial Barrage!", "#FF4444");
+  const SPELLS: Record<string, { runes: [string, number][]; label: string; baseMax: number; perLevels: number; baseXp: number; freezeTicks: number; sound: string; color: string; emoji: string }> = {
+    glacial_barrage: { runes: [["water_rune", 6], ["death_rune", 4], ["blood_rune", 2]], label: "Glacial Barrage", baseMax: 26, perLevels: 5, baseXp: 52, freezeTicks: 8, sound: "glacial_barrage", color: "#00E5FF", emoji: "❄️" },
+    fire_blast: { runes: [["fire_rune", 4], ["air_rune", 3], ["chaos_rune", 1]], label: "Fire Blast", baseMax: 16, perLevels: 6, baseXp: 35, freezeTicks: 0, sound: "fire_blast", color: "#FF5722", emoji: "🔥" },
+    wind_strike: { runes: [["air_rune", 1], ["mind_rune", 1]], label: "Wind Strike", baseMax: 8, perLevels: 8, baseXp: 10, freezeTicks: 0, sound: "wind_strike", color: "#81D4FA", emoji: "💨" },
+  };
+  const spell = SPELLS[spellId] ?? SPELLS.wind_strike;
+  for (const [rune, qty] of spell.runes) {
+    if (countItem(player, rune) < qty) {
+      addChat(state, `You need ${spell.runes.map(([r, q]) => `${q} ${getItem(r).name}`).join(", ")} for ${spell.label}!`, "#FF4444");
       return;
     }
-    removeFromInventory(player, "water_rune", 6);
-    removeFromInventory(player, "death_rune", 4);
-    removeFromInventory(player, "blood_rune", 2);
-
-    const magLevel = getSkillLevel(player, "magic");
-    const maxDamage = 26 + Math.floor(magLevel / 5);
-    let damage = Math.floor(Math.random() * (maxDamage + 1));
-    damage = applyPlayerCrit(player, damage).damage;
-
-    target.currentHp -= damage;
-    target.frozenTicks = 8; // Freeze for 8 ticks
-    soundEngine.playMagicCast("glacial_barrage");
-    addHitMarker(state, target.tileX, target.tileY, damage, false, true);
-    if (target.type !== "practice_dummy") {
-      addXp(player, "magic", damage * 4 + 52);
-      addXp(player, "hitpoints", Math.floor(damage * 1.33));
-    }
-    addChat(state, `❄️ Glacial Barrage froze ${target.name} for 8 ticks! (Hit: ${damage})`, "#00E5FF");
-  } else if (spellId === "fire_blast") {
-    if (countItem(player, "fire_rune") < 4 || countItem(player, "air_rune") < 3 || countItem(player, "chaos_rune") < 1) {
-      addChat(state, "You need 4 Fire, 3 Air, and 1 Chaos rune for Fire Blast!", "#FF4444");
-      return;
-    }
-    removeFromInventory(player, "fire_rune", 4);
-    removeFromInventory(player, "air_rune", 3);
-    removeFromInventory(player, "chaos_rune", 1);
-
-    const magLevel = getSkillLevel(player, "magic");
-    const maxDamage = 16 + Math.floor(magLevel / 6);
-    let damage = Math.floor(Math.random() * (maxDamage + 1));
-    damage = applyPlayerCrit(player, damage).damage;
-
-    target.currentHp -= damage;
-    soundEngine.playMagicCast("fire_blast");
-    addHitMarker(state, target.tileX, target.tileY, damage, false, true);
-    if (target.type !== "practice_dummy") {
-      addXp(player, "magic", damage * 4 + 35);
-      addXp(player, "hitpoints", Math.floor(damage * 1.33));
-    }
-    addChat(state, `🔥 Fire Blast struck ${target.name} for ${damage} damage!`, "#FF5722");
-  } else {
-    // Wind Strike
-    if (countItem(player, "air_rune") < 1 || countItem(player, "mind_rune") < 1) {
-      addChat(state, "You need 1 Air and 1 Mind rune for Wind Strike!", "#FF4444");
-      return;
-    }
-    removeFromInventory(player, "air_rune", 1);
-    removeFromInventory(player, "mind_rune", 1);
-
-    const magLevel = getSkillLevel(player, "magic");
-    const maxDamage = 8 + Math.floor(magLevel / 8);
-    let damage = Math.floor(Math.random() * (maxDamage + 1));
-    damage = applyPlayerCrit(player, damage).damage;
-
-    target.currentHp -= damage;
-    soundEngine.playMagicCast("wind_strike");
-    addHitMarker(state, target.tileX, target.tileY, damage, false, false);
-    if (target.type !== "practice_dummy") {
-      addXp(player, "magic", damage * 4 + 10);
-      addXp(player, "hitpoints", Math.floor(damage * 1.33));
-    }
-    addChat(state, `💨 Wind Strike dealt ${damage} damage!`, "#81D4FA");
   }
+  for (const [rune, qty] of spell.runes) removeFromInventory(player, rune, qty);
+
+  const magLevel = getSkillLevel(player, "magic");
+  const magicBonus = getEquipmentBonus(player, "attackMagic");
+  // Spells can splash: magic level + gear vs the target's magic defence.
+  // (Before, every cast hit and Glacial Barrage froze even on a 0.)
+  const magicDef = target.defenceLevel + Math.floor((target.magicDefBonus ?? target.defBonus ?? 0) / 2);
+  const hitChance = Math.max(0.4, Math.min(0.95, 0.75 + (magLevel + magicBonus - magicDef) * 0.003));
+  let maxDamage = spell.baseMax + Math.floor(magLevel / spell.perLevels) + Math.floor(magicBonus / 10);
+  // Astral Surge promises +25% magical surge in the sigil panel.
+  if (player.activeSigils?.includes("sigil_astral_surge")) maxDamage = Math.floor(maxDamage * 1.25);
+  let damage = 0;
+  const hit = Math.random() < hitChance;
+  if (hit) {
+    damage = Math.floor(Math.random() * (maxDamage + 1));
+    damage = applyPlayerCrit(player, damage).damage;
+    damage = Math.min(damage, Math.max(0, target.currentHp));
+  }
+  target.currentHp -= damage;
+  if (hit && spell.freezeTicks > 0 && target.currentHp > 0 && !(target.frozenTicks && target.frozenTicks > 0)) {
+    // Bosses shrug freeze off faster, and a frozen target cannot be
+    // re-frozen: autocast (5 ticks) must not perma-lock a boss at 8 ticks.
+    target.frozenTicks = target.isBoss ? Math.min(3, spell.freezeTicks) : spell.freezeTicks;
+  }
+  soundEngine.playMagicCast(spell.sound);
+  addHitMarker(state, target.tileX, target.tileY, damage, false, spellId !== "wind_strike");
+  if (target.type !== "practice_dummy") {
+    addXp(player, "magic", damage * 4 + spell.baseXp);
+    addXp(player, "hitpoints", Math.floor(damage * 1.33));
+  }
+  addChat(state, hit
+    ? `${spell.emoji} ${spell.label} struck ${target.name} for ${damage} damage!${spell.freezeTicks ? ` Frozen ${target.frozenTicks ?? 0} ticks.` : ""}`
+    : `${spell.emoji} ${spell.label} splashed off ${target.name}.`, spell.color);
 
   if (target.currentHp <= 0) {
     target.currentHp = 0;
@@ -1205,8 +1601,8 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
   if (player.hp <= 0) return;
 
   // Boss Dragonfire handling for Embermaw
-  if (npc.type === "boss_embermaw") {
-    const hasAntiDragonShield = player.equipment.SHIELD === "dragonscale_shield";
+  if (npc.type === "boss_embermaw" || npc.type === "boss_elvarg") {
+    const hasAntiDragonShield = player.equipment.SHIELD === "dragonscale_shield" || player.equipment.SHIELD === "anti_dragon_shield";
     let damage = Math.floor(Math.random() * 26) + 4;
     if (hasAntiDragonShield) {
       damage = Math.floor(damage * 0.15); // Shield absorbs 85% of dragonfire!
@@ -1216,6 +1612,7 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
     }
     damage = mitigatePlayerDamage(player, damage, "fire");
     player.hp -= damage;
+    if (damage > 0) addXp(player, "endurance", damage * 2); // companion skill
     soundEngine.playHitSound(false, true);
     addHitMarker(state, player.tileX, player.tileY, damage);
     if (player.hp <= 0) { player.hp = 0; handlePlayerDeath(state); }
@@ -1223,18 +1620,26 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
   }
 
   let damage = 0;
-  const evasion = frac(playerDerivedStats(player).evasion);
-  const dodged = evasion !== null && Math.random() < Math.min(0.35, evasion * 0.5);
-  if (!dodged && Math.random() < 0.6) {
+  // deriveStats calls it dodgeChance; reading a nonexistent "evasion"
+  // field meant dodge (levels, affixes, sigils, sheet %) never happened.
+  const dodge = frac(playerDerivedStats(player).dodgeChance);
+  const dodged = dodge !== null && Math.random() < Math.min(0.35, dodge);
+  if (dodged) addXp(player, "wardcraft", 4); // Wardcraft trains by warding blows
+  const npcHitChance = Math.max(0.25, Math.min(0.9,
+    0.6 + ((npc.attackLevel ?? 1) - getSkillLevel(player, "defence")) * 0.003));
+  if (!dodged && Math.random() < npcHitChance) {
     damage = Math.floor(Math.random() * (npc.maxHit + 1));
   }
-  const defBonus = getEquipmentBonus(player, "defenceMelee");
+  const styleKey = npc.attackStyle === "RANGED" ? "defenceRanged"
+    : npc.attackStyle === "MAGIC" ? "defenceMagic" : "defenceMelee";
+  const defBonus = Math.max(getEquipmentBonus(player, styleKey as any), getEquipmentBonus(player, "defenceBonus"));
   if (defBonus > 0 && damage > 0) {
     damage = Math.max(0, damage - Math.floor(defBonus / 10));
   }
   damage = mitigatePlayerDamage(player, damage);
   player.hp -= damage;
   if (damage > 0) {
+    addXp(player, "endurance", damage * 2); // companion skill, food/HP-bound
     soundEngine.playHitSound(false, true);
   }
   addHitMarker(state, player.tileX, player.tileY, damage);
@@ -1249,14 +1654,25 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   // combat config, and progress must count even then.
   storyOnKill(state, npc.type, npc.id);
   // Tutorial step changes before the config check, so a kill always counts.
+  const config = COMBAT_NPCS[npc.npcId ?? npc.type];
+  if (!config) return;
+  addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
+  // Hunting (companion skill): tracking/quarry knowledge from every kill,
+  // paced by the same kills that pace combat/Slayer.
+  addXp(state.player, "hunting", Math.max(1, Math.floor(config.hp * 0.5)));
+  if (npc.type === "boss_verza" && state.player.thornsRaidState)
+    state.player.thornsRaidState.completed = false; // fresh kill, fresh chest
+  if (npc.id.startsWith("crypt_warden_")) {
+    state.player.cryptState.wardensDefeated[npc.id] = true;
+    const down = Object.keys(state.player.cryptState.wardensDefeated).length;
+    addChat(state, `⚰️ Crypt Warden defeated (${Math.min(down, 6)}/6).`, "#FFD700");
+  }
+
   if (npc.type === "giant_rat" && state.player.tutorialStep === 6) {
     state.player.tutorialStep = 7;
     addChat(state, "Tutorial Update: You defeated a Giant Rat! Talk to the Combat Instructor.", "#FFD700");
   }
 
-  const config = COMBAT_NPCS[npc.npcId ?? npc.type];
-  if (!config) return;
-  addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
   // Kill counters feed Battle Honours and the Bestiary.
   recordNpcKill(state, npc.type);
 
@@ -1297,7 +1713,13 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
         addToInventory(state.player, "ember_tokens", currentWave * 50);
         soundEngine.playMinigameWave();
         setTimeout(() => {
-          spawnEmberCavesWave(state, currentWave + 1);
+          // Only advance the run this kill belonged to: leaving and
+          // re-entering inside 1.5s must not skip the fresh wave 1.
+          const ec = state.player.emberCave;
+          if (state.zoneId === "ember_caves" && ec.active && ec.wave === currentWave
+              && ec.killsThisWave >= ec.totalKillsNeeded) {
+            spawnEmberCavesWave(state, currentWave + 1);
+          }
         }, 1500);
       }
     }
@@ -1333,15 +1755,17 @@ export function handlePlayerDeath(state: GameState) {
     player.tileY = state.zone.spawnTileY;
     state.path = [];
     state.combatTargetId = null;
+    saveGameState(state);
     return;
   }
   // Keep quest items plus the 3 most valuable other stacks
-  const items: { itemId: string; amount: number; value: number }[] = [];
-  const kept: { itemId: string; amount: number }[] = [];
+  const items: { itemId: string; amount: number; value: number; affix?: any }[] = [];
+  const kept: { itemId: string; amount: number; affix?: any }[] = [];
   for (const slot of player.inventory) {
     if (!slot) continue;
     if (QUEST_ITEMS.has(slot.itemId)) kept.push(slot);
-    else items.push({ ...slot, value: getItem(slot.itemId).value });
+    // Rank by total stack value: a 1,000,000-coin stack outranks one shark.
+    else items.push({ ...slot, value: getItem(slot.itemId).value * slot.amount });
   }
   // Death penalty (progression.ts DEATH_PENALTY): quest-critical items are
   // NEVER lost; the most valuable stacks are kept; the rest go to a
@@ -1350,22 +1774,33 @@ export function handlePlayerDeath(state: GameState) {
   const deathZone = state.zoneId;
   items.sort((a, b) => b.value - a.value);
   player.inventory = new Array(28).fill(null);
-  for (const k of kept) addToInventory(player, k.itemId, k.amount);
+  const restore = (i: { itemId: string; amount: number; affix?: any }) => {
+    if (i.affix) {
+      const idx = player.inventory.findIndex(x => x === null);
+      if (idx !== -1) { player.inventory[idx] = { itemId: i.itemId, amount: i.amount, affix: i.affix } as any; return; }
+    }
+    addToInventory(player, i.itemId, i.amount);
+  };
+  for (const k of kept) restore(k);
   const keepCount = Math.min(penalty.keepItems, items.length);
-  for (let i = 0; i < keepCount; i++) {
-    addToInventory(player, items[i].itemId, items[i].amount);
-  }
-  const lostItems = items.slice(keepCount).map(i => ({ itemId: i.itemId, amount: i.amount }));
+  for (let i = 0; i < keepCount; i++) restore(items[i]);
+  const lostItems = items.slice(keepCount).map(i => ({ itemId: i.itemId, amount: i.amount, ...(i.affix ? { affix: i.affix } : {}) }));
   if (lostItems.length > 0 && penalty.gravestone) {
-    const prev = player.gravestone;
+    // An expired gravestone has crumbled; dying again must not resurrect
+    // its items under a fresh timer.
+    const prev = player.gravestone && !(player.gravestone.expiresAt && Date.now() > player.gravestone.expiresAt)
+      ? player.gravestone : null;
     const merged = [...(prev?.items ?? [])];
     for (const li of lostItems) {
-      const ex = merged.find(m => m.itemId === li.itemId);
+      const ex = !(li as any).affix && merged.find(m => m.itemId === li.itemId && !(m as any).affix);
       if (ex) ex.amount += li.amount; else merged.push({ ...li });
     }
     player.gravestone = {
       items: merged, zoneId: deathZone, deaths: (prev?.deaths ?? 0) + 1,
       expiresAt: Date.now() + penalty.gravestoneMinutes * 60_000,
+      // Carried-over items keep their paid fee; new items restart it only
+      // when nothing was carried over.
+      ...(prev?.feePaid ? { feePaid: true } : {}),
     };
     addChat(state, `🪦 You kept your ${keepCount} most valuable items, equipped gear, and all quest items. ${lostItems.length} stack${lostItems.length === 1 ? "" : "s"} rest${lostItems.length === 1 ? "s" : ""} under your gravestone in ${deathZone.replace(/_/g, " ")} for ${penalty.gravestoneMinutes} minutes — reclaim free there, or pay a fee at the Banker or Town Guard. No XP was lost.`, "#FF9800");
   } else if (lostItems.length > 0) {
@@ -1377,6 +1812,9 @@ export function handlePlayerDeath(state: GameState) {
   player.tileY = state.zone.spawnTileY;
   state.path = [];
   state.combatTargetId = null;
+  // Persist the death at once: a crash in the autosave window must not
+  // restore the pre-death pack while the gravestone also holds the items.
+  saveGameState(state);
 }
 
 /** Reclaim gravestone items for a fee (% of value, in coins). Save-safe. */
@@ -1390,23 +1828,49 @@ export function reclaimGravestone(state: GameState): boolean {
   if (grave.expiresAt && Date.now() > grave.expiresAt) {
     player.gravestone = null;
     addChat(state, "🪦 Your gravestone has crumbled — the unreclaimed items are lost.", "#FF4444");
+    saveGameState(state);
     return false;
   }
-  const value = grave.items.reduce((sum, i) => sum + getItem(i.itemId).value * i.amount, 0);
-  const fee = state.zoneId === grave.zoneId ? 0 : deathReclaimFee(player);
+  // Work out what fits before charging: a full pack must not pay the fee
+  // and receive nothing, and a partial reclaim pays once, not per trip.
+  const freeSlots = player.inventory.filter((slot) => slot === null).length;
+  const fitsSomething = grave.items.some((item) =>
+    getItem(item.itemId).isStackable
+      ? freeSlots > 0 || player.inventory.some((slot) => slot?.itemId === item.itemId)
+      : freeSlots > 0);
+  if (!fitsSomething) {
+    addChat(state, "🪦 Your pack is full — make room first. No fee was charged and your items stay safe under the stone.", "#FF9800");
+    return false;
+  }
+  const fee = state.zoneId === grave.zoneId || grave.feePaid ? 0 : deathReclaimFee(player);
   if (fee > 0 && countItem(player, "coins") < fee) {
     addChat(state, `🪦 Reclaiming your gravestone costs ${fee} coins — you cannot afford it yet. Your items stay safe under the stone.`, "#FF9800");
     return false;
   }
   if (fee > 0) removeFromInventory(player, "coins", fee);
-  const remaining: { itemId: string; amount: number }[] = [];
+  const remaining: typeof grave.items = [];
   for (const item of grave.items) {
-    if (!addToInventory(player, item.itemId, item.amount)) remaining.push(item);
+    if ((item as any).affix) {
+      const idx = player.inventory.findIndex(x => x === null);
+      if (idx === -1) remaining.push(item);
+      else player.inventory[idx] = { itemId: item.itemId, amount: item.amount, affix: (item as any).affix } as any;
+    } else if (getItem(item.itemId).isStackable) {
+      if (!addToInventory(player, item.itemId, item.amount)) remaining.push(item);
+    } else {
+      // Non-stackable gear takes one slot each; a merged gravestone stack
+      // must not collapse back into a single slot.
+      let left = item.amount;
+      while (left > 0 && addToInventory(player, item.itemId, 1)) left--;
+      if (left > 0) remaining.push({ itemId: item.itemId, amount: left });
+    }
   }
-  player.gravestone = remaining.length > 0 ? { ...grave, items: remaining } : null;
+  player.gravestone = remaining.length > 0
+    ? { ...grave, items: remaining, feePaid: true }
+    : null;
   addChat(state, remaining.length > 0
-    ? `🪦 Reclaimed what fit${fee ? ` (-${fee} coins)` : ""}. ${remaining.length} stack(s) remain under your gravestone — make room and return.`
+    ? `🪦 Reclaimed what fit${fee ? ` (-${fee} coins)` : ""}. ${remaining.length} stack(s) remain under your gravestone — make room and return; no further fee.`
     : `🪦 Gravestone reclaimed${fee ? ` (-${fee} coins)` : ""}. Everything is back in your pack.`, "#00FF80");
+  saveGameState(state);
   return true;
 }
 
@@ -1436,20 +1900,38 @@ export function changeZone(state: GameState, zoneId: string): boolean {
 
 export function pickupGroundItem(state: GameState, item: GroundItem) {
   const player = state.player;
-  if (!addToInventory(player, item.itemId, item.qty)) {
-    soundEngine.playError();
+  const affix = (item as any).affix;
+  if (affix) {
+    // The affixed instance gets its own slot: attaching it to a pre-existing
+    // plain stack would affix the whole stack (or the wrong copy).
+    const idx = player.inventory.findIndex(s => s === null);
+    if (idx === -1) {
+      addChat(state, "Your inventory is full!", "#FF4444");
+      return;
+    }
+    player.inventory[idx] = { itemId: item.itemId, amount: item.qty, affix } as any;
+    // Enchanting (companion skill): studying a rolled affix on pickup.
+    const rank = ["common", "uncommon", "rare", "epic", "legendary", "mythic"].indexOf(affix.rarity);
+    addXp(player, "enchanting", 25 * Math.max(1, rank));
+  } else if (!addToInventory(player, item.itemId, item.qty)) {
     addChat(state, "Your inventory is full!", "#FF4444");
     return;
   }
-  const affix = (item as any).affix;
-  if (affix) {
-    const slot = player.inventory.find(s => s?.itemId === item.itemId && !(s as any).affix);
-    if (slot) (slot as any).affix = affix; // rolled instance data, save-safe JSON
-  }
   recordCollection(state, item.itemId, (item as any).rarity);
   state.groundItems = state.groundItems.filter(g => g.id !== item.id);
-  if (item.itemId === "coins") soundEngine.playCoinPickup(); else soundEngine.playPickup();
   addChat(state, `You picked up ${item.qty}x ${item.name}.`, "#FFD700");
+}
+
+/** Governing skill for a bare levelRequirement (see equipItem). */
+export function equipSkillFor(def: ReturnType<typeof getItem>): string {
+  if (def.id === "dragon_pickaxe") return "Mining";
+  if (def.slot === "WEAPON") {
+    if ((def.attackRanged ?? 0) > 0 && !(def.attackSlash || def.attackCrush || def.attackStab)) return "Ranged";
+    if ((def.attackMagic ?? 0) > 0 && !(def.attackSlash || def.attackCrush || def.attackStab)) return "Magic";
+    return "Attack";
+  }
+  if (def.id.includes("dragonhide")) return "Ranged";
+  return "Defence";
 }
 
 export function equipItem(state: GameState, slotIndex: number) {
@@ -1458,11 +1940,14 @@ export function equipItem(state: GameState, slotIndex: number) {
   if (!slot) return;
   const def = getItem(slot.itemId);
   if (!def.slot) return;
-  // Check level requirement
-  if (def.skillRequirement && def.levelRequirement) {
-    const lvl = getSkillLevel(player, def.skillRequirement);
+  // Check level requirement. Many prestige items carry a bare
+  // levelRequirement with no skill named; infer the governing skill from
+  // the item instead of silently ignoring the requirement.
+  if (def.levelRequirement && def.levelRequirement > 1) {
+    const skill = def.skillRequirement ?? equipSkillFor(def);
+    const lvl = getSkillLevel(player, skill);
     if (lvl < def.levelRequirement) {
-      addChat(state, `You need ${def.levelRequirement} ${def.skillRequirement} to equip this.`, "#FF4444");
+      addChat(state, `You need ${def.levelRequirement} ${skill} to equip this.`, "#FF4444");
       return;
     }
   }
@@ -1471,30 +1956,74 @@ export function equipItem(state: GameState, slotIndex: number) {
     addChat(state, "You must complete the 'Embermaw's Fall' quest to equip Dragon weaponry and plate armor!", "#FF4444");
     return;
   }
-  // Swap (affix instances travel with their item)
+  // Swap (affix instances travel with their item). Equipping takes ONE
+  // from a stack: equipping 50 arrows used to delete 49 of them.
   const currentEquipped = player.equipment[def.slot];
   const prevAffix = player.equipmentAffixes?.[def.slot];
+  const remainder = slot.amount - 1;
+  let swapIdx = slotIndex;
+  if (remainder > 0 && currentEquipped) {
+    swapIdx = player.inventory.findIndex(x => x === null);
+    if (swapIdx === -1) { addChat(state, "Your inventory is full!", "#FF4444"); return; }
+  }
   player.equipmentAffixes = player.equipmentAffixes ?? {};
   if ((slot as any).affix) player.equipmentAffixes[def.slot] = (slot as any).affix;
   else delete player.equipmentAffixes[def.slot];
   player.equipment[def.slot] = slot.itemId;
-  player.inventory[slotIndex] = currentEquipped
-    ? { itemId: currentEquipped, amount: 1, ...(prevAffix ? { affix: prevAffix } : {}) } as any
-    : null;
+  if (remainder > 0) player.inventory[slotIndex] = { ...slot, amount: remainder } as any;
+  else player.inventory[slotIndex] = null;
+  if (currentEquipped) {
+    player.inventory[swapIdx] = { itemId: currentEquipped, amount: 1, ...(prevAffix ? { affix: prevAffix } : {}) } as any;
+  }
   recalcCombatLevel(player);
+}
+
+/** One-tap best gear: equip the strongest carried item per slot. Returns slots changed. */
+export function equipBestGear(state: GameState): number {
+  const score = (id?: string) => {
+    if (!id) return -1;
+    const d: any = getItem(id);
+    return (d.attackBonus ?? 0) + (d.defenceBonus ?? 0) + (d.attackSlash ?? 0) + (d.attackCrush ?? 0)
+      + (d.attackStab ?? 0) + (d.attackRanged ?? 0) + (d.attackMagic ?? 0) + (d.defenceMelee ?? 0)
+      + (d.defenceRanged ?? 0) + (d.defenceMagic ?? 0) + (d.strengthBonus ?? 0)
+      + (d.rangedStrengthBonus ?? 0) + (d.prayerBonus ?? 0);
+  };
+  let changed = 0;
+  for (let pass = 0; pass < 11; pass++) {
+    let bestIdx = -1; let bestGain = 0;
+    state.player.inventory.forEach((slot, i) => {
+      if (!slot) return;
+      const def = getItem(slot.itemId);
+      if (!def.slot) return;
+      const gain = score(slot.itemId) - score(state.player.equipment[def.slot]);
+      if (gain > bestGain) { bestGain = gain; bestIdx = i; }
+    });
+    if (bestIdx < 0) break;
+    const slotName = getItem(state.player.inventory[bestIdx]!.itemId).slot!;
+    const before = state.player.equipment[slotName];
+    equipItem(state, bestIdx);
+    if (state.player.equipment[slotName] === before) break; // refused (level/quest)
+    changed++;
+  }
+  return changed;
 }
 
 export function unequipItem(state: GameState, slot: EquipmentSlot) {
   const player = state.player;
   const itemId = player.equipment[slot];
   if (!itemId) return;
-  const emptyIdx = player.inventory.findIndex(s => s === null);
-  if (emptyIdx === -1) {
-    addChat(state, "Your inventory is full!", "#FF4444");
-    return;
-  }
   const wornAffix = player.equipmentAffixes?.[slot];
-  player.inventory[emptyIdx] = { itemId, amount: 1, ...(wornAffix ? { affix: wornAffix } : {}) } as any;
+  if (!wornAffix && getItem(itemId).isStackable
+      && player.inventory.some(s => s && s.itemId === itemId)) {
+    addToInventory(player, itemId, 1); // merge back into the quiver stack
+  } else {
+    const emptyIdx = player.inventory.findIndex(s => s === null);
+    if (emptyIdx === -1) {
+      addChat(state, "Your inventory is full!", "#FF4444");
+      return;
+    }
+    player.inventory[emptyIdx] = { itemId, amount: 1, ...(wornAffix ? { affix: wornAffix } : {}) } as any;
+  }
   if (player.equipmentAffixes) delete player.equipmentAffixes[slot];
   delete player.equipment[slot];
   recalcCombatLevel(player);
@@ -1559,14 +2088,41 @@ export function consumeItem(state: GameState, slotIndex: number) {
   }
 }
 
+/** Eat the strongest healing food carried, when HP fraction is below `below`. */
+export function eatBestFood(state: GameState, below: number = 0.5): boolean {
+  const player = state.player;
+  if (player.maxHp <= 0 || player.hp / player.maxHp >= below) return false;
+  let bestSlot = -1; let bestHeal = 0;
+  player.inventory.forEach((slot, i) => {
+    if (!slot) return;
+    const def = getItem(slot.itemId);
+    if (def.isConsumable && (def.healAmount ?? 0) > bestHeal) { bestHeal = def.healAmount ?? 0; bestSlot = i; }
+  });
+  if (bestSlot < 0) return false;
+  consumeItem(state, bestSlot);
+  return true;
+}
+
 export function depositToBank(state: GameState, itemId: string, amount: number) {
   const player = state.player;
+  if (!validAmount(amount)) return;
+  // The bank stores plain quantities; depositing an affixed instance would
+  // silently destroy its affixes. Only plain copies may be banked.
+  const plain = player.inventory
+    .filter(s2 => s2?.itemId === itemId && !(s2 as any).affix)
+    .reduce((sum, s2) => sum + (s2?.amount ?? 0), 0);
+  if (plain < amount) {
+    if (countItem(player, itemId) >= amount)
+      addChat(state, `✨ Affixed gear can't be banked — its rolled affixes would be lost. Keep it in your pack or wear it.`, "#FFD700");
+    return;
+  }
   if (!removeFromInventory(player, itemId, amount)) return;
   player.bank[itemId] = (player.bank[itemId] ?? 0) + amount;
 }
 
 export function withdrawFromBank(state: GameState, itemId: string, amount: number) {
   const player = state.player;
+  if (!validAmount(amount)) return;
   const have = player.bank[itemId] ?? 0;
   const take = Math.min(have, amount);
   if (take <= 0) return;
@@ -1578,9 +2134,43 @@ export function withdrawFromBank(state: GameState, itemId: string, amount: numbe
   if (player.bank[itemId] <= 0) delete player.bank[itemId];
 }
 
+// ---------------------------------------------------------------------------
+// Shop economy invariants (audit 2026-12-11):
+//  * Item `value` is examine / kept-on-death prestige for high tiers, not a
+//    coin price. Selling at 60% of legacy value turned one lucky drop (or
+//    one token-shop purchase) into tens/hundreds of millions of coins.
+//  * Bound stock (chase uniques, pets, MYTHIC tier, caskets, riddle
+//    scrolls, surprise chests, currencies, and reward-shop stock bought
+//    with ember/slayer/rooftop tokens) is never coin-sellable.
+//  * Everything else sells at 60% of value, capped per item, plus the
+//    displayed Persuasion gold bonus. The shop UI prints shopSellPrice().
+// ---------------------------------------------------------------------------
+export const SHOP_SELL_CAP = 100_000;
+const TOKEN_SHOP_IDS = ["npc_emberkin_master", "npc_slayer_master", "npc_grace"];
+export const isBoundItem = (itemId: string): boolean => {
+  const def = getItem(itemId);
+  return isUniqueItem(itemId) || !!def.isPet || def.tier === "MYTHIC" ||
+    !!def.isSurpriseChest || itemId.startsWith("reward_casket") ||
+    itemId.startsWith("riddle_scroll") ||
+    ["coins", "ember_tokens", "bounty_tokens", "mark_of_grace"].includes(itemId) ||
+    TOKEN_SHOP_IDS.some(shop => SHOP_INVENTORIES[shop]?.some(i => i.itemId === itemId));
+};
+
+/** Coins a merchant pays for one plain copy (0 = bound / not sellable). */
+export function shopSellPrice(state: GameState, itemId: string): number {
+  if (isBoundItem(itemId)) return 0;
+  const base = Math.min(SHOP_SELL_CAP, Math.floor(getItem(itemId).value * 0.6));
+  const bonus = Math.min(0.35, frac(playerDerivedStats(state.player).goldBonus) ?? 0);
+  return Math.floor(base * (1 + bonus));
+}
+
+const persuasionXpForCoins = (coins: number): number =>
+  Math.min(1000, Math.floor(coins / 100));
+
 export function buyFromShop(state: GameState, itemId: string, price: number, amount: number = 1) {
   const player = state.player;
-  const cost = price * amount;
+  if (!validAmount(amount) || !Number.isFinite(price) || price <= 0 || !(itemId in ITEMS)) return;
+  const cost = Math.ceil(price) * amount;
   if (countItem(player, "coins") < cost) {
     addChat(state, "You don't have enough coins!", "#FF4444");
     return;
@@ -1591,26 +2181,54 @@ export function buyFromShop(state: GameState, itemId: string, price: number, amo
     return;
   }
   removeFromInventory(player, "coins", cost);
+  addXp(player, "persuasion", persuasionXpForCoins(cost)); // companion skill
   addChat(state, `You bought ${amount}x ${getItem(itemId).name} for ${cost} coins.`, "#FFD700");
 }
 
-export function sellToShop(state: GameState, itemId: string, amount: number = 1) {
-  // Chase uniques, pets and affixed trophies are never shop-sellable:
-  // selling at 60% of legacy value would inflate the coin economy.
-  const def = getItem(itemId);
-  if (isUniqueItem(itemId) || def.isPet) {
-    addChat(state, `🏆 ${def.name} is a chase trophy — merchants won't buy it. It belongs in your collection.`, "#FFD700");
-    return;
-  }
-  if (state.player.inventory.some(s2 => s2?.itemId === itemId && (s2 as any).affix)) {
-    addChat(state, `✨ Your affixed ${def.name} is one of a kind — merchants won't buy it.`, "#FFD700");
-    return;
-  }
+/** Reward-shop purchase in an earned currency (rooftop/ember/bounty tokens). */
+export function buyFromTokenShop(
+  state: GameState, itemId: string, price: number, currencyId: string, currencyLabel: string,
+): boolean {
   const player = state.player;
+  if (!Number.isFinite(price) || price <= 0 || !(itemId in ITEMS)) return false;
+  if (countItem(player, currencyId) < price) {
+    addChat(state, `You need ${price} ${currencyLabel} for this item! (You have ${countItem(player, currencyId)})`, "#FF4444");
+    return false;
+  }
+  if (!addToInventory(player, itemId, 1)) {
+    addChat(state, "Your inventory is full!", "#FF4444");
+    return false;
+  }
+  removeFromInventory(player, currencyId, price);
+  addChat(state, `🏆 Bought ${getItem(itemId).name} for ${price} ${currencyLabel}!`, "#FFD700");
+  soundEngine.playQuestCompleteFanfare();
+  return true;
+}
+
+export function sellToShop(state: GameState, itemId: string, amount: number = 1) {
+  const def = getItem(itemId);
+  const player = state.player;
+  if (!validAmount(amount)) return;
+  if (isBoundItem(itemId)) {
+    addChat(state, `🏆 ${def.name} is bound — merchants won't buy it for coins. It belongs in your collection.`, "#FFD700");
+    return;
+  }
+  const plain = player.inventory
+    .filter(s2 => s2?.itemId === itemId && !(s2 as any).affix)
+    .reduce((sum, s2) => sum + (s2?.amount ?? 0), 0);
+  if (plain < amount) {
+    if (countItem(player, itemId) >= amount)
+      addChat(state, `✨ Your affixed ${def.name} is one of a kind — merchants won't buy it.`, "#FFD700");
+    return;
+  }
+  const reward = shopSellPrice(state, itemId) * amount;
   if (!removeFromInventory(player, itemId, amount)) return;
-  const reward = Math.floor(getItem(itemId).value * 0.6) * amount;
-  addToInventory(player, "coins", reward);
-  addChat(state, `You sold ${amount}x ${getItem(itemId).name} for ${reward} coins.`, "#FFD700");
+  if (!addToInventory(player, "coins", reward)) {
+    player.bank["coins"] = (player.bank["coins"] ?? 0) + reward;
+    addChat(state, `🎒 Inventory full — ${reward} coins sent to your bank.`, "#FF9800");
+  }
+  addXp(player, "persuasion", persuasionXpForCoins(reward)); // companion skill
+  addChat(state, `You sold ${amount}x ${def.name} for ${reward} coins.`, "#FFD700");
 }
 
 // === FARMING SKILL SYSTEM ===
@@ -1690,71 +2308,6 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
 }
 
 // === HERBALISM SKILL SYSTEM ===
-/** One number that ranks gear. Attack and strength count double. */
-function gearScore(def: ReturnType<typeof getItem>): number {
-  const attack = (def.attackBonus ?? 0) + (def.attackSlash ?? 0) + (def.attackCrush ?? 0)
-    + (def.attackStab ?? 0) + (def.attackRanged ?? 0) + (def.attackMagic ?? 0);
-  const strength = (def.strengthBonus ?? 0) + (def.rangedStrengthBonus ?? 0);
-  const defence = (def.defenceBonus ?? 0) + (def.defenceMelee ?? 0)
-    + (def.defenceRanged ?? 0) + (def.defenceMagic ?? 0);
-  return attack * 2 + strength * 2 + defence + (def.prayerBonus ?? 0);
-}
-
-/**
- * Equip the best item in the bag for every slot that has one. This is the
- * "Equip best" button every phone RPG needs: comparing stats on a small
- * screen is tiring. Returns how many slots changed.
- */
-export function equipBestGear(state: GameState): number {
-  const player = state.player;
-  const slots = new Set<EquipmentSlot>();
-  for (const stack of player.inventory) {
-    if (!stack) continue;
-    const def = getItem(stack.itemId);
-    if (def.slot) slots.add(def.slot);
-  }
-  let changed = 0;
-  for (const slotName of slots) {
-    const currentId = player.equipment[slotName];
-    let bestScore = currentId ? gearScore(getItem(currentId)) : -1;
-    let bestId: string | null = null;
-    for (const stack of player.inventory) {
-      if (!stack) continue;
-      const def = getItem(stack.itemId);
-      if (def.slot !== slotName) continue;
-      if (def.skillRequirement && def.levelRequirement && getSkillLevel(player, def.skillRequirement) < def.levelRequirement) continue;
-      if (def.id.startsWith("dragon_") && !isQuestDone(player, "act2_fall_of_embermaw")) continue;
-      const score = gearScore(def);
-      if (score > bestScore) { bestScore = score; bestId = def.id; }
-    }
-    if (!bestId) continue;
-    const index = player.inventory.findIndex(s => s && s.itemId === bestId);
-    if (index >= 0) { equipItem(state, index); changed++; }
-  }
-  return changed;
-}
-
-/**
- * Eat the best plain food when health is below the given fraction. Potions
- * and stat brews are left for the player to choose. Returns true if eaten.
- */
-export function eatBestFood(state: GameState, belowFraction = 0.5): boolean {
-  const player = state.player;
-  if (player.hp <= 0 || player.hp >= player.maxHp * belowFraction) return false;
-  let bestIndex = -1;
-  let bestHeal = 0;
-  player.inventory.forEach((stack, i) => {
-    if (!stack) return;
-    const def = getItem(stack.itemId);
-    if (!def.isConsumable || !def.healAmount) return;
-    if (def.isPotion || def.boostStat) return;
-    if (def.healAmount > bestHeal) { bestHeal = def.healAmount; bestIndex = i; }
-  });
-  if (bestIndex < 0) return false;
-  consumeItem(state, bestIndex);
-  return true;
-}
-
 export function cleanHerb(state: GameState, slotIndex: number): boolean {
   const player = state.player;
   const slot = player.inventory[slotIndex];
@@ -1797,8 +2350,89 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   if (recipe.secondaryId) removeFromInventory(player, recipe.secondaryId, 1);
   addToInventory(player, recipe.resultId, 1);
   addXp(player, "herbalism", recipe.xp);
+  addXp(player, "enchanting", recipe.xp * 0.25); // companion: binding essence
   soundEngine.playSkillSound("Herbalism");
   addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herbalism XP)`, "#00E5FF");
+  return true;
+}
+
+// === PRODUCTION SKILLS (firemaking / crafting / fletching) ===
+// These skills had recipes/unlocks but no action that granted XP. Actions
+// are supply-bound (logs/hides/timber) and tick-locked where click-speed
+// would otherwise fountain XP.
+
+export const FIREMAKING_XP: Record<string, { xp: number; levelReq: number }> = {
+  logs: { xp: 25, levelReq: 1 },
+  oak_logs: { xp: 37.5, levelReq: 15 },
+  willow_logs: { xp: 67.5, levelReq: 30 },
+  yew_logs: { xp: 175, levelReq: 60 },
+  magic_logs: { xp: 250, levelReq: 75 },
+};
+
+export function burnLog(state: GameState, slotIndex: number): boolean {
+  const player = state.player;
+  const slot = player.inventory[slotIndex];
+  const def = slot ? FIREMAKING_XP[slot.itemId] : undefined;
+  if (!slot || !def) return false;
+  const lockUntil = (player as any).firemakingLockUntilTick ?? 0;
+  if (state.tick < lockUntil) return false;
+  if (countItem(player, "tinderbox") < 1) {
+    addChat(state, "You need a Tinderbox to light logs.", "#FF4444");
+    return false;
+  }
+  if (getSkillLevel(player, "firemaking") < def.levelReq) {
+    addChat(state, `You need level ${def.levelReq} Firemaking to burn ${getItem(slot.itemId).name}.`, "#FF4444");
+    return false;
+  }
+  (player as any).firemakingLockUntilTick = state.tick + 3; // 1.8s per log
+  removeFromInventory(player, slot.itemId, 1);
+  addXp(player, "firemaking", def.xp);
+  addChat(state, `🔥 You burn the ${getItem(slot.itemId).name}. (+${def.xp} Firemaking XP)`, "#FF9800");
+  return true;
+}
+
+/** Crafting/Fletching recipes from gameConfig (dragonhide bodies, yew bow). */
+export function craftProductionRecipe(state: GameState, recipeId: string): boolean {
+  const player = state.player;
+  const recipe = [...CRAFTING_RECIPES, ...FLETCHING_RECIPES].find(r => r.id === recipeId);
+  if (!recipe) return false;
+  const skill = recipe.skillName.toLowerCase();
+  if (getSkillLevel(player, skill) < recipe.reqLevel) {
+    addChat(state, `You need level ${recipe.reqLevel} ${recipe.skillName} to make ${recipe.name}.`, "#FF4444");
+    return false;
+  }
+  for (const input of recipe.inputs) {
+    if (countItem(player, input.itemId) < input.qty) {
+      addChat(state, `You need ${input.qty}x ${getItem(input.itemId).name} to make ${recipe.name}.`, "#FF4444");
+      return false;
+    }
+  }
+  for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
+  if (!addToInventory(player, recipe.outputItemId, recipe.outputQty))
+    player.bank[recipe.outputItemId] = (player.bank[recipe.outputItemId] ?? 0) + recipe.outputQty;
+  addXp(player, skill, recipe.xp);
+  addChat(state, `${recipe.emoji} You made ${recipe.name}. (+${recipe.xp} ${recipe.skillName} XP)`, "#00FF80");
+  return true;
+}
+
+/** Carve yew logs into an unstrung bow (knife required), then string it. */
+export function carveYewBow(state: GameState, slotIndex: number): boolean {
+  const player = state.player;
+  const slot = player.inventory[slotIndex];
+  if (!slot || slot.itemId !== "yew_logs") return false;
+  if (countItem(player, "knife") < 1) {
+    addChat(state, "You need a Knife to carve yew logs. (Click logs with a tinderbox to burn them instead.)", "#FF4444");
+    return false;
+  }
+  if (getSkillLevel(player, "fletching") < 60) {
+    addChat(state, "You need level 60 Fletching to carve yew logs.", "#FF4444");
+    return false;
+  }
+  removeFromInventory(player, "yew_logs", 1);
+  if (!addToInventory(player, "unstrung_yew_bow", 1))
+    player.bank["unstrung_yew_bow"] = (player.bank["unstrung_yew_bow"] ?? 0) + 1;
+  addXp(player, "fletching", 75);
+  addChat(state, "🏹 You carve an Unstrung Yew Shortbow. (+75 Fletching XP) Click it with a Bow String to finish.", "#00FF80");
   return true;
 }
 
@@ -1962,6 +2596,10 @@ function createWaveEntity(id: string, npcId: string, name: string, emoji: string
     depleted: false,
     depletedTicks: 0,
     attackStyle: conf?.attackStyle ?? "MELEE",
+    attackRange: conf?.attackRange,
+    defBonus: conf?.defBonus ?? 0,
+    rangedDefBonus: conf?.rangedDefBonus ?? conf?.defBonus ?? 0,
+    magicDefBonus: conf?.magicDefBonus ?? conf?.defBonus ?? 0,
     chatterLines: [],
     isBoss: conf?.isBoss ?? false,
     frozenTicks: 0,
@@ -2123,12 +2761,21 @@ export function startRaid(state: GameState) {
   addChat(state, "⚔️ EXPEDITION BEGUN: Chambers of the Deep! Defeat Ferron, Mossasaur, and the Great Ulm!", "#FFD700");
 }
 
+const RAID_ROOM_BOSSES = ["boss_tekton", "boss_mutadile", "boss_ulm"];
+const bossDefeatedInZone = (state: GameState, bossType: string): boolean =>
+  state.entities.some(e => e.type === bossType && e.isDead);
+
 export function progressRaid(state: GameState) {
   const raid = state.player.raidState;
-  if (!raid || !raid.active) return;
-
+  if (!raid || !raid.active || raid.completed) return;
+  // Chambers advance only when the room's boss is actually dead — the
+  // dialog button alone must not skip Ferron/Mossasaur/Ulm.
+  const bossType = RAID_ROOM_BOSSES[raid.currentRoom - 1];
+  if (!bossType || !bossDefeatedInZone(state, bossType)) {
+    addChat(state, `⚔️ ${COMBAT_NPCS[bossType]?.name ?? "The chamber guardian"} still stands — defeat it to advance!`, "#FF9800");
+    return;
+  }
   if (raid.currentRoom === 1) {
-    // Ferron defeated -> Move to Room 2 (Mossasaur)
     raid.currentRoom = 2;
     raid.bossHp = COMBAT_NPCS.boss_mutadile.hp;
     raid.bossMaxHp = COMBAT_NPCS.boss_mutadile.hp;
@@ -2136,7 +2783,6 @@ export function progressRaid(state: GameState) {
     addChat(state, "🏆 Ferron has fallen! Chamber 2 unlocked: Mossasaur & Tree of Life!", "#00FF80");
     soundEngine.playLevelUpJingle();
   } else if (raid.currentRoom === 2) {
-    // Mossasaur defeated -> Move to Room 3 (The Great Ulm)
     raid.currentRoom = 3;
     raid.bossHp = COMBAT_NPCS.boss_ulm.hp;
     raid.bossMaxHp = COMBAT_NPCS.boss_ulm.hp;
@@ -2144,47 +2790,31 @@ export function progressRaid(state: GameState) {
     addChat(state, "🐉 Mossasaur defeated! FINAL CHAMBER: THE GREAT ULM EMERGES!", "#FF1744");
     soundEngine.playBossRoar();
   } else if (raid.currentRoom === 3) {
-    // Great Ulm defeated!
     finishRaidAndReward(state);
   }
 }
 
 export function finishRaidAndReward(state: GameState) {
   const raid = state.player.raidState;
-  if (!raid) return;
-
+  if (!raid || !raid.active || raid.completed) return;
+  if (raid.currentRoom !== 3 || !bossDefeatedInZone(state, "boss_ulm")) {
+    addChat(state, "💎 The reward chest is sealed until the Great Ulm falls in Chamber 3.", "#FF9800");
+    return;
+  }
   raid.completed = true;
+  raid.active = false;
   raid.raidPoints += 25000;
   addChat(state, "🎉 CONGRATULATIONS! You have conquered the Chambers of the Deep!", "#FFD700");
   soundEngine.playQuestCompleteFanfare();
-
-  // Determine rewards based on raid points
-  const points = raid.raidPoints;
-  addToInventory(state.player, "coins", Math.min(250000, points * 5));
-
-  const roll = Math.random();
-  if (roll < 0.12) {
-    addToInventory(state.player, "warpwood_bow", 1);
-    addChat(state, "🌟 MYTHIC UNIQUE DROP: Warpwood Bow!", "#E040FB");
-  } else if (roll < 0.25) {
-    addToInventory(state.player, "primordial_maul", 1);
-    addChat(state, "🌟 MYTHIC UNIQUE DROP: Primordial Maul!", "#E040FB");
-  } else if (roll < 0.40) {
-    addToInventory(state.player, "starwoven_robe_top", 1);
-    addChat(state, "🌟 UNIQUE DROP: Starwoven Robe Top!", "#00E5FF");
-  } else if (roll < 0.55) {
-    addToInventory(state.player, "swift_prayer_scroll", 1);
-    addChat(state, "📜 UNIQUE DROP: Swift Prayer Scroll (Keeneye)!", "#FFD700");
-  } else {
-    addToInventory(state.player, "dawnlight_brew_4", 5);
-    addToInventory(state.player, "super_combat_potion", 3);
-    addChat(state, "🎁 Rewards: Supplies and Coins added to your inventory.", "#4CAF50");
-  }
-
-  if (Math.random() < 0.15) {
-    addToInventory(state.player, "pet_ulmlet", 1);
-    addChat(state, "🐉 YOU HAVE A FUNNY FEELING LIKE YOU'RE BEING FOLLOWED! (Pet Ulmlet)", "#E040FB");
-  }
+  // Chest = coins + supplies only. Chase uniques/pets come from the boss
+  // kill tables at their printed odds (Warpwood Bow 1/384, Pet Ulmlet
+  // 1/512, …); a second 12–15% chest roll would falsify those odds.
+  const coins = Math.min(250000, raid.raidPoints * 5);
+  if (!addToInventory(state.player, "coins", coins))
+    state.player.bank["coins"] = (state.player.bank["coins"] ?? 0) + coins;
+  addToInventory(state.player, "dawnlight_brew_4", 5);
+  addToInventory(state.player, "super_combat_potion", 3);
+  addChat(state, `🎁 Raid chest: +${coins.toLocaleString()} coins, 5x Dawnlight Brew, 3x Super Battle Potion. Unique spoils drop from the bosses themselves at the printed bestiary odds.`, "#4CAF50");
 }
 
 // ============================================================================
@@ -2260,6 +2890,9 @@ export function solveRiddleStep(state: GameState): boolean {
   }
 
   soundEngine.playRiddleCompletion();
+  addXp(player, "cartography", clue.stepNumber >= clue.totalSteps ? 75 : 25);
+  // Lore (companion skill): deciphering a riddle step, scroll-gated.
+  addXp(player, "lore", { EASY: 100, MEDIUM: 200, HARD: 400, MASTER: 800 }[clue.tier] ?? 100);
   if (clue.stepNumber >= clue.totalSteps) {
     // Completed full riddle scroll -> Award Reward Casket!
     removeFromInventory(player, clue.itemId, 1);
@@ -2280,33 +2913,10 @@ export function solveRiddleStep(state: GameState): boolean {
 }
 
 export function openRewardCasket(state: GameState, casketId: string) {
-  const player = state.player;
-  if (!removeFromInventory(player, casketId, 1)) return;
-
-  soundEngine.playQuestCompleteFanfare();
-  const tier = casketId.replace("reward_casket_", "").toUpperCase();
-
-  const goldReward = tier === "EASY" ? 5000 : tier === "MEDIUM" ? 25000 : tier === "HARD" ? 100000 : 500000;
-  addToInventory(player, "coins", goldReward);
-
-  const roll = Math.random();
-  if (tier === "MEDIUM" && roll < 0.25) {
-    addToInventory(player, "trailblazer_boots", 1);
-    addChat(state, "🥾 INCREDIBLE LUCK! You pulled Trailblazer Boots from the Medium Casket!", "#E040FB");
-  } else if (tier === "HARD" && roll < 0.2) {
-    addToInventory(player, "dawnlight_rune_plate", 1);
-    addChat(state, "🛡️ Unique Reward: Dawnlight Rune Plate Armor!", "#00E5FF");
-  } else if (tier === "MASTER" && roll < 0.15) {
-    addToInventory(player, "first_age_plate_armor", 1);
-    addChat(state, "🥋 FIRST AGE RELIC DROP: First Age Plate Armor!", "#E040FB");
-  } else if (tier === "MASTER" && roll < 0.3) {
-    addToInventory(player, "first_age_bow", 1);
-    addChat(state, "🏹 FIRST AGE RELIC DROP: First Age Bow!", "#E040FB");
-  } else {
-    addToInventory(player, "cooked_shark", 15);
-    addToInventory(player, "prayer_potion_4", 3);
-    addChat(state, `🎁 Casket opened: +${goldReward.toLocaleString()} Coins, Sharks & Prayer Potions!`, "#4CAF50");
-  }
+  // Legacy entry point: delegate to the printed-odds casket tables in
+  // loot.ts. (The old hidden table paid Trailblazer Boots at 25% and
+  // First Age pieces at 15% — the printed odds are 1/1,000 per roll.)
+  openCasketItem(state, casketId);
 }
 
 // ============================================================================
@@ -2358,7 +2968,7 @@ export function completeAgilityLap(state: GameState) {
 
   // Rooftop Token drop chance
   if (Math.random() < 0.65) {
-    addToInventory(player, "rooftop_token", 1);
+    addToInventory(player, "mark_of_grace", 1);
     player.rooftopTokens = (player.rooftopTokens ?? 0) + 1;
     addChat(state, "🌟 You spotted a Rooftop Token on the rooftop tiles!", "#FFD700");
   }
@@ -2465,42 +3075,66 @@ export function recordNpcKill(state: GameState, npcId: string): void {
 
 export function createMarketOffer(state: GameState, itemId: string, pricePerItem: number, qty: number, isBuyOffer: boolean): boolean {
   const player = state.player;
+  registerLootItems();
+  // Offline NPC merchants fill instantly, so prices must stay in a fair
+  // band or the market is an infinite coin/item fountain: merchants never
+  // sell below item value and never pay above the shop sell price. Bound
+  // trophies (uniques/pets/MYTHIC/caskets/scrolls/currencies/token-shop
+  // stock) and affixed instances never trade here.
+  if (!validAmount(qty) || qty > 1000 || !Number.isFinite(pricePerItem) || pricePerItem <= 0 ||
+      !(itemId in ITEMS) || isBoundItem(itemId)) {
+    addChat(state, "⚖️ Merchants won't trade that item or quantity.", "#FF4444");
+    return false;
+  }
+  const price = Math.floor(pricePerItem);
+  const value = getItem(itemId).value;
+  if (isBuyOffer && price < value) {
+    addChat(state, `⚖️ No merchant will sell ${getItem(itemId).name} below its value (${value.toLocaleString()} coins each).`, "#FF4444");
+    return false;
+  }
+  if (!isBuyOffer && price > shopSellPrice(state, itemId)) {
+    addChat(state, `⚖️ No merchant will pay above ${shopSellPrice(state, itemId).toLocaleString()} coins each for ${getItem(itemId).name}.`, "#FF4444");
+    return false;
+  }
   if (isBuyOffer) {
-    const totalCost = pricePerItem * qty;
+    const totalCost = price * qty;
     if (countItem(player, "coins") < totalCost) {
       addChat(state, `You need ${totalCost} Coins to create this buy offer!`, "#FF4444");
       return false;
     }
+    if (!addToInventory(player, itemId, qty)) {
+      addChat(state, "Your inventory is full!", "#FF4444");
+      return false;
+    }
     removeFromInventory(player, "coins", totalCost);
   } else {
-    if (countItem(player, itemId) < qty) {
-      addChat(state, `You do not have ${qty} of this item in inventory!`, "#FF4444");
+    const plain = player.inventory
+      .filter(s2 => s2?.itemId === itemId && !(s2 as any).affix)
+      .reduce((sum, s2) => sum + (s2?.amount ?? 0), 0);
+    if (plain < qty) {
+      addChat(state, `You do not have ${qty} plain ${getItem(itemId).name} in inventory!`, "#FF4444");
       return false;
     }
     removeFromInventory(player, itemId, qty);
+    if (!addToInventory(player, "coins", price * qty))
+      player.bank["coins"] = (player.bank["coins"] ?? 0) + price * qty;
   }
 
   const offer: GrandMarketOffer = {
     id: "ge_" + Date.now() + "_" + Math.floor(Math.random() * 1000),
     itemId,
     itemName: getItem(itemId).name,
-    pricePerItem,
+    pricePerItem: price,
     totalQty: qty,
-    fulfilledQty: qty, // GE instant market fulfillment
+    fulfilledQty: qty, // GE instant market fulfillment at fair-band prices
     isBuyOffer,
     isCompleted: true,
     timestamp: Date.now(),
   };
-
   player.marketOffers.push(offer);
-
-  if (isBuyOffer) {
-    addToInventory(player, itemId, qty);
-    addChat(state, `⚖️ MARKET BUY FILLED BY MERCHANTS: Received ${qty}x ${offer.itemName}!`, "#00FF80");
-  } else {
-    addToInventory(player, "coins", pricePerItem * qty);
-    addChat(state, `⚖️ MARKET SELL FILLED BY MERCHANTS: Sold ${qty}x ${offer.itemName} for ${pricePerItem * qty} Coins!`, "#00FF80");
-  }
+  addChat(state, isBuyOffer
+    ? `⚖️ MARKET BUY FILLED BY MERCHANTS: Received ${qty}x ${offer.itemName}!`
+    : `⚖️ MARKET SELL FILLED BY MERCHANTS: Sold ${qty}x ${offer.itemName} for ${price * qty} Coins!`, "#00FF80");
   soundEngine.playLevelUpJingle();
   return true;
 }
@@ -2553,40 +3187,63 @@ export function pickpocketTarget(state: GameState, targetId: string): void {
     soundEngine.playLevelUpJingle();
     addChat(state, `🗡️ Pickpocketed ${target.name}! (+${target.xpAward} Thieving XP)`, "#00FF80");
   } else {
-    addHitMarker(state, target.failDamage, player.tileX, player.tileY);
+    addHitMarker(state, player.tileX, player.tileY, target.failDamage);
     player.hp = Math.max(0, player.hp - target.failDamage);
     addChat(state, `💥 You failed to pickpocket ${target.name} and took ${target.failDamage} damage!`, "#FF1744");
+    if (player.hp <= 0) handlePlayerDeath(state);
   }
 }
+
+/** Printed crypt-chest table: equal 1/8 odds per reward, once per clear. */
+export const CRYPT_CHEST_REWARDS = [
+  "durgans_greataxe", "durgans_helm", "durgans_plate_armor", "durgans_plate_leggings",
+  "garrans_warspear", "death_rune", "blood_rune", "coins",
+] as const;
 
 export function openCryptChest(state: GameState): void {
   const player = state.player;
   const bs = player.cryptState;
+  const wardensDown = Object.keys(bs.wardensDefeated ?? {}).filter(id => id.startsWith("crypt_warden_")).length;
+  if (state.zoneId !== "sunken_crypts" || wardensDown < 6) {
+    addChat(state, `⚰️ The chest is sealed by the six Crypt Wardens (${Math.min(wardensDown, 6)}/6 defeated in the Sunken Crypts).`, "#FF9800");
+    return;
+  }
+  bs.wardensDefeated = {}; // one chest per six-warden clear
   bs.chestsLooted++;
-  const rewards = ["durgans_greataxe", "durgans_helm", "durgans_plate_armor", "durgans_plate_leggings", "garrans_warspear", "death_rune", "blood_rune", "coins"];
-  const reward = rewards[Math.floor(Math.random() * rewards.length)];
+  const reward = CRYPT_CHEST_REWARDS[Math.floor(Math.random() * CRYPT_CHEST_REWARDS.length)];
   const qty = reward.includes("rune") ? 100 : reward === "coins" ? 50000 : 1;
-
-  addToInventory(player, reward, qty);
+  if (!addToInventory(player, reward, qty))
+    player.bank[reward] = (player.bank[reward] ?? 0) + qty;
   addToCollectionLog(state, reward, qty);
   soundEngine.playLevelUpJingle();
-  addChat(state, `⚰️ CRYPT CHEST OPENED: Received ${qty}x ${getItem(reward).name}! (Chests Looted: ${bs.chestsLooted})`, "#00FF80");
+  addChat(state, `⚰️ CRYPT CHEST OPENED (1/8 · 12.5% each reward): Received ${qty}x ${getItem(reward).name}! (Chests Looted: ${bs.chestsLooted})`, "#00FF80");
 }
 
 export function finishThornsRaid(state: GameState): void {
   const player = state.player;
-  const rewards = ["scythe_of_thorne", "sanguine_staff", "ember_defender", "coins"];
-  const reward = rewards[Math.floor(Math.random() * rewards.length)];
-  const qty = reward === "coins" ? 250000 : 1;
-
-  addToInventory(player, reward, qty);
-  addToCollectionLog(state, reward, qty);
-  soundEngine.playLevelUpJingle();
-  addChat(state, `🩸 THEATRE OF THORNS CONQUERED: Received ${qty}x ${getItem(reward).name}!`, "#FFD700");
+  // One chest per Verza kill, in her chamber. Chase uniques/pet come from
+  // her kill table at printed odds (Ember Defender 1/128, Sanguine Staff
+  // 1/256, Scythe of Thorne 1/384, Pet Lil' Thorn 1/512) — not a 25%
+  // button roll.
+  if (state.zoneId !== "theatre_of_thorns" || !bossDefeatedInZone(state, "boss_verza")) {
+    addChat(state, "🩸 The sanguine chest is sealed until Verza Thorne falls in the Theatre of Thorns.", "#FF9800");
+    return;
+  }
+  if (player.thornsRaidState?.completed) {
+    addChat(state, "🩸 You already claimed this kill's sanguine chest.", "#FF9800");
+    return;
+  }
+  player.thornsRaidState = { active: false, currentRoom: 1, verzaPhase: 1, raidPoints: 0, deaths: 0, completed: true };
+  const coins = 50000;
+  if (!addToInventory(player, "coins", coins))
+    player.bank["coins"] = (player.bank["coins"] ?? 0) + coins;
+  addToInventory(player, "dawnlight_brew_4", 4);
+  addToInventory(player, "super_combat_potion", 2);
+  addChat(state, `🩸 THEATRE OF THORNS CONQUERED: +${coins.toLocaleString()} coins, 4x Dawnlight Brew, 2x Super Battle Potion. Verza's uniques drop from her kill table at the printed bestiary odds.`, "#FFD700");
 }
 
-export function addHitsplat(state: GameState, damage: number, x: number, y: number) {
-  addHitMarker(state, damage, x, y);
+export function addHitsplat(state: GameState, x: number, y: number, damage: number) {
+  addHitMarker(state, x, y, damage);
 }
 
 export function startFightCaves(state: GameState) {

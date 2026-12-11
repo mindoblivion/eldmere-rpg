@@ -37,7 +37,7 @@ export function deriveStats(player: PlayerState): CombatStats {
   const defenceLvl = skills["defence"]?.level ?? 1;
   const rangedLvl = skills["ranged"]?.level ?? 1;
   const magicLvl = skills["magic"]?.level ?? 1;
-  const oathLvl = skills["oathkeeping"]?.level ?? skills["prayer"]?.level ?? 1;
+  const oathLvl = Math.max(skills["oathkeeping"]?.level ?? 1, skills["prayer"]?.level ?? 1);
 
   // Base attributes derived from player progression
   let attackPower = Math.floor(strengthLvl * 1.5 + 4);
@@ -69,7 +69,7 @@ export function deriveStats(player: PlayerState): CombatStats {
     meleeAccuracy += (item.attackSlash ?? 0) + (item.attackCrush ?? 0) + (item.attackStab ?? 0);
     rangedAccuracy += item.attackRanged ?? 0;
     magicSurge += item.attackMagic ?? 0;
-    armorDefense += (item.defenceMelee ?? 0) + (item.defenceBonus ?? 0);
+    armorDefense += Math.max(item.defenceMelee ?? 0, item.defenceBonus ?? 0); // same stat, two names: never double-count
     damageReduction += Math.min(0.05, (item.defenceBonus ?? 0) * 0.001);
 
     // Special item perks
@@ -165,7 +165,7 @@ export function mitigateDamage(incomingDamage: number, stats: CombatStats, damag
   if (damageType && (stats.resistances as any)[damageType]) {
     mitigated *= (1 - (stats.resistances as any)[damageType]);
   }
-  return Math.max(1, Math.floor(mitigated));
+  return Math.max(0, Math.round(mitigated)); // round: heavy mitigation can zero a 1, light cannot
 }
 
 export function getCharacterCombatStats(player: PlayerState): CombatStats {

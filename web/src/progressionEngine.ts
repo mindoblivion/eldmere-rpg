@@ -7,6 +7,7 @@ export interface Gravestone {
   zoneId: string;
   deaths: number;
   expiresAt: number;
+  feePaid?: boolean; // reclaim fee already paid (charged once)
 }
 
 export const deathPenalty = {
@@ -27,6 +28,10 @@ export function deathReclaimFee(player: PlayerState): number {
 
 export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; message: string } {
   const p = state.player;
+  // Side doors must not skip the tutorial.
+  if (zoneId === "hero_cottage" && state.zoneId === "starter_isle" && (p.tutorialStep ?? 0) < 7) {
+    return { ok: false, message: "Finish your Starter Isle training before visiting your cottage!" };
+  }
   const combatLvl = p.combatLevel ?? 3;
 
   // Starter Isle gate
