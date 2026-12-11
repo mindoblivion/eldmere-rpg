@@ -1,0 +1,211 @@
+// Audit regression tests (2026-12-11): loot odds, economy exploits,
+// progression/skill wiring. Run like tests/loot.ts via esbuild + node.
+const store: Record<string, string> = {};
+(globalThis as any).localStorage = {
+  getItem: (k: string) => store[k] ?? null,
+  setItem: (k: string, v: string) => { store[k] = v; },
+  removeItem: (k: string) => { delete store[k]; },
+};
+(globalThis as any).window = globalThis;
+
+import {
+  createInitialState, addToInventory, removeFromInventory, countItem, addXp,
+  buyFromShop, sellToShop, shopSellPrice, isBoundItem, createMarketOffer,
+  openCryptChest, finishThornsRaid, finishRaidAndReward, progressRaid,
+  startRaid, equipItem, pickupGroundItem, depositToBank, burnLog,
+  craftProductionRecipe, carveYewBow, playerAttackNpc, changeZone,
+  handlePlayerDeath, type GameState,
+} from "../src/engine";
+import { COMBAT_NPCS } from "../src/data/gameConfig";
+import { casketOddsText } from "../src/lootEngine";
+
+let failures = 0, total = 0;
+function check(name: string, ok: boolean, detail = "") {
+  total++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`);
+  if (!ok) failures++;
+}
+const fresh = (): GameState => createInitialState();
+const give = (s: GameState, id: string, n = 1) => { addToInventory(s.player, id, n); };
+
+// --- printed casket odds match openCasketItem (ecf lootEngine pools)
+// NOTE (merge 2026-12-11): the loot lane's cc0 loot.ts/progression.ts affix
+// tables do not exist on ecf19ee main; those checks were dropped rather
+// than print odds for a system main does not run.
+check("master casket prints true 1-in-5 pool odds",
+  casketOddsText("master_casket").some(r => r.odds === "1 in 5 (20.0%)"));
+check("hard casket prints true 1-in-4 pool odds",
+  casketOddsText("hard_casket").some(r => r.odds === "1 in 4 (25.0%)"));
+
+// --- boss configs live
+check("verza/graalor/zilvara have combat configs",
+  ["boss_verza", "boss_graardor", "boss_zilyana"].every(id => COMBAT_NPCS[id]?.isBoss && COMBAT_NPCS[id].hp > 100));
+
+// --- economy: bound/cap/market/shop
+{
+  const s = fresh();
+  give(s, "fire_cape"); give(s, "reward_casket_master");
+  give(s, "featherstep_hood"); give(s, "dragon_plate_armor");
+  check("mythic/casket/token-shop stock bound",
+    isBoundItem("fire_cape") && isBoundItem("reward_casket_master") && isBoundItem("featherstep_hood"));
+  const coins0 = countItem(s.player, "coins");
+  sellToShop(s, "fire_cape"); sellToShop(s, "reward_casket_master");
+  check("bound items do not sell", countItem(s.player, "coins") === coins0 &&
+    countItem(s.player, "fire_cape") === 1);
+  check("sell price capped", shopSellPrice(s, "dragon_plate_armor") <= 100_000 * 1.35,
+    String(shopSellPrice(s, "dragon_plate_armor")));
+  const printed = shopSellPrice(s, "dragon_plate_armor");
+  sellToShop(s, "dragon_plate_armor");
+  check("capped sale pays printed price", countItem(s.player, "coins") - coins0 === printed);
+}
+{
+  const s = fresh();
+  give(s, "coins", 1000); give(s, "bread");
+  check("market rejects absurd sell price", !createMarketOffer(s, "bread", 999_999_999, 1, false));
+  check("market rejects cheap unique buy", !createMarketOffer(s, "warpwood_bow", 1, 1, true));
+  check("market rejects bound item", !createMarketOffer(s, "pet_ulmlet", 1, 1, true));
+  check("market rejects negative qty", !createMarketOffer(s, "bread", 250, -5, true));
+  const before = countItem(s.player, "coins");
+  check("market fair buy works", createMarketOffer(s, "bread", 12, 1, true) &&
+    countItem(s.player, "coins") === before - 12);
+}
+{
+  const s = fresh();
+  give(s, "coins", 100);
+  s.player.inventory = s.player.inventory.map((x, i) => i === 0 ? x : { itemId: "bones", amount: 1 });
+  const coinsBefore = countItem(s.player, "coins");
+  buyFromShop(s, "tinderbox", 50, 1);
+  check("buy with full inventory does not take coins", countItem(s.player, "coins") === coinsBefore);
+}
+{
+  const s = fresh();
+  give(s, "cooked_shark", 10);
+  removeFromInventory(s.player, "cooked_shark", 1);
+  check("removing 1 from stack of 10 leaves 9", countItem(s.player, "cooked_shark") === 9);
+  check("negative removal rejected", !removeFromInventory(s.player, "cooked_shark", -5) &&
+    countItem(s.player, "cooked_shark") === 9);
+}
+
+// --- gated reward chests
+{
+  const s = fresh();
+  const before = JSON.stringify(s.player.inventory);
+  openCryptChest(s); finishThornsRaid(s); finishRaidAndReward(s); progressRaid(s);
+  check("free reward buttons pay nothing without kills",
+    JSON.stringify(s.player.inventory) === before);
+  changeZone(s, "sunken_crypts");
+  check("crypt wardens spawn", s.entities.filter(e => e.id.startsWith("crypt_warden_")).length === 6);
+  for (let i = 1; i <= 6; i++) s.player.cryptState.wardensDefeated[`crypt_warden_${i}`] = true;
+  openCryptChest(s);
+  check("crypt chest pays once per clear", s.player.cryptState.chestsLooted === 1);
+  openCryptChest(s);
+  check("crypt chest does not pay twice", s.player.cryptState.chestsLooted === 1);
+}
+{
+  const s = fresh();
+  s.player.skills.attack = { xp: 13_034_431, level: 99 };
+  s.player.skills.strength = { xp: 13_034_431, level: 99 };
+  s.player.skills.defence = { xp: 13_034_431, level: 99 };
+  s.player.skills.hitpoints = { xp: 13_034_431, level: 99 };
+  s.player.skills.prayer = { xp: 13_034_431, level: 99 };
+  startRaid(s);
+  check("raid starts in chambers", s.zoneId === "chambers_of_the_deep" && !!s.player.raidState?.active);
+  progressRaid(s);
+  check("raid does not advance while Ferron alive", s.player.raidState!.currentRoom === 1);
+  for (const e of s.entities) if (e.type.startsWith("boss_")) e.isDead = true;
+  progressRaid(s); progressRaid(s);
+  check("raid advances past dead bosses", s.player.raidState!.currentRoom === 3);
+  const coins0 = countItem(s.player, "coins");
+  finishRaidAndReward(s);
+  const gained = countItem(s.player, "coins") - coins0;
+  check("raid chest pays coins+supplies once", gained > 0 && gained <= 250_000 &&
+    countItem(s.player, "dawnlight_brew_4") >= 5, String(gained));
+  finishRaidAndReward(s);
+  check("raid chest does not pay twice", countItem(s.player, "coins") - coins0 === gained);
+}
+
+// --- equip requirements + affix identity
+{
+  const s = fresh();
+  give(s, "yew_shortbow");
+  const idx = s.player.inventory.findIndex(x => x?.itemId === "yew_shortbow");
+  equipItem(s, idx);
+  check("bare levelRequirement enforced (Ranged 50 bow)", s.player.equipment.WEAPON !== "yew_shortbow");
+  s.player.skills.ranged = { xp: 13_034_431, level: 99 };
+  equipItem(s, idx);
+  check("bow equips at Ranged 99", s.player.equipment.WEAPON === "yew_shortbow");
+}
+{
+  const s = fresh();
+  give(s, "steel_scimitar");
+  pickupGroundItem(s, {
+    id: "g1", itemId: "steel_scimitar", name: "Emberforged Steel Scimitar", qty: 1,
+    tileX: 0, tileY: 0, value: 400, despawnTick: 300, rarity: "uncommon",
+    affix: { displayName: "Emberforged Steel Scimitar", rarity: "uncommon", mods: { strengthBonus: 2 } },
+  } as any);
+  const slots = s.player.inventory.filter(x => x?.itemId === "steel_scimitar");
+  check("affixed pickup gets own slot, plain copy untouched",
+    slots.length === 2 && slots.filter(x => (x as any).affix).length === 1);
+  check("enchanting companion XP on affixed pickup", (s.player.skills.enchanting?.xp ?? 0) > 0);
+  depositToBank(s, "steel_scimitar", 2);
+  check("bank refuses to destroy affix (only plain deposited or none)",
+    (s.player.bank["steel_scimitar"] ?? 0) <= 1 &&
+    s.player.inventory.some(x => (x as any)?.affix));
+}
+
+// --- death preserves affix, keeps coin stack by total value
+{
+  const s = fresh();
+  changeZone(s, "brindle_mainland");
+  give(s, "coins", 1_000_000); give(s, "cooked_shark", 1);
+  s.player.inventory.push(null as any);
+  const idx = s.player.inventory.findIndex(x => x === null);
+  s.player.inventory[idx] = { itemId: "steel_scimitar", amount: 1,
+    affix: { displayName: "Emberforged Steel Scimitar", rarity: "uncommon", mods: { strengthBonus: 2 } } } as any;
+  give(s, "bones", 1); give(s, "bread", 1); give(s, "bucket", 1);
+  handlePlayerDeath(s);
+  const keptAffix = s.player.inventory.some(x => (x as any)?.affix) ||
+    (s.player.gravestone?.items ?? []).some(i => (i as any).affix);
+  check("death preserves affixed instance (kept or gravestone)", keptAffix);
+  check("death keeps 1M coin stack (total value ranking)", countItem(s.player, "coins") >= 1_000_000);
+}
+
+// --- skill wiring
+{
+  const s = fresh();
+  check("skill roster present (ecf19ee count)",
+    Object.keys(s.player.skills).length >= 24, String(Object.keys(s.player.skills).length));
+  const xp0 = s.player.skills.attack.xp;
+  addXp(s.player, "attack", Number.NaN); addXp(s.player, "attack", -100);
+  check("addXp guards NaN/negative", s.player.skills.attack.xp === xp0);
+  give(s, "tinderbox"); give(s, "logs", 2);
+  const logIdx = s.player.inventory.findIndex(x => x?.itemId === "logs");
+  check("firemaking action grants XP", burnLog(s, logIdx) && s.player.skills.firemaking.xp > 0);
+  s.player.skills.crafting = { xp: 13_034_431, level: 99 };
+  give(s, "green_dragonhide", 3);
+  check("crafting recipe grants XP + output", craftProductionRecipe(s, "craft_green_body") &&
+    countItem(s.player, "green_dhide_body") === 1);
+  s.player.skills.fletching = { xp: 13_034_431, level: 99 };
+  give(s, "knife"); give(s, "yew_logs"); give(s, "bow_string");
+  const yewIdx = s.player.inventory.findIndex(x => x?.itemId === "yew_logs");
+  check("fletching carve + string", carveYewBow(s, yewIdx) &&
+    craftProductionRecipe(s, "fletch_yew_shortbow") && countItem(s.player, "yew_shortbow") === 1);
+}
+{
+  const s = fresh();
+  give(s, "shortbow");
+  const idx = s.player.inventory.findIndex(x => x?.itemId === "shortbow");
+  equipItem(s, idx);
+  const target: any = {
+    id: "t1", name: "Goblin", type: "goblin", tileX: 0, tileY: 0, currentHp: 100000,
+    maxHp: 100000, defenceLevel: 1, isDead: false, npcId: "goblin",
+  };
+  s.entities.push(target);
+  for (let i = 0; i < 200 && s.player.skills.ranged.xp === 0; i++) playerAttackNpc(s, target);
+  check("bow trains Ranged, not Attack", s.player.skills.ranged.xp > 0 && s.player.skills.attack.xp === 0,
+    `ranged ${s.player.skills.ranged.xp} attack ${s.player.skills.attack.xp}`);
+}
+
+
+console.log(`\n${total - failures}/${total} checks passed`);
+process.exit(failures > 0 ? 1 : 0);

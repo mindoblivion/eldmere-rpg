@@ -24,6 +24,15 @@ info, exit 0**. Top warnings: `a11y/useButtonType` 126,
 `useLiteralKeys` 15, `noArrayIndexKey` 15, `useExhaustiveDependencies` 15,
 `useImportType` 14, `noStaticElementInteractions` 13.
 
+Re-measured Dec 11 2026 on main `ecf19ee` (40 files): **380 warnings, 56
+info, and 1 error** — `a11y/useSemanticElements` at
+`web/src/components/StartupScreen.tsx:397`, a newly appearing
+error-severity rule. Per step 3 of the ratchet plan it is demoted to
+`warn` in `biome.json` (fix the element, then promote it back), and every
+rule that currently fires is now pinned explicitly at `warn` so a Biome
+upgrade cannot silently flip a severity. With that, `biome lint .` exits
+0 and CI gates on it: the backlog is warn-only, any NEW error fails.
+
 ## How to run
 
 Biome is not yet a devDependency (adding it means a `package-lock.json`
@@ -59,12 +68,13 @@ in their own reviewed commits.
    do not blanket-fix), `useIterableCallbackReturn`, `noArrayIndexKey`.
    `useButtonType` (126) and `noExplicitAny` (106) are long-tail: burn down
    file-by-file (Dialogs.tsx, Hud.tsx first), promote last.
-3. **CI gate:** only after the first few promotions, add a CI step running
-   `biome lint .` as a required check. Before that, if added at all, it must
-   be non-blocking (`continue-on-error: true`) so the warn backlog cannot
-   red-build unrelated work. A newly appearing error-severity recommended
-   rule (Biome upgrade, new code pattern) gets either fixed or explicitly
-   demoted to `warn` in the same commit — never silently ignored.
+3. **CI gate:** DONE Dec 11 2026 — `ci.yml` runs pinned
+   `@biomejs/biome@2.6.10 lint .` as a required step. It is safe to gate
+   now because the backlog is entirely warn/info (exit 0); only a new
+   error-severity diagnostic red-builds. A newly appearing error-severity
+   recommended rule (Biome upgrade, new code pattern) gets either fixed
+   or explicitly demoted to `warn` in the same commit — never silently
+   ignored.
 4. **Formatter (separate decision):** if adopted, one dedicated format-only
    commit in a quiet window, using double quotes / 2-space / width 100 /
    semicolons / trailing commas (the scaffold settings, matching house

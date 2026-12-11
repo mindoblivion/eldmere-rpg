@@ -3,7 +3,11 @@ package com.phatass.eldmere
 import android.annotation.SuppressLint
 import android.os.Bundle
 import android.util.Log
+import android.content.Intent
+import android.net.Uri
 import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -17,6 +21,38 @@ import java.io.File
 class MainActivity : Activity() {
 
     private lateinit var webView: WebView
+
+    // Save export/import plumbing. A plain WebView silently drops both the
+    // blob download behind "Export save backup" and the file picker behind
+    // "Import save backup", so the hero could never leave the device.
+    // Export goes through ACTION_CREATE_DOCUMENT and import through the
+    // standard file chooser: the player picks the file, no permission is
+    // needed, and the game stays zero-permission and offline.
+    private var pendingExportText: String? = null
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+
+    inner class SaveBridge {
+        @JavascriptInterface
+        fun exportSave(filename: String, text: String) {
+            if (text.length > 2_000_000) return
+            pendingExportText = text
+            val safeName = filename.replace(Regex("[^A-Za-z0-9._-]"), "_")
+                .ifBlank { "eldmere-save.json" }
+            val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                type = "application/json"
+                putExtra(Intent.EXTRA_TITLE, safeName)
+            }
+            runOnUiThread {
+                try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQUEST_EXPORT_SAVE)
+                } catch (_: Throwable) {
+                    pendingExportText = null
+                }
+            }
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -79,10 +115,70 @@ class MainActivity : Activity() {
                 Log.e("DungeonQuest", "WebView Error ($errorCode): $description on $failingUrl")
             }
         }
-        webView.webChromeClient = WebChromeClient()
+        webView.addJavascriptInterface(SaveBridge(), "EldmereAndroid")
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?,
+                callback: ValueCallback<Array<Uri>>?,
+                params: FileChooserParams?,
+            ): Boolean {
+                fileChooserCallback?.onReceiveValue(null)
+                fileChooserCallback = callback
+                val intent = params?.createIntent() ?: Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                return try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(intent, REQUEST_IMPORT_SAVE)
+                    true
+                } catch (_: Throwable) {
+                    fileChooserCallback = null
+                    false
+                }
+            }
+        }
 
         // Load local bundled assets - zero network required, 100% reliable offline
         webView.loadUrl("https://appassets.androidplatform.net/index.html")
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        when (requestCode) {
+            REQUEST_EXPORT_SAVE -> {
+                val text = pendingExportText
+                pendingExportText = null
+                val uri = data?.data
+                if (resultCode == RESULT_OK && uri != null && text != null) {
+                    try {
+                        contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(text.toByteArray(Charsets.UTF_8))
+                        }
+                    } catch (e: Throwable) {
+                        Log.e("Eldmere", "Save export failed", e)
+                    }
+                }
+            }
+            REQUEST_IMPORT_SAVE -> {
+                val callback = fileChooserCallback
+                fileChooserCallback = null
+                val uri = if (resultCode == RESULT_OK) data?.data else null
+                callback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+            }
+        }
+    }
+
+    override fun onPause() {
+        // Let the page run its pagehide/visibility autosave, then pause.
+        if (::webView.isInitialized) webView.onPause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::webView.isInitialized) webView.onResume()
     }
 
     @Deprecated("Deprecated in Java")
@@ -94,3 +190,6 @@ class MainActivity : Activity() {
         }
     }
 }
+
+private const val REQUEST_EXPORT_SAVE = 4101
+private const val REQUEST_IMPORT_SAVE = 4102

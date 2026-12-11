@@ -32,17 +32,23 @@
         "noSvgWithoutTitle": "warn",
         "useAriaPropsSupportedByRole": "warn",
         "useButtonType": "warn",
-        "useKeyWithClickEvents": "warn"
+        "useKeyWithClickEvents": "warn",
+        "useSemanticElements": "warn"
       },
       "correctness": {
         "noUnusedImports": "warn",
         "noUnusedVariables": "warn",
         "useExhaustiveDependencies": "warn",
-        "noComponentHookFactories": "warn"
+        "noComponentHookFactories": "warn",
+        "noUnusedFunctionParameters": "warn",
+        "useParseIntRadix": "warn"
       },
       "style": {
         "noNonNullAssertion": "warn",
-        "useConst": "warn"
+        "useConst": "warn",
+        "useImportType": "warn",
+        "useTemplate": "warn",
+        "useExponentiationOperator": "warn"
       },
       "suspicious": {
         "noAssignInExpressions": "warn",
@@ -50,7 +56,13 @@
         "noExplicitAny": "warn",
         "useIterableCallbackReturn": "warn",
         "noArrayIndexKey": "warn",
-        "noSelfCompare": "warn"
+        "noSelfCompare": "warn",
+        "noGlobalIsFinite": "warn"
+      },
+      "complexity": {
+        "useLiteralKeys": "warn",
+        "useOptionalChain": "warn",
+        "useIndexOf": "warn"
       }
     }
   }

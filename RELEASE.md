@@ -4,11 +4,21 @@ Machine-checked parts:
 
 ```sh
 cd web
-npm run test:release   # listing, store art, Android settings, download size
-npm run test:first-ten # opening pacing
-npm test               # saves, quests, data
-npx tsc --noEmit && npm run build
+npm run test:all       # playthrough + balance + first-ten + release gate
+npm run typecheck      # src AND tests
+npm run build
+npm run test:smoke     # browser smoke (needs Playwright, see ci.yml)
 ```
+
+CI (`.github/workflows/ci.yml`) runs typecheck, build, all four suites,
+the Biome ratchet, and the browser smoke on every push/PR.
+`.github/workflows/android.yml` builds the debug APK (and the signed AAB
+when the keystore secrets exist) with
+`versionCode = max(run number + 100, 104)` — 103 already shipped and Play
+rejects non-increasing codes, so never upload a hand-built bundle without
+passing `-PVERSION_CODE` above the last shipped code. Suites are seeded
+(`web/tests/seed.ts`) so CI is reproducible; `ELDMERE_TEST_SEED=random`
+runs them unseeded to hunt balance variance.
 
 `test:release` covers: title and short description length, listing counts against
 the game data, English-only copy, no unshipped claim, icon 512x512, feature
