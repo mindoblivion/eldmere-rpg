@@ -58,7 +58,7 @@ const DEFAULT_SETTINGS: GameSettings = {
     trueTile: true,
     groundItems: true,
     entityHider: false,
-    xpTracker: true,
+    xpTracker: false,
     idleNotifier: true,
     riddleHelper: true,
   },

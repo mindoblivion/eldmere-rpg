@@ -108,6 +108,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showThorns, setShowThorns] = useState(false);
   const [showRecords, setShowRecords] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
+  const [showGuide, setShowGuide] = useState<boolean>(() => {
+    // Only a brand-new hero sees the guide. An older save already knows how to
+    // play, so the card must not cover the world on the first load after an
+    // update. The flag stops a repeat for the next hero on this device.
+    try {
+      if (localStorage.getItem("eldmere_guide_seen") === "1") return false;
+      const p = state.player;
+      const noQuests = Object.keys(p.storyQuests ?? {}).length === 0;
+      return (p.tutorialStep ?? 0) === 0 && (p.questPoints ?? 0) === 0 && noQuests;
+    } catch (_e) {
+      return false;
+    }
+  });
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
   const [showJournal, setShowJournal] = useState(false);
   const [showBounties, setShowBounties] = useState(false);
@@ -256,6 +269,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Once every story quest is done, the tracker carries the next long-term goal.
   const storyDone = storyComplete(player);
   const endgame = storyDone ? nextEndgameGoal(player) : null;
+  // A countable quest step gets a bar, so the goal reads at a glance.
+  const goalProgress = (() => {
+    const objective = activeObjective(state);
+    if (!objective || typeof objective.current !== "number" || !objective.needed || objective.needed <= 1) return null;
+    return { current: objective.current, needed: objective.needed };
+  })();
 
   const handleWalkToGoal = () => {
     if (!targetEntityId) return;
@@ -383,6 +402,57 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           height: 44px; transform: translateY(-50%);
         }
       `}</style>
+      {/* First-run guide. One card, three lines, one big button. This is the
+          shape every top phone RPG uses: teach by doing, then get out of the
+          way. Shown once, remembered in localStorage. */}
+      {showGuide && (
+        <div style={{
+          position: "fixed", inset: 0, zIndex: 300,
+          background: "rgba(8,6,4,0.72)",
+          display: "flex", alignItems: "center", justifyContent: "center",
+          padding: 12,
+        }}>
+          <div style={{
+            width: "min(420px, 94vw)", maxHeight: "92vh", overflowY: "auto",
+            background: "linear-gradient(180deg, #2A2016 0%, #14100B 100%)",
+            border: "2px solid #C9A227", borderRadius: 14,
+            boxShadow: "0 18px 48px rgba(0,0,0,0.8), 0 0 26px rgba(255,200,60,0.25)",
+            padding: "16px 16px 14px", color: "#F5E9D0",
+          }}>
+            <div style={{ color: "#FFD700", fontSize: 15, fontWeight: 900, letterSpacing: 0.5, textAlign: "center" }}>
+              ⚔️ Welcome to Eldmere
+            </div>
+            <div style={{ color: "#C8B5A2", fontSize: 10, textAlign: "center", margin: "4px 0 12px" }}>
+              Three things and you are playing.
+            </div>
+            {[
+              ["🕹️", "Drag the left circle to walk."],
+              ["👆", "Tap a tree, rock or fish to work."],
+              ["🎯", "Follow the gold bar at the top."],
+            ].map(([icon, line]) => (
+              <div key={line} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 2px" }}>
+                <span style={{ fontSize: 20, flex: "0 0 auto" }}>{icon}</span>
+                <span style={{ fontSize: 12, lineHeight: 1.35, fontWeight: "bold" }}>{line}</span>
+              </div>
+            ))}
+            <button
+              onClick={() => {
+                try { localStorage.setItem("eldmere_guide_seen", "1"); } catch (_e) {}
+                setShowGuide(false);
+              }}
+              style={{
+                width: "100%", marginTop: 12, minHeight: 46,
+                background: "linear-gradient(180deg, #FFD966 0%, #C68A00 100%)",
+                border: "1px solid #FFF3C4", borderRadius: 10,
+                color: "#211406", fontSize: 14, fontWeight: 900, cursor: "pointer",
+                textShadow: "0 1px 0 rgba(255,255,255,0.35)",
+              }}
+            >
+              Let's play ▶
+            </button>
+          </div>
+        </div>
+      )}
       {/* === TOP-CENTER: Direct On-Boarding & Active Goal Banner === */}
       <div style={{
         position: "absolute",
@@ -421,9 +491,23 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <span style={{ color: "#FFD700", fontSize: 9, fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
             OBJECTIVE
           </span>
-          <span style={{ color: "#EAF8FF", fontSize: 9.5, fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+          <span style={{ color: "#EAF8FF", fontSize: 10, fontWeight: "bold", textShadow: "0 1px 2px rgba(0,0,0,0.8)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
             {currentGoalText}
           </span>
+          {goalProgress && (
+            <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2 }}>
+              <div style={{ flex: 1, height: 4, borderRadius: 2, background: "#2A2118", overflow: "hidden", minWidth: 50 }}>
+                <div style={{
+                  width: `${Math.min(100, (goalProgress.current / goalProgress.needed) * 100)}%`,
+                  height: "100%",
+                  background: "linear-gradient(90deg, #E0A106 0%, #FFE082 100%)",
+                }} />
+              </div>
+              <span style={{ color: "#FFE082", fontSize: 9, fontWeight: "bold" }}>
+                {goalProgress.current}/{goalProgress.needed}
+              </span>
+            </div>
+          )}
           {targetLocationHint && (
             <span style={{ color: "#C8B5A2", fontSize: 9, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               📍 {targetLocationHint}

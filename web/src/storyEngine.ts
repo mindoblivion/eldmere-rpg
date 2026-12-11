@@ -878,6 +878,9 @@ export interface TrackedObjective {
   text: string;
   hint: string;
   targetEntityId: string | null;
+  /** Count for the current step, so the HUD can draw a progress bar. */
+  current?: number;
+  needed?: number;
 }
 
 /**
@@ -921,6 +924,8 @@ export function activeObjective(state: GameState): TrackedObjective | null {
       text: obj.text,
       hint: obj.hint ?? "",
       targetEntityId,
+      current: next.current,
+      needed: next.needed,
     };
   }
 
