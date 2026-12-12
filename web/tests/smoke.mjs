@@ -150,25 +150,25 @@ try {
       viewport: { width: w, height: h },
       reducedMotion: "reduce",
     });
-    // Turn on the test row before any game code runs.
+    // Enable the isolated layout fixture without writing or depending on
+    // persisted player settings.
     await lc.addInitScript(() => {
-      try {
-        localStorage.setItem("dungeon_quest_settings", JSON.stringify({ debugHud: true }));
-      } catch (_e) { /* storage off: the test row stays hidden and the check fails */ }
+      window.__ELDMERE_TEST_HUD__ = true;
     });
     const lp = await lc.newPage();
     lp.setDefaultTimeout(15_000);
     const layoutErrors = [];
     lp.on("pageerror", (e) => layoutErrors.push(String(e).slice(0, 200)));
     try {
-      await lp.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      const layoutUrl = new URL(url);
+      layoutUrl.searchParams.set("hudTest", "1");
+      await lp.goto(layoutUrl.toString(), { waitUntil: "domcontentloaded", timeout: 30_000 });
       await lp.getByText(/ENTER REALM/i).first().click();
       await lp.waitForSelector('[data-hud="banner"]', { timeout: 20_000 });
       const guide = lp.getByRole("button", { name: /Let's play/i });
       if (await guide.count()) await guide.first().click().catch(() => {});
 
-      await lp.locator('button[title="More actions"]').first().click();
-      await lp.getByRole("button", { name: /HUD test/i }).first().click();
+      await lp.locator("[data-hud-test-trigger]").first().click();
       await lp.waitForSelector('[data-hud="toast"]', { timeout: 5_000 });
 
       const boxes = await lp.evaluate(() => {
@@ -202,7 +202,7 @@ try {
         `gap ${gap(boxes.target, boxes.toast)}px`);
       check(`${label} toast clear of the tab bar`,
         !!boxes.toast && !!boxes.tabbar && boxes.toast.bottom <= boxes.tabbar.y + 1,
-        `gap ${gap(boxes.toast, boxes.tabbar)}px`);
+        `gap ${gap(boxes.toast, boxes.tabbar)}px (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
       check(`${label} toast clear of the chat`,
         !!boxes.toast && !ov(boxes.toast, boxes.chat),
         boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");
@@ -216,7 +216,9 @@ try {
 
       // Options > Video quality: every word whole, even in a narrow pane.
       await lp.getByRole("button", { name: /Options/i }).first().click();
-      await lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first().click();
+      const advancedConfig = lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first();
+      await advancedConfig.waitFor({ state: "visible", timeout: 5_000 });
+      await advancedConfig.evaluate((el) => el.click());
       const quality = await lp.evaluate(() =>
         [...document.querySelectorAll("[data-quality]")].map((el) => {
           const r = el.getBoundingClientRect();

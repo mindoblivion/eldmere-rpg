@@ -96,15 +96,15 @@ const QuestToast: React.FC<{
     position: "absolute",
     // Under the banner, and under the target panel when a fight is on.
     top: tight ? undefined : top,
-    bottom: tight ? "calc(104px + env(safe-area-inset-bottom))" : undefined,
+    bottom: tight ? "calc(136px + env(safe-area-inset-bottom))" : undefined,
     // Right of the chat, which ends near 240px on the narrow layouts.
     left: tight ? "auto" : "50%",
     right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
     transform: tight ? "none" : "translateX(-50%)",
     zIndex: 60,
     background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
-    border: "2px solid #FFD700", borderRadius: 10,
-    padding: tight ? "4px 8px" : (compact || short ? "7px 10px" : "12px 20px"),
+    border: tight ? "1px solid #FFD700" : "2px solid #FFD700", borderRadius: 10,
+    padding: tight ? "0px 6px" : (compact || short ? "7px 10px" : "12px 20px"),
     textAlign: "center",
     boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
     maxWidth: tight ? "calc(100vw - 268px)" : (compact || short ? "min(94%, 520px)" : "92%"),
@@ -114,7 +114,8 @@ const QuestToast: React.FC<{
     animation: tight ? "eld-pop-right 220ms ease-out" : "eld-pop 220ms ease-out",
   }}>
     <div style={{
-      color: "#00FF80", fontSize: fs(tight ? 10 : (compact || short ? 13 : 16)),
+      color: "#00FF80", fontSize: fs(tight ? 8 : (compact || short ? 13 : 16)),
+      lineHeight: tight ? "8px" : undefined,
       fontWeight: 900, letterSpacing: 0.5,
       whiteSpace: tight ? "nowrap" : undefined,
       overflow: tight ? "hidden" : undefined,
@@ -125,18 +126,18 @@ const QuestToast: React.FC<{
     {!tight && (
       <div style={{ color: "#FFD700", fontSize: fs(compact || short ? 11 : 13), fontWeight: "bold", marginTop: 1 }}>{toast.title}</div>
     )}
-    <div style={{ display: "flex", gap: compact || short ? 3 : 6, justifyContent: "center", flexWrap: "wrap", marginTop: tight ? 2 : (compact || short ? 3 : 4) }}>
+    <div style={{ display: "flex", gap: tight ? 2 : (compact || short ? 3 : 6), justifyContent: "center", flexWrap: "wrap", marginTop: tight ? 0 : (compact || short ? 3 : 4) }}>
       {typeof toast.qp === "number" && (
-        <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
+        <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
       )}
       {!!toast.coins && (
-        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
       )}
       {toast.item && (
-        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
+        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
       )}
       {toast.titleUnlocked && (
-        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(compact || short ? 9 : 10), fontWeight: "bold", padding: "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
       )}
     </div>
     {guildLabel && !tight && (
@@ -208,7 +209,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showMoreActions, setShowMoreActions] = useState(false);
   // Developer aid: shows the quest toast and the enemy panel so both can be
   // read without finishing a quest. Off unless Options turns it on.
-  const [debugHud, setDebugHud] = useState<boolean>(() => !!(settings as any).debugHud);
+  const [debugHud, setDebugHud] = useState<boolean>(() =>
+    !!(settings as any).debugHud || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true) || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("hudTest") === "1")
+  );
   const [demoAt, setDemoAt] = useState(0);
   // What's new: the gold dot stays until the player reads the note once.
   const [newsSeen, setNewsSeen] = useState<boolean>(() => {
@@ -335,7 +338,13 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // opens: the test row appears without a reload.
   useEffect(() => {
     if (!showMoreActions) return;
-    try { setDebugHud(!!(loadSettings() as any).debugHud); } catch (_e) { /* keep the last value */ }
+    try {
+      setDebugHud(
+        !!(loadSettings() as any).debugHud
+        || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true)
+        || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("hudTest") === "1")
+      );
+    } catch (_e) { /* keep the last value */ }
     // The note shows as soon as the drawer opens, so the dot has done its job.
     if (!newsSeen) {
       setNewsSeen(true);
@@ -1031,6 +1040,17 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               title="More actions"
             >
               ⋯ More
+            </button>
+          )}
+          {debugHud && (
+            <button
+              type="button"
+              data-hud-test-trigger
+              onClick={() => setDemoAt(Date.now())}
+              style={{ background: "#263238", border: "1px solid #80CBC4", color: "#B2DFDB", fontSize: 9, fontWeight: "bold", padding: "2px 5px", minHeight: 32, borderRadius: 3, cursor: "pointer" }}
+              title="Show the sample enemy panel and quest toast for layout testing"
+            >
+              🧪 HUD test
             </button>
           )}
           {state.zoneId === "deep_emberwilds" && (
