@@ -5,7 +5,7 @@ phone and one small phone. Write the result next to each line.
 
 ## Install
 
-1. Build the signed AAB from CI, or install the release APK with `adb install`.
+1. Run the Android bundle workflow on `main`. Install the release APK from `eldmere-release-aab-*` after production signing is configured, or use the clearly marked `eldmere-release-rehearsal-NOT-FOR-PLAY-*` APK for a disposable pre-Play smoke test. Never upload a rehearsal artifact to Play.
 2. Open the app. The screen must stay in landscape.
 3. Record the installed `versionName` and `versionCode` from the tested artifact. The local Gradle default is 1.1.0 (103); the CI Android workflow deliberately builds at `max(run number + 100, 104)`, so use the exact workflow artifact version and check it is greater than the last Play upload.
 
