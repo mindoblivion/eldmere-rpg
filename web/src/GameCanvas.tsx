@@ -36,6 +36,18 @@ import wellStoneUrl from "./assets/props/well_stone.webp";
 import handCartUrl from "./assets/props/hand_cart.webp";
 import signpostUrl from "./assets/props/signpost.webp";
 import campfireUrl from "./assets/props/campfire.webp";
+// Mesh-wave props (Dec 11, original Blender models by Pip; see LICENSES.md).
+// Iso sprites re-rendered from the preserved GLBs at this file's camera
+// convention (art/blender/render_prop.py) so nothing is clipped; anchors
+// measured from rendered alpha. drawWidthTiles is scaled down from true
+// model size (shrine 1.71, stall 1.88, well 1.47 tiles) to fit one-tile
+// footprints alongside the existing props.
+import lanternShrineUrl from "./assets/props/lantern_shrine.webp";
+import marketStallUrl from "./assets/props/market_stall.webp";
+import oathStoneUrl from "./assets/props/oath_stone.webp";
+import villageWellUrl from "./assets/props/village_well.webp";
+import clueCasketUrl from "./assets/props/clue_casket.webp";
+import lanternSignpostUrl from "./assets/props/lantern_signpost.webp";
 
 
 
@@ -64,6 +76,12 @@ const PROP_DEFS: Record<string, PropDef> = {
   hand_cart: { url: handCartUrl, anchorX: 0.5, anchorY: 0.8291, drawWidthTiles: 1.474 },
   signpost: { url: signpostUrl, anchorX: 0.5, anchorY: 0.9189, drawWidthTiles: 1.117 },
   campfire: { url: campfireUrl, anchorX: 0.5, anchorY: 0.7939, drawWidthTiles: 1.009, glow: 0.75 },
+  lantern_shrine: { url: lanternShrineUrl, anchorX: 0.5, anchorY: 0.875, drawWidthTiles: 1.45, glow: 1.15 },
+  market_stall: { url: marketStallUrl, anchorX: 0.5, anchorY: 0.9414, drawWidthTiles: 1.55 },
+  oath_stone: { url: oathStoneUrl, anchorX: 0.5, anchorY: 0.9375, drawWidthTiles: 1.05, glow: 0.55 },
+  village_well: { url: villageWellUrl, anchorX: 0.5, anchorY: 0.9082, drawWidthTiles: 1.2 },
+  clue_casket: { url: clueCasketUrl, anchorX: 0.501, anchorY: 0.9297, drawWidthTiles: 0.95 },
+  lantern_signpost: { url: lanternSignpostUrl, anchorX: 0.5, anchorY: 0.9355, drawWidthTiles: 1.0, glow: 0.7 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
