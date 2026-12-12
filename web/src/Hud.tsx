@@ -96,7 +96,7 @@ const QuestToast: React.FC<{
     position: "absolute",
     // Under the banner, and under the target panel when a fight is on.
     top: tight ? undefined : top,
-    bottom: tight ? "calc(142px + env(safe-area-inset-bottom))" : undefined,
+    bottom: tight ? "calc(136px + env(safe-area-inset-bottom))" : undefined,
     // Right of the chat, which ends near 240px on the narrow layouts.
     left: tight ? "auto" : "50%",
     right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
