@@ -62,7 +62,7 @@ jobs:
     env:
       HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Inputs go through env, never interpolated into the shell script:
       # a version_name like `1.0"; rm -rf ~ #` must be data, not code.
@@ -90,7 +90,7 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "versionCode=$code versionName=${name:-<default>}"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22, cache: npm, cache-dependency-path: web/package-lock.json }
 
       # Run every command inside web/, like ci.yml does, so npm resolves the
@@ -119,7 +119,7 @@ jobs:
           npm run test:all > "$log" 2>&1 || { fail; exit 1; }
           echo "Web build and every suite passed."
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with: { distribution: temurin, java-version: 17 }
 
       - name: Accept Android SDK licenses and install the platform
@@ -136,7 +136,7 @@ jobs:
       # Gradle pinned to the version verified locally with AGP 8.7.2.
       # (gradle-wrapper.properties previously pointed at 9.3.1, which AGP
       # 8.7.x does not support; the wrapper is pinned to match.)
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with: { gradle-version: '8.14.3' }
 
       - name: Build debug APK (device QA)
@@ -205,7 +205,7 @@ jobs:
           rm -f "$RUNNER_TEMP/throwaway.jks" app/build/outputs/bundle/release/*.aab
 
       - name: Upload debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldmere-debug-apk-${{ steps.version.outputs.code }}
           path: app/build/outputs/apk/debug/*.apk
@@ -214,7 +214,7 @@ jobs:
 
       - name: Upload signed release AAB + R8 mapping
         if: env.HAS_KEYSTORE == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: eldmere-release-aab-${{ steps.version.outputs.code }}
           path: |
