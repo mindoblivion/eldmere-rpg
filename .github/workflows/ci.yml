@@ -19,14 +19,11 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm run typecheck
       - run: npm run build
-      - run: npm test
-      - run: npm run test:balance
-      - run: npm run test:first-ten
-      - run: npm run test:first-minute
-      - run: npm run test:release
-      - run: npm run test:guard
+      # Run the complete validated suite, including save, combat, loot,
+      # mobile, canvas effects and mesh props. Keep CI in sync with the
+      # android bundle workflow's test:all gate.
+      - run: npm run test:all
 
   smoke:
     runs-on: ubuntu-latest
