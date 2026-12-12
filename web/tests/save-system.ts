@@ -3,6 +3,7 @@
 // localStorage here is an in-memory mock.
 const store: Record<string, string> = {};
 let quotaChars = Infinity;
+let failRemove = false;
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,
   setItem: (k: string, v: string) => {
@@ -15,7 +16,7 @@ let quotaChars = Infinity;
     }
     store[k] = v;
   },
-  removeItem: (k: string) => { delete store[k]; },
+  removeItem: (k: string) => { if (failRemove) throw new Error('storage unavailable'); delete store[k]; },
   key: (i: number) => Object.keys(store)[i] ?? null,
   get length() { return Object.keys(store).length; },
 };
@@ -79,8 +80,7 @@ reset();
   check("roundtrip gravestone + feePaid", r.player.gravestone?.items[0].amount === 2 && r.player.gravestone?.feePaid === true);
   check("roundtrip guild free text untouched", r.player.guild?.name === "clan");
   // Export -> delete -> import -> load is the device-switch path.
-  deleteSave();
-  check("delete removes save + backup + quarantine", !store[SAVE_KEY] && !store[BACKUP_KEY] && !store[QUARANTINE_KEY]);
+  check("delete removes save + backup + quarantine", deleteSave() && !store[SAVE_KEY] && !store[BACKUP_KEY] && !store[QUARANTINE_KEY]);
   check("import of exported text", importSaveText(text).ok);
   check("imported hero loads", createInitialState().player.name === "Roundtrip");
 }
@@ -169,11 +169,23 @@ store[SAVE_KEY] = futureText;
   check("future autosave suspended", saveGameState(s) === false && readSaveText() === futureText);
   check("future import rejected", !importSaveText(futureText).ok
     && (importSaveText(futureText) as any).problem === "future-version");
-  deleteSave();
-  check("delete clears future save + resumes", !store[SAVE_KEY]);
+  check("delete clears future save + resumes", deleteSave() && !store[SAVE_KEY]);
   const fresh = createInitialState();
   check("saving works after delete", saveGameState(fresh));
 }
+
+// ---- A failed delete must be reported and must not re-enable autosave.
+reset();
+store[SAVE_KEY] = heroText({ name: "Must Not Resurrect" });
+suspendAutosave();
+failRemove = true;
+{
+  check("delete reports storage failure", deleteSave() === false && !!store[SAVE_KEY]);
+  const fresh = createInitialState();
+  check("failed delete keeps autosave suspended", saveGameState(fresh) === false && !!store[SAVE_KEY]);
+}
+failRemove = false;
+reset();
 
 // ---- Import validation: failures never touch the current hero.
 reset();
