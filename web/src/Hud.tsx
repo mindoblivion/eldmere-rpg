@@ -209,7 +209,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Developer aid: shows the quest toast and the enemy panel so both can be
   // read without finishing a quest. Off unless Options turns it on.
   const [debugHud, setDebugHud] = useState<boolean>(() =>
-    !!(settings as any).debugHud || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true)
+    !!(settings as any).debugHud || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true) || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("hudTest") === "1")
   );
   const [demoAt, setDemoAt] = useState(0);
   // What's new: the gold dot stays until the player reads the note once.
@@ -341,6 +341,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       setDebugHud(
         !!(loadSettings() as any).debugHud
         || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true)
+        || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("hudTest") === "1")
       );
     } catch (_e) { /* keep the last value */ }
     // The note shows as soon as the drawer opens, so the dot has done its job.
@@ -1038,6 +1039,17 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               title="More actions"
             >
               ⋯ More
+            </button>
+          )}
+          {debugHud && (
+            <button
+              type="button"
+              data-hud-test-trigger
+              onClick={() => setDemoAt(Date.now())}
+              style={{ background: "#263238", border: "1px solid #80CBC4", color: "#B2DFDB", fontSize: 9, fontWeight: "bold", padding: "2px 5px", minHeight: 32, borderRadius: 3, cursor: "pointer" }}
+              title="Show the sample enemy panel and quest toast for layout testing"
+            >
+              🧪 HUD test
             </button>
           )}
           {state.zoneId === "deep_emberwilds" && (
