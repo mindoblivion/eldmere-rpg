@@ -160,13 +160,14 @@ try {
     const layoutErrors = [];
     lp.on("pageerror", (e) => layoutErrors.push(String(e).slice(0, 200)));
     try {
-      await lp.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+      const layoutUrl = new URL(url);
+      layoutUrl.searchParams.set("hudTest", "1");
+      await lp.goto(layoutUrl.toString(), { waitUntil: "domcontentloaded", timeout: 30_000 });
       await lp.getByText(/ENTER REALM/i).first().click();
       await lp.waitForSelector('[data-hud="banner"]', { timeout: 20_000 });
       const guide = lp.getByRole("button", { name: /Let's play/i });
       if (await guide.count()) await guide.first().click().catch(() => {});
 
-      await lp.locator('button[title="More actions"]').first().click();
       await lp.locator("[data-hud-test-trigger]").first().click();
       await lp.waitForSelector('[data-hud="toast"]', { timeout: 5_000 });
 
