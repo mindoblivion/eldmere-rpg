@@ -3,9 +3,9 @@ name: Android bundle
 # Builds the web game, runs ALL headless suites, bundles web/dist into the
 # Kotlin WebView app, and produces:
 #   - a debug APK (always; throwaway debug key, for device QA)
-#   - a signed release AAB for Google Play (only when upload-key secrets exist)
-# Without secrets the release bundle is still built with a throwaway key to
-# prove R8/minify + bundling, then deleted — it is never uploaded as a release.
+#   - a minified release APK for device QA (production key when configured; otherwise a disposable rehearsal key)
+#   - a signed release AAB for Google Play (only when all production signing secrets exist)
+# Without production secrets the release APK is a throwaway-key rehearsal and the AAB is deleted.
 #
 # This workflow was lost from main after Dec 9 (only ci.yml remained), which
 # left app/build.gradle.kts commenting "CI passes -PVERSION_CODE" while no CI
@@ -60,9 +60,27 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' }}
+      HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' && secrets.UPLOAD_CERT_SHA256 != '' }}
+      HAS_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 != '' }}
+      HAS_STORE_PASSWORD: ${{ secrets.STORE_PASSWORD != '' }}
+      HAS_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD != '' }}
+      HAS_UPLOAD_CERT_SHA256: ${{ secrets.UPLOAD_CERT_SHA256 != '' }}
     steps:
       - uses: actions/checkout@v7
+
+      - name: Validate production signing secrets are all present or all absent
+        shell: bash
+        run: |
+          n=0
+          [ "$HAS_KEYSTORE_BASE64" = "true" ] && n=$((n+1)) || echo "missing secret: KEYSTORE_BASE64"
+          [ "$HAS_STORE_PASSWORD" = "true" ] && n=$((n+1)) || echo "missing secret: STORE_PASSWORD"
+          [ "$HAS_KEY_PASSWORD" = "true" ] && n=$((n+1)) || echo "missing secret: KEY_PASSWORD"
+          [ "$HAS_UPLOAD_CERT_SHA256" = "true" ] && n=$((n+1)) || echo "missing secret: UPLOAD_CERT_SHA256"
+          if [ "$n" -ne 0 ] && [ "$n" -ne 4 ]; then
+            echo "::error::Production signing secrets are partially configured ($n/4). Set all four or none."
+            exit 1
+          fi
+          echo "Production signing secrets: $n/4"
 
       # Inputs go through env, never interpolated into the shell script:
       # a version_name like `1.0"; rm -rf ~ #` must be data, not code.
@@ -165,7 +183,7 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload-key.jks"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/upload-key.jks" >> "$GITHUB_ENV"
 
-      - name: Build signed release AAB
+      - name: Build signed release AAB + APK
         if: env.HAS_KEYSTORE == 'true'
         env:
           STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
@@ -189,20 +207,54 @@ jobs:
         if: env.HAS_KEYSTORE != 'true'
         env:
           VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.version.outputs.name }}
         run: |
-          echo "::notice::KEYSTORE_BASE64 / STORE_PASSWORD / KEY_PASSWORD not set - debug APK only. Add the secrets to get a signed release AAB."
+          echo "::notice::No production signing secrets configured - building a disposable-key release APK/AAB rehearsal plus debug APK. These are not Play upload candidates."
           keytool -genkeypair -keystore "$RUNNER_TEMP/throwaway.jks" -storepass throwaway -alias upload \
             -keypass throwaway -keyalg RSA -keysize 2048 -validity 2 -dname "CN=CI throwaway"
           log=$(mktemp)
+          args="-PVERSION_CODE=$VERSION_CODE"
+          if [ -n "$VERSION_NAME" ]; then args="$args -PVERSION_NAME=$VERSION_NAME"; fi
           if ! KEYSTORE_PATH="$RUNNER_TEMP/throwaway.jks" STORE_PASSWORD=throwaway KEY_PASSWORD=throwaway \
-            gradle :app:bundleRelease --no-daemon -PVERSION_CODE="$VERSION_CODE" > "$log" 2>&1; then
+            gradle :app:bundleRelease :app:assembleRelease --no-daemon $args > "$log" 2>&1; then
             msg=$(grep -E '^(FAILURE|\* What went wrong|> |e: |Caused by:)' "$log" | tail -n 8 | tr '\n' ' ' | tr -d '\r' | cut -c1-1500)
             msg=${msg//'%'/'%25'}
             echo "::error::gradle bundleRelease (throwaway key) failed: $msg"
             exit 1
           fi
-          ls -la app/build/outputs/bundle/release/
-          rm -f "$RUNNER_TEMP/throwaway.jks" app/build/outputs/bundle/release/*.aab
+          ls -la app/build/outputs/bundle/release/ app/build/outputs/apk/release/
+
+      - name: Verify release signatures and R8 WebView bridge
+        shell: bash
+        env:
+          EXPECTED_CERT: ${{ secrets.UPLOAD_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          AAB="app/build/outputs/bundle/release/app-release.aab"
+          APK="app/build/outputs/apk/release/app-release.apk"
+          test -s "$AAB"
+          test -s "$APK"
+          jarsigner -verify "$AAB" >/dev/null
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose "$APK"
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            ACTUAL_AAB="$(keytool -printcert -jarfile "$AAB" | awk -F': ' '/SHA256:/ {print toupper($2); exit}')"
+            ACTUAL_APK="$("$APKSIGNER" verify --print-certs "$APK" | awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print toupper($2); exit}')"
+            normalize() { printf '%s' "$1" | tr -d ':' | tr '[:lower:]' '[:upper:]'; }
+            if [ "$(normalize "$ACTUAL_AAB")" != "$(normalize "$EXPECTED_CERT")" ] || [ "$(normalize "$ACTUAL_APK")" != "$(normalize "$EXPECTED_CERT")" ]; then
+              echo "::error::AAB or APK signer does not match the owner-confirmed UPLOAD_CERT_SHA256."
+              exit 1
+            fi
+            echo "AAB and release APK match the owner-confirmed production upload certificate."
+          else
+            echo "AAB and APK use the disposable CI key; the AAB will be deleted and the APK is NOT FOR PLAY."
+          fi
+          bash scripts/verify-r8-mapping.sh
+
+      - name: Remove throwaway-key AAB (never upload)
+        if: env.HAS_KEYSTORE != 'true'
+        run: rm -f app/build/outputs/bundle/release/*.aab
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v7
@@ -212,16 +264,26 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Upload signed release AAB + R8 mapping
+      - name: Upload signed release AAB + APK + R8 mapping
         if: env.HAS_KEYSTORE == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: eldmere-release-aab-${{ steps.version.outputs.code }}
           path: |
             app/build/outputs/bundle/release/*.aab
+            app/build/outputs/apk/release/*.apk
             app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
           retention-days: 30
+
+      - name: Upload release rehearsal APK (NOT FOR PLAY)
+        if: env.HAS_KEYSTORE != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: eldmere-release-rehearsal-NOT-FOR-PLAY-${{ steps.version.outputs.code }}
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Clean up keystore
         if: always()
