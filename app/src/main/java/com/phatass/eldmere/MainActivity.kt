@@ -7,7 +7,6 @@ import android.util.Log
 import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
-import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
