@@ -7,7 +7,7 @@ phone and one small phone. Write the result next to each line.
 
 1. Build the signed AAB from CI, or install the release APK with `adb install`.
 2. Open the app. The screen must stay in landscape.
-3. Check the version in Play Console matches the build (`1.1.0 (103)`).
+3. Record the installed `versionName` and `versionCode` from the tested artifact. The local Gradle default is 1.1.0 (103); the CI Android workflow deliberately builds at `max(run number + 100, 104)`, so use the exact workflow artifact version and check it is greater than the last Play upload.
 
 ## Speed and heat
 
