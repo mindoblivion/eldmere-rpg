@@ -208,7 +208,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showMoreActions, setShowMoreActions] = useState(false);
   // Developer aid: shows the quest toast and the enemy panel so both can be
   // read without finishing a quest. Off unless Options turns it on.
-  const [debugHud, setDebugHud] = useState<boolean>(() => !!(settings as any).debugHud);
+  const [debugHud, setDebugHud] = useState<boolean>(() =>
+    !!(settings as any).debugHud || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true)
+  );
   const [demoAt, setDemoAt] = useState(0);
   // What's new: the gold dot stays until the player reads the note once.
   const [newsSeen, setNewsSeen] = useState<boolean>(() => {
@@ -335,7 +337,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // opens: the test row appears without a reload.
   useEffect(() => {
     if (!showMoreActions) return;
-    try { setDebugHud(!!(loadSettings() as any).debugHud); } catch (_e) { /* keep the last value */ }
+    try {
+      setDebugHud(
+        !!(loadSettings() as any).debugHud
+        || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true)
+      );
+    } catch (_e) { /* keep the last value */ }
     // The note shows as soon as the drawer opens, so the dot has done its job.
     if (!newsSeen) {
       setNewsSeen(true);
