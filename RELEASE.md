@@ -41,7 +41,7 @@ game art under 1.5 MB.
 
 Do these once on a real phone before upload. Nothing here has been done yet.
 
-1. **Build the signed bundle.** Configure the four GitHub Actions secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` (alias `upload`), and `UPLOAD_CERT_SHA256` (owner-confirmed SHA-256 certificate fingerprint). Run **Actions → Android bundle** on `main`; download the `eldmere-release-aab-*` artifact containing the production-signed AAB, matching release APK and R8 mapping. If secrets are absent, only use `eldmere-release-rehearsal-NOT-FOR-PLAY-*` for disposable smoke tests; never upload it to Play.
+1. **Build the signed bundle.** Configure the four GitHub Actions secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` (alias `upload`), and `UPLOAD_CERT_SHA256` (owner-confirmed SHA-256 certificate fingerprint). Relevant `main` pushes automatically run a throwaway-key minified release rehearsal and upload `eldmere-release-rehearsal-NOT-FOR-PLAY-*` for disposable smoke tests; never upload that artifact to Play. To build the production candidate, manually dispatch **Actions → Android bundle** from `main` after all four signing secrets are configured; download `eldmere-release-aab-*` containing the production-signed AAB, matching release APK and R8 mapping.
 2. **Landscape and safe area.** The activity is landscape locked. Check that no
    tab, button or chat line sits under the notch or the rounded corner.
 3. **Read the small text.** 7-9 px gold labels on dark brown. Hold the phone at
