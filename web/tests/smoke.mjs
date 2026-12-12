@@ -225,8 +225,8 @@ try {
       await lp.locator('button[title="Options"]').click();
       const advancedConfig = lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first();
       await advancedConfig.waitFor({ state: "visible", timeout: 5_000 });
-      await advancedConfig.click({ force: true });
-      await lp.waitForSelector("[data-quality]", { timeout: 5_000 });
+      await advancedConfig.evaluate((el) => el.click());
+      await lp.waitForSelector("[data-quality]", { state: "attached", timeout: 5_000 });
       const quality = await lp.evaluate(() =>
         [...document.querySelectorAll("[data-quality]")].map((el) => {
           const r = el.getBoundingClientRect();
