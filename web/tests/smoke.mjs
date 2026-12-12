@@ -150,11 +150,10 @@ try {
       viewport: { width: w, height: h },
       reducedMotion: "reduce",
     });
-    // Turn on the test row before any game code runs.
+    // Enable the isolated layout fixture without writing or depending on
+    // persisted player settings.
     await lc.addInitScript(() => {
-      try {
-        localStorage.setItem("dungeon_quest_settings", JSON.stringify({ debugHud: true }));
-      } catch (_e) { /* storage off: the test row stays hidden and the check fails */ }
+      window.__ELDMERE_TEST_HUD__ = true;
     });
     const lp = await lc.newPage();
     lp.setDefaultTimeout(15_000);
@@ -168,7 +167,7 @@ try {
       if (await guide.count()) await guide.first().click().catch(() => {});
 
       await lp.locator('button[title="More actions"]').first().click();
-      await lp.getByRole("button", { name: /HUD test/i }).first().click();
+      await lp.locator("[data-hud-test-trigger]").first().click();
       await lp.waitForSelector('[data-hud="toast"]', { timeout: 5_000 });
 
       const boxes = await lp.evaluate(() => {
