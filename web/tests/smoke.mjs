@@ -168,7 +168,11 @@ try {
       const guide = lp.getByRole("button", { name: /Let's play/i });
       if (await guide.count()) await guide.first().click().catch(() => {});
 
-      await lp.locator("[data-hud-test-trigger]").first().click();
+      // The HUD test trigger lives inside the More actions drawer on phone layouts.
+      await lp.locator('button[title="More actions"]').click();
+      const hudTestTrigger = lp.locator("[data-hud-test-trigger]").first();
+      await hudTestTrigger.waitFor({ state: "visible", timeout: 5_000 });
+      await hudTestTrigger.click();
       await lp.waitForSelector('[data-hud="toast"]', { timeout: 5_000 });
 
       const boxes = await lp.evaluate(() => {
@@ -215,7 +219,10 @@ try {
         boxes.goal ? `needs ${boxes.goal.scrollW}x${boxes.goal.scrollH}, box ${boxes.goal.clientW}x${boxes.goal.clientH}` : "box missing");
 
       // Options > Video quality: every word whole, even in a narrow pane.
-      await lp.getByRole("button", { name: /Options/i }).first().click();
+      const optionsButton = lp.getByRole("button", { name: /Options/i }).first();
+      await optionsButton.waitFor({ state: "visible", timeout: 5_000 });
+      // Avoid Playwright's animation/stability timeout on the sliding HUD drawer.
+      await optionsButton.evaluate((el) => el.click());
       const advancedConfig = lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first();
       await advancedConfig.waitFor({ state: "visible", timeout: 5_000 });
       await advancedConfig.evaluate((el) => el.click());
