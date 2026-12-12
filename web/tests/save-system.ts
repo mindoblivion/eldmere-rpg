@@ -3,6 +3,7 @@
 // localStorage here is an in-memory mock.
 const store: Record<string, string> = {};
 let quotaChars = Infinity;
+let failRemoveKey: string | null = null;
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,
   setItem: (k: string, v: string) => {
@@ -15,7 +16,7 @@ let quotaChars = Infinity;
     }
     store[k] = v;
   },
-  removeItem: (k: string) => { delete store[k]; },
+  removeItem: (k: string) => { if (k === failRemoveKey) throw new Error('Storage removal blocked'); delete store[k]; },
   key: (i: number) => Object.keys(store)[i] ?? null,
   get length() { return Object.keys(store).length; },
 };
@@ -29,7 +30,7 @@ import {
 import {
   SAVE_KEY, BACKUP_KEY, QUARANTINE_KEY, MAX_SAVE_CHARS, validateSaveText,
   importSaveText, deleteSave, restoreSaveBackup, hasSaveBackup, hasValidSave,
-  readSaveText, readQuarantinedSave, suspendAutosave, resumeAutosave,
+  readSaveText, readQuarantinedSave, suspendAutosave, resumeAutosave, isAutosaveSuspended,
   writeSaveText, storageUsageBytes, saveExportFilename,
 } from "../src/saveSlots";
 import { loadSettings, saveSettings, sanitizeSettings } from "../src/settings";
@@ -43,6 +44,7 @@ function check(name: string, ok: boolean, detail = "") {
 function reset() {
   for (const k of Object.keys(store)) delete store[k];
   quotaChars = Infinity;
+  failRemoveKey = null;
   resumeAutosave();
 }
 const heroText = (over: Record<string, any> = {}) => JSON.stringify({
@@ -79,8 +81,8 @@ reset();
   check("roundtrip gravestone + feePaid", r.player.gravestone?.items[0].amount === 2 && r.player.gravestone?.feePaid === true);
   check("roundtrip guild free text untouched", r.player.guild?.name === "clan");
   // Export -> delete -> import -> load is the device-switch path.
-  deleteSave();
-  check("delete removes save + backup + quarantine", !store[SAVE_KEY] && !store[BACKUP_KEY] && !store[QUARANTINE_KEY]);
+  check("delete removes save + backup + quarantine", deleteSave()
+    && !store[SAVE_KEY] && !store[BACKUP_KEY] && !store[QUARANTINE_KEY]);
   check("import of exported text", importSaveText(text).ok);
   check("imported hero loads", createInitialState().player.name === "Roundtrip");
 }
@@ -169,11 +171,23 @@ store[SAVE_KEY] = futureText;
   check("future autosave suspended", saveGameState(s) === false && readSaveText() === futureText);
   check("future import rejected", !importSaveText(futureText).ok
     && (importSaveText(futureText) as any).problem === "future-version");
-  deleteSave();
-  check("delete clears future save + resumes", !store[SAVE_KEY]);
+  check("delete clears future save + resumes", deleteSave() && !store[SAVE_KEY]);
   const fresh = createInitialState();
   check("saving works after delete", saveGameState(fresh));
 }
+
+// ---- Delete failure is visible and never resumes autosave over a failed deletion.
+reset();
+store[SAVE_KEY] = heroText({ name: "Must Not Be Recreated" });
+store[BACKUP_KEY] = JSON.stringify({ at: 1, data: heroText({ name: "Rollback" }) });
+store[QUARANTINE_KEY] = JSON.stringify({ at: 1, data: "{corrupt" });
+suspendAutosave();
+failRemoveKey = BACKUP_KEY;
+check("delete reports storage removal failure", deleteSave() === false);
+check("failed delete keeps autosave suspended", isAutosaveSuspended());
+check("failed delete does not silently claim every copy removed", !!store[BACKUP_KEY]);
+failRemoveKey = null;
+check("delete succeeds on retry", deleteSave() && !store[SAVE_KEY] && !store[BACKUP_KEY] && !store[QUARANTINE_KEY]);
 
 // ---- Import validation: failures never touch the current hero.
 reset();
