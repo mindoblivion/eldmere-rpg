@@ -39,3 +39,22 @@ page says CC0 may be taken; do not generalize to other kits without re-checking.
 | NPC voice lines (27 OGG, 1,170,951 B) | Generated offline, Piper v1.2.0 pinned (MIT build tool only; piper ≥1.3 is GPL) | Generated audio; voices public domain (en_US-john-medium LibriVox PD, en_US-ljspeech-medium LJ Speech PD) | web/public/audio/voice/, played by web/src/npcVoice.ts on dialogue open |
 
 No CC BY-NC / NonCommercial / NoDerivatives / GPL material in the shipped game.
+
+## Mesh-wave prop sprites (wired 2026-12-11)
+
+6 isometric sprites in `web/src/assets/props/`, re-rendered in Blender 5.2.3
+from original procedural models authored by Pip for Walter (mesh-wave
+2026-12-11; lantern shrine / market stall / oath stone / village well use the
+blender-wave2 mat2 PBR variants). Original work, free for commercial use in
+Eldmere; no attribution required. The source GLBs (incl. the animated lantern
+shrine) are not shipped: the game is a 2D canvas renderer with no GLB loader.
+
+| Sprite | Source model | License | Where used |
+|---|---|---|---|
+| lantern_shrine.webp | prop_lantern_shrine_mat2.glb | Original work | Starter Isle, flanking the altar |
+| oath_stone.webp | prop_oath_stone_mat2.glb | Original work | Starter Isle, flanking the altar |
+| market_stall.webp | prop_market_stall_mat2.glb | Original work | Brindle, by the general store |
+| village_well.webp | prop_village_well_mat2.glb | Original work | Brindle, by the chapel |
+| clue_casket.webp | prop_clue_casket.glb | Original work | Brindle graveyard |
+| lantern_signpost.webp | prop_signpost.glb | Original work | Brindle south gate |
+
