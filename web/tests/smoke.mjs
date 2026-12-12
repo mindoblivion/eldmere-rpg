@@ -102,7 +102,7 @@ try {
   // Wait for the actual start control, not for network quiescence.
   const enter = page.getByText(/ENTER REALM/i).first();
   await enter.waitFor({ state: "visible", timeout: 20_000 });
-  check("title screen shows ENTER REALM", true);
+  check("title screen shows ENTER REALM", await enter.isVisible());
 
   // Title screenshot: artifact only, never a gate (SwiftShader capture can hang).
   try {

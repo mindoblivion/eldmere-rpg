@@ -46,25 +46,28 @@ check("verza/graalor/zilvara have combat configs",
 {
   const s = fresh();
   give(s, "fire_cape"); give(s, "reward_casket_master");
-  give(s, "featherstep_hood"); give(s, "dragon_plate_armor");
+  give(s, "featherstep_hood"); give(s, "dragon_platebody"); give(s, "dragon_dagger_p");
   check("mythic/casket/token-shop stock bound",
     isBoundItem("fire_cape") && isBoundItem("reward_casket_master") && isBoundItem("featherstep_hood"));
   const coins0 = countItem(s.player, "coins");
   sellToShop(s, "fire_cape"); sellToShop(s, "reward_casket_master");
   check("bound items do not sell", countItem(s.player, "coins") === coins0 &&
     countItem(s.player, "fire_cape") === 1);
-  check("sell price capped", shopSellPrice(s, "dragon_plate_armor") <= 100_000 * 1.35,
-    String(shopSellPrice(s, "dragon_plate_armor")));
-  const printed = shopSellPrice(s, "dragon_plate_armor");
-  sellToShop(s, "dragon_plate_armor");
-  check("capped sale pays printed price", countItem(s.player, "coins") - coins0 === printed);
+  // dragon_platebody is RARE, hence bound: price 0 is the bound guard, not
+  // the cap. The cap itself is exercised on the dearest sellable item.
+  check("rare platebody is bound, not capped", isBoundItem("dragon_platebody") && shopSellPrice(s, "dragon_platebody") === 0);
+  check("dearest sellable item prints its exact price", shopSellPrice(s, "dragon_dagger_p") === 72_000,
+    String(shopSellPrice(s, "dragon_dagger_p")));
+  const printed = shopSellPrice(s, "dragon_dagger_p");
+  sellToShop(s, "dragon_dagger_p");
+  check("sale pays printed price", countItem(s.player, "coins") - coins0 === printed);
 }
 {
   const s = fresh();
   give(s, "coins", 1000); give(s, "bread");
   check("market rejects absurd sell price", !createMarketOffer(s, "bread", 999_999_999, 1, false));
-  check("market rejects cheap unique buy", !createMarketOffer(s, "warpwood_bow", 1, 1, true));
-  check("market rejects bound item", !createMarketOffer(s, "pet_ulmlet", 1, 1, true));
+  check("market rejects cheap unique buy", !createMarketOffer(s, "twisted_bow", 1, 1, true));
+  check("market rejects bound item", !createMarketOffer(s, "pet_olmlet", 1, 1, true));
   check("market rejects negative qty", !createMarketOffer(s, "bread", 250, -5, true));
   const before = countItem(s.player, "coins");
   check("market fair buy works", createMarketOffer(s, "bread", 12, 1, true) &&
@@ -174,8 +177,8 @@ check("verza/graalor/zilvara have combat configs",
 // --- skill wiring
 {
   const s = fresh();
-  check("skill roster present (ecf19ee count)",
-    Object.keys(s.player.skills).length >= 24, String(Object.keys(s.player.skills).length));
+  check("skill roster is exactly 24 (21 + 3 oath)",
+    Object.keys(s.player.skills).length === 24, String(Object.keys(s.player.skills).length));
   const xp0 = s.player.skills.attack.xp;
   addXp(s.player, "attack", Number.NaN); addXp(s.player, "attack", -100);
   check("addXp guards NaN/negative", s.player.skills.attack.xp === xp0);
@@ -184,8 +187,9 @@ check("verza/graalor/zilvara have combat configs",
   check("firemaking action grants XP", burnLog(s, logIdx) && s.player.skills.firemaking.xp > 0);
   s.player.skills.crafting = { xp: 13_034_431, level: 99 };
   give(s, "green_dragonhide", 3);
+  const craftXp0 = s.player.skills.crafting.xp;
   check("crafting recipe grants XP + output", craftProductionRecipe(s, "craft_green_body") &&
-    countItem(s.player, "green_dhide_body") === 1);
+    countItem(s.player, "green_dhide_body") === 1 && s.player.skills.crafting.xp > craftXp0);
   s.player.skills.fletching = { xp: 13_034_431, level: 99 };
   give(s, "knife"); give(s, "yew_logs"); give(s, "bow_string");
   const yewIdx = s.player.inventory.findIndex(x => x?.itemId === "yew_logs");

@@ -196,8 +196,12 @@ check("the first hour gives at least 8 upgrades", upgrades.length >= 8, `${upgra
 check("no upgrade gap longer than 12 minutes", biggestGap <= 12,
   `worst gap ${biggestGap.toFixed(1)} min ending at ${biggestGapAt.toFixed(1)}`);
 const wallWorst = wall.reduce((m, w) => Math.max(m, w.gap), 0);
-check("no combat 20-60 level gap longer than 30 minutes", wall.length === 0 || wallWorst <= 30,
-  wall.length === 0 ? "not reached in this run" : `worst ${wallWorst.toFixed(1)} min`);
+if (wall.length === 0) {
+  console.log("INFO  combat 20-60 gap not reached in this probe window (use test:first-ten:long)");
+} else {
+  check("no combat 20-60 level gap longer than 30 minutes", wallWorst <= 30,
+    `worst ${wallWorst.toFixed(1)} min`);
+}
 
 console.log(failures === 0 ? "\nFirst-ten-minutes probe passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

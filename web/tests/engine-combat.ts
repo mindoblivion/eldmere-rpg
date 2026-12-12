@@ -1,6 +1,6 @@
 // Engine/combat regression suite (2026-12-11 swarm audit).
-// Deterministic: Math.random is stubbed per check. Run via `npm test`
-// (chained after playthrough) or directly with bun/esbuild.
+// Deterministic: Math.random is stubbed per check. Run via
+// `npm run test:combat` (part of test:all).
 const store: Record<string, string> = {};
 (globalThis as any).localStorage = {
   getItem: (k: string) => store[k] ?? null,

@@ -210,10 +210,10 @@ check("act 3 unlocks after act 2", questsForNpc(s, "brindle_weapon_shopkeeper", 
 const vm = journalViewModel(s);
 check("journal lists 8 quests", vm.main.length === 8, `${vm.main.length}`);
 check("every story quest id is unique", new Set(STORY_QUESTS.map(q => q.id)).size === STORY_QUESTS.length);
-check("journal rows carry rewards", vm.main.every(r => typeof r.rewards === "string" && r.rewards.length > 0));
+check("journal rows carry rewards", vm.main.length === 8 && vm.main.every(r => typeof r.rewards === "string" && r.rewards.length > 0));
 check("completed quest shows as done", vm.main.find(r => r.quest.id === "act1_the_unlit_hearth")?.status === "done");
 check("journal shows the next quest as available", vm.main.find(r => r.quest.id === "act3_the_ninth_lantern")?.status === "available");
-check("tracked flag is off by default", vm.main.every(r => r.tracked === false));
+check("tracked flag is off by default", vm.main.length === 8 && vm.main.every(r => r.tracked === false));
 check("no choices on a plain quest", choiceOptions(STORY_QUESTS[0]).length === 0);
 check("choosing on a plain quest is a no-op", chooseOption(s, "act2_fall_of_embermaw", "nope") === false);
 
@@ -267,8 +267,10 @@ store["dungeon_quest_player_save"] = JSON.stringify({
 });
 const half = createInitialState();
 check("half-written save: loads without a crash", !!half.player && half.player.name === "Half Saved");
-check("half-written save: bad story value is dropped, not shown", !!half.player.storyQuests);
-check("half-written save: titles stay a list of strings", half.player.titles.every(t => typeof t === "string"));
+check("half-written save: bad story value resets, not shown as done",
+  half.player.storyQuests.act1_the_unlit_hearth?.done !== true
+  && (half.player.storyQuests.act1_the_unlit_hearth?.progress?.length ?? -1) === 0);
+check("half-written save: titles stay a list of strings", JSON.stringify(half.player.titles) === JSON.stringify(["Knight"]));
 
 store["dungeon_quest_player_save"] = "{\"name\":\"Cut Off\",\"inventory\":[{";
 check("cut-off save file does not crash the loader", loadSavedPlayerState() === null);
@@ -364,8 +366,11 @@ if (portal) {
   for (let i = 0; i < 5 && arena.zoneId !== "ember_caves"; i++) gameTick(arena);
   check("the portal opens the Ember Caves", arena.zoneId === "ember_caves", arena.zoneId);
   check("the arena starts at wave 1", arena.player.emberCave.wave === 1, `wave ${arena.player.emberCave.wave}`);
+  arena.player.storyQuests["act2_fall_of_embermaw"] = { stage: 1, progress: [1, 1], done: true };
+  startQuest(arena, "act3_the_ninth_lantern");
   storyOnWave(arena, 5);
-  check("wave progress lands in the story quest", arena.player.storyQuests["act3_the_ninth_lantern"] !== undefined || true);
+  check("wave progress lands in the story quest", arena.player.storyQuests["act3_the_ninth_lantern"]?.progress[0] === 5,
+    `progress ${arena.player.storyQuests["act3_the_ninth_lantern"]?.progress[0]}`);
   const exit = arena.entities.find(e => e.id === "emberkin_exit_portal");
   check("the arena has a working exit", !!exit);
   if (exit) {
@@ -401,6 +406,9 @@ export function estimateActionRowWidth(labels: string[], fontSize = 9): number {
 
 // The row at 860x400 holds the six primary actions plus the "More" drawer.
 const primaryActions = ["🧑 Character", "📜 Journal", "🏹 Bounties", "🐲 Bestiary", "🏠 POH", "🐉 CoX", "⋯ More"];
+const hudSource = readFileSync(join(import.meta.dirname ?? ".", "..", "src", "Hud.tsx"), "utf8");
+check("HUD action labels match Hud.tsx", primaryActions.every(l => hudSource.includes(l.replace("⋯ ", ""))),
+  primaryActions.filter(l => !hudSource.includes(l.replace("⋯ ", ""))).join(", "));
 const rowAt860 = estimateActionRowWidth(primaryActions);
 check("HUD action row fits 860x400 without scrolling", rowAt860 <= 718, `${rowAt860} of 718 px`);
 const rowAt640 = estimateActionRowWidth(primaryActions);
@@ -417,14 +425,14 @@ check("save safety: the hide path writes the save", /saveGameState\(stateRef\.cu
 
 // ---- Settings round trip: defaults fill the gaps, and a future key is harmless.
 const settingsDefault = loadSettings();
-check("settings: defaults fill a missing key", typeof settingsDefault.volumeSfx === "number" && !!settingsDefault.plugins);
+check("settings: defaults fill a missing key", settingsDefault.volumeSfx === 80 && settingsDefault.volumeMusic === 70 && settingsDefault.plugins.trueTile === true);
 store["dungeon_quest_settings"] = JSON.stringify({ volumeSfx: 12 });
 const settingsPartial = loadSettings();
 check("settings: a partial save keeps the default music volume", settingsPartial.volumeMusic === 70, `${settingsPartial.volumeMusic}`);
 store["dungeon_quest_settings"] = JSON.stringify({ volumeSfx: 12, unknownFutureKey: { x: 1 } });
 const settingsUnknown = loadSettings();
 check("settings: an unknown key does not break the load", settingsUnknown.volumeSfx === 12 && settingsUnknown.language === "en");
-check("settings: reduceMotion defaults to a boolean", typeof settingsUnknown.reduceMotion === "boolean");
+check("settings: reduceMotion defaults off", settingsUnknown.reduceMotion === false);
 
 // ---- Story items must have one source only, and shops must sell quest parts.
 check("Malakor no longer drops the quest skull", !(COMBAT_NPCS.boss_malakor.alwaysDrops ?? []).includes("golden_skull"));
@@ -476,7 +484,7 @@ check("every clue tile is inside its zone", clueProblems.length === 0, clueProbl
 
 // Endgame: the full goal list, clamped progress, and a quiet list when all are met.
 check("at least four endgame goals", endgameGoalsFor(p).length >= 4, `${endgameGoalsFor(p).length}`);
-check("every listed endgame goal is reachable",
+check("every listed endgame goal is well-formed",
   ENDGAME_GOALS.every(g => g.target > 0 && !!g.title && !!g.description && !!g.unit));
 const maxedPlayer = {
   combatLevel: 99,

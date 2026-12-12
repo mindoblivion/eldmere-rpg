@@ -17,7 +17,8 @@ const store: Record<string, string> = {};
 import { ITEMS } from "../src/data/items";
 import { ZONES } from "../src/data/zones";
 import { STORY_QUESTS } from "../src/storyEngine";
-import { PETS_DATABASE, SLAYER_BOUNTY_OPTIONS } from "../src/data/gameConfig";
+import { PETS_DATABASE, SLAYER_BOUNTY_OPTIONS, SKILLS } from "../src/data/gameConfig";
+import { createInitialState } from "../src/engine";
 
 const ROOT = join(import.meta.dirname ?? ".", "..", "..");
 const LISTING = readFileSync(join(ROOT, "LISTING.md"), "utf8");
@@ -64,7 +65,10 @@ for (const [name, value] of Object.entries(counts)) {
     LISTING.match(new RegExp(`\\d+\\s+(?:\\w+\\s+)?${name}`))?.[0] ?? "missing");
 }
 const skillLine = LISTING.match(/(\d+) skills \+ (\d+) oath skills/);
-check("listing states the skill counts", !!skillLine, skillLine?.[0] ?? "missing");
+const roster = Object.keys(createInitialState().player.skills).length;
+check("listing states the true skill counts",
+  !!skillLine && Number(skillLine[1]) === SKILLS.length && Number(skillLine[1]) + Number(skillLine[2]) === roster,
+  `${skillLine?.[0] ?? "missing"} vs ${SKILLS.length} + ${roster - SKILLS.length}`);
 
 // ---- English only. Any Spanish sentence in the listing is now wrong.
 const SPANISH = /\b(el|la|los|las|con|para|pero|tu héroe|mundo|sin conexión|compras|partida)\b/i;

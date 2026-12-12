@@ -92,7 +92,8 @@ if (isFn(engine, "equipBestGear")) {
   engine.addToInventory(state.player, "bronze_sword", 1);
   let ok = true;
   try { engine.equipBestGear(state); } catch (_e) { ok = false; }
-  check("equipBestGear runs on a real save", ok);
+  check("equipBestGear equips the sword on a real save", ok && state.player.equipment.WEAPON === "bronze_sword",
+    String(state.player.equipment.WEAPON));
 }
 check("PlayerState.storyToast carries qp, coins, item and title rewards",
   /storyToast\?[^}]*qp\?[^}]*coins\?[^}]*item\?[^}]*titleUnlocked\?/.test(ENGINE_SRC.replace(/\s+/g, " ")));
@@ -111,7 +112,7 @@ if (isFn(tick, "setAutoEatEnabled") && isFn(tick, "maybeAutoEat")) {
 const settings = loadSettings();
 check("settings default showFps is false", settings.showFps === false);
 check("settings default autoEat is false", settings.autoEat === false);
-check("settings default reduceMotion is a boolean", typeof settings.reduceMotion === "boolean");
+check("settings default reduceMotion is off", settings.reduceMotion === false);
 
 // ---- Save migration: a pre-1.0 save keeps its progress.
 store["dungeon_quest_player_save"] = JSON.stringify({
