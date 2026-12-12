@@ -195,10 +195,10 @@ jobs:
           args="-PVERSION_CODE=$VERSION_CODE"
           if [ -n "$VERSION_NAME" ]; then args="$args -PVERSION_NAME=$VERSION_NAME"; fi
           log=$(mktemp)
-          if ! gradle :app:bundleRelease --no-daemon $args > "$log" 2>&1; then
+          if ! gradle :app:bundleRelease :app:assembleRelease --no-daemon $args > "$log" 2>&1; then
             msg=$(grep -E '^(FAILURE|\* What went wrong|> |e: |Caused by:)' "$log" | tail -n 8 | tr '\n' ' ' | tr -d '\r' | cut -c1-1500)
             msg=${msg//'%'/'%25'}
-            echo "::error::gradle bundleRelease failed: $msg"
+            echo "::error::gradle bundleRelease + assembleRelease failed: $msg"
             exit 1
           fi
           ls -la app/build/outputs/bundle/release/
