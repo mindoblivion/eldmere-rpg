@@ -10,31 +10,18 @@ npm run build
 npm run test:smoke     # browser smoke + phone layout overlap check (needs Playwright)
 ```
 
-`npm run test:all` runs playthrough, balance, first-ten, first-minute, release
-and guard, in that order. Every suite in that list must pass.
+`npm run test:all` runs typecheck plus playthrough, balance, first-ten,
+first-minute, release, guard, save-system, engine-combat, loot-progression,
+loot-beam, canvas-fx, mobile and mesh-props suites. The current main-branch
+Android bundle workflow passed this complete suite on Dec 12, 2026
+(run 48938254022).
 
-CI (`.github/workflows/ci.yml`) runs typecheck, build, the node suites and the
-browser smoke job on every push/PR. The smoke job installs Chromium and checks
-640x360 and 860x400: banner, enemy panel, quest toast, chat and tab bar must
-not overlap, the goal text must be whole, and the Options quality words must
-fit. A layout defect on a phone now fails CI instead of reaching the store.
-
-## Suites not in the gate
-
-Three test files were added on 2026-12-11 and never run. They do not match this
-code, so they are not wired into CI. Do not add them until each one passes.
-
-- `web/tests/save-system.ts` does not compile: it imports `validateSaveText`,
-  `importSaveText` and `deleteSave` from `saveSlots.ts`, and those names never
-existed there. The shipped file exports `loadSaveFromText`, `restoreSaveBackup`,
-  `hasValidSave`, `saveFileName`, `saveHealthText`.
-- `web/tests/audit-loot-progression.ts` does not compile: it imports `burnLog`,
-  `craftProductionRecipe` and `carveYewBow` from `engine.ts`, and those
-  functions do not exist.
-- `web/tests/engine-combat.ts` compiles and 7 of 42 checks pass. The other 35
-  describe behaviour the engine does not have (ranged XP, spec use, freeze
-  caps, affix max hit, gravestone rules and more). Triage each one before you
-  trust it: some are real gaps, some are guesses.
+CI (`.github/workflows/ci.yml`) now runs the same complete `test:all` gate
+on every push and pull request, in addition to the production web build.
+The separate smoke job installs Chromium and checks 640x360 and 860x400:
+banner, enemy panel, quest toast, chat and tab bar must not overlap, goal
+text must be whole, and Options quality words must fit. The Android bundle
+workflow also runs the complete suite before building the APK/AAB.
 
 One real bug came out of that triage and is fixed: eating one bread from the
 starting stack of five used to delete all five, because `removeFromInventory`
