@@ -67,8 +67,8 @@ export const Chatbox: React.FC<Props> = ({ messages, width = "74%", showFilters 
           aria-label={expanded ? "Collapse chat" : "Expand chat"}
           style={{
             background: "linear-gradient(180deg, #463A2C 0%, #2C2319 100%)",
-            border: "1px solid #6B583E", borderRadius: 3, width: 18, height: 18,
-            cursor: "pointer", color: "#FFEE33", fontSize: 9, lineHeight: "15px", padding: 0,
+            border: "1px solid #6B583E", borderRadius: 3, minWidth: 44, minHeight: 44,
+            cursor: "pointer", color: "#FFEE33", fontSize: 11, lineHeight: "16px", padding: 0,
           }}
         >
           {expanded ? "▼" : "▲"}
@@ -80,7 +80,7 @@ export const Chatbox: React.FC<Props> = ({ messages, width = "74%", showFilters 
         <div
           ref={scrollRef}
           style={{
-            height: expanded ? 132 : 66, overflowY: "auto", padding: "4px 5px 2px",
+            height: expanded ? 132 : 54, overflowY: "auto", padding: "4px 5px 2px",
             scrollbarWidth: "none",
           }}
         >
@@ -88,7 +88,7 @@ export const Chatbox: React.FC<Props> = ({ messages, width = "74%", showFilters 
             <div
               key={log.id}
               style={{
-                color: log.color, fontSize: 10, lineHeight: "15px",
+                color: log.color, fontSize: 11, lineHeight: "16px",
                 textShadow: "0 1px 1px #000, 0 0 2px rgba(0,0,0,0.6)",
                 paddingBottom: 1,
               }}
@@ -115,7 +115,7 @@ export const Chatbox: React.FC<Props> = ({ messages, width = "74%", showFilters 
               onClick={() => setFilter(f)}
               aria-pressed={active}
               style={{
-                padding: "2px 6px", borderRadius: 8, cursor: "pointer",
+                padding: "2px 10px", minHeight: 44, borderRadius: 8, cursor: "pointer",
                 fontSize: 9, fontWeight: active ? "bold" : "normal",
                 border: active ? "1px solid #FFEE33" : "1px solid transparent",
                 background: active ? "linear-gradient(180deg, #5A4726 0%, #3A2D18 100%)" : "transparent",

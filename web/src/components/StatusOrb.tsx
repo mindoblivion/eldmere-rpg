@@ -30,6 +30,7 @@ export const StatusOrb: React.FC<Props> = ({
   const circ = 2 * Math.PI * innerR;
   const dash = circ * pct;
   const low = pct < 0.25;
+  const hit = onClick ? Math.max(size, 44) : size;
   const bezelId = `bezel-${uid}`;
   const shadeId = `shade-${uid}`;
   const glowId = `glow-${uid}`;
@@ -43,8 +44,8 @@ export const StatusOrb: React.FC<Props> = ({
       aria-label={tooltip}
       onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
       style={{
-        width: size,
-        height: size,
+        width: hit,
+        height: hit,
         position: "relative",
         display: "flex",
         alignItems: "center",
@@ -55,7 +56,7 @@ export const StatusOrb: React.FC<Props> = ({
         transition: "transform 0.1s ease, box-shadow 0.2s ease",
       }}
     >
-      <svg width={size} height={size} style={{ position: "absolute", top: 0, left: 0, overflow: "visible" }}>
+      <svg aria-hidden="true" width={size} height={size} style={{ position: "absolute", top: (hit - size) / 2, left: (hit - size) / 2, overflow: "visible" }}>
         <defs>
           {/* Stone bezel */}
           <radialGradient id={bezelId}>

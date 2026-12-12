@@ -6,6 +6,7 @@ const SettingsModal = lazy(() =>
   import("./SettingsModal").then((m) => ({ default: m.SettingsModal }))
 );
 import { t, setLanguage } from "../i18n";
+import { particleCount } from "../mobile";
 import titleBg from "../assets/title_bg.jpg";
 
 interface StartupScreenProps {
@@ -85,20 +86,27 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
     if (!ctx) return;
 
     let animId: number;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const onResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
+    // Cap backing store at 1.5x: full DPR-3 embers are pure GPU cost
+    // behind a title card. CSS size stays 100% (see canvas style).
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let width = window.innerWidth;
+    let height = window.innerHeight;
+    const fit = () => {
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
+    fit();
+    const onResize = fit;
     window.addEventListener("resize", onResize);
 
     const particles: { x: number; y: number; size: number; speedY: number; speedX: number; opacity: number; color: string }[] = [];
     const colors = ["#FFA726", "#FF7043", "#FFD54F", "#FFE082", "#FF5722"];
 
-    for (let i = 0; i < 45; i++) {
+    const reduced = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    for (let i = 0; i < particleCount(width, height, reduced); i++) {
       particles.push({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -126,7 +134,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         ctx.fillStyle = p.color;
         ctx.globalAlpha = p.opacity;
         ctx.shadowColor = p.color;
-        ctx.shadowBlur = 8;
+        ctx.shadowBlur = width < 560 ? 0 : 8;
         ctx.fill();
       }
       ctx.shadowBlur = 0;

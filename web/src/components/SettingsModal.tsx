@@ -552,9 +552,8 @@ const overlayStyle: React.CSSProperties = {
 };
 
 const modalStyle: React.CSSProperties = {
-  width: "90%",
-  maxWidth: 580,
-  height: 350,
+  width: "min(580px, calc(100dvw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)))",
+  height: "min(350px, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))",
   background: "#1E1813",
   border: "2px solid #6B583E",
   borderRadius: 8,
@@ -583,6 +582,8 @@ const closeButtonStyle: React.CSSProperties = {
   fontSize: 16,
   cursor: "pointer",
   padding: 4,
+  minWidth: 44,
+  minHeight: 44,
 };
 
 const sidebarStyle: React.CSSProperties = {
