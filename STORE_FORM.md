@@ -23,24 +23,35 @@ change the answer in the same wave.
 ## Store listing
 
 - **Title:** Eldmere: The Ninth Oath
-- **Short description:** A pocket RPG of oaths, lanterns and old crypts.
+- **Short description:** Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
+  (Same text as `LISTING.md`; keep the two in step.)
 - **Category:** Role Playing
-- **Tags:** offline, single player, pixel art, fantasy, adventure
+- **Tags:** offline, single player, fantasy, cute
+  (Same tags as `LISTING.md` and `RELEASE.md`.)
 - **Contact email:** the developer address in the Play account.
-- **Privacy policy:** not required when no data is collected, but a short page
-  is safer. It must say: no data collected, no network calls, saves stay local.
+- **Privacy policy:** https://mindoblivion.github.io/game-privacy/eldmere/
+  (live, verified 2026-12-12). Paste this URL into Play Console. It says:
+  no data collected, no network calls, saves stay local.
 
 ## Graphics that Play needs
 
 | asset | size | status |
 |---|---|---|
-| App icon | 512x512 PNG | present in `store-assets/` |
-| Feature graphic | 1024x500 PNG | **missing** |
-| Phone screenshots | 2 or more, 16:9 | **missing** (current shots are build captures) |
+| App icon | 512x512 PNG | present: `store-assets/store-icon-512.png` (512x512, verified 2026-12-12) |
+| Feature graphic | 1024x500 PNG | present: `store-assets/feature-graphic-1024x500.png` (1024x500, verified 2026-12-12) |
+| Phone screenshots | 2 or more, 16:9 | present: 4 at 1280x720 in `store-assets/screenshots/` — build captures, see note below |
 | Tablet screenshots | optional | not planned |
 
-Screenshots must come from a real phone. Take them in landscape at 1920x1080 or
-higher, and show the town, a fight, a dialog and the journal.
+The four screenshots in the repo are build captures (title, village, bag,
+market), not signed-build phone captures; a few emoji labels render as empty
+boxes in them. They satisfy Play's size rules, but before final submission
+re-take at least two from the signed build on a real phone (landscape,
+1920x1080 or higher; town, a fight, a dialog, the journal) and replace them,
+per `RELEASE.md`. Never upload `store-assets/screenshots/legacy-860x400/`
+(2.15:1, fails Play's aspect rule).
+
+Skill count, if a form or page asks: 24 total = 21 skills + 3 oath skills
+(Oathkeeping, Wardcraft, Cartography), as stated in `LISTING.md`.
 
 ## Release track
 

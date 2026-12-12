@@ -1,4 +1,4 @@
-# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-11)
+# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-12)
 
 Title (23/30): Eldmere: The Ninth Oath
 Short description (75/80): Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
@@ -12,7 +12,8 @@ out and the dead are restless.
   to the Ninth Oath at the broken halls of the Emberwilds, with one real branch
   and three factions that track your standing
 • 21 skills to train at your own pace, plus three oath skills (Oathkeeping,
-  Wardcraft, Cartography): combat, mining, fishing, cooking, smithing, farming,
+  Wardcraft, Cartography) — 24 skills in all: combat, mining, fishing,
+  cooking, smithing, farming,
   herbalism, thieving, agility, construction and more
 • Side content: seven repeatable bounties, riddle scrolls, treasure caskets,
   a bestiary, a treasure album and combat achievements (Battle Honours)
@@ -33,8 +34,12 @@ options in Settings > Save.
 
 Category: Role Playing. Tags: offline, single player, fantasy, cute.
 Assets: icon 512x512 (store-assets/store-icon-512.png), feature graphic
-1024x500 (store-assets/feature-graphic-1024x500.png), >=2 phone screenshots
-(store-assets/screenshots/) captured from the signed build on a real device.
+1024x500 (store-assets/feature-graphic-1024x500.png), 4 phone screenshots
+1280x720 (store-assets/screenshots/). All present and size-verified
+2026-12-12. The screenshots are build captures, not signed-build phone
+captures — re-take on a real device before final submission (see
+STORE_FORM.md / RELEASE.md); do not describe them as device captures until
+then.
 Language: English only. The store page is English only too; never claim a
 second language.
 `npm run test:release` checks the lengths, the counts, the art sizes and these
