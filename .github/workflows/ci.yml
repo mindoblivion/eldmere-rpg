@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      - run: npm run test:save
       - run: npm run test:balance
       - run: npm run test:first-ten
       - run: npm run test:first-minute
