@@ -5,7 +5,7 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
   doAgilityObstacle, crossWildernessDitch, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood
+  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood, createWaveEntity
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { getCottageBonuses } from "./characterStats";
@@ -265,25 +265,21 @@ export function gameTick(state: GameState): string | null {
     } as Record<string, string>)[npc.type] ?? npc.type;
     if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
       // Multi-Phase Boss: Enrage and call bruiser reinforcements at 50% HP
-      if (npc.hp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+      if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
         (npc as any).phase2Triggered = true;
         soundEngine.playBossPhaseChange();
         addChat(state, `⚠️ ${npc.name.toUpperCase()} ENRAGES! 'Bruisers! Crush this intruder!' Two Goblin Bruisers rush into the lair!`, "#FF3D00");
         for (let i = 0; i < 2; i++) {
           const spawnX = Math.max(1, npc.tileX + (i === 0 ? -1 : 1));
           const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
-          state.entities.push({
-            id: `minion_bruiser_${Date.now()}_${i}`,
-            type: "goblin_bruiser",
-            name: "Grimjaw's Bruiser",
-            emoji: "👺",
-            tileX: spawnX,
-            tileY: spawnY,
-            isCombatNpc: true,
-            examineText: "A burly goblin enforcer loyal to Warlord Grimjaw.",
-            combatLevel: 30,
-            wanderRadius: 2,
-          });
+          state.entities.push(createWaveEntity(
+            `minion_bruiser_${Date.now()}_${i}`,
+            "goblin_bruiser",
+            "Grimjaw's Bruiser",
+            "👺",
+            spawnX,
+            spawnY,
+          ));
         }
       }
 
@@ -302,25 +298,21 @@ export function gameTick(state: GameState): string | null {
       }
     } else if ((bossType === "boss_elvarg" || bossType === "boss_embermaw") && player.hp > 0 && bossNear) {
       // Multi-Phase Boss: Enrage and summon Cinder Whelps at 50% HP
-      if (npc.hp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+      if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
         (npc as any).phase2Triggered = true;
         soundEngine.playBossPhaseChange();
         addChat(state, `🔥 EMBERMAW TAKES FLIGHT! (Phase 2) The Cinderwyrm unleashes an apocalyptic firestorm and summons 2 Cinder Whelps!`, "#FF1744");
         for (let i = 0; i < 2; i++) {
           const spawnX = Math.max(1, npc.tileX + (i === 0 ? -2 : 2));
           const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
-          state.entities.push({
-            id: `minion_whelp_${Date.now()}_${i}`,
-            type: "cinder_whelp",
-            name: "Cinder Whelp",
-            emoji: "🦎",
-            tileX: spawnX,
-            tileY: spawnY,
-            isCombatNpc: true,
-            examineText: "A fiery dragon hatchling defending Embermaw's nest.",
-            combatLevel: 35,
-            wanderRadius: 2,
-          });
+          state.entities.push(createWaveEntity(
+            `minion_whelp_${Date.now()}_${i}`,
+            "cinder_whelp",
+            "Cinder Whelp",
+            "🦎",
+            spawnX,
+            spawnY,
+          ));
         }
       }
 
