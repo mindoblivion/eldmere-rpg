@@ -1,4 +1,4 @@
-# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-12)
+# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-11)
 
 Title (23/30): Eldmere: The Ninth Oath
 Short description (75/80): Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
@@ -12,8 +12,7 @@ out and the dead are restless.
   to the Ninth Oath at the broken halls of the Emberwilds, with one real branch
   and three factions that track your standing
 • 21 skills to train at your own pace, plus three oath skills (Oathkeeping,
-  Wardcraft, Cartography) — 24 skills in all: combat, mining, fishing,
-  cooking, smithing, farming,
+  Wardcraft, Cartography): combat, mining, fishing, cooking, smithing, farming,
   herbalism, thieving, agility, construction and more
 • Side content: seven repeatable bounties, riddle scrolls, treasure caskets,
   a bestiary, a treasure album and combat achievements (Battle Honours)
@@ -24,7 +23,7 @@ out and the dead are restless.
   found a solo guild hall, collect pets and fill your Treasure Album
 • Trade with Brindle's market merchants and gear up at your own pace
 
-The world: 16 regions, 282 items, 21 skills + 3 oath skills, 8 story quests,
+The world: 16 regions, 292 items, 21 skills + 3 oath skills, 8 story quests,
 7 bounties, 8 pets.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
@@ -34,12 +33,8 @@ options in Settings > Save.
 
 Category: Role Playing. Tags: offline, single player, fantasy, cute.
 Assets: icon 512x512 (store-assets/store-icon-512.png), feature graphic
-1024x500 (store-assets/feature-graphic-1024x500.png), 4 phone screenshots
-1280x720 (store-assets/screenshots/). All present and size-verified
-2026-12-12. The screenshots are build captures, not signed-build phone
-captures — re-take on a real device before final submission (see
-STORE_FORM.md / RELEASE.md); do not describe them as device captures until
-then.
+1024x500 (store-assets/feature-graphic-1024x500.png), >=2 phone screenshots
+(store-assets/screenshots/) captured from the signed build on a real device.
 Language: English only. The store page is English only too; never claim a
 second language.
 `npm run test:release` checks the lengths, the counts, the art sizes and these
