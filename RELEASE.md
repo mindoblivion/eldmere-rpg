@@ -12,9 +12,7 @@ npm run test:smoke     # browser smoke + phone layout overlap check (needs Playw
 
 `npm run test:all` runs typecheck plus playthrough, balance, first-ten,
 first-minute, release, guard, save-system, engine-combat, loot-progression,
-loot-beam, canvas-fx, mobile and mesh-props suites. The current main-branch
-Android bundle workflow passed this complete suite on Dec 12, 2026
-(run 48938254022).
+loot-beam, canvas-fx, mobile and mesh-props suites. The current Node24-compatible main-branch Android bundle workflow passed this complete suite on Dec 12, 2026 (run 48991173689); the separate CI smoke job also passed the same commit.
 
 CI (`.github/workflows/ci.yml`) now runs the same complete `test:all` gate
 on every push and pull request, in addition to the production web build.
