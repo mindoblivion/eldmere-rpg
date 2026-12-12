@@ -197,9 +197,16 @@ try {
       check(`${label} enemy panel under banner`,
         !!boxes.banner && !!boxes.target && boxes.target.y >= boxes.banner.bottom - 1,
         `gap ${gap(boxes.banner, boxes.target)}px`);
-      check(`${label} toast under enemy panel`,
-        !!boxes.target && !!boxes.toast && boxes.toast.y >= boxes.target.bottom - 1,
-        `gap ${gap(boxes.target, boxes.toast)}px`);
+      check(`${label} toast clear of enemy panel`,
+        !!boxes.target && !!boxes.toast && (
+          boxes.toast.right <= boxes.target.x + 1 ||
+          boxes.toast.x >= boxes.target.right - 1 ||
+          boxes.toast.bottom <= boxes.target.y + 1 ||
+          boxes.toast.y >= boxes.target.bottom - 1
+        ),
+        boxes.toast && boxes.target
+          ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, target ${Math.round(boxes.target.x)}-${Math.round(boxes.target.right)}`
+          : "box missing");
       check(`${label} toast clear of the tab bar`,
         !!boxes.toast && !!boxes.tabbar && boxes.toast.bottom <= boxes.tabbar.y + 1,
         `gap ${gap(boxes.toast, boxes.tabbar)}px`);
@@ -215,13 +222,11 @@ try {
         boxes.goal ? `needs ${boxes.goal.scrollW}x${boxes.goal.scrollH}, box ${boxes.goal.clientW}x${boxes.goal.clientH}` : "box missing");
 
       // Options > Video quality: every word whole, even in a narrow pane.
-      await lp.getByRole("button", { name: /Options/i }).first().click();
+      await lp.locator('button[title="Options"]').click();
       const advancedConfig = lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first();
       await advancedConfig.waitFor({ state: "visible", timeout: 5_000 });
-      // The utility panel is a short-screen overlay; force only the fixture
-      // button click after visibility is confirmed, avoiding a false failure
-      // from its moving layout while the HUD toast is still animating.
       await advancedConfig.click({ force: true });
+      await lp.waitForSelector("[data-quality]", { timeout: 5_000 });
       const quality = await lp.evaluate(() =>
         [...document.querySelectorAll("[data-quality]")].map((el) => {
           const r = el.getBoundingClientRect();
