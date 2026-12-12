@@ -2696,7 +2696,7 @@ export function spawnEmberCavesWave(state: GameState, wave: number) {
   addChat(state, `⚔️ WAVE ${wave}/${state.player.emberCave.totalWaves}: Slay all enemies to proceed!`, "#FFD700");
 }
 
-function createWaveEntity(id: string, npcId: string, name: string, emoji: string, tileX: number, tileY: number): WorldEntity {
+export function createWaveEntity(id: string, npcId: string, name: string, emoji: string, tileX: number, tileY: number): WorldEntity {
   const conf = COMBAT_NPCS[npcId];
   return {
     id,
