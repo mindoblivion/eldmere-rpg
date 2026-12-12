@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
 import { t, setLanguage } from "../i18n";
-import { BACKUP_KEY, SAVE_KEY, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile } from "../saveSlots";
+import { deleteSave, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile } from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
 
 interface SettingsModalProps {
@@ -370,10 +370,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   )}
                   <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                     if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
-                      // The rollback copy must go too, or it could bring the hero back.
-                      localStorage.removeItem(SAVE_KEY);
-                      localStorage.removeItem(BACKUP_KEY);
-                      location.reload();
+                      // Clear and verify every save copy before reloading.
+                      // On failure, keep autosave suspended and leave the player informed.
+                      if (deleteSave()) location.reload();
+                      else alert(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
                     }
                   }}>🗑️ {t("Delete save")}</button>
                   {/* The game sends nothing, so a crash report is only possible
