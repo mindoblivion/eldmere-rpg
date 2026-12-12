@@ -18,8 +18,7 @@ CI (`.github/workflows/ci.yml`) now runs the same complete `test:all` gate
 on every push and pull request, in addition to the production web build.
 The separate smoke job installs Chromium and checks 640x360 and 860x400:
 banner, enemy panel, quest toast, chat and tab bar must not overlap, goal
-text must be whole, and Options quality words must fit. The Android bundle
-workflow also runs the complete suite before building the APK/AAB.
+text must be whole, and Options quality words must fit. The Android bundle workflow also runs the complete suite before building the APK/AAB. It now builds both a minified release APK and AAB, requires all four production signing secrets (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, `UPLOAD_CERT_SHA256`) together, checks that both artifacts match the expected upload certificate, and verifies that R8 preserves `MainActivity`, `SaveBridge` and `exportSave`. Without production secrets it uploads a clearly marked disposable release APK for device smoke testing only; the throwaway AAB is deleted.
 
 One real bug came out of that triage and is fixed: eating one bread from the
 starting stack of five used to delete all five, because `removeFromInventory`
@@ -42,9 +41,7 @@ game art under 1.5 MB.
 
 Do these once on a real phone before upload. Nothing here has been done yet.
 
-1. **Build the signed bundle.** Set `KEYSTORE_PATH`, `STORE_PASSWORD`,
-   `KEY_PASSWORD` (alias `upload`) and run `./gradlew bundleRelease`. Install the
-   debug APK on the phone first and repeat the list below.
+1. **Build the signed bundle.** Configure the four GitHub Actions secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` (alias `upload`), and `UPLOAD_CERT_SHA256` (owner-confirmed SHA-256 certificate fingerprint). Run **Actions → Android bundle** on `main`; download the `eldmere-release-aab-*` artifact containing the production-signed AAB, matching release APK and R8 mapping. If secrets are absent, only use `eldmere-release-rehearsal-NOT-FOR-PLAY-*` for disposable smoke tests; never upload it to Play.
 2. **Landscape and safe area.** The activity is landscape locked. Check that no
    tab, button or chat line sits under the notch or the rounded corner.
 3. **Read the small text.** 7-9 px gold labels on dark brown. Hold the phone at
