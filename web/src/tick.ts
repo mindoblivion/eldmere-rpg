@@ -265,7 +265,7 @@ export function gameTick(state: GameState): string | null {
     } as Record<string, string>)[npc.type] ?? npc.type;
     if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
       // Multi-Phase Boss: Enrage and call bruiser reinforcements at 50% HP
-      if (npc.hp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+      if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
         (npc as any).phase2Triggered = true;
         soundEngine.playBossPhaseChange();
         addChat(state, `⚠️ ${npc.name.toUpperCase()} ENRAGES! 'Bruisers! Crush this intruder!' Two Goblin Bruisers rush into the lair!`, "#FF3D00");
@@ -282,7 +282,7 @@ export function gameTick(state: GameState): string | null {
             isCombatNpc: true,
             examineText: "A burly goblin enforcer loyal to Warlord Grimjaw.",
             combatLevel: 30,
-            wanderRadius: 2,
+            wanderRange: 2,
           });
         }
       }
@@ -302,7 +302,7 @@ export function gameTick(state: GameState): string | null {
       }
     } else if ((bossType === "boss_elvarg" || bossType === "boss_embermaw") && player.hp > 0 && bossNear) {
       // Multi-Phase Boss: Enrage and summon Cinder Whelps at 50% HP
-      if (npc.hp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+      if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
         (npc as any).phase2Triggered = true;
         soundEngine.playBossPhaseChange();
         addChat(state, `🔥 EMBERMAW TAKES FLIGHT! (Phase 2) The Cinderwyrm unleashes an apocalyptic firestorm and summons 2 Cinder Whelps!`, "#FF1744");
@@ -319,7 +319,7 @@ export function gameTick(state: GameState): string | null {
             isCombatNpc: true,
             examineText: "A fiery dragon hatchling defending Embermaw's nest.",
             combatLevel: 35,
-            wanderRadius: 2,
+            wanderRange: 2,
           });
         }
       }
