@@ -114,7 +114,8 @@ const QuestToast: React.FC<{
     animation: tight ? "eld-pop-right 220ms ease-out" : "eld-pop 220ms ease-out",
   }}>
     <div style={{
-      color: "#00FF80", fontSize: fs(tight ? 8 : (compact || short ? 13 : 16)),\n      lineHeight: tight ? "8px" : undefined,
+      color: "#00FF80", fontSize: fs(tight ? 8 : (compact || short ? 13 : 16)),
+      lineHeight: tight ? "8px" : undefined,
       fontWeight: 900, letterSpacing: 0.5,
       whiteSpace: tight ? "nowrap" : undefined,
       overflow: tight ? "hidden" : undefined,
