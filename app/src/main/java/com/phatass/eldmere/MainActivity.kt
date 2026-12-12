@@ -7,6 +7,7 @@ import android.util.Log
 import android.content.Intent
 import android.net.Uri
 import android.view.WindowManager
+import android.os.Build
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -82,6 +83,14 @@ class MainActivity : Activity() {
         webView = WebView(this)
         setContentView(webView)
 
+        // Draw into the display cutout in landscape so CSS
+        // env(safe-area-inset-*) reports the notch/gesture areas and the
+        // HUD can pad around them (viewport-fit=cover is in index.html).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            window.attributes.layoutInDisplayCutoutMode =
+                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+
         // Configure WebView settings
         val settings: WebSettings = webView.settings
         settings.javaScriptEnabled = true
@@ -94,6 +103,23 @@ class MainActivity : Activity() {
         settings.allowContentAccess = false
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         settings.cacheMode = WebSettings.LOAD_NO_CACHE
+        // Pinch-zoom is the game's own gesture (canvas touch-action:none
+        // + two-pointer handler). WebView's built-in zoom would fight it
+        // and strand the HUD off-screen, so it stays off; text scaling
+        // below is the accessibility path instead.
+        settings.setSupportZoom(false)
+        settings.builtInZoomControls = false
+        settings.displayZoomControls = false
+        // Respect the system font-size accessibility setting, capped at
+        // 130% so the dense HUD still fits a 360px-tall landscape screen
+        // (mirrors textZoomPercent in web/src/mobile.ts).
+        val fontScale = resources.configuration.fontScale
+        settings.textZoom = (fontScale.coerceIn(1.0f, 1.3f) * 100).toInt()
+        // The game is a full-screen canvas; long-press selection/callout
+        // and overscroll glow only interrupt play.
+        webView.isLongClickable = false
+        webView.setOnLongClickListener { true }
+        webView.overScrollMode = WebView.OVER_SCROLL_NEVER
 
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this))
@@ -182,6 +208,14 @@ class MainActivity : Activity() {
         // Let the page run its pagehide/visibility autosave, then pause.
         if (::webView.isInitialized) webView.onPause()
         super.onPause()
+    }
+
+    override fun onDestroy() {
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.destroy()
+        }
+        super.onDestroy()
     }
 
     override fun onResume() {
