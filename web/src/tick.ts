@@ -5,7 +5,7 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
   doAgilityObstacle, crossWildernessDitch, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood
+  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood, createWaveEntity
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { getCottageBonuses } from "./characterStats";
@@ -272,18 +272,14 @@ export function gameTick(state: GameState): string | null {
         for (let i = 0; i < 2; i++) {
           const spawnX = Math.max(1, npc.tileX + (i === 0 ? -1 : 1));
           const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
-          state.entities.push({
-            id: `minion_bruiser_${Date.now()}_${i}`,
-            type: "goblin_bruiser",
-            name: "Grimjaw's Bruiser",
-            emoji: "👺",
-            tileX: spawnX,
-            tileY: spawnY,
-            isCombatNpc: true,
-            examineText: "A burly goblin enforcer loyal to Warlord Grimjaw.",
-            combatLevel: 30,
-            wanderRange: 2,
-          });
+          state.entities.push(createWaveEntity(
+            `minion_bruiser_${Date.now()}_${i}`,
+            "goblin_bruiser",
+            "Grimjaw's Bruiser",
+            "👺",
+            spawnX,
+            spawnY,
+          ));
         }
       }
 
@@ -309,18 +305,14 @@ export function gameTick(state: GameState): string | null {
         for (let i = 0; i < 2; i++) {
           const spawnX = Math.max(1, npc.tileX + (i === 0 ? -2 : 2));
           const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
-          state.entities.push({
-            id: `minion_whelp_${Date.now()}_${i}`,
-            type: "cinder_whelp",
-            name: "Cinder Whelp",
-            emoji: "🦎",
-            tileX: spawnX,
-            tileY: spawnY,
-            isCombatNpc: true,
-            examineText: "A fiery dragon hatchling defending Embermaw's nest.",
-            combatLevel: 35,
-            wanderRange: 2,
-          });
+          state.entities.push(createWaveEntity(
+            `minion_whelp_${Date.now()}_${i}`,
+            "cinder_whelp",
+            "Cinder Whelp",
+            "🦎",
+            spawnX,
+            spawnY,
+          ));
         }
       }
 
