@@ -18,8 +18,11 @@
     "test:save": "esbuild tests/save-system.ts --bundle --platform=node --format=esm --outfile=dist-test/save-system.mjs --log-level=warning && node dist-test/save-system.mjs",
     "test:combat": "esbuild tests/engine-combat.ts --bundle --platform=node --format=esm --outfile=dist-test/engine-combat.mjs --log-level=warning && node dist-test/engine-combat.mjs",
     "test:audit": "esbuild tests/audit-loot-progression.ts --bundle --platform=node --format=esm --outfile=dist-test/audit-loot-progression.mjs --log-level=warning && node dist-test/audit-loot-progression.mjs",
-    "test:all": "npm run typecheck && npm test && npm run test:balance && npm run test:first-ten && npm run test:first-minute && npm run test:release && npm run test:guard && npm run test:save && npm run test:combat && npm run test:audit",
-    "test:smoke": "node tests/smoke.mjs"
+    "test:all": "npm run typecheck && npm test && npm run test:balance && npm run test:first-ten && npm run test:first-minute && npm run test:release && npm run test:guard && npm run test:save && npm run test:combat && npm run test:audit && npm run test:loot-beam && npm run test:canvas-fx && npm run test:mobile",
+    "test:smoke": "node tests/smoke.mjs",
+    "test:loot-beam": "esbuild tests/loot-beam.ts --bundle --platform=node --format=esm --outfile=dist-test/loot-beam.mjs --log-level=warning && node dist-test/loot-beam.mjs",
+    "test:canvas-fx": "esbuild tests/canvas-fx.ts --bundle --platform=node --format=esm --outfile=dist-test/canvas-fx.mjs --log-level=warning && node dist-test/canvas-fx.mjs",
+    "test:mobile": "esbuild tests/mobile-opt.ts --bundle --platform=node --format=esm --outfile=dist-test/mobile-opt.mjs --log-level=warning && node dist-test/mobile-opt.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
