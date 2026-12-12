@@ -12,7 +12,7 @@ npm run test:smoke     # browser smoke + phone layout overlap check (needs Playw
 
 `npm run test:all` runs typecheck plus playthrough, balance, first-ten,
 first-minute, release, guard, save-system, engine-combat, loot-progression,
-loot-beam, canvas-fx, mobile and mesh-props suites. The current Node24-compatible main-branch Android bundle workflow passed this complete suite on Dec 12, 2026 (run 49013560903); the separate CI `test:all` + Playwright smoke run 49012620929 also passed.
+loot-beam, canvas-fx, mobile and mesh-props suites. The current Node24-compatible main-branch Android bundle workflow passed this complete suite on Dec 12, 2026 (run 49040459799); the separate CI `test:all` + Playwright smoke run 49040459872 also passed.
 
 CI (`.github/workflows/ci.yml`) now runs the same complete `test:all` gate
 on every push and pull request, in addition to the production web build.
@@ -23,8 +23,7 @@ text must be whole, and Options quality words must fit. The Android bundle workf
 One real bug came out of that triage and is fixed: eating one bread from the
 starting stack of five used to delete all five, because `removeFromInventory`
 emptied the whole slot for a non-stackable item. It now takes one.
-`.github/workflows/android.yml` builds the debug APK (and the signed AAB
-when the keystore secrets exist) with
+`.github/workflows/android.yml` builds the debug APK, minified release APK and AAB (signed with a disposable key for rehearsal, production key only when all signing secrets exist) with
 `versionCode = max(run number + 100, 104)` — 103 already shipped and Play
 rejects non-increasing codes, so never upload a hand-built bundle without
 passing `-PVERSION_CODE` above the last shipped code. Suites are seeded
