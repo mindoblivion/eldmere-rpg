@@ -696,7 +696,7 @@ export const COLLECTION_LOG_CATEGORIES = [
     id: "bosses_gwd",
     name: "Shattered Gods Dungeon",
     emoji: "⚔️",
-    items: ["bandos_godsword", "saradomin_godsword", "armadyl_godsword", "bandos_chestplate", "bandos_tassets"],
+    items: ["warbringer_godblade", "dawnlight_godblade", "armadyl_godsword", "bandos_chestplate", "bandos_tassets"],
   },
   {
     id: "bosses_wildy",

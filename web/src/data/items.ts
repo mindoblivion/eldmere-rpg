@@ -66,6 +66,7 @@ register(item("leather", "Leather", "Tanned leather hide.", "COMMON", 20, { icon
 register(item("logs", "Logs", "A bundle of standard logs.", "COMMON", 10, { iconEmoji: "🪵" }));
 register(item("oak_logs", "Oak Logs", "Logs cut from an oak tree.", "COMMON", 40, { iconEmoji: "🪵" }));
 register(item("willow_logs", "Willow Logs", "Logs cut from a willow tree.", "COMMON", 80, { iconEmoji: "🪵" }));
+register(item("yew_logs", "Yew Logs", "Dense yew timber, prized by fletchers.", "UNCOMMON", 350, { iconEmoji: "🪵" }));
 register(item("copper_ore", "Copper Ore", "A chunk of unrefined copper ore.", "COMMON", 15, { iconEmoji: "🪨" }));
 register(item("tin_ore", "Tin Ore", "A chunk of unrefined tin ore.", "COMMON", 15, { iconEmoji: "🪨" }));
 register(item("iron_ore", "Iron Ore", "A chunk of unrefined iron ore.", "COMMON", 45, { iconEmoji: "🪨" }));
@@ -181,6 +182,7 @@ register(item("magic_logs", "Magic Logs", "Logs infused with pulsating arcane en
 register(item("super_attack_potion", "Super Attack (4)", "Boosts Attack by +5 above your current level!", "UNCOMMON", 6000, { isConsumable: true, boostStat: "ATTACK", iconEmoji: "🧪" }));
 register(item("super_strength_potion", "Super Strength (4)", "Boosts Strength by +5 above your current level!", "UNCOMMON", 7500, { isConsumable: true, boostStat: "STRENGTH", iconEmoji: "🧪" }));
 register(item("saradomin_brew_4", "Lantern Draught (4)", "Restores +16 HP and fortifies Defence by +20%!", "RARE", 18000, { isConsumable: true, healAmount: 16, boostStat: "DEFENCE", iconEmoji: "🍵" }));
+register(item("dawnlight_brew_4", "Dawnlight Brew (4)", "Raid supply brew. Restores +16 HP.", "RARE", 18000, { isConsumable: true, healAmount: 16, iconEmoji: "🍵" }));
 
 // Slayer Items
 register(item("slayer_gem", "Slayer Gem", "Gives status on your active Slayer monster bounty.", "COMMON", 100, { isConsumable: true, iconEmoji: "💎" }));
@@ -396,6 +398,18 @@ register(item("frogflax_seed", "Frogflax Seed", "Grows frogflax, a swamp herb.",
 register(item("starwort_seed", "Starwort Seed", "Grows starwort under open sky.", "RARE", 75000, { isSeed: true, levelRequirement: 80, farmingXp: 180, iconEmoji: "🌱" }));
 register(item("moon_grass_seed", "Moon Grass Seed", "Grows moon grass in an allotment.", "UNCOMMON", 800, { isSeed: true, levelRequirement: 30, farmingXp: 45, iconEmoji: "🌱" }));
 register(item("sweetroot_root", "Sweetroot", "A sweet root used in potion brewing.", "UNCOMMON", 150, { isHerb: true, herbalismXp: 6, iconEmoji: "🥕" }));
+
+// Granted or collection-logged ids that previously fell back to the
+// unknown-item placeholder (value 1, no stats): hard-casket pool,
+// treasure-trails log, Emberwilds log, and the legacy godblade renames.
+register(item("trimmed_rune_armor", "Trimmed Rune Platebody", "Rune plate edged with bright trim, a treasure-trail prize.", "RARE", 180000, { slot: "BODY", defenceBonus: 82, defenceMelee: 82, prayerBonus: 1, levelRequirement: 40, iconEmoji: "🛡️" }));
+register(item("partyhat_set", "Festival Crown Set", "A set of bright festival crowns. Purely for showing off.", "LEGENDARY", 1000000, { slot: "HEAD", iconEmoji: "👑" }));
+register(item("gilded_scimitar", "Gilded Scimitar", "A scimitar washed in gold leaf, a treasure-trail prize.", "RARE", 250000, { slot: "WEAPON", attackSlash: 45, strengthBonus: 44, attackSpeedTicks: 4, levelRequirement: 40, iconEmoji: "🗡️" }));
+register(item("god_book_saradomin", "Dawnward Prayer Book", "A prayer book of the Dawnward order.", "RARE", 100000, { slot: "SHIELD", prayerBonus: 5, defenceMagic: 8, iconEmoji: "📖" }));
+register(item("tyrannical_ring", "Tyrant's Ring", "A heavy ring from the Emberwilds bosses.", "LEGENDARY", 5000000, { slot: "RING", strengthBonus: 8, iconEmoji: "💍" }));
+register(item("voidwaker_blade", "Voidwaker Blade", "A blade that hums with void energy.", "LEGENDARY", 10000000, { slot: "WEAPON", attackSlash: 105, strengthBonus: 110, attackSpeedTicks: 4, levelRequirement: 75, iconEmoji: "🗡️" }));
+register(item("warbringer_godblade", "Warbringer Godblade", "A heavy two-handed blade of the war gods.", "LEGENDARY", 28000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, prayerBonus: 8, attackSpeedTicks: 6, iconEmoji: "⚔️" }));
+register(item("dawnlight_godblade", "Dawnlight Godblade", "A heavy holy two-handed blade of the dawn.", "LEGENDARY", 25000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, prayerBonus: 8, attackSpeedTicks: 6, iconEmoji: "🌅" }));
 
 export function getItem(id: string): ItemDefinition {
   return ITEMS[id] ?? {
