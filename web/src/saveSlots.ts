@@ -232,15 +232,26 @@ export function restoreSaveBackup(now: number = Date.now()): boolean {
 }
 
 /** Delete the hero and its rollback copy (either could resurrect it). */
-export function deleteSave(): void {
+export function deleteSave(): boolean {
+  // Attempt every slot independently: one blocked key must not prevent the
+  // remaining copies from being cleared. Never resume autosave unless a read
+  // back confirms that no copy can resurrect the hero.
+  for (const key of [SAVE_KEY, BACKUP_KEY, QUARANTINE_KEY]) {
+    try {
+      localStorage.removeItem(key);
+    } catch (_e) {
+      // Verification below decides whether deletion actually completed.
+    }
+  }
   try {
-    localStorage.removeItem(SAVE_KEY);
-    localStorage.removeItem(BACKUP_KEY);
-    localStorage.removeItem(QUARANTINE_KEY);
+    if ([SAVE_KEY, BACKUP_KEY, QUARANTINE_KEY].some((key) => localStorage.getItem(key) !== null)) {
+      return false;
+    }
   } catch (_e) {
-    // Nothing else can be done if storage itself is unavailable.
+    return false;
   }
   resumeAutosave();
+  return true;
 }
 
 /**
