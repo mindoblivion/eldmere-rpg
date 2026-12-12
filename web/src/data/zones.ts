@@ -71,6 +71,9 @@ function createStarterIsle(): ZoneDefinition {
     { id: "signpost", tileX: 8, tileY: 13 },
     { id: "hand_cart", tileX: 11, tileY: 17 },
     { id: "campfire", tileX: 12, tileY: 14 },
+    // Mesh-wave dressing (Dec 11): shrine + oath stone flank the altar.
+    { id: "lantern_shrine", tileX: 12, tileY: 5 },
+    { id: "oath_stone", tileX: 14, tileY: 5 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -241,6 +244,12 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "signpost", tileX: 18, tileY: 18 },
     { id: "hand_cart", tileX: 22, tileY: 17 },
     { id: "campfire", tileX: 11, tileY: 9 },
+    // Mesh-wave dressing (Dec 11): stall by the general store, well by the
+    // chapel, clue casket in the graveyard, lantern signpost at the south gate.
+    { id: "market_stall", tileX: 18, tileY: 26 },
+    { id: "village_well", tileX: 12, tileY: 11 },
+    { id: "clue_casket", tileX: 8, tileY: 9 },
+    { id: "lantern_signpost", tileX: 22, tileY: 27 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
