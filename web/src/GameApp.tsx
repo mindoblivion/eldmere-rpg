@@ -464,7 +464,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
 
   return (
     <div style={{
-      width: "100%", height: "100%", position: "relative", overflow: "hidden", background: "#1a1a2e",
+      width: "100dvw", height: "100dvh", position: "relative", overflow: "hidden", background: "#1a1a2e",
       filter: filterCss,
     }}>
       <h1 style={{
@@ -533,7 +533,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
             border: "1px solid #8D6E63",
             color: showJoystick ? "#FFD700" : "#C5B9AD",
             borderRadius: 14,
-            padding: "4px 9px",
+            padding: "4px 9px", minHeight: 44,
             fontSize: 10,
             fontWeight: "bold",
             cursor: "pointer",

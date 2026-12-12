@@ -7,6 +7,13 @@ import { getItem } from "./data/items";
 import { SKILLS } from "./data/gameConfig";
 import { NEW_SKILLS } from "./characterStats";
 import type { ZoneTileType, ZoneDefinition } from "./types";
+import { lootBeamFor, drawLootBeam } from "./lootBeam";
+import { shouldDrawFrame, dprForQuality, adaptiveRenderScale } from "./mobile";
+import {
+  atmosphereFor, drawAtmosphere, drawSkyBackground, drawVignette,
+  drawSoftShadow, drawPropGrounding, drawGlowPool, glowPulse,
+  drawEdgeShade, drawWaterSparkle, shadeVariation,
+} from "./canvasFx";
 import type { GameSettings } from "./settings";
 import barrelUrl from "./assets/props/barrel.webp";
 import crateWoodenUrl from "./assets/props/crate_wooden.webp";
@@ -156,16 +163,10 @@ function drawDiamondStroke(ctx: CanvasRenderingContext2D, cx: number, cy: number
   ctx.stroke();
 }
 
-// Two soft layers read as a feathered shadow and cost two fills.
+// Feathered three-layer shadow, offset south-east (sun from the
+// north-west, matching wall bevels and tree shading). See canvasFx.ts.
 function drawShadow(ctx: CanvasRenderingContext2D, cx: number, cy: number, rx: number, ry: number) {
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0,0,0,0.16)";
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx * 0.66, ry * 0.66, 0, 0, Math.PI * 2);
-  ctx.fillStyle = "rgba(0,0,0,0.26)";
-  ctx.fill();
+  drawSoftShadow(ctx, cx, cy, rx, ry);
 }
 
 // Trees were emoji. Real trees: a trunk with a shaded side, layered canopies
@@ -1935,6 +1936,7 @@ interface Props {
 export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEntityClick, onGroundItemClick, settings }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const perfRef = useRef<HTMLDivElement>(null);
+  const renderScaleRef = useRef(1);
   const prevWasActiveRef = useRef(false);
   const [showIdleFlash, setShowIdleFlash] = useState(false);
   const [zoom, setZoom] = useState<number>(() => {
@@ -2055,13 +2057,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       H / 2 + (tx + ty) * TILE_H / 2 - camY,
     );
 
-    // Sky/void background
-    const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
-    bgGrad.addColorStop(0, "#0a0a14");
-    bgGrad.addColorStop(0.5, "#12121e");
-    bgGrad.addColorStop(1, "#0a0a14");
-    ctx.fillStyle = bgGrad;
-    ctx.fillRect(0, 0, W, H);
+    // Day/night atmosphere for this frame (gradient lighting, canvasFx.ts);
+    // computed once here so the sky, overlay and vignette agree.
+    const cycleTick = state.tick % 300;
+    const atm = atmosphereFor(cycleTick, OUTDOOR_ZONES.has(state.zoneId));
+    // Sky/void background, tinted by phase; gradient is cached per size.
+    drawSkyBackground(ctx, W, H, atm.phase);
 
     const zone = state.zone;
 
@@ -2348,7 +2349,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         const tileKey = `${tx},${ty}`;
         const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
         // Soft per-tile variation so a field does not read as a flat grid.
-        const color = tileShade(tileType, (tx * 7 + ty * 13) % 3);
+        // Hash-based (canvasFx.shadeVariation): the old 3-step pattern left
+        // visible diagonal stripes across large grass fields.
+        const shade = shadeVariation(tx, ty);
+        const baseColor = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
+        const color = shade >= 0 ? lighten(baseColor, shade) : darken(baseColor, -shade);
 
         if (WATER_TILES.has(tileType)) {
           drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.15));
@@ -2372,6 +2377,10 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           if (!isWaterAt(tx + 1, ty)) { ctx.moveTo(s.x + TILE_W / 2, s.y); ctx.lineTo(s.x, s.y + TILE_H / 2); }
           if (!isWaterAt(tx, ty + 1)) { ctx.moveTo(s.x, s.y + TILE_H / 2); ctx.lineTo(s.x - TILE_W / 2, s.y); }
           ctx.stroke();
+          // Drifting glint on ~1 in 3 water tiles (hash-gated, low-quality
+          // and reduced-motion aware) so open water shimmers, not just foam.
+          drawWaterSparkle(ctx, s.x, s.y, TILE_W, TILE_H, tx, ty, nowMs, zoom,
+            settings.videoQuality, settings.reduceMotion);
         } else if (tileType === "LAVA") {
           const glow = 0.5 + Math.sin(nowMs / 380 + (tx + ty) * 1.1) * 0.5;
           // Heat spill onto the neighbouring floor.
@@ -2400,6 +2409,16 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.strokeStyle = "rgba(0,0,0,0.10)";
           ctx.stroke();
 
+          // Ambient occlusion where the floor meets a wall/fence behind it,
+          // so ground tucks under structures instead of butting against them.
+          if (settings.videoQuality !== "low") {
+            const nwElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx - 1},${ty}`) ?? "");
+            const neElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx},${ty - 1}`) ?? "");
+            if (nwElevated || neElevated) {
+              drawEdgeShade(ctx, s.x, s.y, TILE_W, TILE_H, nwElevated, neElevated);
+            }
+          }
+
           // Small ground details: grass blades, a rare flower, grit on stone.
           const n1 = tileNoise(tx, ty, 1);
           const n2 = tileNoise(tx, ty, 2);
@@ -2421,6 +2440,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           } else if (n1 > 0.55) {
             ctx.fillStyle = "rgba(0,0,0,0.10)";
             ctx.fillRect(s.x + (n1 - 0.5) * TILE_W * 0.4, s.y + (n2 - 0.5) * TILE_H * 0.4, 2.2 * zoom, 1.4 * zoom);
+            // Sun glints on sand and snow.
+            if ((tileType === "SAND" || tileType === "BEACH_SAND" || tileType === "SNOW") && n2 > 0.82) {
+              ctx.fillStyle = "rgba(255, 252, 240, 0.55)";
+              ctx.fillRect(s.x + (n2 - 0.5) * TILE_W * 0.5, s.y + (n1 - 0.5) * TILE_H * 0.5, 1.8 * zoom, 1.2 * zoom);
+            }
           }
         }
       }
@@ -2601,22 +2625,15 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         if (def && img) {
           const dw = def.drawWidthTiles * TILE_W;
           const dh = dw * (img.naturalHeight / img.naturalWidth);
-          // A lit lamp lays a soft pool of amber on the road. This makes the
-          // lamp a guide at night instead of only a decoration.
+          // A lit lamp/fire lays an additive pool of amber on the road,
+          // gently flickering (frozen under reduced motion). This makes
+          // the lamp a guide at night instead of only a decoration.
           if (def.glow) {
-            const gr = def.glow * TILE_W;
-            const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, gr);
-            grad.addColorStop(0, "rgba(255, 196, 104, 0.30)");
-            grad.addColorStop(0.55, "rgba(255, 176, 74, 0.13)");
-            grad.addColorStop(1, "rgba(255, 170, 60, 0)");
-            ctx.save();
-            ctx.beginPath();
-            ctx.ellipse(cx, cy, gr, gr * 0.55, 0, 0, Math.PI * 2);
-            ctx.fillStyle = grad;
-            ctx.fill();
-            ctx.restore();
+            drawGlowPool(ctx, cx, cy, def.glow * TILE_W,
+              glowPulse(nowMs, obj.tx * 3.1 + obj.ty * 1.7, settings.reduceMotion));
           }
-          drawShadow(ctx, cx, cy + 2 * zoom, dw * 0.32, TILE_H * 0.22);
+          // Footprint contact shadow so the prop sits on the ground.
+          drawPropGrounding(ctx, cx, cy, dw, TILE_H, zoom);
           ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
         }
       } else if (obj.kind === "pet") {
@@ -2639,22 +2656,21 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       } else if (obj.kind === "item") {
         const item = obj.data;
         const def = getItem(item.itemId);
-        const rarity = (item.rarity ?? def.tier ?? "COMMON").toUpperCase();
-        const isSpecial = rarity === "RARE" || rarity === "EPIC" || rarity === "LEGENDARY" || rarity === "MYTHIC" || !!item.affix;
-        if (isSpecial) {
-          const isMythicLegend = rarity === "MYTHIC" || rarity === "LEGENDARY";
-          const rgb = isMythicLegend ? "255, 145, 0" : rarity === "RARE" || rarity === "EPIC" ? "224, 64, 251" : "0, 229, 255";
-          const pulse = 0.35 + Math.sin(nowMs / 180) * 0.25;
-          drawDiamond(ctx, cx, cy, TILE_W * 0.88, TILE_H * 0.88, `rgba(${rgb}, ${pulse * 0.45})`);
-          const grad = ctx.createLinearGradient(cx, cy, cx, cy - 70 * zoom);
-          grad.addColorStop(0, `rgba(${rgb}, ${pulse * 0.85})`);
-          grad.addColorStop(1, `rgba(${rgb}, 0)`);
-          ctx.save();
-          ctx.fillStyle = grad;
-          ctx.fillRect(cx - 6 * zoom, cy - 70 * zoom, 12 * zoom, 70 * zoom);
-          ctx.restore();
-        }
+        // Loot beam over the shadow, under the icon, so the drop sits inside
+        // its own light. Rank is the highest of tier/rarity/affix rarity
+        // (lootBeam.ts); Common draws nothing. Independent of the
+        // groundItems label plugin — labels off must not hide a Mythic.
+        const beam = lootBeamFor({
+          tier: def.tier,
+          rarity: item.rarity,
+          affixRarity: item.affix?.rarity,
+        });
         drawShadow(ctx, cx, cy + 2 * zoom, TILE_W * 0.25, TILE_H * 0.25);
+        drawLootBeam(ctx, beam, cx, cy, {
+          tileW: TILE_W, tileH: TILE_H, zoom, nowMs,
+          tileX: item.tileX, tileY: item.tileY,
+          reducedMotion: settings.reduceMotion || undefined,
+        });
         const lootDrawn = drawGroundLoot(ctx, def, item, cx, cy, zoom, nowMs);
         if (!lootDrawn) {
           ctx.font = `${Math.round(28 * zoom)}px serif`;
@@ -2673,7 +2689,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           const def = getItem(item.itemId);
           const itemSize = Math.max(10, Math.round(10 * zoom));
           ctx.font = `bold ${itemSize}px monospace`;
-          ctx.fillStyle = def.tier === "LEGENDARY" || def.tier === "MYTHIC" ? "#FF9100" : def.tier === "RARE" ? "#FF33FF" : "#C0B29F";
+          // Label colour = beam colour, so floor/pack/log read the same.
+          ctx.fillStyle = beam.color;
           ctx.textAlign = "center";
           const itemLabel = `${def.name}${item.qty > 1 ? ` x${item.qty}` : ""}`;
           const itemY = placeLabelY(ctx, itemLabel, cx, cy - 24 * zoom, placedLabels, itemSize);
@@ -2755,7 +2772,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           const name = e.name.length > 19 ? e.name.substring(0, 17) + ".." : e.name;
           // A dark halo keeps names readable over grass, sand and lava.
           ctx.shadowColor = "rgba(0,0,0,0.9)";
-          ctx.shadowBlur = Math.max(2, Math.round(3 * zoom));
+          ctx.shadowBlur = settings.videoQuality === "low" || settings.videoQuality === "medium" ? 0 : Math.max(2, Math.round(3 * zoom));
           const nameY = placeLabelY(ctx, name, cx, cy - TILE_H / 2 - 12 * zoom, placedLabels, nameSize);
           ctx.fillText(name, cx, nameY);
 
@@ -2777,7 +2794,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.textAlign = "center";
           const yOffset = e.isNpc || e.isInteractiveObject ? 24 * zoom : 14 * zoom;
           ctx.shadowColor = "rgba(0,0,0,0.9)";
-          ctx.shadowBlur = Math.max(2, Math.round(3 * zoom));
+          ctx.shadowBlur = settings.videoQuality === "low" || settings.videoQuality === "medium" ? 0 : Math.max(2, Math.round(3 * zoom));
           const lvText = `Lv.${e.combatLevel}`;
           const lvY = placeLabelY(ctx, lvText, cx, cy - TILE_H / 2 - yOffset, placedLabels, 12);
           ctx.fillText(lvText, cx, lvY);
@@ -2816,7 +2833,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         ctx.fillStyle = "#00E5FF";
         ctx.textAlign = "center";
         ctx.shadowColor = "rgba(0,0,0,0.9)";
-        ctx.shadowBlur = Math.max(2, Math.round(3 * zoom));
+        ctx.shadowBlur = settings.videoQuality === "low" || settings.videoQuality === "medium" ? 0 : Math.max(2, Math.round(3 * zoom));
         const heroNameY = placeLabelY(ctx, state.player.name, cx, cy - TILE_H / 2 - 14 * zoom, placedLabels, heroNameSize);
         ctx.fillText(state.player.name, cx, heroNameY);
         ctx.shadowBlur = 0;
@@ -2996,48 +3013,14 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.fillText(msg, hs.x, by);
     }
 
-    // === PASS 4: Day-Night Cycle Lighting Overlay ===
-    const cycleLength = 300;
-    const cycleTick = state.tick % cycleLength;
-    
-    let overlayColor = "rgba(0, 0, 0, 0)";
-    let timeLabel = "☀️ Day";
-    let labelColor = "#FFEE33";
-
-    if (cycleTick >= 120 && cycleTick < 150) {
-      const t = (cycleTick - 120) / 30;
-      const r = Math.floor(220 - (220 - 15) * t);
-      const g = Math.floor(100 - (100 - 15) * t);
-      const b = Math.floor(30 + (45 - 30) * t);
-      const alpha = 0.45 * t;
-      overlayColor = `rgba(${r}, ${g}, ${b}, ${alpha})`;
-      timeLabel = "🌇 Dusk";
-      labelColor = "#FF9800";
-    } else if (cycleTick >= 150 && cycleTick < 240) {
-      // Lighter than before: a phone screen at night was too dark to read.
-      overlayColor = "rgba(14, 16, 40, 0.38)";
-      timeLabel = "🌙 Night";
-      labelColor = "#8C9EFF";
-    } else if (cycleTick >= 240 && cycleTick < 270) {
-      const t = (cycleTick - 240) / 30;
-      const r = Math.floor(12 + (255 - 12) * t);
-      const g = Math.floor(12 + (160 - 12) * t);
-      const b = Math.floor(35 + (50 - 35) * t);
-      const alpha = 0.48 * (1 - t);
-      overlayColor = `rgba(${r}, ${g}, ${b}, ${alpha})`;
-      timeLabel = "🌅 Dawn";
-      labelColor = "#FFD54F";
-    }
-    
-    if (overlayColor !== "rgba(0, 0, 0, 0)") {
-      ctx.fillStyle = overlayColor;
-      ctx.fillRect(0, 0, W, H);
-    } else if (OUTDOOR_ZONES.has(state.zoneId)) {
-      // Gentle warm sun on open-air maps, strongest at noon.
-      const noon = Math.cos(((cycleTick % cycleLength) / 120) * Math.PI);
-      ctx.fillStyle = `rgba(255, 206, 128, ${(0.03 + Math.max(0, noon) * 0.05).toFixed(3)})`;
-      ctx.fillRect(0, 0, W, H);
-    }
+    // === PASS 4: Day-Night Gradient Lighting Overlay ===
+    // Vertical gradient instead of the old flat wash: dusk/dawn glow sits
+    // low, night deepens toward the screen edges, daytime sun falls from
+    // above. Same phase boundaries/labels/peak alphas (canvasFx.ts), and
+    // the gradient object is cached per size+phase, not rebuilt per frame.
+    const timeLabel = atm.label;
+    const labelColor = atm.labelColor;
+    drawAtmosphere(ctx, W, H, atm);
 
     // Ambient magical dust motes & fireflies over outdoor zones.
     if (!MOTION_REDUCED && OUTDOOR_ZONES.has(state.zoneId)) {
@@ -3059,19 +3042,17 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     // used to sit in flat darkness.
     if (!OUTDOOR_ZONES.has(state.zoneId)) {
       const ps = toScreen(player.tileX, player.tileY);
-      const pool = ctx.createRadialGradient(ps.x, ps.y, 0, ps.x, ps.y, TILE_W * 2.2);
-      pool.addColorStop(0, "rgba(255, 214, 140, 0.12)");
+      const torch = glowPulse(nowMs, 4.2, settings.reduceMotion);
+      const pool = ctx.createRadialGradient(ps.x, ps.y, 0, ps.x, ps.y, TILE_W * 2.2 * (0.94 + torch * 0.08));
+      pool.addColorStop(0, `rgba(255, 214, 140, ${(0.13 * torch).toFixed(3)})`);
       pool.addColorStop(1, "rgba(255, 214, 140, 0)");
       ctx.fillStyle = pool;
       ctx.fillRect(0, 0, W, H);
     }
 
-    // Vignette
-    const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.7);
-    vg.addColorStop(0, "rgba(0,0,0,0)");
-    vg.addColorStop(1, "rgba(0,0,0,0.35)");
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
+    // Soft vignette: clear through the middle, feathered corners, a touch
+    // stronger at night. Cached gradient (canvasFx.ts).
+    drawVignette(ctx, W, H, atm.nightFactor);
 
     // === PASS 5: Epic Boss Health Bar Overlay ===
     const activeBoss = state.entities.find(e => e.isBoss && !e.isDead);
@@ -3136,8 +3117,9 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const showPerf = typeof window !== "undefined" && /(^|[?&])perf=1/.test(window.location.search);
     // Battery saver draws 30 times a second instead of 60. The map is mostly
     // still, so the eye barely sees the change and the phone stays cooler.
-    const frameGap = settings.batterySaver ? 34 : 0;
+    const frameGap = settings.batterySaver ? 34 : 16; // 30fps saver, else 60fps cap (mobile.ts shouldDrawFrame equivalent)
     let nextDraw = 0;
+    let lastDraw = 0;
     const loop = () => {
       // A hidden app (Android freeze, background tab) needs no drawing. Skip
       // the frame so the phone saves battery and heat.
@@ -3154,6 +3136,10 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         nextDraw = gate + frameGap;
       }
       const now = performance.now();
+      // 60fps cap: 90/120Hz phones otherwise redraw the whole scene at
+      // double rate for a 600ms-tick game (battery + thermals, no gain).
+      if (!shouldDrawFrame(lastDraw, now)) { raf = requestAnimationFrame(loop); return; }
+      lastDraw = now;
       const dt = now - last;
       last = now;
       if (dt > 0 && dt < 2000) {
@@ -3176,6 +3162,14 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           at: Math.round(now),
         };
         (window as any).__eldmerePerf = stats;
+        // Dynamic resolution: sustained slow frames shrink the backing
+        // store (floor 0.6x); comfortable frames recover it. Resize
+        // effect reads renderScaleRef, so just re-run it via event.
+        const nextScale = adaptiveRenderScale(avg, renderScaleRef.current);
+        if (nextScale !== renderScaleRef.current) {
+          renderScaleRef.current = nextScale;
+          window.dispatchEvent(new Event("resize"));
+        }
         if (perfRef.current) perfRef.current.textContent = `${stats.fps} fps · ${stats.avgMs} ms · p95 ${stats.p95Ms}`;
       }
       draw();
@@ -3193,12 +3187,13 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     // without the cost of a 3x buffer, and keep all drawing in CSS pixels.
     const resize = () => {
       // Display quality now controls the pixel cap: low is fast on a phone.
-      const cap = settings.videoQuality === "low" ? 1 : settings.videoQuality === "medium" ? 1.5 : 2;
-      const dpr = Math.min(window.devicePixelRatio || 1, cap);
-      const w = canvas.clientWidth || 1;
-      const h = canvas.clientHeight || 1;
-      canvas.width = Math.round(w * dpr);
-      canvas.height = Math.round(h * dpr);
+      const dpr = dprForQuality(settings.videoQuality, window.devicePixelRatio || 1) * renderScaleRef.current;
+      const w = Math.round((canvas.clientWidth || 1) * dpr);
+      const h = Math.round((canvas.clientHeight || 1) * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
       const c = canvas.getContext("2d");
       if (c) c.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
@@ -3344,6 +3339,14 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           cancelLongPress();
           openTileMenuAt(e.clientX, e.clientY);
         }}
+        tabIndex={0}
+        role="img"
+        aria-label={`Game world: ${state.zone.name}. Tap a tile to walk, tap a character to talk or fight. Plus and minus keys zoom.`}
+        onKeyDown={(e) => {
+          if (e.key === "+" || e.key === "=") { e.preventDefault(); updateZoom(zoom + 0.15); }
+          else if (e.key === "-" || e.key === "_") { e.preventDefault(); updateZoom(zoom - 0.15); }
+          else if (e.key === "0") { e.preventDefault(); updateZoom(1.8); }
+        }}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -3410,6 +3413,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
             color: "#FFD700",
             fontSize: 11,
             fontWeight: "bold",
+            minWidth: 44,
+            minHeight: 44,
             padding: "1px 6px",
             borderRadius: 3,
             cursor: "pointer",
@@ -3424,7 +3429,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
             color: "#D7CCC8",
             fontSize: 9,
             fontWeight: "bold",
-            minWidth: 32,
+            minWidth: 44,
+            minHeight: 44,
             textAlign: "center",
             cursor: "pointer",
             userSelect: "none",
@@ -3441,6 +3447,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
             color: "#FFD700",
             fontSize: 11,
             fontWeight: "bold",
+            minWidth: 44,
+            minHeight: 44,
             padding: "1px 6px",
             borderRadius: 3,
             cursor: "pointer",

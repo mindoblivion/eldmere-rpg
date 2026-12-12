@@ -67,13 +67,13 @@ const overlayStyle: React.CSSProperties = {
   position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
   background: "radial-gradient(circle at 50% 38%, rgba(28,18,10,0.55), rgba(0,0,0,0.82))",
   display: "flex", alignItems: "center", justifyContent: "center",
-  zIndex: 100, backdropFilter: "blur(2px)",
+  zIndex: 100,
 };
 
 const dialogStyle: React.CSSProperties = {
   background: "linear-gradient(180deg, #2B221A 0%, #1A1410 100%)",
   border: "2px solid #A9825B", borderRadius: 12,
-  width: "min(94vw, 380px)", maxHeight: "88%", display: "flex", flexDirection: "column",
+  width: "min(380px, calc(100dvw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)))", maxHeight: "min(88dvh, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))", display: "flex", flexDirection: "column",
   boxShadow: "0 18px 50px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,215,130,0.14)",
   overflow: "hidden",
 };
@@ -92,13 +92,13 @@ const dialogTitle: React.CSSProperties = {
 
 const closeBtn: React.CSSProperties = {
   background: "linear-gradient(180deg, #C0392B 0%, #8E2418 100%)",
-  border: "1px solid #E57373", color: "#FFF", width: 26, height: 26,
+  border: "1px solid #E57373", color: "#FFF", width: 44, height: 44, marginLeft: "auto",
   borderRadius: 999, cursor: "pointer", fontSize: 12, lineHeight: 1,
   fontWeight: "bold", flexShrink: 0,
 };
 
 const tabBtn: React.CSSProperties = {
-  padding: "5px 12px", border: "1px solid #4a3a2a", background: "#241C15",
+  padding: "5px 12px", minHeight: 44, border: "1px solid #4a3a2a", background: "#241C15",
   color: "#BCA98F", fontSize: 10.5, cursor: "pointer", borderRadius: 6,
 };
 
@@ -117,7 +117,7 @@ const listItemStyle: React.CSSProperties = {
 };
 
 const buyBtn: React.CSSProperties = {
-  padding: "5px 12px", background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
+  padding: "5px 12px", minHeight: 44, background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
   border: "1px solid #81C784", color: "#FFF", fontSize: 10.5, fontWeight: "bold",
   cursor: "pointer", borderRadius: 6, boxShadow: "0 1px 0 rgba(0,0,0,0.4)",
 };
