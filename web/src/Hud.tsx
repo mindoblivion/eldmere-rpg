@@ -97,7 +97,7 @@ const QuestToast: React.FC<{
     // Under the banner, and under the target panel when a fight is on.
     top: tight ? undefined : top,
     bottom: tight ? "calc(144px + env(safe-area-inset-bottom))" : undefined,
-    // Right of the chat, which ends near 240px on the narrow layouts.
+    // Right of the chat and, on 640px-wide landscape screens, clear of the centered enemy panel.
     left: tight ? "auto" : "50%",
     right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
     transform: tight ? "none" : "translateX(-50%)",
@@ -107,7 +107,7 @@ const QuestToast: React.FC<{
     padding: tight ? "4px 8px" : (compact || short ? "7px 10px" : "12px 20px"),
     textAlign: "center",
     boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
-    maxWidth: tight ? "calc(100vw - 268px)" : (compact || short ? "min(94%, 520px)" : "92%"),
+    maxWidth: tight ? (compact ? "calc(100vw - 268px)" : "calc(100vw - 480px)") : (compact || short ? "min(94%, 520px)" : "92%"),
     // The centred card pops in from the middle. The docked card is anchored
     // on its right edge, so the same keyframes would throw it half its width
     // to the left for a moment and put it over the chat.
