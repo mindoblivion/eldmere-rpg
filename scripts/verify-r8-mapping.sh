@@ -15,7 +15,13 @@ grep -Fq 'com.phatass.eldmere.MainActivity$SaveBridge -> com.phatass.eldmere.Mai
   echo "SaveBridge was renamed by R8; JavaScript bridge lookup may break." >&2
   exit 1
 }
-grep -Eq 'exportSave\(java\.lang\.String,java\.lang\.String\):void -> exportSave$' "$mapping" || {
+grep -Eq 'void exportSave\(java\.lang\.String, ?java\.lang\.String\) -> exportSave "$mapping" || {
+  echo "SaveBridge.exportSave was renamed or removed by R8; save export from WebView may break." >&2
+  exit 1
+}
+
+echo "R8 mapping preserves MainActivity, SaveBridge and the exportSave JavaScript bridge."
+ "$mapping" || {
   echo "SaveBridge.exportSave was renamed or removed by R8; save export from WebView may break." >&2
   exit 1
 }
