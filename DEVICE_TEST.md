@@ -5,7 +5,7 @@ phone and one small phone. Write the result next to each line.
 
 ## Install
 
-1. Use the automatic `main`-push `eldmere-release-rehearsal-NOT-FOR-PLAY-*` APK for a disposable fresh-install smoke test. For production-signature acceptance, manually dispatch the Android bundle workflow from `main` after all four signing secrets are configured and install the release APK from `eldmere-release-aab-*`. Never upload a rehearsal artifact to Play.
+1. Latest passing rehearsal: [run 49040459799](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49040459799), commit `f9be333e`, versionCode `146`. [Download rehearsal APK artifact](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49040459799/artifacts/16645095951) (`eldmere-release-rehearsal-NOT-FOR-PLAY-146`) for a disposable fresh-install smoke test. For production-signature acceptance, manually dispatch the Android bundle workflow from `main` after all four signing secrets are configured and install the release APK from `eldmere-release-aab-*`. Never upload a rehearsal artifact to Play.
 2. Open the app. The screen must stay in landscape.
 3. Record the installed `versionName` and `versionCode` from the tested artifact. The local Gradle default is 1.1.0 (103); the CI Android workflow deliberately builds at `max(run number + 100, 104)`, so use the exact workflow artifact version and check it is greater than the last Play upload.
 
