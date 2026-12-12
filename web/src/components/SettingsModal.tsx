@@ -370,7 +370,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   )}
                   <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                     if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
-                      // Clear and verify every save copy before reloading.
+                      // Clear and verify every save copy before reloading (after the core save-flow repair).
                       // On failure, keep autosave suspended and leave the player informed.
                       if (deleteSave()) location.reload();
                       else alert(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
