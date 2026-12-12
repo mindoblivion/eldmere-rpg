@@ -168,7 +168,11 @@ try {
       const guide = lp.getByRole("button", { name: /Let's play/i });
       if (await guide.count()) await guide.first().click().catch(() => {});
 
-      await lp.locator("[data-hud-test-trigger]").first().click();
+      // The HUD test trigger lives inside the More actions drawer on phone layouts.
+      await lp.locator('button[title="More actions"]').click();
+      const hudTestTrigger = lp.locator("[data-hud-test-trigger]").first();
+      await hudTestTrigger.waitFor({ state: "visible", timeout: 5_000 });
+      await hudTestTrigger.click();
       await lp.waitForSelector('[data-hud="toast"]', { timeout: 5_000 });
 
       const boxes = await lp.evaluate(() => {
