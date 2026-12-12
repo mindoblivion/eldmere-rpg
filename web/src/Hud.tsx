@@ -96,14 +96,14 @@ const QuestToast: React.FC<{
     position: "absolute",
     // Under the banner, and under the target panel when a fight is on.
     top: tight ? undefined : top,
-    bottom: tight ? "calc(134px + env(safe-area-inset-bottom))" : undefined,
+    bottom: tight ? "calc(146px + env(safe-area-inset-bottom))" : undefined,
     // Right of the chat, which ends near 240px on the narrow layouts.
     left: tight ? "auto" : "50%",
     right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
     transform: tight ? "none" : "translateX(-50%)",
     zIndex: 60,
     background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
-    border: "2px solid #FFD700", borderRadius: 10,
+    border: tight ? "1px solid #FFD700" : "2px solid #FFD700", borderRadius: 10,
     padding: tight ? "0px 6px" : (compact || short ? "7px 10px" : "12px 20px"),
     textAlign: "center",
     boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
@@ -114,7 +114,7 @@ const QuestToast: React.FC<{
     animation: tight ? "eld-pop-right 220ms ease-out" : "eld-pop 220ms ease-out",
   }}>
     <div style={{
-      color: "#00FF80", fontSize: fs(tight ? 9 : (compact || short ? 13 : 16)),
+      color: "#00FF80", fontSize: fs(tight ? 8 : (compact || short ? 13 : 16)),\n      lineHeight: tight ? "8px" : undefined,
       fontWeight: 900, letterSpacing: 0.5,
       whiteSpace: tight ? "nowrap" : undefined,
       overflow: tight ? "hidden" : undefined,
@@ -127,16 +127,16 @@ const QuestToast: React.FC<{
     )}
     <div style={{ display: "flex", gap: tight ? 2 : (compact || short ? 3 : 6), justifyContent: "center", flexWrap: "wrap", marginTop: tight ? 0 : (compact || short ? 3 : 4) }}>
       {typeof toast.qp === "number" && (
-        <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(tight ? 8 : (compact || short ? 9 : 10)), fontWeight: "bold", padding: tight ? "0px 4px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
+        <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
       )}
       {!!toast.coins && (
-        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 8 : (compact || short ? 9 : 10)), fontWeight: "bold", padding: tight ? "0px 4px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
       )}
       {toast.item && (
-        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(tight ? 8 : (compact || short ? 9 : 10)), fontWeight: "bold", padding: tight ? "0px 4px" : "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
+        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
       )}
       {toast.titleUnlocked && (
-        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 8 : (compact || short ? 9 : 10)), fontWeight: "bold", padding: tight ? "0px 4px" : "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
+        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
       )}
     </div>
     {guildLabel && !tight && (
