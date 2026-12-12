@@ -232,15 +232,25 @@ export function restoreSaveBackup(now: number = Date.now()): boolean {
 }
 
 /** Delete the hero and its rollback copy (either could resurrect it). */
-export function deleteSave(): void {
+export function deleteSave(): boolean {
   try {
     localStorage.removeItem(SAVE_KEY);
     localStorage.removeItem(BACKUP_KEY);
     localStorage.removeItem(QUARANTINE_KEY);
+    // Storage APIs can fail silently in some embedded/browser environments.
+    // Verify every resurrection source is actually gone before reporting success.
+    if (
+      localStorage.getItem(SAVE_KEY) !== null
+      || localStorage.getItem(BACKUP_KEY) !== null
+      || localStorage.getItem(QUARANTINE_KEY) !== null
+    ) return false;
+    resumeAutosave();
+    return true;
   } catch (_e) {
-    // Nothing else can be done if storage itself is unavailable.
+    // Keep autosave suspended: writing the in-memory hero could recreate a
+    // save the player explicitly asked to delete.
+    return false;
   }
-  resumeAutosave();
 }
 
 /**
