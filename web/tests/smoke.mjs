@@ -202,7 +202,7 @@ try {
         `gap ${gap(boxes.target, boxes.toast)}px`);
       check(`${label} toast clear of the tab bar`,
         !!boxes.toast && !!boxes.tabbar && boxes.toast.bottom <= boxes.tabbar.y + 1,
-        `gap ${gap(boxes.toast, boxes.tabbar)}px`);
+        `gap ${gap(boxes.toast, boxes.tabbar)}px (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
       check(`${label} toast clear of the chat`,
         !!boxes.toast && !ov(boxes.toast, boxes.chat),
         boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");
@@ -216,7 +216,9 @@ try {
 
       // Options > Video quality: every word whole, even in a narrow pane.
       await lp.getByRole("button", { name: /Options/i }).first().click();
-      await lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first().click();
+      const advancedConfig = lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first();
+      await advancedConfig.waitFor({ state: "visible", timeout: 5_000 });
+      await advancedConfig.evaluate((el) => el.click());
       const quality = await lp.evaluate(() =>
         [...document.querySelectorAll("[data-quality]")].map((el) => {
           const r = el.getBoundingClientRect();
