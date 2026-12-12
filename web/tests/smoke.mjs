@@ -219,7 +219,10 @@ try {
         boxes.goal ? `needs ${boxes.goal.scrollW}x${boxes.goal.scrollH}, box ${boxes.goal.clientW}x${boxes.goal.clientH}` : "box missing");
 
       // Options > Video quality: every word whole, even in a narrow pane.
-      await lp.getByRole("button", { name: /Options/i }).first().click();
+      const optionsButton = lp.getByRole("button", { name: /Options/i }).first();
+      await optionsButton.waitFor({ state: "visible", timeout: 5_000 });
+      // Avoid Playwright's animation/stability timeout on the sliding HUD drawer.
+      await optionsButton.evaluate((el) => el.click());
       const advancedConfig = lp.getByRole("button", { name: /OPEN ADVANCED CONFIG/i }).first();
       await advancedConfig.waitFor({ state: "visible", timeout: 5_000 });
       await advancedConfig.evaluate((el) => el.click());
