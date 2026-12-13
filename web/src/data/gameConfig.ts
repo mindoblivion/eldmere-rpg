@@ -723,14 +723,6 @@ export const COLLECTION_LOG_CATEGORIES = [
     items: ["pet_baby_dragon", "pet_tztok_jad", "pet_skeleton", "pet_goblin", "pet_olmlet", "pet_chaos_elemental", "pet_venenatis", "pet_callisto"],
   },
 ];
-export const DEFAULT_LEADERBOARD = [
-  { rank: 1, playerName: "Ashvane", combatLevel: 126, totalLevel: 2277, totalXp: 460000000, bossKills: 1450, raidsCompleted: 320, cluesSolved: 450 },
-  { rank: 2, playerName: "Kestrel", combatLevel: 126, totalLevel: 2277, totalXp: 420000000, bossKills: 2800, raidsCompleted: 850, cluesSolved: 210 },
-  { rank: 3, playerName: "Torvald the Bold", combatLevel: 126, totalLevel: 2277, totalXp: 500000000, bossKills: 920, raidsCompleted: 180, cluesSolved: 110 },
-  { rank: 4, playerName: "Vareth", combatLevel: 124, totalLevel: 2150, totalXp: 280000000, bossKills: 650, raidsCompleted: 140, cluesSolved: 310 },
-  { rank: 5, playerName: "Cryptwarden", combatLevel: 115, totalLevel: 1980, totalXp: 150000000, bossKills: 1200, raidsCompleted: 95, cluesSolved: 190 },
-];
-
 // === Thieving Targets ===
 export const THIEVING_TARGETS = [
   { id: "man", name: "Village Man", reqLevel: 1, xpAward: 8, failDamage: 1, emoji: "🧔", lootTable: [{ itemId: "coins", qtyMin: 3, qtyMax: 12, chance: 1.0 }] },
