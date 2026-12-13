@@ -72,3 +72,26 @@ work, free for commercial use in Eldmere; no attribution required.
 | signpost.webp | render_prop.py procedural model | Original work | Starter Isle / Brindle dressing |
 | campfire.webp | render_prop.py procedural model | Original work | Starter Isle / Brindle dressing (glow) |
 
+## Kenney CC0 prop sprites (wired 2026-12-13)
+
+9 isometric sprites in `web/src/assets/props/` (80,860 B total, shipped as
+.webp), rendered in Blender 5.2.3 from Kenney pack GLBs at the GameCanvas
+camera convention (per-prop scale applied before rendering; anchors
+measured from rendered alpha). Downloaded from the official pack pages
+via kenney.nl signed download links; CC0 verified on each pack page and
+in each zip's `License.txt`. Attribution not required; courtesy credit:
+Kenney (www.kenney.nl). The source GLBs are not shipped: the game is a
+2D canvas renderer with no GLB loader. Archive SHA-256s are recorded in
+the staging ledger (`~/workspace/assets-cc0/LEDGER.md`).
+
+| Sprite | Source model | License | Where used |
+|---|---|---|---|
+| kenney_gravestone_round.webp (8,110 B) | Graveyard Kit 5.0 gravestone-round (kenney.nl/assets/graveyard-kit) | CC0 | Brindle graveyard x2 |
+| kenney_gravestone_cross.webp (7,378 B) | Graveyard Kit 5.0 gravestone-cross | CC0 | Brindle graveyard |
+| kenney_coffin.webp (9,154 B) | Graveyard Kit 5.0 coffin | CC0 | Brindle graveyard |
+| kenney_candles.webp (9,698 B) | Graveyard Kit 5.0 candle-multiple | CC0 | Brindle graveyard (glow, non-blocking) |
+| kenney_pine_crooked.webp (8,854 B) | Graveyard Kit 5.0 pine-crooked | CC0 | Brindle graveyard |
+| kenney_crypt_small.webp (12,318 B) | Graveyard Kit 5.0 crypt-small | CC0 | Brindle graveyard |
+| kenney_hay_bale.webp (9,276 B) | Graveyard Kit 5.0 hay-bale | CC0 | Starter Isle / Brindle barn |
+| kenney_mushrooms.webp (8,584 B) | Nature Kit 2.1 mushroom_redGroup (kenney.nl/assets/nature-kit) | CC0 | Brindle farming patches (non-blocking) |
+| kenney_oak.webp (7,488 B) | Nature Kit 2.1 tree_oak | CC0 | Starter Isle / Brindle north |
