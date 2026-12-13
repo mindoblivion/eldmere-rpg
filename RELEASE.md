@@ -12,7 +12,7 @@ npm run test:smoke     # browser smoke + phone layout overlap check (needs Playw
 
 `npm run test:all` runs typecheck plus playthrough, balance, first-ten,
 first-minute, release, guard, save-system, engine-combat, loot-progression,
-loot-beam, canvas-fx, mobile and mesh-props suites. The current Node24-compatible main-branch Android bundle workflow passed this complete suite on Dec 12, 2026 (run 49040459799); the separate CI `test:all` + Playwright smoke run 49040459872 also passed.
+loot-beam, canvas-fx, mobile and mesh-props suites. Latest current-main CI [run 49041521954](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49041521954) passed both `test:all` and the Playwright smoke job. Latest Android bundle rehearsal [run 49040459799](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49040459799) also passed the complete suite, disposable release signing, R8 WebView bridge guard and artifact upload.
 
 CI (`.github/workflows/ci.yml`) now runs the same complete `test:all` gate
 on every push and pull request, in addition to the production web build.
