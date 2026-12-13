@@ -1464,7 +1464,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                             <div style={{ color: tierColor, fontSize: 10, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                               {affix?.displayName ?? def.name}{slot.amount > 1 ? ` ×${slot.amount}` : ""}
                             </div>
-                            <div style={{ color: "#9E9E9E", fontSize: 8 }}>
+                            <div style={{ color: "#9E9E9E", fontSize: 9 }}>
                               {rarity} · {def.value.toLocaleString()} gp{bound ? " · 🔒 Bound" : ""}
                             </div>
                           </div>
@@ -1478,13 +1478,13 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           ✕
                         </button>
                       </div>
-                      <div style={{ color: "#D7CCC8", fontSize: 8.5, lineHeight: 1.25, marginTop: 3 }}>
+                      <div style={{ color: "#D7CCC8", fontSize: 9, lineHeight: 1.25, marginTop: 3 }}>
                         {def.examine}
                       </div>
                       {statTags.length > 0 && (
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 4 }}>
                           {statTags.map(tag => (
-                            <span key={tag} style={{ background: "#2A2018", border: "1px solid #5A442E", color: "#FFE082", fontSize: 8, padding: "1px 4px", borderRadius: 3 }}>
+                            <span key={tag} style={{ background: "#2A2018", border: "1px solid #5A442E", color: "#FFE082", fontSize: 9, padding: "1px 4px", borderRadius: 3 }}>
                               {tag}
                             </span>
                           ))}
@@ -1493,7 +1493,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       {affix?.mods && Object.keys(affix.mods).length > 0 && (
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 3 }}>
                           {Object.entries(affix.mods).map(([k, v]) => (
-                            <span key={k} style={{ background: "rgba(171,71,188,0.18)", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 8, padding: "1px 4px", borderRadius: 3 }}>
+                            <span key={k} style={{ background: "rgba(171,71,188,0.18)", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, padding: "1px 4px", borderRadius: 3 }}>
                               ✨ +{typeof v === "number" && v < 1 ? `${Math.round(v * 100)}%` : v} {k}
                             </span>
                           ))}
@@ -1794,7 +1794,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                             const ok = have >= need;
                             return (
                               <span key={runeId} style={{
-                                fontSize: 8.5,
+                                fontSize: 9,
                                 fontWeight: "bold",
                                 color: ok ? "#81C784" : "#EF9A9A",
                               }}>
