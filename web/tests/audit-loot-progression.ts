@@ -18,7 +18,7 @@ import {
   handlePlayerDeath, type GameState,
 } from "../src/engine";
 import { COMBAT_NPCS } from "../src/data/gameConfig";
-import { casketOddsText } from "../src/lootEngine";
+import { casketOddsText, openCasketItem } from "../src/lootEngine";
 
 let failures = 0, total = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -28,6 +28,22 @@ function check(name: string, ok: boolean, detail = "") {
 }
 const fresh = (): GameState => createInitialState();
 const give = (s: GameState, id: string, n = 1) => { addToInventory(s.player, id, n); };
+
+// A stale/double-clicked casket prompt must not mint rewards after the
+// casket has been removed from inventory by another action.
+{
+  const s = fresh();
+  const beforeCoins = countItem(s.player, "coins");
+  openCasketItem(s, "reward_casket_master");
+  check("opening an absent casket grants no coins", countItem(s.player, "coins") === beforeCoins);
+  check("opening an absent casket grants no guaranteed runes", countItem(s.player, "blood_rune") === 0);
+  check("opening an absent casket grants no random pool item",
+    countItem(s.player, "twisted_bow") + countItem(s.player, "elder_maul")
+    + countItem(s.player, "ancestral_robe_top") + countItem(s.player, "ancestral_robe_bottom")
+    + countItem(s.player, "dragon_scimitar") === 0);
+  openCasketItem(s, "not_a_casket");
+  check("non-casket ids cannot be used as reward containers", countItem(s.player, "coins") === beforeCoins);
+}
 
 // --- printed casket odds match openCasketItem (ecf lootEngine pools)
 // NOTE (merge 2026-12-11): the loot lane's cc0 loot.ts/progression.ts affix
