@@ -41,7 +41,7 @@ const give = (s: GameState, id: string, n = 1) => { addToInventory(s.player, id,
     countItem(s.player, "twisted_bow") + countItem(s.player, "elder_maul")
     + countItem(s.player, "ancestral_robe_top") + countItem(s.player, "ancestral_robe_bottom")
     + countItem(s.player, "dragon_scimitar") === 0);
-  openCasketItem(s, "not_a_casket");
+  openCasketItem(s, "not_a_container");
   check("non-casket ids cannot be used as reward containers", countItem(s.player, "coins") === beforeCoins);
 }
 
