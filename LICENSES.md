@@ -121,3 +121,20 @@ courtesy credits: Quaternius (quaternius.com), Kay Lousberg
 Caution: Quaternius licensing is mixed since QAL v1.0 — only packs whose
 own page and in-archive license say CC0 may be taken (both MegaKits above
 were verified both ways Dec 13 2026; QAL packs are not on the whitelist).
+
+## Blender-refine prop sprites (wired 2026-12-13)
+
+4 isometric sprites in `web/src/assets/props/` (44,376 B total, shipped
+as .webp), rendered in Blender 5.2.3 from original procedural models at
+the GameCanvas camera convention (ortho, 45° yaw, ~42° down, 512px,
+Cycles 48; anchors measured from rendered alpha). Original work created
+for Eldmere; no external assets, no attribution required. The source
+models are not shipped: the game is a 2D canvas renderer with no GLB
+loader.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_trophy_cup.webp (11,760 B) | Original Blender model (trophy cup on marble pedestal, 808 tris) | Original work | Brindle Champions Guildhall |
+| blender_banner_stand.webp (8,024 B) | Original Blender model (legion banner stand, 818 tris) | Original work | Starter Isle dock path + Brindle plaza |
+| blender_amphora_cluster.webp (12,452 B) | Original Blender model (terracotta amphora cluster, 1,476 tris) | Original work | Starter Isle well + Brindle dock/kitchen |
+| blender_scarecrow.webp (12,140 B) | Original Blender model (farm scarecrow, 840 tris) | Original work | Brindle wheat field |
