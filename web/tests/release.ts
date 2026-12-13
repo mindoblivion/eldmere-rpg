@@ -173,5 +173,34 @@ for (const doc of ["TEAM_BRIEF.md", "JOBS.md"]) {
     !/Partial Spanish|Spanish visual pass\*\*|ES and\s*\n?\s*EN|short ES form/.test(text));
 }
 
+// Shipped meta/manifest descriptions are player-facing claims too: the
+// skill count there must equal the roster (a stale "27 skills" shipped
+// in both files while the listing correctly said 21 + 3).
+for (const rel of ["web/index.html", "web/public/manifest.webmanifest"]) {
+  const text = readFileSync(join(ROOT, rel), "utf8");
+  const m = text.match(/(\d+) skills/);
+  check(`${rel} states the true skill count`,
+    !!m && Number(m[1]) === roster, m?.[0] ?? "missing");
+}
+// Casket examine text must not promise items outside the printed pool
+// (Medium once promised Trailstrider Boots, which it can never pay).
+const itemsSrc = readFileSync(join(ROOT, "web", "src", "data", "items.ts"), "utf8");
+const casketLines = itemsSrc.split("\n").filter(l => l.includes("reward_casket_"));
+check("casket examine text matches the printed pools",
+  casketLines.length === 4 && casketLines.every(l => l.includes("Printed odds:")) &&
+  !casketLines.some(l => /Trailstrider|trimmed cosmetic/.test(l)),
+  `${casketLines.length} caskets`);
+// Every shipped prop sprite needs a license-ledger entry.
+const licenses = readFileSync(join(ROOT, "LICENSES.md"), "utf8");
+const propFiles = readdirSync(join(ROOT, "web", "src", "assets", "props"));
+const unledgered = propFiles.filter(f => !licenses.includes(f));
+check("every prop sprite is in the license ledger",
+  unledgered.length === 0, unledgered.join(", ") || `${propFiles.length} props`);
+// Text floor: no 8/8.5px HUD text (9px floor, JOBS.md); the 7px affix
+// sparkle is an emoji marker, not text.
+const hud = readFileSync(join(ROOT, "web", "src", "Hud.tsx"), "utf8");
+check("HUD text respects the 9px floor",
+  !/fontSize: 8(\.5)?(?![\d.])/.test(hud));
+
 console.log(failures === 0 ? "\nRelease gate passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);
