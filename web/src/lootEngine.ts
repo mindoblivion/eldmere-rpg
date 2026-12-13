@@ -34,6 +34,12 @@ export function casketOddsText(casketItemId: string): { label: string; odds: str
   ];
 }
 
+function addRewardOrBank(player: GameState["player"], itemId: string, amount: number): "inventory" | "bank" {
+  if (addToInventory(player, itemId, amount)) return "inventory";
+  player.bank[itemId] = (player.bank[itemId] ?? 0) + amount;
+  return "bank";
+}
+
 export function openCasketItem(state: GameState, casketItemId: string): void {
   const player = state.player;
   // Never mint rewards from a stale prompt, repeated click or direct call.
@@ -48,22 +54,22 @@ export function openCasketItem(state: GameState, casketItemId: string): void {
     coins = Math.floor(Math.random() * 150000) + 100000;
     const pool = ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "dragon_scimitar"];
     rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    addToInventory(player, "blood_rune", 150);
+    addRewardOrBank(player, "blood_rune", 150);
   } else if (casketItemId.includes("hard")) {
     coins = Math.floor(Math.random() * 50000) + 25000;
     const pool = ["dragon_scimitar", "dragon_platelegs", "trimmed_rune_armor", "prayer_potion_4"];
     rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    addToInventory(player, "death_rune", 50);
+    addRewardOrBank(player, "death_rune", 50);
   } else {
     coins = Math.floor(Math.random() * 10000) + 2500;
     const pool = ["steel_scimitar", "iron_full_helm", "prayer_potion_4", "cooked_shark"];
     rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    addToInventory(player, "air_rune", 100);
+    addRewardOrBank(player, "air_rune", 100);
   }
 
-  addToInventory(player, "coins", coins);
+  addRewardOrBank(player, "coins", coins);
   for (const r of rewards) {
-    addToInventory(player, r, 1);
+    addRewardOrBank(player, r, 1);
     recordCollection(state, r, 1);
     const item = getItem(r);
     addChat(state, `🎁 CASKET REWARD: ${item.iconEmoji} ${item.name} + ${coins} Coins!`, "#00FF80");
