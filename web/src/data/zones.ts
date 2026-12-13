@@ -74,6 +74,9 @@ function createStarterIsle(): ZoneDefinition {
     // Mesh-wave dressing (Dec 11): shrine + oath stone flank the altar.
     { id: "lantern_shrine", tileX: 12, tileY: 5 },
     { id: "oath_stone", tileX: 14, tileY: 5 },
+    // Kenney CC0 dressing (Dec 13): oak by the altar path, hay bale west.
+    { id: "kenney_oak", tileX: 15, tileY: 5 },
+    { id: "kenney_hay_bale", tileX: 6, tileY: 15 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -250,6 +253,19 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "village_well", tileX: 12, tileY: 11 },
     { id: "clue_casket", tileX: 8, tileY: 9 },
     { id: "lantern_signpost", tileX: 22, tileY: 27 },
+    // Kenney CC0 dressing (Dec 13): the Brindle graveyard gets its graves —
+    // crypt, gravestones, coffin and candles around the Restless Spirit —
+    // plus mushrooms by the farming patches, an oak north, hay by the barn.
+    { id: "kenney_crypt_small", tileX: 5, tileY: 5 },
+    { id: "kenney_gravestone_round", tileX: 4, tileY: 7 },
+    { id: "kenney_gravestone_round", tileX: 6, tileY: 6 },
+    { id: "kenney_gravestone_cross", tileX: 9, tileY: 6 },
+    { id: "kenney_coffin", tileX: 5, tileY: 9 },
+    { id: "kenney_candles", tileX: 8, tileY: 7, blocks: false },
+    { id: "kenney_pine_crooked", tileX: 4, tileY: 4 },
+    { id: "kenney_mushrooms", tileX: 12, tileY: 7, blocks: false },
+    { id: "kenney_oak", tileX: 17, tileY: 7 },
+    { id: "kenney_hay_bale", tileX: 5, tileY: 31 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
