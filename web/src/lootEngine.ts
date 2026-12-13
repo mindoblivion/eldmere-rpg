@@ -36,7 +36,9 @@ export function casketOddsText(casketItemId: string): { label: string; odds: str
 
 export function openCasketItem(state: GameState, casketItemId: string): void {
   const player = state.player;
-  removeFromInventory(player, casketItemId, 1);
+  // Never mint rewards from a stale prompt, repeated click or direct call.
+  // Inventory removal is the transaction gate: no casket, no payout.
+  if (!isCasketItem(casketItemId) || !removeFromInventory(player, casketItemId, 1)) return;
   soundEngine.playLevelUpJingle();
 
   let coins = 5000;
