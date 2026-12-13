@@ -95,3 +95,29 @@ the staging ledger (`~/workspace/assets-cc0/LEDGER.md`).
 | kenney_hay_bale.webp (9,276 B) | Graveyard Kit 5.0 hay-bale | CC0 | Starter Isle / Brindle barn |
 | kenney_mushrooms.webp (8,584 B) | Nature Kit 2.1 mushroom_redGroup (kenney.nl/assets/nature-kit) | CC0 | Brindle farming patches (non-blocking) |
 | kenney_oak.webp (7,488 B) | Nature Kit 2.1 tree_oak | CC0 | Starter Isle / Brindle north |
+
+## CC0-pack prop sprites (wired 2026-12-13)
+
+8 isometric sprites in `web/src/assets/props/` (128,326 B total, shipped
+as .webp), rendered in Blender 5.2.3 at the GameCanvas camera convention
+(per-prop scale applied before rendering; anchors measured from rendered
+alpha + footprint centre). Sources are free Standard tiers only; paid
+Pro/Source/EXTRA tiers were not taken. Attribution not required;
+courtesy credits: Quaternius (quaternius.com), Kay Lousberg
+(www.kaylousberg.com). The source models are not shipped: the game is a
+2D canvas renderer with no GLB loader.
+
+| Sprite | Source model | License | Where used |
+|---|---|---|---|
+| cc0_wagon.webp (25,320 B) | Quaternius Medieval Village MegaKit Standard Prop_Wagon (quaternius.itch.io/medieval-village-megakit; zip 161,003,471 B, sha256 `e60dea67c10f30dccccfbff92a7933f5ea5cfe99be0e2a0fa5118cceabeec5c4`; CC0 on pack page + `License_Standard.txt` in zip) | CC0 1.0 | Brindle dock |
+| cc0_wooden_fence.webp (20,696 B) | Quaternius Medieval Village MegaKit Standard Prop_WoodenFence_Single (same pack/zip as above) | CC0 1.0 | Starter Isle west x2 |
+| cc0_bush_flowers.webp (21,288 B) | Quaternius Stylized Nature MegaKit Standard Bush_Common_Flowers (quaternius.itch.io/stylized-nature-megakit; zip 104,088,529 B, sha256 `298f6732b872e4cf7b30e6e7abf9641c7f6dc6b326df37ac089533ed7e3d58c9`; CC0 on pack page + `License_Standard.txt` in zip) | CC0 1.0 | Starter Isle west |
+| cc0_flowers.webp (17,464 B) | Quaternius Stylized Nature MegaKit Standard Flower_4_Group (same pack/zip as above) | CC0 1.0 | Starter Isle cooking area (non-blocking) |
+| cc0_rock.webp (6,014 B) | Quaternius Stylized Nature MegaKit Standard Rock_Medium_1 (same pack/zip as above) | CC0 1.0 | Starter Isle south-west |
+| cc0_dead_tree.webp (14,572 B) | Quaternius Stylized Nature MegaKit Standard DeadTree_1 (same pack/zip as above) | CC0 1.0 | Brindle graveyard |
+| cc0_bed.webp (17,614 B) | KayKit Dungeon Remastered 1.0 bed_decorated (github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0; tarball 6,312,130 B, sha256 `8e92aa460f5be4252dff0cf030f92846ab74b875ce4756076ecce75b5d0c9bee`; CC0 in pack `LICENSE.txt` + README) | CC0 | Brindle guildhall bunk |
+| cc0_torch.webp (5,358 B) | KayKit Dungeon Remastered 1.0 torch_lit (same pack/tarball as above) | CC0 | Brindle weapon shop (glow) |
+
+Caution: Quaternius licensing is mixed since QAL v1.0 — only packs whose
+own page and in-archive license say CC0 may be taken (both MegaKits above
+were verified both ways Dec 13 2026; QAL packs are not on the whitelist).
