@@ -60,6 +60,18 @@ import kenneyHayBaleUrl from "./assets/props/kenney_hay_bale.webp";
 import kenneyCryptSmallUrl from "./assets/props/kenney_crypt_small.webp";
 import kenneyMushroomsUrl from "./assets/props/kenney_mushrooms.webp";
 import kenneyOakUrl from "./assets/props/kenney_oak.webp";
+// CC0-pack prop sprites (Dec 13, Quaternius Medieval Village + Stylized
+// Nature MegaKits and KayKit Dungeon Remastered — see LICENSES.md).
+// Iso renders at this file's camera convention, scaled per prop before
+// rendering; anchors measured from rendered alpha + footprint centre.
+import cc0WagonUrl from "./assets/props/cc0_wagon.webp";
+import cc0WoodenFenceUrl from "./assets/props/cc0_wooden_fence.webp";
+import cc0BushFlowersUrl from "./assets/props/cc0_bush_flowers.webp";
+import cc0FlowersUrl from "./assets/props/cc0_flowers.webp";
+import cc0RockUrl from "./assets/props/cc0_rock.webp";
+import cc0DeadTreeUrl from "./assets/props/cc0_dead_tree.webp";
+import cc0BedUrl from "./assets/props/cc0_bed.webp";
+import cc0TorchUrl from "./assets/props/cc0_torch.webp";
 
 
 
@@ -103,6 +115,14 @@ const PROP_DEFS: Record<string, PropDef> = {
   kenney_crypt_small: { url: kenneyCryptSmallUrl, anchorX: 0.5, anchorY: 0.9463, drawWidthTiles: 2.163 },
   kenney_mushrooms: { url: kenneyMushroomsUrl, anchorX: 0.457, anchorY: 0.876, drawWidthTiles: 0.498 },
   kenney_oak: { url: kenneyOakUrl, anchorX: 0.5, anchorY: 0.8643, drawWidthTiles: 0.933 },
+  cc0_wagon: { url: cc0WagonUrl, anchorX: 0.5, anchorY: 0.6756, drawWidthTiles: 1.828 },
+  cc0_wooden_fence: { url: cc0WoodenFenceUrl, anchorX: 0.5023, anchorY: 0.6983, drawWidthTiles: 0.847 },
+  cc0_bush_flowers: { url: cc0BushFlowersUrl, anchorX: 0.4682, anchorY: 0.9031, drawWidthTiles: 0.859 },
+  cc0_flowers: { url: cc0FlowersUrl, anchorX: 0.3961, anchorY: 0.9393, drawWidthTiles: 0.518 },
+  cc0_rock: { url: cc0RockUrl, anchorX: 0.4886, anchorY: 0.7358, drawWidthTiles: 1.137 },
+  cc0_dead_tree: { url: cc0DeadTreeUrl, anchorX: 0.4629, anchorY: 0.9762, drawWidthTiles: 1.679 },
+  cc0_bed: { url: cc0BedUrl, anchorX: 0.5143, anchorY: 0.6142, drawWidthTiles: 1.629 },
+  cc0_torch: { url: cc0TorchUrl, anchorX: 0.5032, anchorY: 0.9842, drawWidthTiles: 0.456, glow: 0.8 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
