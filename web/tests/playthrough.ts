@@ -31,7 +31,7 @@ import {
 } from "../src/storyEngine";
 import {
   BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, COMBAT_NPCS, COLLECTION_LOG_CATEGORIES,
-  PETS_DATABASE, DEFAULT_LEADERBOARD, THIEVING_TARGETS, SLAYER_BOUNTY_OPTIONS,
+  PETS_DATABASE, THIEVING_TARGETS, SLAYER_BOUNTY_OPTIONS,
   CLUE_STEPS_DATABASE, FURNITURE_RECIPES, HERBLORE_RECIPES,
 } from "../src/data/gameConfig";
 import { ITEMS } from "../src/data/items";
@@ -561,7 +561,6 @@ for (const z of Object.values(ZONES)) {
 for (const q of STORY_QUESTS) visible.push([`quest ${q.id}`, [q.title, q.summary, ...q.intro, ...q.completeText, ...q.objectives.map(o => o.text)].join(" ")]);
 for (const c of COLLECTION_LOG_CATEGORIES) visible.push([`log ${c.id}`, c.name]);
 for (const p of Object.values(PETS_DATABASE)) visible.push([`pet ${p.id}`, `${p.name} ${p.dialogue} ${p.perkDescription}`]);
-for (const l of DEFAULT_LEADERBOARD) visible.push([`leaderboard ${l.rank}`, l.playerName]);
 for (const t of THIEVING_TARGETS) visible.push([`thieving ${t.id}`, t.name]);
 for (const b of SLAYER_BOUNTY_OPTIONS) visible.push([`bounty ${b.monsterType}`, b.monsterName]);
 for (const tier of Object.values(CLUE_STEPS_DATABASE)) for (const c of tier) visible.push([`clue ${c.id}`, `${c.clueText} ${c.hint ?? ""}`]);

@@ -153,5 +153,25 @@ function sumAssets(dir: string) {
 sumAssets(assetDir);
 check("game art is under 1.5 MB", bytes < 1.5 * 1024 * 1024, `${(bytes / 1024).toFixed(0)} KB`);
 
+// ---- Docs and in-game labels must not resurrect removed claims.
+// The Records dialog sums every skill in the roster (21 + 3 oath), so a
+// hardcoded "(21 skills)" label understates the total it prints.
+const dialogs = readFileSync(join(ROOT, "web", "src", "Dialogs.tsx"), "utf8");
+check("records total-level label derives the roster size",
+  dialogs.includes("Total level (${Object.keys(player.skills).length} skills)") &&
+  !/Total level \(\d+ skills\)/.test(dialogs));
+const readme = readFileSync(join(ROOT, "README.md"), "utf8");
+check("README makes no unshipped claim and states true counts",
+  !/\b(MMORPG|multiplayer|cloud saves?)\b/i.test(readme) &&
+  readme.includes(`${counts.regions} regions`) &&
+  readme.includes(`${counts.items} items`) &&
+  readme.includes(`${counts.quests} story`),
+  readme.split("\n")[0]);
+for (const doc of ["TEAM_BRIEF.md", "JOBS.md"]) {
+  const text = readFileSync(join(ROOT, doc), "utf8");
+  check(`${doc} does not present Spanish as shipped or queued work`,
+    !/Partial Spanish|Spanish visual pass\*\*|ES and\s*\n?\s*EN|short ES form/.test(text));
+}
+
 console.log(failures === 0 ? "\nRelease gate passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);
