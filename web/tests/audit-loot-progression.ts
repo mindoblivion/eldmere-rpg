@@ -59,6 +59,25 @@ const give = (s: GameState, id: string, n = 1) => { addToInventory(s.player, id,
   check("Thorns full-inventory reward is claimed exactly once", s.player.thornsRaidState?.completed === true);
 }
 
+// A casket must still pay every component when the last free inventory
+// slot is consumed by an earlier reward; overflow is deposited in the bank.
+{
+  const s = fresh();
+  s.player.inventory = [
+    ...Array.from({ length: 27 }, () => ({ itemId: "bronze_sword", amount: 1 })),
+    { itemId: "reward_casket_master", amount: 1 },
+  ] as any;
+  openCasketItem(s, "reward_casket_master");
+  check("full-inventory casket consumes exactly one casket", countItem(s.player, "reward_casket_master") === 0);
+  check("full-inventory casket preserves all guaranteed blood runes",
+    countItem(s.player, "blood_rune") + (s.player.bank.blood_rune ?? 0) === 150);
+  check("full-inventory casket preserves the coin payout",
+    countItem(s.player, "coins") + (s.player.bank.coins ?? 0) >= 100000);
+  const masterPool = ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "dragon_scimitar"];
+  check("full-inventory casket preserves exactly one random pool reward",
+    masterPool.reduce((sum, id) => sum + countItem(s.player, id) + (s.player.bank[id] ?? 0), 0) === 1);
+}
+
 // --- printed casket odds match openCasketItem (ecf lootEngine pools)
 // NOTE (merge 2026-12-11): the loot lane's cc0 loot.ts/progression.ts affix
 // tables do not exist on ecf19ee main; those checks were dropped rather
