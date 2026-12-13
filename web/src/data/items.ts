@@ -225,10 +225,10 @@ register(item("clue_scroll_medium", "Clue Scroll (Medium)", "A medium-tier treas
 register(item("clue_scroll_hard", "Clue Scroll (Hard)", "A challenging treasure trail clue scroll with crypts & bosses.", "LEGENDARY", 15000, { isConsumable: true, iconEmoji: "📜" }));
 register(item("clue_scroll_master", "Clue Scroll (Master)", "A masterwork cryptic clue requiring elite mastery!", "MYTHIC", 100000, { isConsumable: true, iconEmoji: "📜" }));
 
-register(item("reward_casket_easy", "Reward Casket (Easy)", "Open for gold, runes, and trimmed cosmetic armors!", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_medium", "Reward Casket (Medium)", "Open for valuable loot and potential Trailstrider Boots!", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_hard", "Reward Casket (Hard)", "Open for trimmed plates, bows, and relic armour!", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
-register(item("reward_casket_master", "Reward Casket (Master)", "Open for the rarest relic artifacts in the game!", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
+register(item("reward_casket_easy", "Reward Casket (Easy)", "Printed odds: steel scimitar, iron full helm, prayer potion or cooked shark, plus air runes and coins.", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: steel scimitar, iron full helm, prayer potion or cooked shark, plus air runes and coins. Same table as Easy.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: dragon scimitar, dragon platelegs, trimmed rune armor or prayer potion, plus death runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
+register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: relic bow, elder warhammer, relic robe piece or dragon scimitar, plus blood runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
 
 // Clue Unique Rewards
 register(item("ranger_boots", "Trailstrider Boots", "The most coveted ranged footwear, granting +8 Ranged attack!", "LEGENDARY", 35000000, { slot: "BOOTS", attackRanged: 8, defenceRanged: 2, iconEmoji: "🥾" }));
