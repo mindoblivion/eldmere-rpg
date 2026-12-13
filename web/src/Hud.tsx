@@ -1473,6 +1473,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           onClick={() => setInspectedSlot(null)}
                           style={{ background: "none", border: "none", color: "#EF9A9A", fontSize: 11, fontWeight: "bold", cursor: "pointer", padding: "0 2px" }}
                           title="Close inspector"
+                          aria-label="Close inspector"
                         >
                           ✕
                         </button>

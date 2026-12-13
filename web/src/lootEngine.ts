@@ -6,23 +6,6 @@ import { getItem, ITEMS } from "./data/items";
 import { addChat, addToInventory, removeFromInventory } from "./engine";
 import { soundEngine } from "./audio";
 
-export const AFFIX_PREFIXES = [
-  { name: "Cinder-Infused", rarity: "UNCOMMON", mods: { attackPower: 3, fireResist: 0.10 } },
-  { name: "Sylvan-Blest", rarity: "UNCOMMON", mods: { dodgeChance: 0.04, damageReduction: 0.02 } },
-  { name: "Void-Touched", rarity: "RARE", mods: { critChance: 0.06, voidResist: 0.12 } },
-  { name: "Iron-Forged", rarity: "COMMON", mods: { damageReduction: 0.03 } },
-  { name: "Gilded", rarity: "RARE", mods: { critMultiplier: 0.25 } },
-  { name: "Star-Woven", rarity: "LEGENDARY", mods: { attackPower: 5, critChance: 0.08, dodgeChance: 0.05 } },
-];
-
-export const AFFIX_SUFFIXES = [
-  { name: "of the Vanguard", rarity: "UNCOMMON", mods: { attackPower: 2, damageReduction: 0.02 } },
-  { name: "of the Silent Watch", rarity: "RARE", mods: { dodgeChance: 0.05, critChance: 0.04 } },
-  { name: "of the Phoenix", rarity: "LEGENDARY", mods: { fireResist: 0.20, critMultiplier: 0.35 } },
-  { name: "of the Crypt Warden", rarity: "RARE", mods: { voidResist: 0.15, damageReduction: 0.04 } },
-  { name: "of the Ninth Oath", rarity: "MYTHIC", mods: { attackPower: 8, critChance: 0.10, critMultiplier: 0.40, damageReduction: 0.08 } },
-];
-
 export function isCasketItem(itemId: string): boolean {
   return itemId.includes("casket") || itemId.includes("chest_reward");
 }
@@ -156,6 +139,3 @@ export function isUniqueItem(itemId: string): boolean {
   return item.tier === "RARE" || item.tier === "LEGENDARY" || item.tier === "MYTHIC";
 }
 
-export function rollLoot() {
-  return [];
-}

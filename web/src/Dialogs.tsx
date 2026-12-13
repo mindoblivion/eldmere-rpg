@@ -1936,7 +1936,7 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
   const rows: [string, string][] = [
     [t("Hero"), player.name],
     [t("Combat level"), String(player.combatLevel)],
-    [t("Total level (21 skills)"), String(totalLevel)],
+    [t(`Total level (${Object.keys(player.skills).length} skills)`), String(totalLevel)],
     [t("Total XP"), totalXp.toLocaleString()],
     [t("Quest points"), String(player.questPoints ?? 0)],
     [t("Crypt chests looted"), String(player.cryptState?.chestsLooted ?? 0)],

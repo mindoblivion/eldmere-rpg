@@ -4,7 +4,7 @@
  * 9 quest givers × 3 lines (first / repeat / state) as OGG under
  * `public/audio/voice/`, generated offline with pinned Piper v1.2.0 (MIT)
  * from public-domain voices (en_US-john-medium, en_US-ljspeech-medium).
- * EN audio only; Spanish UI keeps EN voice with ES text.
+ * EN audio only; the game is English only.
  *
  * Lazy: fetched on dialogue open, one clip at a time, stops on close.
  * Respects settings: `npcVoice: false` disables, volumeSfx sets level,

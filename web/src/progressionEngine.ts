@@ -194,4 +194,3 @@ export function bossRecommendation(bossId: string): {
   };
 }
 
-export function checkProgression(_player: PlayerState) {}

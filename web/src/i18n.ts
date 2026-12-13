@@ -14,9 +14,6 @@ export function setLanguage(_lang?: string): void {
   if (typeof document !== "undefined") document.documentElement.lang = current;
 }
 
-export function getLanguage(): Language {
-  return current;
-}
 
 /** Translate one display string. The game is English only, so this is the identity. */
 export function t(en: string): string {
