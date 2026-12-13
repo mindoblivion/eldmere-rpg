@@ -77,6 +77,14 @@ function createStarterIsle(): ZoneDefinition {
     // Kenney CC0 dressing (Dec 13): oak by the altar path, hay bale west.
     { id: "kenney_oak", tileX: 15, tileY: 5 },
     { id: "kenney_hay_bale", tileX: 6, tileY: 15 },
+    // CC0-pack dressing (Dec 13): Quaternius nature/village + KayKit
+    // sprites (see LICENSES.md) — flowering bush west, flowers by the
+    // cooking area (ground dressing), rock south-west, fence by the hay.
+    { id: "cc0_bush_flowers", tileX: 4, tileY: 10 },
+    { id: "cc0_flowers", tileX: 15, tileY: 8, blocks: false },
+    { id: "cc0_rock", tileX: 3, tileY: 15 },
+    { id: "cc0_wooden_fence", tileX: 5, tileY: 16 },
+    { id: "cc0_wooden_fence", tileX: 5, tileY: 17 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -266,6 +274,12 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "kenney_mushrooms", tileX: 12, tileY: 7, blocks: false },
     { id: "kenney_oak", tileX: 17, tileY: 7 },
     { id: "kenney_hay_bale", tileX: 5, tileY: 31 },
+    // CC0-pack dressing (Dec 13): wagon at the dock crates, guildhall
+    // bunk, lit torch by the weapon shop, dead tree in the graveyard.
+    { id: "cc0_wagon", tileX: 31, tileY: 13 },
+    { id: "cc0_bed", tileX: 25, tileY: 9 },
+    { id: "cc0_torch", tileX: 22, tileY: 26 },
+    { id: "cc0_dead_tree", tileX: 9, tileY: 10 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
