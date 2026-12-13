@@ -72,6 +72,13 @@ import cc0RockUrl from "./assets/props/cc0_rock.webp";
 import cc0DeadTreeUrl from "./assets/props/cc0_dead_tree.webp";
 import cc0BedUrl from "./assets/props/cc0_bed.webp";
 import cc0TorchUrl from "./assets/props/cc0_torch.webp";
+// Blender-refine prop sprites (Dec 13, original Blender models — see
+// LICENSES.md). Iso renders at this file's camera convention; anchors
+// measured from rendered alpha.
+import blenderTrophyCupUrl from "./assets/props/blender_trophy_cup.webp";
+import blenderBannerStandUrl from "./assets/props/blender_banner_stand.webp";
+import blenderAmphoraClusterUrl from "./assets/props/blender_amphora_cluster.webp";
+import blenderScarecrowUrl from "./assets/props/blender_scarecrow.webp";
 
 
 
@@ -123,6 +130,10 @@ const PROP_DEFS: Record<string, PropDef> = {
   cc0_dead_tree: { url: cc0DeadTreeUrl, anchorX: 0.4629, anchorY: 0.9762, drawWidthTiles: 1.679 },
   cc0_bed: { url: cc0BedUrl, anchorX: 0.5143, anchorY: 0.6142, drawWidthTiles: 1.629 },
   cc0_torch: { url: cc0TorchUrl, anchorX: 0.5032, anchorY: 0.9842, drawWidthTiles: 0.456, glow: 0.8 },
+  blender_trophy_cup: { url: blenderTrophyCupUrl, anchorX: 0.5, anchorY: 0.9561, drawWidthTiles: 0.705 },
+  blender_banner_stand: { url: blenderBannerStandUrl, anchorX: 0.5, anchorY: 0.9346, drawWidthTiles: 0.671 },
+  blender_amphora_cluster: { url: blenderAmphoraClusterUrl, anchorX: 0.4834, anchorY: 0.8506, drawWidthTiles: 0.687 },
+  blender_scarecrow: { url: blenderScarecrowUrl, anchorX: 0.501, anchorY: 0.9502, drawWidthTiles: 0.978 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
