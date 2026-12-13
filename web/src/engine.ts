@@ -3413,11 +3413,17 @@ export function finishThornsRaid(state: GameState): void {
   }
   player.thornsRaidState = { active: false, currentRoom: 1, verzaPhase: 1, raidPoints: 0, deaths: 0, completed: true };
   const coins = 50000;
-  if (!addToInventory(player, "coins", coins))
-    player.bank["coins"] = (player.bank["coins"] ?? 0) + coins;
-  addToInventory(player, "dawnlight_brew_4", 4);
-  addToInventory(player, "super_combat_potion", 2);
-  addChat(state, `🩸 THEATRE OF THORNS CONQUERED: +${coins.toLocaleString()} coins, 4x Dawnlight Brew, 2x Super Battle Potion. Verza's uniques drop from her kill table at the printed bestiary odds.`, "#FFD700");
+  const guaranteedRewards = [
+    { itemId: "coins", amount: coins },
+    { itemId: "dawnlight_brew_4", amount: 4 },
+    { itemId: "super_combat_potion", amount: 2 },
+  ];
+  for (const reward of guaranteedRewards) {
+    if (!addToInventory(player, reward.itemId, reward.amount)) {
+      player.bank[reward.itemId] = (player.bank[reward.itemId] ?? 0) + reward.amount;
+    }
+  }
+  addChat(state, `🩸 THEATRE OF THORNS CONQUERED: +${coins.toLocaleString()} coins, 4x Dawnlight Brew, 2x Super Battle Potion. Rewards go to your bank if your inventory is full. Verza's uniques drop from her kill table at the printed bestiary odds.`, "#FFD700");
 }
 
 export function addHitsplat(state: GameState, x: number, y: number, damage: number) {
