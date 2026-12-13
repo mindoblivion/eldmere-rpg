@@ -1,7 +1,7 @@
 {
   "name": "Eldmere: The Ninth Oath",
   "short_name": "Eldmere",
-  "description": "A cosy single-player fantasy RPG. Explore Starter Isle, master 27 skills and swear the ninth oath. Offline, saves on the device.",
+  "description": "A cosy single-player fantasy RPG. Explore Starter Isle, master 24 skills and swear the ninth oath. Offline, saves on the device.",
   "id": "/",
   "start_url": "./",
   "scope": "./",
