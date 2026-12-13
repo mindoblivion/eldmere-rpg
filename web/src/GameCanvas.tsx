@@ -48,6 +48,18 @@ import oathStoneUrl from "./assets/props/oath_stone.webp";
 import villageWellUrl from "./assets/props/village_well.webp";
 import clueCasketUrl from "./assets/props/clue_casket.webp";
 import lanternSignpostUrl from "./assets/props/lantern_signpost.webp";
+// Kenney CC0 prop sprites (Dec 13, Graveyard/Nature kits — see LICENSES.md).
+// Iso renders from the pack GLBs at this file's camera convention, scaled
+// per prop before rendering; anchors measured from rendered alpha.
+import kenneyGravestoneRoundUrl from "./assets/props/kenney_gravestone_round.webp";
+import kenneyGravestoneCrossUrl from "./assets/props/kenney_gravestone_cross.webp";
+import kenneyCoffinUrl from "./assets/props/kenney_coffin.webp";
+import kenneyCandlesUrl from "./assets/props/kenney_candles.webp";
+import kenneyPineCrookedUrl from "./assets/props/kenney_pine_crooked.webp";
+import kenneyHayBaleUrl from "./assets/props/kenney_hay_bale.webp";
+import kenneyCryptSmallUrl from "./assets/props/kenney_crypt_small.webp";
+import kenneyMushroomsUrl from "./assets/props/kenney_mushrooms.webp";
+import kenneyOakUrl from "./assets/props/kenney_oak.webp";
 
 
 
@@ -82,6 +94,15 @@ const PROP_DEFS: Record<string, PropDef> = {
   village_well: { url: villageWellUrl, anchorX: 0.5, anchorY: 0.9082, drawWidthTiles: 1.2 },
   clue_casket: { url: clueCasketUrl, anchorX: 0.501, anchorY: 0.9297, drawWidthTiles: 0.95 },
   lantern_signpost: { url: lanternSignpostUrl, anchorX: 0.5, anchorY: 0.9355, drawWidthTiles: 1.0, glow: 0.7 },
+  kenney_gravestone_round: { url: kenneyGravestoneRoundUrl, anchorX: 0.5, anchorY: 0.9307, drawWidthTiles: 0.778 },
+  kenney_gravestone_cross: { url: kenneyGravestoneCrossUrl, anchorX: 0.5, anchorY: 0.9385, drawWidthTiles: 0.68 },
+  kenney_coffin: { url: kenneyCoffinUrl, anchorX: 0.502, anchorY: 0.833, drawWidthTiles: 1.139 },
+  kenney_candles: { url: kenneyCandlesUrl, anchorX: 0.542, anchorY: 0.915, drawWidthTiles: 0.514, glow: 0.7 },
+  kenney_pine_crooked: { url: kenneyPineCrookedUrl, anchorX: 0.5, anchorY: 0.8369, drawWidthTiles: 1.358 },
+  kenney_hay_bale: { url: kenneyHayBaleUrl, anchorX: 0.5, anchorY: 0.915, drawWidthTiles: 1.145 },
+  kenney_crypt_small: { url: kenneyCryptSmallUrl, anchorX: 0.5, anchorY: 0.9463, drawWidthTiles: 2.163 },
+  kenney_mushrooms: { url: kenneyMushroomsUrl, anchorX: 0.457, anchorY: 0.876, drawWidthTiles: 0.498 },
+  kenney_oak: { url: kenneyOakUrl, anchorX: 0.5, anchorY: 0.8643, drawWidthTiles: 0.933 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
