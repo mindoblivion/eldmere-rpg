@@ -85,7 +85,7 @@ Blender files go in `art/blender/` (new folder) and stay out of `web/dist`.
 7. **Ambient life.** Birds, chimney smoke, a cat that walks a path. Done: three
    ambient actors run with no frame cost when off screen.
 8. **Arrival beats.** First entry into a zone: name card, one line of mood, one
-   sound. Done: all 5 zones have a card.
+   sound. Done: every region has a card (16 regions today).
 9. **Interaction feedback.** Hover and tap highlight on every interactable,
    plus a footstep puff. Done: every NPC and prop reacts on touch.
 
@@ -100,12 +100,13 @@ Blender files go in `art/blender/` (new folder) and stay out of `web/dist`.
 
 ### locale — the words on screen
 
-13. **Spanish visual pass.** Every dialog, tooltip and button checked at 640x360.
-    Done: no clipped word in the Spanish screenshots.
-14. **Name fit.** Item and NPC names get a short ES form where the long one
+13. ~~Spanish visual pass~~ — superseded: the game is English only. Instead:
+    every dialog, tooltip and button checked at 640x360 in English.
+    Done: no clipped word in the screenshots.
+14. **Name fit.** Item and NPC names get a short form where the long one
     breaks a card. Done: no ellipsis inside a card body.
-15. **Listing copy.** Store title, short description and 3 feature lines, ES and
-    EN. Done: `LISTING.md` holds both languages.
+15. **Listing copy.** Store title, short description and feature lines, EN only.
+    Done: `LISTING.md` holds the copy and `test:release` verifies its counts.
 
 ### qa — the gate
 

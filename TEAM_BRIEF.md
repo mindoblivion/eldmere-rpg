@@ -11,7 +11,7 @@ against a mid-range Android phone, not a desktop browser.
 ## The real build: what ships
 
 - `app/` is a native Android wrapper. It loads `web/dist` into a WebView.
-- `applicationId com.phatass.eldmere`, minSdk 24, targetSdk 36, version 1.1.0 (103).
+- `applicationId com.phatass.eldmere`, minSdk 24, targetSdk 36, version 1.1.0 (local default 103; CI builds at floor 104 — see `RELEASE.md`).
 - The activity is **landscape-locked**: `android:screenOrientation="landscape"`.
 - So the shipping view is landscape: about **860x400** on a modern phone and
   **640x360** on a small one. Portrait work still matters only if we unlock
@@ -30,8 +30,8 @@ against a mid-range Android phone, not a desktop browser.
    and a clear next step without reading a wiki.
 5. **Never lose a save.** Export/import, backup, and a versioned save format.
 6. **No dead ends.** Every quest, clue and dialog has a reachable next state.
-7. **The listing stays true.** Single-player, offline, no ads. Partial Spanish
-   is declared as partial. Never claim multiplayer or cloud saves.
+7. **The listing stays true.** Single-player, offline, no ads, English only.
+   Never claim multiplayer, cloud saves, or Spanish.
 
 ## What the team changed in wave 1 (the share)
 
@@ -46,8 +46,8 @@ against a mid-range Android phone, not a desktop browser.
 - **systems**: riddle steps that name an NPC need the hero within 2 tiles
   (`isAtClueTarget`). Also found that the clue data says `clueText` while the
   code read `riddleText`, so riddles rendered empty text. Both fixed.
-- **locale**: 39 Spanish keys for the loot window and the character sheet.
-  Item names and NPC speech stay English on purpose.
+- **locale**: superseded — Spanish was removed and the game is English only
+  (`i18n.ts` is the identity; old `"es"` saves load as English).
 - **qa**: 26 checks added: 8 story quests, 27 QP, 20 codex entries, clue tiles
   inside their zone, endgame clamping, boss stat blocks at combat 150 or lower.
 - **head dev**: clicking a riddle target NPC now really solves the step; the
@@ -84,5 +84,5 @@ against a mid-range Android phone, not a desktop browser.
 | hud | systems | landscape 860x400 and 640x360, dialogs over the HUD |
 | canvas | hud | drawing cost and legibility under the HUD |
 | systems | balance | the first ten minutes: quests, hints, rewards |
-| locale | qa | long Spanish strings in landscape, untranslated dead ends |
+| locale | qa | English text fit in landscape, no untranslated dead ends |
 | qa | locale | release checks: saves, placeholders, counts |
