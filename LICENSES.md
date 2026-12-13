@@ -13,7 +13,7 @@ No CC BY-NC / NonCommercial / NoDerivatives / GPL material in the shipped game.
 
 ## CC0 prop sprites (wired 2026-12-09, Walter approved)
 
-14 pre-rendered isometric sprites in `web/src/assets/props/`, derived from
+14 pre-rendered isometric sprites in `web/src/assets/props/` (shipped as .webp), derived from
 Quaternius Fantasy Props MegaKit Standard (https://quaternius.itch.io/fantasy-props-megakit),
 verified CC0 1.0 both on the pack page and in its `License_Standard.txt`.
 Attribution not required; courtesy credit: Quaternius (quaternius.com).
@@ -22,20 +22,20 @@ page says CC0 may be taken; do not generalize to other kits without re-checking.
 
 | Sprite | Source model | License | Where used |
 |---|---|---|---|
-| barrel.png | Barrel.gltf | CC0 1.0 | Starter Isle / Brindle dressing |
-| crate_wooden.png | Crate_Wooden.gltf | CC0 1.0 | Starter Isle / Brindle dressing |
-| chest_wood.png | Chest_Wood.gltf | CC0 1.0 | Starter Isle / Brindle bank |
-| stall_empty.png | Stall_Empty.gltf | CC0 1.0 | Starter Isle / Brindle general store |
-| anvil.png | Anvil.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
-| weapon_stand.png | WeaponStand.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
-| workbench.png | Workbench.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
-| bench.png | Bench.gltf | CC0 1.0 | Starter Isle / Brindle plaza |
-| table_large.png | Table_Large.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
-| bookcase.png | Bookcase_2.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
-| cauldron.png | Cauldron.gltf | CC0 1.0 | Starter Isle / Brindle kitchen |
-| dummy.png | Dummy.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
-| coin_pile.png | Coin_Pile.gltf | CC0 1.0 | Starter Isle / Brindle bank (ground loot, 6x scale) |
-| potion.png | Potion_1.gltf | CC0 1.0 | Starter Isle / Brindle kitchen (ground loot, 4x scale) |
+| barrel.webp | Barrel.gltf | CC0 1.0 | Starter Isle / Brindle dressing |
+| crate_wooden.webp | Crate_Wooden.gltf | CC0 1.0 | Starter Isle / Brindle dressing |
+| chest_wood.webp | Chest_Wood.gltf | CC0 1.0 | Starter Isle / Brindle bank |
+| stall_empty.webp | Stall_Empty.gltf | CC0 1.0 | Starter Isle / Brindle general store |
+| anvil.webp | Anvil.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
+| weapon_stand.webp | WeaponStand.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
+| workbench.webp | Workbench.gltf | CC0 1.0 | Starter Isle / Brindle weapon shop |
+| bench.webp | Bench.gltf | CC0 1.0 | Starter Isle / Brindle plaza |
+| table_large.webp | Table_Large.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
+| bookcase.webp | Bookcase_2.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
+| cauldron.webp | Cauldron.gltf | CC0 1.0 | Starter Isle / Brindle kitchen |
+| dummy.webp | Dummy.gltf | CC0 1.0 | Starter Isle / Brindle guildhall |
+| coin_pile.webp | Coin_Pile.gltf | CC0 1.0 | Starter Isle / Brindle bank (ground loot, 6x scale) |
+| potion.webp | Potion_1.gltf | CC0 1.0 | Starter Isle / Brindle kitchen (ground loot, 4x scale) |
 | NPC voice lines (27 OGG, 1,170,951 B) | Generated offline, Piper v1.2.0 pinned (MIT build tool only; piper ≥1.3 is GPL) | Generated audio; voices public domain (en_US-john-medium LibriVox PD, en_US-ljspeech-medium LJ Speech PD) | web/public/audio/voice/, played by web/src/npcVoice.ts on dialogue open |
 
 No CC BY-NC / NonCommercial / NoDerivatives / GPL material in the shipped game.
@@ -57,4 +57,18 @@ shrine) are not shipped: the game is a 2D canvas renderer with no GLB loader.
 | village_well.webp | prop_village_well_mat2.glb | Original work | Brindle, by the chapel |
 | clue_casket.webp | prop_clue_casket.glb | Original work | Brindle graveyard |
 | lantern_signpost.webp | prop_signpost.glb | Original work | Brindle south gate |
+
+## Blender prop sprites (original renders, art/blender/render_prop.py)
+
+5 isometric sprites in `web/src/assets/props/`, rendered in Blender from
+original procedural models (see `JOBS.md` "Shipped with Blender"). Original
+work, free for commercial use in Eldmere; no attribution required.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| street_lamp.webp | render_prop.py procedural model | Original work | Starter Isle / Brindle dressing (glow) |
+| well_stone.webp | render_prop.py procedural model | Original work | Starter Isle / Brindle dressing |
+| hand_cart.webp | render_prop.py procedural model | Original work | Starter Isle / Brindle dressing |
+| signpost.webp | render_prop.py procedural model | Original work | Starter Isle / Brindle dressing |
+| campfire.webp | render_prop.py procedural model | Original work | Starter Isle / Brindle dressing (glow) |
 
