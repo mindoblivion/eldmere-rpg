@@ -45,6 +45,20 @@ const give = (s: GameState, id: string, n = 1) => { addToInventory(s.player, id,
   check("non-casket ids cannot be used as reward containers", countItem(s.player, "coins") === beforeCoins);
 }
 
+// Guaranteed Theatre of Thorns rewards must not disappear when every
+// inventory slot is occupied; the bank is the overflow destination.
+{
+  const s = fresh();
+  s.zoneId = "theatre_of_thorns";
+  s.player.inventory = Array.from({ length: 28 }, () => ({ itemId: "bronze_sword", amount: 1 })) as any;
+  s.entities.push({ type: "boss_verza", isDead: true } as any);
+  finishThornsRaid(s);
+  check("Thorns full-inventory reward banks the coin payout", s.player.bank.coins === 50000);
+  check("Thorns full-inventory reward banks all four brews", s.player.bank.dawnlight_brew_4 === 4);
+  check("Thorns full-inventory reward banks both combat potions", s.player.bank.super_combat_potion === 2);
+  check("Thorns full-inventory reward is claimed exactly once", s.player.thornsRaidState?.completed === true);
+}
+
 // --- printed casket odds match openCasketItem (ecf lootEngine pools)
 // NOTE (merge 2026-12-11): the loot lane's cc0 loot.ts/progression.ts affix
 // tables do not exist on ecf19ee main; those checks were dropped rather
