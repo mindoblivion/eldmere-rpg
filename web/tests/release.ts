@@ -202,5 +202,18 @@ const hud = readFileSync(join(ROOT, "web", "src", "Hud.tsx"), "utf8");
 check("HUD text respects the 9px floor",
   !/fontSize: 8(\.5)?(?![\d.])/.test(hud));
 
+// Title art: the shipped background sign once read "ELDORIA" and a stray
+// "Legend of the Dragon's Keep" screen sat in web/public/ (copied into the
+// bundle root by Vite) plus two unreferenced Android drawable copies.
+// The one true title background is the StartupScreen import; the strays
+// must not come back.
+check("no stray title art outside web/src/assets",
+  !existsSync(join(ROOT, "web", "public", "title_bg.jpg")) &&
+  !existsSync(join(ROOT, "app", "src", "main", "res", "drawable",
+    "img_title_background_1790986815318.jpg")) &&
+  !existsSync(join(ROOT, "app", "src", "main", "res", "drawable",
+    "title_bg_1797028771441.jpg")) &&
+  existsSync(join(ROOT, "web", "src", "assets", "title_bg.jpg")));
+
 console.log(failures === 0 ? "\nRelease gate passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);
