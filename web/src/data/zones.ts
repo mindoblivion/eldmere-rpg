@@ -85,6 +85,11 @@ function createStarterIsle(): ZoneDefinition {
     { id: "cc0_rock", tileX: 3, tileY: 15 },
     { id: "cc0_wooden_fence", tileX: 5, tileY: 16 },
     { id: "cc0_wooden_fence", tileX: 5, tileY: 17 },
+    // Blender-refine dressing (Dec 13): original trophy/banner/amphora/
+    // scarecrow sprites (see LICENSES.md) — banner by the dock path,
+    // amphorae by the well.
+    { id: "blender_banner_stand", tileX: 10, tileY: 16 },
+    { id: "blender_amphora_cluster", tileX: 13, tileY: 16 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -280,6 +285,14 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "cc0_bed", tileX: 25, tileY: 9 },
     { id: "cc0_torch", tileX: 22, tileY: 26 },
     { id: "cc0_dead_tree", tileX: 9, tileY: 10 },
+    // Blender-refine dressing (Dec 13): trophy in the guildhall, banner
+    // at the plaza's south-east corner, amphorae at the dock and in the
+    // kitchen, scarecrow east of the wheat field.
+    { id: "blender_trophy_cup", tileX: 24, tileY: 11 },
+    { id: "blender_banner_stand", tileX: 22, tileY: 22 },
+    { id: "blender_amphora_cluster", tileX: 30, tileY: 13 },
+    { id: "blender_amphora_cluster", tileX: 16, tileY: 17 },
+    { id: "blender_scarecrow", tileX: 7, tileY: 35 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
