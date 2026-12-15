@@ -386,10 +386,11 @@ jobs:
             return 1
           }
           diag() {
-            local pid crash
+            local pid drop crash
             pid=$(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
-            crash=$(timeout -k 3 35 "$ADB" logcat -d -b crash -t 150 2>/dev/null | tr '\r\n' '  ' | tail -c 600 || true)
-            echo "pid='$pid' crash='${crash//'%'/'%25'}'"
+            drop=$(timeout -k 3 25 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
+            crash=$(timeout -k 3 30 "$ADB" shell logcat -b crash -d -t 100 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
+            echo "pid='$pid' dropbox='${drop//'%'/'%25'}' crash='${crash//'%'/'%25'}'"
           }
           if wait_ready; then
             echo "Release APK rendered the game on the emulator."
@@ -399,7 +400,7 @@ jobs:
           RDIAG=$(diag)
           STAGE=debug
           DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
-          timeout -k 5 30 "$ADB" uninstall com.phatass.eldmere >/dev/null 2>&1 || true
+          timeout -k 5 60 "$ADB" uninstall com.phatass.eldmere > "$RUNNER_TEMP/uninstall.log" 2>&1 || true
           if [ -n "$DEBUG_APK" ] && timeout -k 10 240 "$ADB" install -r "$DEBUG_APK" > "$RUNNER_TEMP/install-debug.log" 2>&1; then
             timeout -k 5 30 "$ADB" shell rm -f "$MARKER" >/dev/null 2>&1 || true
             timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start-debug.log" 2>&1 || true
@@ -409,7 +410,9 @@ jobs:
               echo "::error::[ready] Release APK did not render: $RDIAG | Debug APK also did not render: $(diag)"
             fi
           else
-            echo "::error::[ready] Release APK did not render: $RDIAG | Debug APK install failed."
+            imsg=$(tr '\r\n' '  ' < "$RUNNER_TEMP/install-debug.log" 2>/dev/null | tail -c 300 || true)
+            umsg=$(tr '\r\n' '  ' < "$RUNNER_TEMP/uninstall.log" 2>/dev/null | tail -c 120 || true)
+            echo "::error::[ready] Release APK did not render: $RDIAG | Debug APK install failed (path '$DEBUG_APK'): ${imsg//'%'/'%25'} | uninstall: ${umsg//'%'/'%25'}"
           fi
           timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
           exit 1
