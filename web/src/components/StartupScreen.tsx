@@ -9,6 +9,7 @@ import { t, setLanguage } from "../i18n";
 import { particleCount } from "../mobile";
 import { readErrorLog, errorLogText } from "../errorLog";
 import titleBg from "../assets/title_bg.jpg";
+import { soundEngine } from "../audio";
 
 interface StartupScreenProps {
   onPlay: (playerName: string, characterClass: string, characterEmoji: string) => void;
@@ -52,6 +53,19 @@ const CLASS_OPTIONS = [
 ] as const;
 
 export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch }) => {
+  useEffect(() => {
+    const unlockTitleMusic = () => {
+      soundEngine.startBackgroundMusic("TitleTheme");
+      window.removeEventListener("pointerdown", unlockTitleMusic);
+      window.removeEventListener("keydown", unlockTitleMusic);
+    };
+    window.addEventListener("pointerdown", unlockTitleMusic, { once: true });
+    window.addEventListener("keydown", unlockTitleMusic, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlockTitleMusic);
+      window.removeEventListener("keydown", unlockTitleMusic);
+    };
+  }, []);
   const [settings, setSettings] = useState<GameSettings>(() => {
     const loaded = loadSettings();
     setLanguage(loaded.language);
