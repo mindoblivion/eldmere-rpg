@@ -59,8 +59,17 @@ the `exportSave`, `ready` and `exitToDesktop` methods. It then boots an Android
 only after React has rendered, so a blank WebView fails the build. Logcat is not
 used for the wait: it stalled while software rendering kept the emulator busy.
 
-The emulator can drop off adb or boot slowly on the shared runner. The step
-tries up to 3 times, each on a fresh emulator and adb server. A dropped
+The emulator runs with 2 cores and 3072 MB because the runner has 4 vCPUs, so
+software rendering and the guest do not fight over every core. While the
+WebView loads, one `adb` command can take much longer than 10 s. A slow answer
+is not a lost device: the step waits up to 7 minutes for the marker with 45 s adb
+timeouts, and it reconnects adb when the device is really missing. A try ends
+only when the emulator process exits, when adb answers quickly and the device
+is missing for 2 minutes straight, or when the wait runs out on a live device
+(the page did not render, so no retry).
+
+The emulator can still drop off adb or boot slowly on the shared runner. The
+step tries up to 3 times, each on a fresh emulator and adb server. A dropped
 connection, a boot timeout or a failed install counts as a runner fault and is
 retried. If all 3 tries hit a runner fault, the step emits a warning and passes,
 because the smoke did not run and the app is not proven bad. It also writes

@@ -204,6 +204,8 @@ check("a refused save warns in chat",
     WORKFLOW.includes("GITHUB_STEP_SUMMARY") && WORKFLOW.includes("was not checked on a device"));
   check("a skipped emulator smoke marks the release artifact",
     WORKFLOW.includes("device_check=skipped") && WORKFLOW.includes("steps.emu.outputs.device_check") && WORKFLOW.includes("was not installed on a device"));
+  check("the ready wait gives adb time on a busy emulator",
+    WORKFLOW.includes('45 "$ADB" shell cat "$MARKER"') && WORKFLOW.includes("device_state") && WORKFLOW.includes("reconnect offline"));
   check("the R8 guard covers the ready and exit bridge methods",
     R8.includes("void ready") && R8.includes("exitToDesktop"));
 }

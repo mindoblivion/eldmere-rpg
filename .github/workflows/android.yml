@@ -342,9 +342,15 @@ jobs:
             wait "$EMU_PID" 2>/dev/null || true
             EMU_PID=""
           }
-          # True while adb lists a device in the "device" state.
-          device_online() {
-            timeout -k 3 10 "$ADB" devices 2>/dev/null | grep -qE '[[:space:]]device$'
+          # 0 = adb lists a device in the "device" state, 1 = adb answered
+          # quickly and the device is not there, 2 = adb was too slow to answer
+          # (a busy emulator, not a lost device).
+          device_state() {
+            local out rc
+            out=$(timeout -k 5 25 "$ADB" devices 2>&1); rc=$?
+            if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then return 2; fi
+            if printf '%s' "$out" | grep -qE '[[:space:]]device$'; then return 0; fi
+            return 1
           }
 
           # SDK image and AVD are setup, not a flaky launch. A fault here stops
@@ -395,21 +401,25 @@ jobs:
             # Start each try clean.
             timeout -k 5 30 "$ADB" kill-server >/dev/null 2>&1 || true
             timeout -k 5 30 "$ADB" start-server >/dev/null 2>&1 || true
+            # 2 cores and 3072 MB: the runner has 4 vCPUs. With -cores 4 the
+            # guest and the host software renderer fight for the same CPUs,
+            # and adb answers get very slow while the WebView draws.
             nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
-              -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -no-metrics \
+              -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 -no-metrics \
               > "$RUNNER_TEMP/emulator.log" 2>&1 &
             EMU_PID=$!
-            local i state
+            local i state st
             timeout -k 5 120 "$ADB" wait-for-device >/dev/null 2>&1 \
               || { note "adb never saw the emulator device. kvm: $KVM_STATE"; return 2; }
             # wait-for-device can return while the transport is still offline.
-            for i in $(seq 1 30); do
-              device_online && break
+            for i in $(seq 1 45); do
               kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator process exited before boot. kvm: $KVM_STATE"; return 2; }
+              device_state; st=$?
+              if [ "$st" -eq 0 ]; then break; fi
               sleep 2
             done
             for i in $(seq 1 90); do
-              state=$(timeout -k 3 8 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+              state=$(timeout -k 5 25 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
               if [ "$state" = "1" ]; then return 0; fi
               kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator process exited before boot. kvm: $KVM_STATE"; return 2; }
               if [ $((i % 15)) -eq 0 ]; then
@@ -421,28 +431,53 @@ jobs:
             return 2
           }
 
-          # 0 = ready, 1 = the page never rendered, 2 = emulator or adb died.
+          # 0 = ready, 1 = the device stayed up but the page never rendered,
+          # 2 = the emulator or adb went away for good.
+          #
+          # A busy emulator makes adb slow: while the WebView loads with
+          # software rendering, one `adb shell` can take far more than 10 s.
+          # A slow adb answer is not a lost device, so a timeout never counts
+          # as a dropped device here. An earlier version used 10 s timeouts and
+          # 5 missed probes (about 15 s), so a slow device looked dead and the
+          # try ended before the first render finished. Now only two things end
+          # a try: the emulator process exits, or adb answers quickly and the
+          # device is missing for 2 minutes straight. The wait lasts 7 minutes.
           wait_ready() {
-            local i got devmiss devs
-            devmiss=0
-            for i in $(seq 1 40); do
-              got=$(timeout -k 3 10 "$ADB" shell cat "$MARKER" 2>/dev/null | tr -d '\r' || true)
-              if [ "$got" = "ready" ]; then return 0; fi
-              kill -0 "$EMU_PID" 2>/dev/null || return 2
-              devs=$(timeout -k 3 10 "$ADB" devices 2>/dev/null || true)
-              if printf '%s' "$devs" | grep -qE '[[:space:]]device$'; then
-                devmiss=0
-              else
-                devmiss=$((devmiss + 1))
-                # A device that stays gone for 5 probes is an adb drop, not a
-                # silent app. Ask adb to reconnect, then let the caller retry.
-                if [ "$devmiss" -ge 5 ]; then
-                  timeout -k 3 15 "$ADB" reconnect offline >/dev/null 2>&1 || true
+            local start now got st devmiss_since recon
+            start=$SECONDS
+            devmiss_since=0
+            recon=0
+            READY_ELAPSED=0
+            while [ $((SECONDS - start)) -lt 420 ]; do
+              got=$(timeout -k 5 45 "$ADB" shell cat "$MARKER" 2>/dev/null | tr -d '\r' || true)
+              if [ "$got" = "ready" ]; then
+                READY_ELAPSED=$((SECONDS - start))
+                return 0
+              fi
+              kill -0 "$EMU_PID" 2>/dev/null || { READY_ELAPSED=$((SECONDS - start)); return 2; }
+              device_state; st=$?
+              if [ "$st" -eq 0 ]; then
+                devmiss_since=0
+                recon=0
+              elif [ "$st" -eq 1 ]; then
+                now=$SECONDS
+                if [ "$devmiss_since" -eq 0 ]; then devmiss_since=$now; fi
+                # Ask adb to bring the transport back, about every 12 s.
+                if [ $((now - recon)) -ge 12 ]; then
+                  echo "::notice::[ready] adb does not list the device; reconnecting."
+                  timeout -k 5 20 "$ADB" reconnect offline >/dev/null 2>&1 || true
+                  recon=$now
+                fi
+                if [ $((now - devmiss_since)) -ge 120 ]; then
+                  echo "::notice::[ready] adb has not listed the device for 2 minutes."
+                  READY_ELAPSED=$((SECONDS - start))
                   return 2
                 fi
               fi
+              # st=2: adb was too slow to answer, so the device is busy, not gone.
               sleep 3
             done
+            READY_ELAPSED=$((SECONDS - start))
             return 1
           }
 
@@ -450,9 +485,9 @@ jobs:
             local pid drop crash
             local alive devs
             alive=$(kill -0 "$EMU_PID" 2>/dev/null && echo yes || echo no)
-            pid=$(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
-            devs=$(timeout -k 3 10 "$ADB" devices 2>/dev/null | tr '\r\n' '  ' || true)
-            drop=$(timeout -k 3 25 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
+            pid=$(timeout -k 3 25 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
+            devs=$(timeout -k 3 25 "$ADB" devices 2>/dev/null | tr '\r\n' '  ' || true)
+            drop=$(timeout -k 3 30 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
             crash=$(timeout -k 3 30 "$ADB" shell logcat -b crash -d -t 100 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
             echo "emu_alive=$alive pid='$pid' devices='$devs' dropbox='${drop//'%'/'%25'}' crash='${crash//'%'/'%25'}'"
           }
@@ -463,26 +498,30 @@ jobs:
             local r
             boot_emulator || return 2
             STAGE=install
-            timeout -k 10 240 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1
+            timeout -k 10 300 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1
             if [ $? -ne 0 ]; then
-              # An install can fail when the device drops off mid-transfer.
-              sleep 5
-              timeout -k 10 240 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
+              # An install can fail when the device is busy or drops off.
+              sleep 10
+              timeout -k 10 300 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
                 || { note "adb install failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/install.log" | tail -c 500)"; return 2; }
             fi
-            timeout -k 5 30 "$ADB" logcat -c >/dev/null 2>&1 || true
+            timeout -k 5 40 "$ADB" logcat -c >/dev/null 2>&1 || true
             STAGE=launch
-            timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
+            timeout -k 5 120 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
             sleep 3
             echo "::notice::[launch] pid after start: $(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)"
             STAGE=ready
             wait_ready
             r=$?
-            if [ "$r" -eq 0 ]; then return 0; fi
+            if [ "$r" -eq 0 ]; then
+              echo "::notice::[ready] marker seen ${READY_ELAPSED}s after launch."
+              return 0
+            fi
             if [ "$r" -eq 2 ]; then
-              note "The emulator or adb went away while the page was loading. kvm: $KVM_STATE"
+              note "The emulator or adb went away ${READY_ELAPSED}s after launch: $(diag). kvm: $KVM_STATE"
               return 2
             fi
+            echo "::notice::[ready] No marker after ${READY_ELAPSED}s on a live device."
             return 1
           }
 
