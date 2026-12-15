@@ -313,8 +313,11 @@ jobs:
           SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n1)"
           [ -x "$SDKM" ] || fail "sdkmanager not found under ANDROID_HOME=$ANDROID_HOME."
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
-          yes | "$SDKM" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > "$RUNNER_TEMP/sdk.log" 2>&1 \
-            || fail "sdkmanager install failed: $(tail -n 4 "$RUNNER_TEMP/sdk.log" | tr '\n' ' ')"
+          # No `yes |` here: with pipefail, yes dies on SIGPIPE and fails the step.
+          if ! "$SDKM" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > "$RUNNER_TEMP/sdk.log" 2>&1; then
+            echo "::error::sdkmanager install failed: $(tr '\r' '\n' < "$RUNNER_TEMP/sdk.log" | tail -n 6 | tr '\n' ' ' | cut -c1-600)"
+            exit 1
+          fi
           [ -x "$ANDROID_HOME/emulator/emulator" ] || fail "The emulator binary is missing after install."
           AVDM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager 2>/dev/null | tail -n1)"
           echo no | "$AVDM" create avd -n smoke -k "system-images;android-34;google_apis;x86_64" --force > "$RUNNER_TEMP/avd.log" 2>&1 \
