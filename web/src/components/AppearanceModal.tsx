@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useEffect } from "react";
+import { pushBackHandler } from "../backStack";
 import type { GameState, PlayerAppearance } from "../engine";
 import { updatePlayerAppearance, addChat } from "../engine";
 import { soundEngine } from "../audio";
@@ -54,6 +55,8 @@ const TRIM_DYES = [
 ];
 
 export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate, onClose }) => {
+  useEffect(() => pushBackHandler(() => { onClose(); return true; }), [onClose]);
+
   const app: PlayerAppearance = state.player.appearance ?? {
     hairStyle: "short",
     hairColor: "#4a3220",
