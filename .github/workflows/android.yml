@@ -296,40 +296,60 @@ jobs:
       # EldmereAndroid.ready() when React has rendered, and the shell logs
       # ELDMERE_READY. A blank white screen never sends it, so this step fails.
       - name: Boot emulator and launch the release APK
-        timeout-minutes: 20
+        timeout-minutes: 25
         shell: bash
         run: |
-          set -euo pipefail
-          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
-          test -s "$APK"
+          set -uo pipefail
+          fail() {
+            echo "::error::$1"
+            echo "--- emulator.log (tail) ---"
+            tail -n 30 "$RUNNER_TEMP/emulator.log" 2>/dev/null || true
+            exit 1
+          }
+          APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -n 1)
+          [ -s "$APK" ] || fail "No release APK was built."
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
           ADB="$(command -v adb || echo "$ANDROID_HOME/platform-tools/adb")"
-          SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n1)"
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
-          AVDM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | tail -n1)"
-          echo no | "$AVDM" create avd -n smoke -k "system-images;android-34;google_apis;x86_64" --force > /dev/null
-          "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n1)"
+          [ -x "$SDKM" ] || fail "sdkmanager not found under ANDROID_HOME=$ANDROID_HOME."
+          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
+          yes | "$SDKM" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > "$RUNNER_TEMP/sdk.log" 2>&1 \
+            || fail "sdkmanager install failed: $(tail -n 4 "$RUNNER_TEMP/sdk.log" | tr '\n' ' ')"
+          [ -x "$ANDROID_HOME/emulator/emulator" ] || fail "The emulator binary is missing after install."
+          AVDM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager 2>/dev/null | tail -n1)"
+          echo no | "$AVDM" create avd -n smoke -k "system-images;android-34;google_apis;x86_64" --force > "$RUNNER_TEMP/avd.log" 2>&1 \
+            || fail "avdmanager create failed: $(tail -n 3 "$RUNNER_TEMP/avd.log" | tr '\n' ' ')"
+          ls -l /dev/kvm 2>&1 || true
+          nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
           EMU_PID=$!
-          for i in $(seq 1 120); do
-            [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
-            sleep 2
+          booted=0
+          for i in $(seq 1 100); do
+            state=$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')
+            if [ "$state" = "1" ]; then booted=1; break; fi
+            kill -0 "$EMU_PID" 2>/dev/null || fail "The emulator process exited before boot."
+            sleep 3
           done
-          "$ADB" shell getprop sys.boot_completed | grep -q 1
-          "$ADB" install -r "$APK"
+          [ "$booted" = "1" ] || fail "The emulator did not finish booting in 300 s."
+          "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
+            || fail "adb install failed: $(tail -n 3 "$RUNNER_TEMP/install.log" | tr '\n' ' ')"
           "$ADB" logcat -c
-          "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity || true
-          for i in $(seq 1 60); do
-            if "$ADB" logcat -d | grep -q "ELDMERE_READY"; then
-              echo "Release APK rendered the game on the emulator."
-              "$ADB" emu kill || kill "$EMU_PID" || true
-              exit 0
-            fi
+          "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
+          ready=0
+          for i in $(seq 1 45); do
+            "$ADB" logcat -d -s Eldmere:I chromium:* > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
+            if grep -q "ELDMERE_READY" "$RUNNER_TEMP/logcat.txt" 2>/dev/null; then ready=1; break; fi
             sleep 2
           done
-          echo "::error::The release APK did not render the game within 120 s (no ELDMERE_READY in logcat)."
-          "$ADB" logcat -d -s Eldmere:* chromium:* | tail -n 40
-          "$ADB" emu kill || kill "$EMU_PID" || true
-          exit 1
+          if [ "$ready" != "1" ]; then
+            echo "::error::The release APK did not render the game within 90 s (no ELDMERE_READY in logcat)."
+            tail -n 40 "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
+            "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
+            exit 1
+          fi
+          echo "Release APK rendered the game on the emulator."
+          "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
+          exit 0
 
       - name: Clean up keystore
         if: always()
