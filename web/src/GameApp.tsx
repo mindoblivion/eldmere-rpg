@@ -12,6 +12,7 @@ import { loadSettings, saveSettings, type GameSettings } from "./settings";
 import { hasValidSave } from "./saveSlots";
 import { soundEngine } from "./audio";
 import { stopNpcVoice } from "./npcVoice";
+import { installBackBridge, pushBackHandler } from "./backStack";
 
 export interface GameAppProps {
   playerName: string;
@@ -49,8 +50,24 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   const pendingDialogRef = useRef<string | null>(null);
 
   const [showJoystick, setShowJoystick] = useState(true);
+  // Android Back opens this pause card instead of closing the app. A thumb
+  // tap on Back used to end the session at once, mid-fight, with no confirm.
+  const [exitPrompt, setExitPrompt] = useState(false);
 
   const forceUpdate = useCallback(() => setRender(r => r + 1), []);
+
+  // Back closes one layer at a time: pause card, dialog, open panel. With
+  // nothing open it shows the pause card. The Hud adds its own drawers.
+  useEffect(() => {
+    installBackBridge();
+    return pushBackHandler(() => {
+      if (exitPrompt) { setExitPrompt(false); return true; }
+      if (dialogEntity) { setDialogEntity(null); return true; }
+      if (activeTab) { setActiveTab(""); return true; }
+      setExitPrompt(true);
+      return true;
+    });
+  }, [exitPrompt, dialogEntity, activeTab]);
 
   const handleJoystickMove = useCallback((dx: number, dy: number) => {
     const s = stateRef.current;
@@ -152,6 +169,11 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
+      if (exitPrompt) {
+        setExitPrompt(false);
+        e.preventDefault();
+        return;
+      }
       if (dialogEntity) {
         setDialogEntity(null);
         e.preventDefault();
@@ -164,7 +186,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [dialogEntity, activeTab]);
+  }, [dialogEntity, activeTab, exitPrompt]);
 
   // Desktop walking: WASD and arrow keys. A press takes one step through the
   // same blocked-tile rule as the thumbstick; holding the key keeps the path
@@ -571,6 +593,69 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
             forceUpdate();
           }}
         />
+      )}
+
+      {/* Android Back pause card. Shown by the Back button, closed by Back,
+          Escape, Keep playing or Save and exit. */}
+      {exitPrompt && (
+        <div
+          data-hud="exit-confirm"
+          style={{
+            position: "absolute", top: 0, left: 0, right: 0, bottom: 0,
+            background: "rgba(0,0,0,0.72)", zIndex: 1200,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            padding: 10,
+          }}
+        >
+          <div style={{
+            width: "min(320px, calc(100vw - 24px))",
+            background: "#1E1813", border: "2px solid #C9A227", borderRadius: 8,
+            padding: "12px 14px", color: "#FFF",
+            fontFamily: "monospace, sans-serif", boxShadow: "0 10px 25px rgba(0,0,0,0.8)",
+          }}>
+            <div style={{ color: "#FFD700", fontSize: 13, fontWeight: "bold", marginBottom: 4 }}>
+              Leave Eldmere?
+            </div>
+            <p style={{ color: "#C0B29F", fontSize: 10, margin: "0 0 10px" }}>
+              Your hero is saved on this device.
+            </p>
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                data-hud="exit-stay"
+                onClick={() => setExitPrompt(false)}
+                style={{
+                  flex: 1, minHeight: 44, borderRadius: 6, cursor: "pointer",
+                  background: "#5A4833", border: "1.5px solid #FFEE33",
+                  color: "#FFEE33", fontSize: 11, fontWeight: "bold",
+                }}
+              >
+                Keep playing
+              </button>
+              <button
+                type="button"
+                data-hud="exit-leave"
+                onClick={() => {
+                  saveGameState(stateRef.current);
+                  const bridge = (globalThis as any).EldmereAndroid;
+                  if (bridge && typeof bridge.exitToDesktop === "function") {
+                    try { bridge.exitToDesktop(); } catch (_e) { setExitPrompt(false); }
+                  } else {
+                    // Web and test builds: close the card, stay in the game.
+                    setExitPrompt(false);
+                  }
+                }}
+                style={{
+                  flex: 1, minHeight: 44, borderRadius: 6, cursor: "pointer",
+                  background: "#2e251f", border: "1.5px solid #8D6E63",
+                  color: "#F5E6C8", fontSize: 11, fontWeight: "bold",
+                }}
+              >
+                Save and exit
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

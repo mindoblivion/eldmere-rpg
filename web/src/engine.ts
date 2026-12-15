@@ -377,11 +377,26 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       raidState: state.player.raidState ?? null,
       thornsRaidState: state.player.thornsRaidState ?? null,
     };
-    return writeSaveText(JSON.stringify(saveData), now);
+    const ok = writeSaveText(JSON.stringify(saveData), now);
+    if (!ok) warnSaveFailed(state, now);
+    return ok;
   } catch (_e) {
     // A state that cannot be serialized must not crash the game loop.
+    warnSaveFailed(state, now);
     return false;
   }
+}
+
+// One chat warning per minute. Autosave runs every 5 seconds, so without the
+// throttle a full disk would fill the chat with copies of the same line. A
+// refused write used to be silent: the player played on with no save.
+let lastSaveWarnAt = 0;
+export const SAVE_FAILED_MESSAGE = "⚠️ Save failed: device storage is full or blocked. Export your save from Settings > Save.";
+function warnSaveFailed(state: GameState, now: number): void {
+  if (!state || !Array.isArray(state.chatLogs)) return;
+  if (now - lastSaveWarnAt < 60_000) return;
+  lastSaveWarnAt = now;
+  addChat(state, SAVE_FAILED_MESSAGE, "#FF4444");
 }
 
 // Save migration: pre-1.0 builds used different internal IDs. Rename old

@@ -42,6 +42,8 @@ export interface StoryQuest {
   intro: string[];
   /** NPC lines shown when the quest is ready to hand in. */
   completeText: string[];
+  /** Hand-in lines per branch. The key is the choiceId that selects them. */
+  choiceCompleteText?: Record<string, string[]>;
   choices?: StoryChoice[];
   giverNpc: string;
   /** Second NPC that can hand the quest in (e.g. the ghost, not the priest). */
@@ -220,6 +222,15 @@ export const STORY_QUESTS: StoryQuest[] = [
     completeText: [
       "Guildmaster Brian: 'The Ninth Lantern burns. Eldmere remembers your name.'",
     ],
+    // The branch chosen here changes the closing scene of the story in Act 5.
+    choiceCompleteText: {
+      relight_with_prayer: [
+        "Guildmaster Brian: 'The Ninth Lantern burns with a quiet, steady flame. Eldmere remembers your name.'",
+      ],
+      relight_with_steel: [
+        "Guildmaster Brian: 'The Ninth Lantern burns like a forge mouth. Eldmere remembers your name.'",
+      ],
+    },
     giverNpc: "npc_shopkeeper_weapons",
     requires: "act2_fall_of_embermaw",
     // The first real branch: the player decides how the last lantern is lit.
@@ -299,6 +310,18 @@ export const STORY_QUESTS: StoryQuest[] = [
     completeText: [
       "Guildmaster Brian: 'Nine lanterns burn, and the last one burns for you. The Ninth Oath is sworn.'",
     ],
+    // Two endings. The key is the Act 3 choice, so how the player lit the
+    // Ninth Lantern changes the last scene of the game.
+    choiceCompleteText: {
+      relight_with_prayer: [
+        "Guildmaster Brian: 'Nine lanterns burn, and the last one burns for you. The Ninth Oath is sworn.'",
+        "The flame you lit with prayer carries you home. Lantern Keepers lift a lamp as you pass.",
+      ],
+      relight_with_steel: [
+        "Guildmaster Brian: 'Nine lanterns burn, and the last one burns for you. The Ninth Oath is sworn.'",
+        "The flame you struck from steel rings in your wake. Iron Vow smiths bow their heads as you pass.",
+      ],
+    },
     giverNpc: "npc_shopkeeper_weapons",
     requires: "act4_sigil_of_the_wild",
     objectives: [
@@ -645,6 +668,12 @@ export function completeQuest(state: GameState, questId: string): boolean {
 
   soundEngine.playLevelUpJingle();
   addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} QP)`, "#00FF80");
+  // A branch changes the closing lines of the quest, and of the story when
+  // this is the last quest.
+  const closing = questCompleteLines(state, q);
+  if (closing !== q.completeText) {
+    for (const line of closing) addChat(state, line, "#E0D7FF");
+  }
   unlockCodex(state, CODEX_QUEST_UNLOCKS[questId] ?? []);
   // The last main quest ends the story: point at the long-term goals once.
   if (!STORY_QUESTS.some(other => !player.storyQuests[other.id]?.done)) {
@@ -655,6 +684,23 @@ export function completeQuest(state: GameState, questId: string): boolean {
 
 export function choiceOptions(quest: StoryQuest): StoryChoice[] {
   return quest.choices ?? [];
+}
+
+/** The quest whose closing scene depends on the Act 3 branch. */
+export const BRANCH_ENDING_QUEST = "act5_the_ninth_oath";
+
+/**
+ * Hand-in lines for a quest. A quest with choiceCompleteText shows the lines
+ * for the branch the player picked. The last quest reads the Act 3 choice,
+ * so the ending really differs.
+ */
+export function questCompleteLines(state: GameState, quest: StoryQuest): string[] {
+  if (quest.choiceCompleteText) {
+    const branchQuestId = quest.id === BRANCH_ENDING_QUEST ? "act3_the_ninth_lantern" : quest.id;
+    const choiceId = state.player.storyQuests?.[branchQuestId]?.choiceId;
+    if (choiceId && quest.choiceCompleteText[choiceId]) return quest.choiceCompleteText[choiceId];
+  }
+  return quest.completeText;
 }
 
 export function choicePrompt(quest: StoryQuest): string | null {

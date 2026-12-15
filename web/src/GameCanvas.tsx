@@ -3428,6 +3428,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       {(settings.showFps || /(^|[?&])perf=1/.test(typeof window !== "undefined" ? window.location.search : "")) && (
         <div
           ref={perfRef}
+          data-perf="readout"
           style={{
             position: "absolute",
             bottom: "calc(6px + env(safe-area-inset-bottom))",

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useState } from "react";
+import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { StartupScreen } from "./components/StartupScreen";
 
 // Code-split (fix queue, Dec 9): everything past the title screen — engine,
@@ -21,6 +21,16 @@ interface PlayChoice {
 
 export const App: React.FC = () => {
   const [choice, setChoice] = useState<PlayChoice | null>(null);
+
+  // Tell the Android shell that the page really rendered. The CI emulator
+  // smoke test waits for ELDMERE_READY in logcat: an empty WebView never
+  // sends it. On the web there is no bridge and this is a no-op.
+  useEffect(() => {
+    const bridge = (window as any).EldmereAndroid;
+    try {
+      if (bridge && typeof bridge.ready === "function") bridge.ready();
+    } catch (_e) { /* not on Android */ }
+  }, []);
 
   const handlePlay = useCallback(
     (playerName: string, characterClass: string, characterEmoji: string) => {

@@ -98,7 +98,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                           ...buttonStyle,
                           whiteSpace: "nowrap",
                           flex: "0 0 auto",
-                          background: settings.videoQuality === quality ? "#4caf50" : "#2e251f",
+                          background: settings.videoQuality === quality ? "#2E7D32" : "#2e251f",
                           borderColor: settings.videoQuality === quality ? "#FFEE33" : "#5a4a3a",
                         }}
                       >
@@ -122,7 +122,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                         onClick={() => updateSetting(s => { s.screenFilter = filter.id; })}
                         style={{
                           ...buttonStyle,
-                          background: settings.screenFilter === filter.id ? "#2196F3" : "#2e251f",
+                          background: settings.screenFilter === filter.id ? "#1565C0" : "#2e251f",
                           borderColor: settings.screenFilter === filter.id ? "#FFEE33" : "#5a4a3a",
                         }}
                       >
@@ -139,7 +139,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.reduceMotion = true; })}
                       style={{
                         ...buttonStyle,
-                        background: settings.reduceMotion ? "#4caf50" : "#2e251f",
+                        background: settings.reduceMotion ? "#2E7D32" : "#2e251f",
                         borderColor: settings.reduceMotion ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
@@ -149,14 +149,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.reduceMotion = false; })}
                       style={{
                         ...buttonStyle,
-                        background: !settings.reduceMotion ? "#2196F3" : "#2e251f",
+                        background: !settings.reduceMotion ? "#1565C0" : "#2e251f",
                         borderColor: !settings.reduceMotion ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
                       {t("OFF")}
                     </button>
                   </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                  <p style={{ fontSize: 9, color: "#9E8F80", margin: 0 }}>
                     {t("Stops bobbing, drifting sparks and rising damage numbers. The phone setting is used on first load.")}
                   </p>
                 </div>
@@ -168,7 +168,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.showFps = true; })}
                       style={{
                         ...buttonStyle,
-                        background: settings.showFps ? "#4caf50" : "#2e251f",
+                        background: settings.showFps ? "#2E7D32" : "#2e251f",
                         borderColor: settings.showFps ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
@@ -178,14 +178,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.showFps = false; })}
                       style={{
                         ...buttonStyle,
-                        background: !settings.showFps ? "#2196F3" : "#2e251f",
+                        background: !settings.showFps ? "#1565C0" : "#2e251f",
                         borderColor: !settings.showFps ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
                       {t("OFF")}
                     </button>
                   </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                  <p style={{ fontSize: 9, color: "#9E8F80", margin: 0 }}>
                     {t("Small frame-rate readout at the bottom left. Use it to report a slow phone.")}
                   </p>
                 </div>
@@ -199,7 +199,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                         onClick={() => updateSetting(s => { s.textScale = scale; })}
                         style={{
                           ...buttonStyle,
-                          background: settings.textScale === scale ? "#4caf50" : "#2e251f",
+                          background: settings.textScale === scale ? "#2E7D32" : "#2e251f",
                           borderColor: settings.textScale === scale ? "#FFEE33" : "#5a4a3a",
                         }}
                       >
@@ -207,7 +207,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       </button>
                     ))}
                   </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                  <p style={{ fontSize: 9, color: "#9E8F80", margin: 0 }}>
                     {t("Makes the labels at the top of the game bigger. Use it when the small text is hard to read.")}
                   </p>
                 </div>
@@ -219,7 +219,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.batterySaver = true; })}
                       style={{
                         ...buttonStyle,
-                        background: settings.batterySaver ? "#4caf50" : "#2e251f",
+                        background: settings.batterySaver ? "#2E7D32" : "#2e251f",
                         borderColor: settings.batterySaver ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
@@ -229,25 +229,25 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.batterySaver = false; })}
                       style={{
                         ...buttonStyle,
-                        background: !settings.batterySaver ? "#2196F3" : "#2e251f",
+                        background: !settings.batterySaver ? "#1565C0" : "#2e251f",
                         borderColor: !settings.batterySaver ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
                       {t("OFF")}
                     </button>
                   </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                  <p style={{ fontSize: 9, color: "#9E8F80", margin: 0 }}>
                     {t("Draws at 30 frames per second. The phone stays cooler and the battery lasts longer.")}
                   </p>
                 </div>
 
-                <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 12 }}>
+                <p style={{ fontSize: 9, color: "#9E8F80", marginTop: 12 }}>
                   {t("💡 Display settings apply instantly to improve framerates on low-end mobile devices and tablets.")}
                 </p>
 
                 <div style={{ marginTop: 24, borderTop: "1px solid #42372A", paddingTop: 12 }}>
                   <label style={{ ...labelStyle, color: "#FF4444" }}>{t("⚠️ Reset Character State:")}</label>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: "2px 0 6px 0" }}>
+                  <p style={{ fontSize: 9, color: "#9E8F80", margin: "2px 0 6px 0" }}>
                     {t("Permanently wipe your adventurer save, items, equipment, and levels to start fresh.")}
                   </p>
                   <button
@@ -315,7 +315,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   </label>
                 </div>
 
-                <p style={{ fontSize: 9, color: "#8a7a6a", marginTop: 16 }}>
+                <p style={{ fontSize: 9, color: "#9E8F80", marginTop: 16 }}>
                   {t("🔊 Rest assured that ambient noises and battle hit markers scale directly with SFX options.")}
                 </p>
               </div>
@@ -327,7 +327,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 <p style={{ fontSize: 10, color: "#aaa", marginBottom: 12 }}>
                   {t("Eldmere: The Ninth Oath is offline with no accounts. Your hero is stored only on this device. Export a backup file before switching devices or clearing app data.")}
                 </p>
-                <p style={{ fontSize: 9, color: "#8a7a6a", marginBottom: 8 }}>
+                <p style={{ fontSize: 9, color: "#9E8F80", marginBottom: 8 }}>
                   {saveHealthText()}
                 </p>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -418,7 +418,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.autoEat = true; })}
                       style={{
                         ...buttonStyle,
-                        background: settings.autoEat ? "#4caf50" : "#2e251f",
+                        background: settings.autoEat ? "#2E7D32" : "#2e251f",
                         borderColor: settings.autoEat ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
@@ -428,44 +428,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       onClick={() => updateSetting(s => { s.autoEat = false; })}
                       style={{
                         ...buttonStyle,
-                        background: !settings.autoEat ? "#2196F3" : "#2e251f",
+                        background: !settings.autoEat ? "#1565C0" : "#2e251f",
                         borderColor: !settings.autoEat ? "#FFEE33" : "#5a4a3a",
                       }}
                     >
                       {t("OFF")}
                     </button>
                   </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
+                  <p style={{ fontSize: 9, color: "#9E8F80", margin: 0 }}>
                     {t("Eats the best plain food in your bag under half health. Potions stay yours to use.")}
-                  </p>
-                </div>
-
-                <div style={{ ...controlRowStyle, marginBottom: 10, marginTop: 10 }}>
-                  <label style={labelStyle}>{t("Show HUD test button:")}</label>
-                  <div style={{ display: "flex", gap: 6 }}>
-                    <button
-                      onClick={() => updateSetting(s => { s.debugHud = true; })}
-                      style={{
-                        ...buttonStyle,
-                        background: settings.debugHud ? "#4caf50" : "#2e251f",
-                        borderColor: settings.debugHud ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("ON")}
-                    </button>
-                    <button
-                      onClick={() => updateSetting(s => { s.debugHud = false; })}
-                      style={{
-                        ...buttonStyle,
-                        background: !settings.debugHud ? "#2196F3" : "#2e251f",
-                        borderColor: !settings.debugHud ? "#FFEE33" : "#5a4a3a",
-                      }}
-                    >
-                      {t("OFF")}
-                    </button>
-                  </div>
-                  <p style={{ fontSize: 9, color: "#8a7a6a", margin: 0 }}>
-                    {t("Adds a small test button. It shows the quest toast and the enemy panel for a few seconds.")}
                   </p>
                 </div>
 
@@ -517,8 +488,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                             })}
                             style={{
                               ...pluginToggleBtnStyle,
-                              background: enabled ? "#4caf50" : "#2e251f",
-                              color: enabled ? "#FFF" : "#8a7a6a",
+                              background: enabled ? "#2E7D32" : "#2e251f",
+                              color: enabled ? "#FFF" : "#9E8F80",
                             }}
                           >
                             {enabled ? t("ACTIVE") : t("DISABLED")}

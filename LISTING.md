@@ -1,4 +1,4 @@
-# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-11)
+# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-15)
 
 Title (23/30): Eldmere: The Ninth Oath
 Short description (75/80): Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
@@ -10,7 +10,8 @@ out and the dead are restless.
 
 • A five-act story: eight story quests from a cold kitchen hearth in Brindle
   to the Ninth Oath at the broken halls of the Emberwilds, with one real branch
-  and three factions that track your standing
+  that sets your standing with three factions and changes the closing scene of
+  the story
 • 21 skills to train at your own pace, plus three oath skills (Oathkeeping,
   Wardcraft, Cartography): combat, mining, fishing, cooking, smithing, farming,
   herbalism, thieving, agility, construction and more
@@ -34,7 +35,9 @@ options in Settings > Save.
 Category: Role Playing. Tags: offline, single player, fantasy, cute.
 Assets: icon 512x512 (store-assets/store-icon-512.png), feature graphic
 1024x500 (store-assets/feature-graphic-1024x500.png), >=2 phone screenshots
-(store-assets/screenshots/) captured from the signed build on a real device.
+(store-assets/screenshots/, 1280x720 captures of the 1.1.0 build). Replace them
+with captures from the signed build on a real phone before upload (RELEASE.md
+step 9).
 Language: English only. The store page is English only too; never claim a
 second language.
 `npm run test:release` checks the lengths, the counts, the art sizes and these
@@ -45,6 +48,5 @@ Also keep out of the page: Spanish, or any count that `test:release` cannot
 find in the data.
 The guild hall, market and records in-game are solo/offline features and are
 described that way in the app.
-Unshipped, do not list until the data exists: multiple endings (Act 3 has one
-branch, but it does not change the ending yet), fletching recipes, and the
-Emberwilds world bosses' unique art.
+Unshipped, do not list until the data exists: separate quests or rewards per
+branch, fletching recipes, and the Emberwilds world bosses' unique art.
