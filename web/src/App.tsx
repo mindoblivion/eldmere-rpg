@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { StartupScreen } from "./components/StartupScreen";
+import { soundEngine } from "./audio";
 
 // Code-split (fix queue, Dec 9): everything past the title screen — engine,
 // tick loop, GameCanvas, Hud, Dialogs, story/loot data, audio — is in the
@@ -34,6 +35,7 @@ export const App: React.FC = () => {
 
   const handlePlay = useCallback(
     (playerName: string, characterClass: string, characterEmoji: string) => {
+      soundEngine.startBackgroundMusic("FirstSteps");
       setChoice({ playerName, characterClass, characterEmoji });
     },
     []
