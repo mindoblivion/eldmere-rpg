@@ -49,30 +49,36 @@ export function openCasketItem(state: GameState, casketItemId: string): void {
 
   let coins = 5000;
   const rewards: string[] = [];
+  const bankedOverflow: string[] = [];
+  const grantReward = (itemId: string, amount: number) => {
+    if (addRewardOrBank(player, itemId, amount) === "bank") {
+      bankedOverflow.push(`${amount}x ${itemId}`);
+    }
+  };
 
   if (casketItemId.includes("master")) {
     coins = Math.floor(Math.random() * 150000) + 100000;
     const pool = ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "dragon_scimitar"];
     rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    addRewardOrBank(player, "blood_rune", 150);
+    grantReward("blood_rune", 150);
   } else if (casketItemId.includes("hard")) {
     coins = Math.floor(Math.random() * 50000) + 25000;
     const pool = ["dragon_scimitar", "dragon_platelegs", "trimmed_rune_armor", "prayer_potion_4"];
     rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    addRewardOrBank(player, "death_rune", 50);
+    grantReward("death_rune", 50);
   } else {
     coins = Math.floor(Math.random() * 10000) + 2500;
     const pool = ["steel_scimitar", "iron_full_helm", "prayer_potion_4", "cooked_shark"];
     rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    addRewardOrBank(player, "air_rune", 100);
+    grantReward("air_rune", 100);
   }
 
-  addRewardOrBank(player, "coins", coins);
+  grantReward("coins", coins);
   for (const r of rewards) {
-    addRewardOrBank(player, r, 1);
+    grantReward(r, 1);
     recordCollection(state, r, 1);
     const item = getItem(r);
-    addChat(state, `🎁 CASKET REWARD: ${item.iconEmoji} ${item.name} + ${coins} Coins!`, "#00FF80");
+    addChat(state, `🎁 CASKET REWARD: ${item.iconEmoji} ${item.name} + ${coins} Coins!${bankedOverflow.length ? ` Banked overflow: ${bankedOverflow.join(", ")}.` : ""}`, "#00FF80");
   }
 }
 
