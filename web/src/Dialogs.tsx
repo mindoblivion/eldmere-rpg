@@ -12,6 +12,7 @@ import {
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
+import { AppearanceModal } from "./components/AppearanceModal";
 
 // Tutorial speech is rebuilt on every render and the game renders once per
 // tick, so a bare setTimeout here advanced the step again and again and
@@ -1254,6 +1255,7 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
 
 export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" | "furniture" | "workshop" }> = ({ state, setState, forceUpdate, onClose, initialTab = "rooms" }) => {
   const [tab, setTab] = useState<"rooms" | "furniture" | "workshop">(initialTab);
+  const [showWardrobeModal, setShowWardrobeModal] = useState(false);
   const player = state.player;
   const conLevel = getSkillLevel(player, "construction");
   const cottageBonuses = getCottageBonuses(player);
@@ -1446,10 +1448,42 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                   })
                 )}
               </div>
+
+              <div style={cardStyle}>
+                <div style={{ color: "#FFD700", fontSize: 10.5, fontWeight: "bold", marginBottom: 4 }}>
+                  🪞 {t("Parlour Vanity & Trophy Hall")}
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                  <button
+                    onClick={() => setShowWardrobeModal(true)}
+                    style={{
+                      ...buyBtn,
+                      padding: "6px 8px",
+                      background: "linear-gradient(180deg, #6B4C9A 0%, #42296B 100%)",
+                      border: "1px solid #C89B3C",
+                    }}
+                  >
+                    🪞 {cottageBonuses.hasWardrobe ? t("Open Carved Wardrobe (Style & Dyes)") : t("Customize Hero Style & Dyes")}
+                  </button>
+                  <div style={{ fontSize: 9.5, color: cottageBonuses.hasDragonTrophy ? "#00FF80" : "#AAA" }}>
+                    {cottageBonuses.hasDragonTrophy
+                      ? "🐲 Cinderwyrm Dragon Trophy Mounted! (+5% Attack Power & +2% Crit)"
+                      : "🔒 Craft the Cinderwyrm Dragon Trophy (Lvl 40 Con) to mount it here."}
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </div>
       </div>
+      {showWardrobeModal && (
+        <AppearanceModal
+          state={state}
+          setState={setState}
+          forceUpdate={forceUpdate}
+          onClose={() => setShowWardrobeModal(false)}
+        />
+      )}
     </div>
   );
 };

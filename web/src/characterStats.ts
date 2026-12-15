@@ -36,6 +36,8 @@ export interface CottageBonuses {
   hasWorkbench: boolean;
   hasPortalBrindle: boolean;
   hasPortalVolcano: boolean;
+  hasWardrobe: boolean;
+  hasDragonTrophy: boolean;
   builtCount: number;
 }
 
@@ -58,6 +60,8 @@ export function getCottageBonuses(player: PlayerState): CottageBonuses {
   const hasWorkbench = builtFurniture.has("workbench");
   const hasPortalBrindle = builtFurniture.has("teleport_portal_brindle");
   const hasPortalVolcano = builtFurniture.has("teleport_portal_volcano");
+  const hasWardrobe = builtFurniture.has("wardrobe_carved");
+  const hasDragonTrophy = builtFurniture.has("trophy_case_dragon");
 
   return {
     radianceBonus,
@@ -69,6 +73,8 @@ export function getCottageBonuses(player: PlayerState): CottageBonuses {
     hasWorkbench,
     hasPortalBrindle,
     hasPortalVolcano,
+    hasWardrobe,
+    hasDragonTrophy,
     builtCount: builtFurniture.size,
   };
 }
@@ -187,6 +193,10 @@ export function deriveStats(player: PlayerState): CombatStats {
   const cottage = getCottageBonuses(player);
   if (cottage.hasRepairStand) {
     armorDefense += 2;
+  }
+  if (cottage.hasDragonTrophy) {
+    attackPower += Math.max(2, Math.floor(attackPower * 0.05));
+    critChance += 0.02;
   }
   radianceRegen += cottage.radianceBonus;
 

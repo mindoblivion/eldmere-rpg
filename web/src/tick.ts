@@ -5,7 +5,7 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
   doAgilityObstacle, crossWildernessDitch, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood, createWaveEntity
+  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { getCottageBonuses } from "./characterStats";
@@ -235,6 +235,7 @@ export function gameTick(state: GameState): string | null {
   }
 
   // NPC AI: Boss abilities, aggression, attacks, wandering, respawns
+  const spawnedMinions: WorldEntity[] = [];
   for (const npc of state.entities) {
     if (npc.isDead) {
       npc.deadTicks++;
@@ -244,6 +245,7 @@ export function gameTick(state: GameState): string | null {
         npc.currentHp = npc.maxHp;
         npc.tileX = npc.spawnTileX;
         npc.tileY = npc.spawnTileY;
+        (npc as any).phase2Triggered = false;
       }
       continue;
     }
@@ -269,17 +271,46 @@ export function gameTick(state: GameState): string | null {
         (npc as any).phase2Triggered = true;
         soundEngine.playBossPhaseChange();
         addChat(state, `⚠️ ${npc.name.toUpperCase()} ENRAGES! 'Bruisers! Crush this intruder!' Two Goblin Bruisers rush into the lair!`, "#FF3D00");
+        const conf = COMBAT_NPCS.goblin_bruiser;
         for (let i = 0; i < 2; i++) {
           const spawnX = Math.max(1, npc.tileX + (i === 0 ? -1 : 1));
           const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
-          state.entities.push(createWaveEntity(
-            `minion_bruiser_${Date.now()}_${i}`,
-            "goblin_bruiser",
-            "Grimjaw's Bruiser",
-            "👺",
-            spawnX,
-            spawnY,
-          ));
+          spawnedMinions.push({
+            id: `minion_bruiser_${state.tick}_${i}`,
+            type: "goblin_bruiser",
+            name: conf?.name ?? "Grimjaw's Bruiser",
+            emoji: conf?.emoji ?? "👺",
+            tileX: spawnX,
+            tileY: spawnY,
+            examineText: conf?.examineText ?? "A burly goblin enforcer loyal to Warlord Grimjaw.",
+            combatLevel: conf?.combatLevel ?? 30,
+            currentHp: conf?.hp ?? 50,
+            maxHp: conf?.hp ?? 50,
+            attackSpeed: conf?.attackSpeed ?? 4,
+            maxHit: conf?.maxHit ?? 7,
+            attackLevel: conf?.attackLevel ?? 28,
+            strengthLevel: conf?.strengthLevel ?? 30,
+            defenceLevel: conf?.defenceLevel ?? 25,
+            aggressive: true,
+            aggroRange: 6,
+            wanderRange: 2,
+            respawnTicks: 999999,
+            spawnTileX: spawnX,
+            spawnTileY: spawnY,
+            isDead: false,
+            deadTicks: 0,
+            isResource: false,
+            isCombatNpc: true,
+            isInteractiveObject: false,
+            isNpc: false,
+            isBlocked: false,
+            depleted: false,
+            depletedTicks: 0,
+            defBonus: conf?.defBonus ?? 12,
+            rangedDefBonus: conf?.rangedDefBonus ?? 10,
+            magicDefBonus: conf?.magicDefBonus ?? 5,
+            chatterLines: [],
+          });
         }
       }
 
@@ -302,17 +333,46 @@ export function gameTick(state: GameState): string | null {
         (npc as any).phase2Triggered = true;
         soundEngine.playBossPhaseChange();
         addChat(state, `🔥 EMBERMAW TAKES FLIGHT! (Phase 2) The Cinderwyrm unleashes an apocalyptic firestorm and summons 2 Cinder Whelps!`, "#FF1744");
+        const conf = COMBAT_NPCS.cinder_whelp;
         for (let i = 0; i < 2; i++) {
           const spawnX = Math.max(1, npc.tileX + (i === 0 ? -2 : 2));
           const spawnY = Math.max(1, npc.tileY + (i === 0 ? 1 : -1));
-          state.entities.push(createWaveEntity(
-            `minion_whelp_${Date.now()}_${i}`,
-            "cinder_whelp",
-            "Cinder Whelp",
-            "🦎",
-            spawnX,
-            spawnY,
-          ));
+          spawnedMinions.push({
+            id: `minion_whelp_${state.tick}_${i}`,
+            type: "cinder_whelp",
+            name: conf?.name ?? "Cinder Whelp",
+            emoji: conf?.emoji ?? "🦎",
+            tileX: spawnX,
+            tileY: spawnY,
+            examineText: conf?.examineText ?? "A fiery dragon hatchling defending Embermaw's nest.",
+            combatLevel: conf?.combatLevel ?? 35,
+            currentHp: conf?.hp ?? 45,
+            maxHp: conf?.hp ?? 45,
+            attackSpeed: conf?.attackSpeed ?? 4,
+            maxHit: conf?.maxHit ?? 8,
+            attackLevel: conf?.attackLevel ?? 32,
+            strengthLevel: conf?.strengthLevel ?? 34,
+            defenceLevel: conf?.defenceLevel ?? 28,
+            aggressive: true,
+            aggroRange: 6,
+            wanderRange: 2,
+            respawnTicks: 999999,
+            spawnTileX: spawnX,
+            spawnTileY: spawnY,
+            isDead: false,
+            deadTicks: 0,
+            isResource: false,
+            isCombatNpc: true,
+            isInteractiveObject: false,
+            isNpc: false,
+            isBlocked: false,
+            depleted: false,
+            depletedTicks: 0,
+            defBonus: conf?.defBonus ?? 15,
+            rangedDefBonus: conf?.rangedDefBonus ?? 15,
+            magicDefBonus: conf?.magicDefBonus ?? 10,
+            chatterLines: [],
+          });
         }
       }
 
@@ -511,6 +571,9 @@ export function gameTick(state: GameState): string | null {
         if (!isBlocked(state, cx, cy)) { npc.tileX = cx; npc.tileY = cy; }
       }
     }
+  }
+  if (spawnedMinions.length > 0) {
+    state.entities.push(...spawnedMinions);
   }
 
   return null;

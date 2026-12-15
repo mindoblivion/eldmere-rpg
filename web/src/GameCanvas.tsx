@@ -1,5 +1,5 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
-import type { GameState, WorldEntity } from "./engine";
+import type { GameState, WorldEntity, PlayerAppearance } from "./engine";
 import { activeObjective } from "./storyEngine";
 import { findPath, addChat } from "./engine";
 import { DEPLETION_RESPAWN_TICKS } from "./tick";
@@ -492,6 +492,7 @@ function drawHumanoid(
   opts: {
     moving?: boolean;
     playerClass?: string;
+    appearance?: PlayerAppearance;
     weaponId?: string | null;
     shieldId?: string | null;
     headId?: string | null;
@@ -500,7 +501,16 @@ function drawHumanoid(
 ): boolean {
   let pal: HumanoidPalette | undefined;
   if (type === "player") {
-    pal = PLAYER_PALETTES[opts.playerClass ?? "Hero"] ?? PLAYER_PALETTES.Hero;
+    const basePal = PLAYER_PALETTES[opts.playerClass ?? "Hero"] ?? PLAYER_PALETTES.Hero;
+    const app = opts.appearance;
+    pal = app ? {
+      ...basePal,
+      robe: app.outfitColor || basePal.robe,
+      trim: app.trimColor || basePal.trim,
+      skin: app.skinColor || basePal.skin,
+      hair: app.hairColor || basePal.hair,
+      head: opts.headId ? basePal.head : 0,
+    } : basePal;
   } else if (type === "npc_villager") {
     pal = VILLAGER_PALETTES[Math.abs(opts.seed ?? 0) % VILLAGER_PALETTES.length];
   } else if (type.startsWith("npc_")) {
@@ -663,12 +673,55 @@ function drawHumanoid(
     ctx.closePath();
     ctx.fill();
   } else {
-    // Hair: a cap of hair with a bright edge.
-    ctx.beginPath();
-    ctx.arc(cx, headY - 1 * u, 4.9 * u, Math.PI * 1.04, Math.PI * 1.96);
-    ctx.closePath();
+    // Hair styling (customizable on the player via appearance.hairStyle)
+    const hairStyle = type === "player" ? (opts.appearance?.hairStyle ?? "short") : "short";
     ctx.fillStyle = pal.hair;
-    ctx.fill();
+    if (hairStyle === "bald") {
+      // Polished scalp shine highlight
+      ctx.fillStyle = lighten(pal.skin, 0.28);
+      ctx.beginPath();
+      ctx.arc(cx - 1.4 * u, headY - 2.3 * u, 1.1 * u, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (hairStyle === "long") {
+      // Flowing locks framing the shoulders
+      ctx.beginPath();
+      ctx.arc(cx, headY - 0.8 * u, 5.1 * u, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.lineTo(cx + 5.6 * u, headY + 4.8 * u);
+      ctx.lineTo(cx + 3.4 * u, headY + 4.8 * u);
+      ctx.lineTo(cx + 3.8 * u, headY - 0.4 * u);
+      ctx.lineTo(cx - 3.8 * u, headY - 0.4 * u);
+      ctx.lineTo(cx - 3.4 * u, headY + 4.8 * u);
+      ctx.lineTo(cx - 5.6 * u, headY + 4.8 * u);
+      ctx.closePath();
+      ctx.fill();
+    } else if (hairStyle === "ponytail") {
+      // Top cap + trailing ponytail behind head
+      ctx.beginPath();
+      ctx.ellipse(cx - 4.8 * u, headY + 1.4 * u, 1.8 * u, 4.0 * u, 0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(cx, headY - 1 * u, 4.9 * u, Math.PI * 1.04, Math.PI * 1.96);
+      ctx.closePath();
+      ctx.fill();
+    } else if (hairStyle === "spiky") {
+      // Jagged anime/heroic spikes
+      ctx.beginPath();
+      ctx.moveTo(cx - 4.9 * u, headY - 0.8 * u);
+      ctx.lineTo(cx - 5.2 * u, headY - 5.5 * u);
+      ctx.lineTo(cx - 2.2 * u, headY - 4.2 * u);
+      ctx.lineTo(cx, headY - 7.0 * u);
+      ctx.lineTo(cx + 2.2 * u, headY - 4.2 * u);
+      ctx.lineTo(cx + 5.2 * u, headY - 5.5 * u);
+      ctx.lineTo(cx + 4.9 * u, headY - 0.8 * u);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      // Short: a neat cap of hair
+      ctx.beginPath();
+      ctx.arc(cx, headY - 1 * u, 4.9 * u, Math.PI * 1.04, Math.PI * 1.96);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
 
   // Eyes. The ghost keeps two pale, cold points.
@@ -1182,10 +1235,11 @@ function drawMonster(
     return true;
   }
 
-  if (type === "goblin" || type === "boss_grimjaw") {
-    // Green goblin warrior or massive Grimjaw warlord with horns & battle cleaver
+  if (type === "goblin" || type === "goblin_bruiser" || type === "boss_grimjaw") {
+    // Green goblin warrior, bruiser minion, or massive Grimjaw warlord
     const isGrim = type === "boss_grimjaw";
-    const sc = isGrim ? 1.45 : 1.0;
+    const isBruiser = type === "goblin_bruiser";
+    const sc = isGrim ? 1.45 : isBruiser ? 1.18 : 1.0;
     ctx.save();
     drawShadow(ctx, cx, cy + 2 * u, (isGrim ? 15 : 9) * u, (isGrim ? 7 : 4) * u);
     // Grimjaw battle rage aura ring
@@ -1418,9 +1472,16 @@ function drawMonster(
     return true;
   }
 
-  if (type === "boss_elvarg" || type === "boss_magmaw" || type === "boss_tztok_jad") {
-    // Colossal Fire Dragon / Magma Titan with massive wings, horned skull, and molten chest
+  if (type === "boss_elvarg" || type === "boss_embermaw" || type === "boss_magmaw" || type === "boss_tztok_jad" || type === "cinder_whelp") {
+    // Colossal Fire Dragon / Magma Titan or swift Cinder Whelp minion
+    const isWhelp = type === "cinder_whelp";
+    const ds = isWhelp ? 0.56 : 1.0;
     ctx.save();
+    if (isWhelp) {
+      ctx.translate(cx, cy);
+      ctx.scale(ds, ds);
+      ctx.translate(-cx, -cy);
+    }
     drawShadow(ctx, cx, cy + 4 * u, 22 * u, 10 * u);
     const wingSway = Math.sin(t * 3) * 6 * u;
     // Massive Dragon Wings
@@ -2886,6 +2947,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         const heroDrawn = drawHumanoid(ctx, "player", cx, cy, zoom, nowMs, {
           moving: state.path.length > 0,
           playerClass: state.player.class,
+          appearance: state.player.appearance,
           weaponId: state.player.equipment?.WEAPON,
           shieldId: state.player.equipment?.SHIELD,
           headId: state.player.equipment?.HEAD,
