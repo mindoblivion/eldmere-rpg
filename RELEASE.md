@@ -68,8 +68,16 @@ the `exportSave`, `ready` and `exitToDesktop` methods. It then boots an Android
 only after React has rendered, so a blank WebView fails the build. Logcat is not
 used for the wait: it stalled while software rendering kept the emulator busy.
 
-The emulator runs with 2 cores and 3072 MB because the runner has 4 vCPUs, so
-software rendering and the guest do not fight over every core. While the
+The emulator runs with `-gpu swangle_indirect`, 2 cores and 3072 MB. The
+graphics mode matters most: the emulator's SwiftShader GL path
+(`swiftshader_indirect`) can crash the whole emulator process with SIGSEGV
+while a WebView draws, and then adb loses the device about 45 s after launch.
+`swangle_indirect` (ANGLE on SwiftShader) does not have that crash. Try 2 falls
+back to `swiftshader_indirect` in case ANGLE fails on a runner. The 2 cores and
+3072 MB leave room on the 4 vCPU runner, so software rendering and the guest
+do not fight over every core. When a try fails after launch, the log shows the
+emulator exit code (137 = killed, often for memory; 139 = crash) and the last
+out-of-memory lines from the host. While the
 WebView loads, one `adb` command can take much longer than 10 s. A slow answer
 is not a lost device: the step waits up to 7 minutes for the marker with 45 s adb
 timeouts, and it reconnects adb when the device is really missing. A try ends

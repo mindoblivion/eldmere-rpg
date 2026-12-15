@@ -206,6 +206,8 @@ check("a refused save warns in chat",
     WORKFLOW.includes("device_check=skipped") && WORKFLOW.includes("steps.emu.outputs.device_check") && WORKFLOW.includes("was not installed on a device"));
   check("the ready wait gives adb time on a busy emulator",
     WORKFLOW.includes('45 "$ADB" shell cat "$MARKER"') && WORKFLOW.includes("device_state") && WORKFLOW.includes("reconnect offline"));
+  check("the emulator smoke avoids the crashing SwiftShader GL path by default",
+    WORKFLOW.includes("gpu=swangle_indirect") && WORKFLOW.includes("2) gpu=swiftshader_indirect"));
   check("the R8 guard covers the ready and exit bridge methods",
     R8.includes("void ready") && R8.includes("exitToDesktop"));
 }

@@ -395,7 +395,12 @@ jobs:
           trap on_term TERM
 
           # 0 = booted, 2 = runner fault (emulator died or never came up).
+          # $1 = GPU mode. swangle_indirect is the default: the emulator's
+          # SwiftShader GL path (swiftshader_indirect) can crash the whole
+          # emulator process with SIGSEGV while a WebView draws. The caller
+          # switches to swiftshader_indirect on the second try as a fallback.
           boot_emulator() {
+            local gpu="${1:-swangle_indirect}"
             STAGE=boot
             # A stale adb server from an earlier try can keep a dead transport.
             # Start each try clean.
@@ -404,8 +409,9 @@ jobs:
             # 2 cores and 3072 MB: the runner has 4 vCPUs. With -cores 4 the
             # guest and the host software renderer fight for the same CPUs,
             # and adb answers get very slow while the WebView draws.
+            echo "::notice::[boot] starting the emulator with -gpu $gpu"
             nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
-              -no-snapshot -gpu swiftshader_indirect -memory 3072 -cores 2 -no-metrics \
+              -no-snapshot -gpu "$gpu" -memory 3072 -cores 2 -no-metrics \
               > "$RUNNER_TEMP/emulator.log" 2>&1 &
             EMU_PID=$!
             local i state st
@@ -482,21 +488,34 @@ jobs:
           }
 
           diag() {
-            local pid drop crash
+            local pid drop crash oom status
             local alive devs
             alive=$(kill -0 "$EMU_PID" 2>/dev/null && echo yes || echo no)
+            status="n/a"
+            if [ "$alive" = "no" ]; then
+              # 137 = SIGKILL (often the host out-of-memory killer),
+              # 139 = SIGSEGV (emulator crash), 134 = SIGABRT.
+              wait "$EMU_PID" 2>/dev/null; status=$?
+            fi
+            oom=$(sudo dmesg 2>/dev/null | grep -iE 'killed process|out of memory' | tail -n 2 | tr '\r\n' '  ' | cut -c1-300 || true)
             pid=$(timeout -k 3 25 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
             devs=$(timeout -k 3 25 "$ADB" devices 2>/dev/null | tr '\r\n' '  ' || true)
             drop=$(timeout -k 3 30 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
             crash=$(timeout -k 3 30 "$ADB" shell logcat -b crash -d -t 100 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
-            echo "emu_alive=$alive pid='$pid' devices='$devs' dropbox='${drop//'%'/'%25'}' crash='${crash//'%'/'%25'}'"
+            echo "emu_alive=$alive exit=$status oom='${oom//'%'/'%25'}' pid='$pid' devices='$devs' dropbox='${drop//'%'/'%25'}' crash='${crash//'%'/'%25'}'"
           }
 
           # One full try on a fresh emulator.
           # 0 = pass, 1 = app fault (do not retry), 2 = runner fault (retry).
           attempt() {
-            local r
-            boot_emulator || return 2
+            local r gpu
+            # Try 2 falls back to the other software renderer, in case the
+            # default one crashes on this runner.
+            case "${1:-1}" in
+              2) gpu=swiftshader_indirect;;
+              *) gpu=swangle_indirect;;
+            esac
+            boot_emulator "$gpu" || return 2
             STAGE=install
             timeout -k 10 300 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1
             if [ $? -ne 0 ]; then
@@ -530,7 +549,7 @@ jobs:
           DEADLINE=$((SECONDS + 1980))
           RESULT=1
           for n in 1 2 3; do
-            attempt
+            attempt "$n"
             RESULT=$?
             if [ "$RESULT" -eq 0 ]; then break; fi
             stop_emulator
