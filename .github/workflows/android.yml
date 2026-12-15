@@ -323,8 +323,13 @@ jobs:
           [ -x "$ANDROID_HOME/emulator/emulator" ] || fail "The emulator binary is missing after install."
           AVDM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager 2>/dev/null | tail -n1 || true)"
           [ -x "$AVDM" ] || fail "avdmanager not found under $ANDROID_HOME."
+          # avdmanager and the emulator must look in the same AVD folder.
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$AVDM" create avd -n smoke -k "system-images;android-34;google_apis;x86_64" --force > "$RUNNER_TEMP/avd.log" 2>&1 \
-            || fail "avdmanager create failed: $(tail -n 3 "$RUNNER_TEMP/avd.log" | tr '\n' ' ')"
+            || fail "avdmanager create failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/avd.log" | tail -c 500)"
+          ls "$ANDROID_AVD_HOME" | tr '\n' ' '; echo
           KVM_STATE=$(ls -l /dev/kvm 2>&1 || true)
           echo "kvm: $KVM_STATE"
           nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
