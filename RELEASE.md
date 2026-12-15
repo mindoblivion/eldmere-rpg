@@ -6,7 +6,7 @@
 - Casket runes, coins and the random pool reward are deposited in the bank when inventory capacity is exhausted. The reward chat explicitly lists any banked overflow.
 - Theatre of Thorns guaranteed coins, brews and combat potions also go to the bank when the inventory is full rather than disappearing.
 - Regression coverage verifies absent/non-casket claims, full-inventory reward preservation, one-time raid payout and the player-facing bank-overflow notice.
-- Full web test/build and Playwright smoke passed in CI run 49646480853. Android emulator release smoke is tracked separately; a green web smoke is not device acceptance.
+- Latest main CI run [49651929573](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49651929573) passed the complete seeded web test/build gate and Chromium smoke/performance job. Latest Android bundle run [49651929461](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49651929461) built versionCode 206, passed R8 bridge/signature checks with the disposable key, and successfully installed/launched the release rehearsal APK in the Android emulator. The rehearsal artifact [16932900993](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49651929461/artifacts/16932900993) and debug APK [16933425270](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49651929461/artifacts/16933425270) are CI-only; the rehearsal APK is **NOT FOR PLAY**. Emulator success does not replace real-phone acceptance or production-key signing.
 
 
 Machine-checked parts:
