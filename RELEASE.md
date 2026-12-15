@@ -4,60 +4,107 @@ Machine-checked parts:
 
 ```sh
 cd web
-npm run test:all       # every node suite, including save, combat and loot audits
-npm run typecheck      # src AND tests
+npm run test:all       # typecheck plus every node suite (see the list below)
 npm run build
-npm run test:smoke     # browser smoke + phone layout overlap check (needs Playwright)
+npm run test:smoke     # browser smoke + layout + contrast check (needs Playwright)
+npm run test:perf      # zone frame times + cold start (needs Playwright)
 ```
 
 `npm run test:all` runs typecheck plus playthrough, balance, first-ten,
 first-minute, release, guard, save-system, engine-combat, loot-progression,
-loot-beam, canvas-fx, mobile, mesh-props and regression suites. Latest current-main CI [run 49077778712](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49077778712) passed both `test:all` and the Playwright smoke job, including the casket/raid reward integrity regressions. Latest Android bundle rehearsal [run 49077778701](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49077778701) passed the complete suite, debug APK, disposable-key minified release APK, R8 WebView bridge guard and cleanup; its release APK is versionCode 156 and is NOT FOR PLAY. Device-QA artifact [16660881522](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49077778701/artifacts/16660881522) and debug APK [16661185486](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49077778701/artifacts/16661185486) use a disposable key; the production AAB was not produced because signing secrets are absent.
+loot-beam, canvas-fx, mobile, mesh-props, kenney-props, regression, cc0-props,
+blender-props and story-walk, in that order. Every suite in that list must pass.
 
-CI (`.github/workflows/ci.yml`) now runs the same complete `test:all` gate
-on every push and pull request, in addition to the production web build.
-The separate smoke job installs Chromium and checks 640x360 and 860x400:
-banner, enemy panel, quest toast, chat and tab bar must not overlap, goal
-text must be whole, and Options quality words must fit. The Android bundle workflow also runs the complete suite before building the APK/AAB. It now builds both a minified release APK and AAB, requires all four production signing secrets (`KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD`, `UPLOAD_CERT_SHA256`) together, checks that both artifacts match the expected upload certificate, and verifies that R8 preserves `MainActivity`, `SaveBridge` and `exportSave`. Without production secrets it uploads a clearly marked disposable release APK for device smoke testing only; the throwaway AAB is deleted.
+CI (`.github/workflows/ci.yml`) runs the same complete `test:all` gate and the
+production web build on every push and pull request. The separate smoke job
+installs Chromium and runs `test:smoke` and `test:perf`. The smoke check covers
+640x360, 860x400 and 360x640: banner, enemy panel, quest toast, chat and tab bar
+must not overlap, the goal text must be whole, the Options quality words must
+fit, and every visible text run on a panel must reach 4.5:1 contrast. The perf
+check records the cold start and the p95 frame time in the five main zones
+(Starter Isle, Brindle, Ember Caves, Cindervale Isle, Deep Emberwilds) and fails
+a zone above 50 ms on the headless build machine. That rail catches a zone that
+gets much slower. The phone target (60 fps, p95 under 18 ms) is still
+`DEVICE_TEST.md` steps 4-7.
 
-One real bug came out of that triage and is fixed: eating one bread from the
-starting stack of five used to delete all five, because `removeFromInventory`
-emptied the whole slot for a non-stackable item. It now takes one.
-`.github/workflows/android.yml` builds the debug APK, minified release APK and AAB (signed with a disposable key for rehearsal, production key only when all signing secrets exist) with
-`versionCode = max(run number + 100, 104)` — 103 already shipped and Play
-rejects non-increasing codes, so never upload a hand-built bundle without
-passing `-PVERSION_CODE` above the last shipped code. Suites are seeded
-(`web/tests/seed.ts`) so CI is reproducible; `ELDMERE_TEST_SEED=random`
-runs them unseeded to hunt balance variance.
+`test:guard` checks the features a stale file copy once removed: save export
+through the Android bridge, the daily oath, the bread stack, the Android Back
+bridge, the save-failed chat warning, the crash note on the next launch, the
+`ELDMERE_READY` marker the emulator smoke waits for, and that every Options
+field is really read by the game (no dead switches, no player-facing test
+button).
+
+`test:walk` is the dead-end walk. It proves that every story quest unlocks from
+the opening quests, every objective target (NPC, boss, zone, item) exists,
+every quest giver stands in a zone, every branch can be chosen and handed in,
+the Act 3 branch changes the final scene, the endgame has an open goal, and
+every bounty, slayer task and riddle step has a target that really spawns or
+stands in its zone.
 
 `test:release` covers: title and short description length, listing counts against
-the game data, English-only copy, no unshipped claim, icon 512x512, feature
-graphic 1024x500, two screenshots, targetSdk 36, minSdk 24, landscape lock, no
-network permission, no native `.so` (so the 16 KB page rule does not apply), and
-game art under 1.5 MB.
+the game data, English-only copy, no unshipped claim, no unverified
+device-screenshot claim, icon 512x512, feature graphic 1024x500, two screenshots,
+targetSdk 36, minSdk 24, landscape lock, no network permission, no native `.so`
+(so the 16 KB page rule does not apply), and game art under 1.5 MB.
+
+## Android bundle workflow
+
+`.github/workflows/android.yml` builds the debug APK, the minified release APK
+and the release AAB (signed with the production key only when all four signing
+secrets exist), checks both release signatures, and runs
+`scripts/verify-r8-mapping.sh` so R8 keeps `MainActivity`, `SaveBridge` and
+`exportSave`. It then boots an Android 34 emulator, installs the release APK,
+starts it and waits for `ELDMERE_READY` in logcat: the page calls
+`EldmereAndroid.ready()` only after React has rendered, so a blank WebView fails
+the build.
+
+`versionCode = max(run number + 100, 104)`. Version code 103 already shipped and
+Play rejects non-increasing codes, so never upload a hand-built bundle without
+passing `-PVERSION_CODE` above the last shipped code. Raise
+`VERSION_CODE_FLOOR` whenever a higher code ships outside this workflow.
+
+The production AAB has not been built yet: signing secrets are absent, so the
+workflow uploads a clearly marked disposable-key rehearsal APK for device smoke
+testing and deletes the throwaway AAB. Find the newest green run in the Actions
+tab (do not pin an old run id, and remember artifacts expire after 14 or 30
+days). Suites are seeded (`web/tests/seed.ts`) so CI is reproducible;
+`ELDMERE_TEST_SEED=random` runs them unseeded to hunt balance variance.
 
 ## What a machine cannot check
 
 Do these once on a real phone before upload. Nothing here has been done yet.
 
-1. **Build the signed bundle.** Configure the four GitHub Actions secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` (alias `upload`), and `UPLOAD_CERT_SHA256` (owner-confirmed SHA-256 certificate fingerprint). Relevant `main` pushes automatically run a throwaway-key minified release rehearsal and upload `eldmere-release-rehearsal-NOT-FOR-PLAY-*` for disposable smoke tests; never upload that artifact to Play. To build the production candidate, manually dispatch **Actions → Android bundle** from `main` after all four signing secrets are configured; download `eldmere-release-aab-*` containing the production-signed AAB, matching release APK and R8 mapping.
+1. **Build the signed production bundle.** Configure the four GitHub Actions
+   secrets: `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` (alias `upload`)
+   and `UPLOAD_CERT_SHA256` (owner-confirmed SHA-256 certificate fingerprint).
+   Then manually dispatch **Actions → Android bundle** from `main` and download
+   `eldmere-release-aab-<code>`. The emulator smoke already passed on a
+   disposable-key build, but the production-signed APK still needs one launch
+   on a real phone.
 2. **Landscape and safe area.** The activity is landscape locked. Check that no
    tab, button or chat line sits under the notch or the rounded corner.
-3. **Read the small text.** 7-9 px gold labels on dark brown. Hold the phone at
-   arm's length in daylight. If a label is unreadable, it is a bug.
+3. **Read the small text.** 9 px gold labels on dark brown. Hold the phone at
+   arm's length in daylight. If a label is unreadable, it is a bug. (The
+   4.5:1 contrast check covers the HUD, the quest toast and Options at three
+   screen sizes; it cannot judge glare or a cracked screen.)
 4. **Touch targets.** Left thumb on the joystick, right thumb on the tabs. No
    button under another button at 640x360 and at 860x400.
-5. **Frame rate.** Open with `?perf=1` in a browser to see the frame readout. On
-   the phone, play a busy zone for one minute and watch for stutter.
+5. **Frame rate.** Run `npm run test:perf` for the build-machine numbers, then
+   on the phone turn on **Options → Display → Show FPS** and play a busy zone
+   for one minute. Watch for stutter and write the p95.
 6. **Save safety.** Play, close the app, reopen: the hero is there. Then use
    Settings > Save: export, delete, import. Then kill the app mid-save and
-   reopen.
+   reopen. With storage full, the game shows a red chat line: "Save failed".
 7. **Sound.** Music, ambience, NPC voice and the mute switch. All must obey the
    sliders and stop when the app goes to the background.
-8. **Offline.** Turn on airplane mode, cold start, play 10 minutes.
-9. **Screenshots.** Take at least two from the signed build on the phone. Replace
-   the build captures in `store-assets/screenshots/` and keep them 320 px or
-   larger on the short side.
+8. **Android Back.** Open a dialog and press Back (closes only the dialog), then
+   press Back in the world: the "Leave Eldmere?" card must show, and
+   **Save and exit** must close the app with the hero saved. See
+   `DEVICE_TEST.md` steps 11-13.
+9. **Offline.** Turn on airplane mode, cold start, play 10 minutes.
+10. **Screenshots.** Take at least two from the signed build on the phone.
+    Replace the 1280x720 web captures in `store-assets/screenshots/` and keep
+    them 320 px or larger on the short side.
 
 ## Play pre-launch report
 

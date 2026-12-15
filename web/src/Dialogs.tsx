@@ -35,7 +35,7 @@ import {
   questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt,
   objectiveRows, canComplete, npcDialogueLines, npcDialogueTopics, storyOnTalk, journalViewModel,
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
-  rankName, isQuestDone, endgameGoalsFor, activeObjective, type StoryQuest,
+  rankName, isQuestDone, endgameGoalsFor, activeObjective, questCompleteLines, type StoryQuest,
 } from "./storyEngine";
 import { playNpcVoice, stopNpcVoice } from "./npcVoice";
 import { isUniqueItem } from "./lootEngine";
@@ -485,7 +485,7 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
         {mode === "available" && quest.intro.map((line, i) => (
           <p key={i} style={{ color: "#FFF", fontSize: 11, margin: "6px 0", lineHeight: 1.4 }}>{line}</p>
         ))}
-        {mode === "ready" && quest.completeText.map((line, i) => (
+        {mode === "ready" && questCompleteLines(state, quest).map((line, i) => (
           <p key={i} style={{ color: "#E0D7FF", fontSize: 11, margin: "6px 0", lineHeight: 1.4 }}>{line}</p>
         ))}
         {mode !== "available" && (

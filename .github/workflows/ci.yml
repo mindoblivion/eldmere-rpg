@@ -48,3 +48,4 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('web/package-lock.json') }}
       - run: npx --no-install playwright install --with-deps chromium
       - run: npm run test:smoke
+      - run: npm run test:perf

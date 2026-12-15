@@ -1,8 +1,9 @@
 // Browser smoke test: the built game boots, ENTER REALM starts it, a save
 // is written, and nothing errors. It also checks the phone layouts: at
-// 640x360 and 860x400 the objective banner, the enemy panel, the quest toast,
-// the chat and the tab bar must not overlap, the goal text must be whole, and
-// every word in the Options quality row must fit. Run after `npm run build`:
+// 640x360, 860x400 and 360x640 the objective banner, the enemy panel, the
+// quest toast, the chat and the tab bar must not overlap, the goal text must
+// be whole, and every word in the Options quality row must fit. HUD text must
+// also meet the 4.5:1 contrast floor against its panel. Run after `npm run build`:
 //   npm run test:smoke
 // Playwright is test-only tooling (Apache-2.0); CI installs it pinned
 // (see .github/workflows/ci.yml). Locally: npm i -D playwright &&
@@ -144,7 +145,7 @@ try {
   // The HUD stacks three cards: objective banner, enemy panel, quest toast.
   // "More > HUD test" shows the panel and the toast on demand. A fresh game
   // starts with the guide card, so the probe closes it first.
-  for (const [w, h] of [[640, 360], [860, 400]]) {
+  for (const [w, h] of [[640, 360], [860, 400], [360, 640]]) {
     const label = `${w}x${h}`;
     const lc = await browser.newContext({
       viewport: { width: w, height: h },
@@ -211,6 +212,7 @@ try {
         !!boxes.toast && !ov(boxes.toast, boxes.chat),
         boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");
       check(`${label} banner clear of the tab bar`, !ov(boxes.banner, boxes.tabbar));
+      check(`${label} chat clear of the tab bar`, !ov(boxes.chat, boxes.tabbar));
       check(`${label} toast inside the screen`,
         !!boxes.toast && boxes.toast.x >= -1 && boxes.toast.right <= w + 1,
         boxes.toast ? `${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)} of ${w}` : "box missing");
@@ -238,6 +240,107 @@ try {
       check(`${label} quality words whole`,
         quality.length === 4 && cut.length === 0 && quality.every((q) => q.right <= w + 1),
         quality.length !== 4 ? `${quality.length} buttons` : cut.map((q) => q.text).join(", "));
+
+      // Contrast: every visible text run on a solid panel colour must reach
+      // 4.5:1 (WCAG AA for small text). Translucent chips blend over a dark
+      // base; text that sits on the canvas (no panel colour) is skipped.
+      const contrast = await lp.evaluate(() => {
+        const parse = (s) => {
+          const m = String(s).match(/rgba?\(([^)]+)\)/);
+          if (!m) return null;
+          const v = m[1].split(",").map((x) => parseFloat(x));
+          return { r: v[0], g: v[1], b: v[2], a: v.length > 3 ? v[3] : 1 };
+        };
+        const lum = (c) => {
+          const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); };
+          return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b);
+        };
+        const over = (fg, bg) => ({
+          r: fg.r * fg.a + bg.r * (1 - fg.a),
+          g: fg.g * fg.a + bg.g * (1 - fg.a),
+          b: fg.b * fg.a + bg.b * (1 - fg.a),
+          a: 1,
+        });
+        const DARK = { r: 30, g: 24, b: 19, a: 1 };
+        // A gradient button has no single colour. Average the colours in the
+        // gradient so dark text on a bright button is judged fairly, and
+        // translucent stops blend over the dark panel base.
+        const gradientBase = (image) => {
+          const stops = String(image).match(/#[0-9a-f]{3,8}|rgba?\([^)]+\)/gi) || [];
+          const cols = stops.map((s) => {
+            if (s.startsWith("#")) {
+              const h = s.length <= 4
+                ? s.slice(1).split("").map((c) => c + c).join("")
+                : s.slice(1, 7);
+              return { r: parseInt(h.slice(0, 2), 16), g: parseInt(h.slice(2, 4), 16), b: parseInt(h.slice(4, 6), 16), a: 1 };
+            }
+            return parse(s);
+          }).filter(Boolean);
+          if (cols.length === 0) return DARK;
+          let out = DARK;
+          for (const c of cols) out = over(c, out);
+          // over() already pinned alpha to 1; average the blended stops.
+          const sum = cols.reduce((acc, c) => {
+            const o = over(c, DARK);
+            return { r: acc.r + o.r, g: acc.g + o.g, b: acc.b + o.b };
+          }, { r: 0, g: 0, b: 0 });
+          return { r: sum.r / cols.length, g: sum.g / cols.length, b: sum.b / cols.length, a: 1 };
+        };
+        const bad = [];
+        let sampled = 0;
+        for (const el of document.querySelectorAll("body *")) {
+          if (!(el instanceof HTMLElement)) continue;
+          const direct = [...el.childNodes]
+            .filter((n) => n.nodeType === 3)
+            .map((n) => (n.textContent || "").trim())
+            .join(" ").trim();
+          if (!direct) continue;
+          // A lone emoji (the banner target icon) is a picture, not text: its
+          // own colours are part of the glyph, so the text ratio does not apply.
+          if (!/[\p{L}\p{N}]/u.test(direct)) continue;
+          const cs = getComputedStyle(el);
+          if (cs.visibility === "hidden" || cs.display === "none" || parseFloat(cs.opacity) === 0) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width < 2 || r.height < 2) continue;
+          if (r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+          const fg = parse(cs.color);
+          if (!fg) continue;
+          // Walk up for the first opaque panel colour. A gradient panel counts
+          // as the dark panel base; the tinted chip blends over that.
+          let node = el;
+          let layers = [];
+          let base = null;
+          while (node && node !== document.documentElement) {
+            const s = getComputedStyle(node);
+            if (s.backgroundImage && s.backgroundImage !== "none" && s.backgroundImage.includes("gradient")) {
+              base = gradientBase(s.backgroundImage);
+              break;
+            }
+            const bc = parse(s.backgroundColor);
+            if (bc && bc.a > 0) {
+              if (bc.a >= 0.999) { base = bc; break; }
+              layers.push(bc);
+            }
+            node = node.parentElement;
+          }
+          if (!base) continue;
+          let bg = base;
+          for (let i = layers.length - 1; i >= 0; i--) bg = over(layers[i], bg);
+          const fgOnBg = over(fg, bg);
+          const L1 = lum(fgOnBg), L2 = lum(bg);
+          const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+          sampled++;
+          if (ratio < 4.5) {
+            bad.push({ text: direct.slice(0, 28), ratio: Math.round(ratio * 100) / 100 });
+          }
+        }
+        return { sampled, bad };
+      });
+      check(`${label} HUD text contrast is 4.5:1 or better`,
+        contrast.sampled >= 20 && contrast.bad.length === 0,
+        contrast.bad.length === 0
+          ? `${contrast.sampled} text runs`
+          : contrast.bad.slice(0, 5).map((b) => `${b.text} ${b.ratio}:1`).join(", "));
 
       check(`${label} no page errors`, layoutErrors.length === 0, layoutErrors.join(" | "));
     } catch (e) {

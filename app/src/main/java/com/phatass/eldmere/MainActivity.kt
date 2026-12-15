@@ -53,6 +53,19 @@ class MainActivity : Activity() {
                 }
             }
         }
+
+        /** Called by the page after the player confirms "Save and exit". */
+        @JavascriptInterface
+        fun exitToDesktop() {
+            runOnUiThread { finish() }
+        }
+
+        /** Called once when the page has rendered. The CI emulator smoke
+         *  waits for this line in logcat, so a blank WebView fails the build. */
+        @JavascriptInterface
+        fun ready() {
+            Log.i("Eldmere", "ELDMERE_READY")
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -224,10 +237,17 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
-        if (::webView.isInitialized && webView.canGoBack()) {
-            webView.goBack()
-        } else {
-            super.onBackPressed()
+        if (!::webView.isInitialized) {
+            finish()
+            return
+        }
+        // The page owns Back: it closes the top dialog or panel, then shows
+        // the pause card ("Leave Eldmere?"). The app closes only when the
+        // page does not handle the press, for example on the title screen.
+        webView.evaluateJavascript(
+            "(typeof window.__eldmereBack === 'function' && window.__eldmereBack()) ? 'true' : 'false'"
+        ) { handled ->
+            if (handled != "true") finish()
         }
     }
 }

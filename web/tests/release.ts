@@ -93,6 +93,10 @@ check("feature graphic is 1024x500", !!feature && feature[0] === 1024 && feature
 const shotDir = join(ROOT, "store-assets", "screenshots");
 const shots = existsSync(shotDir) ? readdirSync(shotDir).filter(f => /\.(png|jpg|jpeg)$/i.test(f)) : [];
 check("two phone screenshots are ready for upload", shots.length >= 2, `${shots.length} in store-assets/screenshots`);
+// The screenshots are captures of the web build until the phone pass happens.
+// The listing must not claim they came from a signed build on a device.
+check("listing makes no unverified device-screenshot claim",
+  !/captured from the signed build on a real device/i.test(LISTING));
 if (shots.length > 0) {
   const sizes = shots.map(f => pngSize(join(shotDir, f)));
   // Play wants the short side at least 320 px and the long side at most 3840.

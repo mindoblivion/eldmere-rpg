@@ -5,15 +5,29 @@ phone and one small phone. Write the result next to each line.
 
 ## Install
 
-1. Latest passing rehearsal: [run 49077778701](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49077778701), commit `8eca5bc7`, versionName `1.1.0`, versionCode `156`. [Download rehearsal APK artifact](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49077778701/artifacts/16660881522) (`eldmere-release-rehearsal-NOT-FOR-PLAY-156`) for a disposable fresh-install smoke test. Matching debug APK: [16661185486](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49077778701/artifacts/16661185486). For production-signature acceptance, manually dispatch the Android bundle workflow from `main` after all four signing secrets are configured and install the release APK from `eldmere-release-aab-*`. Never upload a rehearsal artifact to Play.
+1. Open the Actions tab, **Android bundle**, newest green run on `main`:
+   <https://github.com/mindoblivion/eldmere-rpg/actions/workflows/android.yml>.
+   Download the artifact from that run:
+   - with all four signing secrets: `eldmere-release-aab-<code>` (production
+     signed AAB, release APK and R8 mapping); or
+   - without them: `eldmere-release-rehearsal-NOT-FOR-PLAY-<code>` (disposable
+     key, for a smoke test only; never upload it to Play).
+   Artifacts expire after 14 days (rehearsal, debug) or 30 days (signed), so
+   always take the newest green run. Do not bookmark an artifact id or copy a
+   version code from an old note.
 2. Open the app. The screen must stay in landscape.
-3. Record the installed `versionName` and `versionCode` from the tested artifact. The local Gradle default is 1.1.0 (103); the CI Android workflow deliberately builds at `max(run number + 100, 104)`, so use the exact workflow artifact version and check it is greater than the last Play upload.
+3. Record the installed `versionName` and `versionCode` from the tested
+   artifact. The local Gradle default is 1.1.0 (103); the workflow builds at
+   `max(run number + 100, 104)`, so use the exact artifact version and check it
+   is greater than the last Play upload.
 
 ## Speed and heat
 
 4. Turn on **Options → Display → Show FPS: ON**.
 5. Walk around Starter Isle, then Brindle, then the Ember Caves.
 6. Write the fps and the p95 ms at each place. Target is 60 fps, p95 under 18 ms.
+   (The build machine measures the same five zones headless with
+   `npm run test:perf`; see RELEASE.md for today's numbers.)
 7. Touch the back of the phone after 10 minutes. It must not feel hot.
 
 ## Read and reach
@@ -22,24 +36,33 @@ phone and one small phone. Write the result next to each line.
 9. Tap every top action, every bottom tab, and every row in the "More" drawer.
 10. Check that no button sits under another button at 640x360.
 
+## Android Back
+
+11. Open an NPC dialog, press Back once: only the dialog closes.
+12. Open Options (or a bottom tab panel), press Back once: only that panel closes.
+13. In the world, press Back: the "Leave Eldmere?" pause card appears.
+    **Keep playing** returns to the game. **Save and exit** closes the app;
+    open the app again and the hero is there.
+
 ## Save safety
 
-11. Play for 2 minutes, then press Home. Open the app again. Progress must stay.
-12. Open **Settings → Save**. Read the save line (name, combat, size, backup).
-13. Press **Copy diagnostics** and paste it into a note. It must paste.
-14. Swipe the app away from the task switcher. Open the app again. Progress must stay.
-15. Export the save file, delete the save, then import the file. The hero must return.
+14. Play for 2 minutes, then press Home. Open the app again. Progress must stay.
+15. Open **Settings → Save**. Read the save line (name, combat, size, backup).
+16. Press **Copy diagnostics** and paste it into a note. It must paste.
+17. Swipe the app away from the task switcher. Open the app again. Progress must stay.
+18. Export the save file, delete the save, then import the file. The hero must return.
 
 ## Sound
 
-16. Tap once on the title screen. Music must start.
-17. Mute, close the app, reopen. The game must stay muted.
-18. Check that NPC voices play only when **NPC Voices** is on.
+19. Tap once on the title screen. Music must start.
+20. Mute, close the app, reopen. The game must stay muted.
+21. Check that NPC voices play only when **NPC Voices** is on.
+22. Press Home while music plays: the music must stop and resume on return.
 
 ## Motion and colour
 
-19. Set **Reduce Motion: ON**. Tree sway, bobbing and rising damage numbers must stop.
-20. Open the Treasure Album. Rarity shows a colour and a word (COMMON, RARE, ...).
+23. Set **Reduce Motion: ON**. Tree sway, bobbing and rising damage numbers must stop.
+24. Open the Treasure Album. Rarity shows a colour and a word (COMMON, RARE, ...).
 
 ## Record
 
@@ -51,9 +74,12 @@ phone and one small phone. Write the result next to each line.
 | heat after 10 min | | |
 | smallest label readable in daylight | | |
 | every button tappable | | |
+| Back closes dialog / panel, pause card works | | |
+| Save and exit closes the app, hero kept | | |
 | save after Home | | |
 | save after task kill | | |
 | export and import save | | |
 | music starts on first tap | | |
+| music stops in the background | | |
 | mute remembered | | |
 | reduce motion works | | |

@@ -14,11 +14,11 @@ import { Minimap } from "./components/Minimap";
 import { t } from "./i18n";
 import { Chatbox } from "./components/Chatbox";
 import { SettingsModal } from "./components/SettingsModal";
+import { pushBackHandler } from "./backStack";
 import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog, ArtisanWorkshopDialog, ZoneMapDialog } from "./Dialogs";
 import { soundEngine } from "./audio";
 import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
-import { loadSettings } from "./settings";
 import { CHANGELOG } from "./changelog";
 
 interface Props {
@@ -191,7 +191,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // player lost the rest of the instruction. On a narrow portrait screen the
   // walk and oath buttons take the banner width, so the text keeps one row
   // with its ellipsis there. The banner reports its height below.
-  const wrapGoal = short && !compact;
+  // Portrait phones: the goal takes its own full-width row and may use two
+  // lines, so the text is never cut to a sliver next to the Walk button.
+  const wrapGoal = short || compact;
   const [showHerbalismLab, setShowHerbalismLab] = useState(false);
   const [showRiddleDialog, setShowRiddleDialog] = useState(false);
   const [showHouseBuilder, setShowHouseBuilder] = useState(false);
@@ -208,9 +210,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const [showZoneMap, setShowZoneMap] = useState(false);
   const [showMoreActions, setShowMoreActions] = useState(false);
   // Developer aid: shows the quest toast and the enemy panel so both can be
-  // read without finishing a quest. Off unless Options turns it on.
-  const [debugHud, setDebugHud] = useState<boolean>(() =>
-    !!(settings as any).debugHud || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true) || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("hudTest") === "1")
+  // read without finishing a quest. Only a test URL or test flag turns it on;
+  // players cannot switch it on from Options.
+  const [debugHud] = useState<boolean>(() =>
+    (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true) || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("hudTest") === "1")
   );
   const [demoAt, setDemoAt] = useState(0);
   // What's new: the gold dot stays until the player reads the note once.
@@ -228,6 +231,33 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // of a guessed number.
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerBottom, setBannerBottom] = useState(144);
+  // The bottom tab bar grows to several rows on a portrait phone. Measure it
+  // so the chat can sit above it instead of under it.
+  const tabbarRef = useRef<HTMLDivElement | null>(null);
+  const [tabbarH, setTabbarH] = useState(50);
+  useEffect(() => {
+    const el = tabbarRef.current;
+    if (!el) return;
+    const measure = () => {
+      const h = Math.round(el.getBoundingClientRect().height);
+      setTabbarH(prev => (Math.abs(prev - h) > 1 ? h : prev));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    let ro: ResizeObserver | null = null;
+    try {
+      if (typeof ResizeObserver !== "undefined") {
+        ro = new ResizeObserver(measure);
+        ro.observe(el);
+      }
+    } catch (_e) { ro = null; }
+    const id = window.setInterval(measure, 500);
+    return () => {
+      window.removeEventListener("resize", measure);
+      window.clearInterval(id);
+      ro?.disconnect();
+    };
+  }, []);
   useEffect(() => {
     const el = bannerRef.current;
     if (!el) return;
@@ -334,22 +364,33 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     };
   }, [showMoreActions]);
 
-  // The Options toggle sits behind a modal, so re-read it each time the drawer
-  // opens: the test row appears without a reload.
+  // Android Back closes one layer of the Hud at a time: Options first, then
+  // any open drawer. The GameApp stack handles the dialog and the tab panel.
+  useEffect(() => pushBackHandler(() => {
+    if (showAdvanced) { setShowAdvanced(false); return true; }
+    if (showHerbalismLab) { setShowHerbalismLab(false); return true; }
+    if (showRiddleDialog) { setShowRiddleDialog(false); return true; }
+    if (showHouseBuilder) { setShowHouseBuilder(false); return true; }
+    if (showExpeditionDialog) { setShowExpeditionDialog(false); return true; }
+    if (showPetDialog) { setShowPetDialog(false); return true; }
+    if (showMarket) { setShowMarket(false); return true; }
+    if (showHonours) { setShowHonours(false); return true; }
+    if (showAlbum) { setShowAlbum(false); return true; }
+    if (showGuild) { setShowGuild(false); return true; }
+    if (showCrypts) { setShowCrypts(false); return true; }
+    if (showThorns) { setShowThorns(false); return true; }
+    if (showRecords) { setShowRecords(false); return true; }
+    if (showWorkshopDialog) { setShowWorkshopDialog(false); return true; }
+    if (showZoneMap) { setShowZoneMap(false); return true; }
+    if (showMoreActions) { setShowMoreActions(false); return true; }
+    return false;
+  }), [showAdvanced, showHerbalismLab, showRiddleDialog, showHouseBuilder, showExpeditionDialog, showPetDialog, showMarket, showHonours, showAlbum, showGuild, showCrypts, showThorns, showRecords, showWorkshopDialog, showZoneMap, showMoreActions]);
+
+  // The note shows as soon as the drawer opens, so the dot has done its job.
   useEffect(() => {
-    if (!showMoreActions) return;
-    try {
-      setDebugHud(
-        !!(loadSettings() as any).debugHud
-        || (typeof window !== "undefined" && (window as any).__ELDMERE_TEST_HUD__ === true)
-        || (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("hudTest") === "1")
-      );
-    } catch (_e) { /* keep the last value */ }
-    // The note shows as soon as the drawer opens, so the dot has done its job.
-    if (!newsSeen) {
-      setNewsSeen(true);
-      try { localStorage.setItem("eldmere_news_seen", "1"); } catch (_e) {}
-    }
+    if (!showMoreActions || newsSeen) return;
+    setNewsSeen(true);
+    try { localStorage.setItem("eldmere_news_seen", "1"); } catch (_e) {}
   }, [showMoreActions, newsSeen]);
 
   // Options can change the volumes while the Music panel is open.
@@ -691,7 +732,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           boxShadow: "0 0 10px rgba(255, 205, 60, 0.55), inset 0 0 5px rgba(0,0,0,0.35)",
           fontSize: 10,
         }}>🎯</span>
-        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: 1 }}>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: compact ? "1 1 calc(100% - 32px)" : 1 }}>
           <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
             OBJECTIVE
           </span>
@@ -754,10 +795,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               borderRadius: 3,
               cursor: "pointer",
               boxShadow: "0 2px 6px rgba(0,0,0,0.5)",
-              whiteSpace: "nowrap",
-            }}
+                          whiteSpace: "nowrap",
+          }}
           >
-            Walk to Goal 🧭
+            {short && !compact ? "Walk 🧭" : "Walk to Goal 🧭"}
           </button>
         )}
         {dailyBlessingDue(player) && (
@@ -771,7 +812,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               whiteSpace: "nowrap",
             }}
           >
-            {compact ? "🕯️ +250" : "🕯️ Daily Oath"}
+            {compact ? "🕯️ +250" : short ? "🕯️ Oath" : "🕯️ Daily Oath"}
           </button>
         )}
       </div>
@@ -1019,7 +1060,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </button>
           <button
             onClick={() => setShowExpeditionDialog(true)}
-            style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#E040FB", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
+            style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F3E5F5", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
             title="Chambers of the Deep Raid"
           >
             🐉 CoX
@@ -1027,7 +1068,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {player.activeRiddle && (
             <button
               onClick={() => setShowRiddleDialog(true)}
-              style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
+              style={{ background: "#E65100", border: "1px solid #FF9800", color: "#1A0D00", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
               title="View Active Riddle Scroll Step"
             >
               📜 Riddle Step {player.activeRiddle.stepNumber}/{player.activeRiddle.totalSteps}
@@ -1062,7 +1103,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {!(compact || short) && (
             <>
               <button onClick={() => setShowMarket(true)} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
-              <button onClick={() => setShowHonours(true)} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
+              <button onClick={() => setShowHonours(true)} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#1A0D00", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
               <button onClick={() => setShowAlbum(true)} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
               <button onClick={() => setShowGuild(true)} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
               <button onClick={() => setShowThorns(true)} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
@@ -1082,7 +1123,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             maxWidth: "calc(100vw - 140px)",
           }}>
             <button onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
-            <button onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#FFF", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
+            <button onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#1A0D00", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
             <button onClick={() => { setShowAlbum(true); setShowMoreActions(false); }} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
             <button onClick={() => { setShowGuild(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
             <button onClick={() => { setShowThorns(true); setShowMoreActions(false); }} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
@@ -1270,10 +1311,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           the joystick, which owns the bottom-left corner. */}
       <div style={{
         position: "absolute", left: tiny ? 150 : 0, right: 0,
-        // The tab bar is ~50px tall. Only the narrowest phones put the chat
-        // over it; at 430 the two sit side by side and the chat keeps the
-        // floor (raising it hit the joystick label).
-        bottom: tiny ? 52 : 0,
+        // The tab bar is ~50px tall in landscape, but several rows tall in
+        // portrait. Only the narrowest screens raise the chat, and they use
+        // the measured barrier height so it never sits on the tabs.
+        bottom: tiny ? tabbarH + 14 : 0,
         height: 0, zIndex: 5, pointerEvents: "none",
       }}>
         <div style={{ pointerEvents: "auto" }}>
@@ -1286,7 +1327,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       </div>
 
       {/* === BOTTOM-RIGHT: Unified Non-Overlapping HUD Panel & Tab Bar === */}
-      <div data-hud="tabbar" style={{
+      <div ref={tabbarRef} data-hud="tabbar" style={{
         position: "absolute",
         // Clear of the screen edge: at bottom 6 the tab labels were clipped.
         bottom: "calc(10px + env(safe-area-inset-bottom))",

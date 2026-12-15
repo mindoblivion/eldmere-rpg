@@ -514,10 +514,13 @@ export const SLAYER_BOUNTY_OPTIONS = [
   { monsterType: "goblin", monsterName: "Goblins", minCount: 5, maxCount: 15, minLevel: 1, xpPerKill: 25, points: 5 },
   { monsterType: "skeleton", monsterName: "Skeletons", minCount: 4, maxCount: 10, minLevel: 10, xpPerKill: 65, points: 10 },
   { monsterType: "cave_bat", monsterName: "Cave Bats", minCount: 5, maxCount: 12, minLevel: 1, xpPerKill: 35, points: 5 },
-  { monsterType: "bloodveld", monsterName: "Bloodvelds", minCount: 4, maxCount: 8, minLevel: 40, xpPerKill: 150, points: 15 },
+  // The monster ids must be the ids that really spawn in a zone (or in the
+  // Ember Caves waves). Older names here were stat-block aliases, so those
+  // tasks could never make progress.
+  { monsterType: "bloodfiend", monsterName: "Mutated Bloodfiends", minCount: 4, maxCount: 8, minLevel: 40, xpPerKill: 150, points: 15 },
   { monsterType: "boss_grimjaw", monsterName: "Grimjaw the Warlord", minCount: 1, maxCount: 1, minLevel: 25, xpPerKill: 450, points: 25 },
-  { monsterType: "boss_elvarg", monsterName: "Embermaw the Cinderwyrm", minCount: 1, maxCount: 1, minLevel: 50, xpPerKill: 850, points: 40 },
-  { monsterType: "boss_tztok_jad", monsterName: "Cinderlord Vharos (Ember Caves)", minCount: 1, maxCount: 1, minLevel: 70, xpPerKill: 2500, points: 100 },
+  { monsterType: "boss_embermaw", monsterName: "Embermaw the Cinderwyrm", minCount: 1, maxCount: 1, minLevel: 50, xpPerKill: 850, points: 40 },
+  { monsterType: "boss_magmaw", monsterName: "Magmaw the Titan (Ember Caves)", minCount: 1, maxCount: 1, minLevel: 70, xpPerKill: 2500, points: 100 },
 ];
 
 

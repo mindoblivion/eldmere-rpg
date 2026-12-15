@@ -517,6 +517,11 @@ function createSlayerCrypt(): ZoneDefinition {
     { id: "slayer_bloodfiend_1", entityType: "bloodfiend", name: "Mutated Bloodfiend", emoji: "👅", tileX: 9, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
     { id: "slayer_bloodfiend_2", entityType: "bloodfiend", name: "Mutated Bloodfiend", emoji: "👅", tileX: 16, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
     { id: "slayer_darkbeast_1", entityType: "dark_beast", name: "Dark Beast", emoji: "🐂", tileX: 13, tileY: 14, examineText: "A ferocious predator from the underworld.", combatLevel: 182, wanderRadius: 3, isCombatNpc: true },
+    // Cave bats were a bounty and a slayer task with no bat anywhere in the
+    // world, so the bounty could never be done. They roost in the Slayer Crypt.
+    { id: "slayer_cave_bat_1", entityType: "cave_bat", name: "Cave Bat", emoji: "🦇", tileX: 6, tileY: 7, examineText: "A venomous bat roosting in the dark.", combatLevel: 5, wanderRadius: 3, isCombatNpc: true },
+    { id: "slayer_cave_bat_2", entityType: "cave_bat", name: "Cave Bat", emoji: "🦇", tileX: 19, tileY: 7, examineText: "A venomous bat roosting in the dark.", combatLevel: 5, wanderRadius: 3, isCombatNpc: true },
+    { id: "slayer_cave_bat_3", entityType: "cave_bat", name: "Cave Bat", emoji: "🦇", tileX: 6, tileY: 18, examineText: "A venomous bat roosting in the dark.", combatLevel: 5, wanderRadius: 3, isCombatNpc: true },
     { id: "slayer_crypt_exit", entityType: "slayer_exit", name: "Crypt Exit Ladder", emoji: "🪜", tileX: 13, tileY: 22, examineText: "Climb out of the Slayer Crypt.", isInteractiveObject: true, isBlocked: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));

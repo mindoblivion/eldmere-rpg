@@ -1,7 +1,7 @@
 // Feature guard: the parts of the game that a stale file copy once removed.
 // A merge that swaps in an older engine, story engine, tick or HUD fails here
 // before it can reach a player. Run with `npm run test:guard`.
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const store: Record<string, string> = {};
@@ -133,6 +133,68 @@ check("HUD has the quest-complete card", HUD.includes("Quest Complete!"));
 check("HUD reads the story toast rewards", /player\.storyToast/.test(HUD));
 check("HUD has the enemy weakness label", HUD.includes("Weak: melee"));
 check("HUD has the compact screen breakpoints", /\bcompact\b/.test(HUD) && /\bshort\b/.test(HUD));
+
+// ---- Settings honesty: every Option field is read somewhere, and no
+// test-only switch or dead social flag stays in the player settings.
+{
+  const SETTINGS_SRC = readFileSync(join(ROOT, "web", "src", "settings.ts"), "utf8");
+  const iface = SETTINGS_SRC.match(/export interface GameSettings \{([\s\S]*?)\n\}/)?.[1] ?? "";
+  const fields = [...iface.matchAll(/^\s{2}([a-zA-Z]+)\??:/gm)].map(m => m[1]);
+  const walk = (dir: string): string[] => {
+    const out: string[] = [];
+    for (const name of readdirSync(dir)) {
+      const full = join(dir, name);
+      if (statSync(full).isDirectory()) out.push(...walk(full));
+      else if (/\.(ts|tsx)$/.test(name) && !/\.test\./.test(name)) out.push(full);
+    }
+    return out;
+  };
+  const other = walk(join(ROOT, "web", "src"))
+    .filter(f => !f.endsWith(`${join("src", "settings.ts")}`))
+    .map(f => readFileSync(f, "utf8"))
+    .join("\n");
+  const unread = fields.filter(k => !new RegExp(`\\b${k}\\b`).test(other));
+  check("every GameSettings field is read by the game",
+    fields.length >= 10 && unread.length === 0, unread.join(", ") || `${fields.length} fields`);
+  check("settings has no dead social switches", !/socialAccounts/.test(SETTINGS_SRC));
+  const SETTINGS_MODAL = readFileSync(join(ROOT, "web", "src", "components", "SettingsModal.tsx"), "utf8");
+  check("players cannot switch on the HUD test button",
+    !/debugHud/.test(SETTINGS_SRC) && !/debugHud/.test(SETTINGS_MODAL));
+}
+
+// ---- Android Back: the page owns Back, so a thumb tap never ends the game
+// mid-fight. The pause card needs a page handler and a native exit.
+{
+  const KOTLIN = readFileSync(join(ROOT, "app", "src", "main", "java", "com", "phatass", "eldmere", "MainActivity.kt"), "utf8");
+  const GAMEAPP = readFileSync(join(ROOT, "web", "src", "GameApp.tsx"), "utf8");
+  const BACKSTACK = readFileSync(join(ROOT, "web", "src", "backStack.ts"), "utf8");
+  check("Android Back asks the page before closing",
+    KOTLIN.includes("__eldmereBack") && KOTLIN.includes("evaluateJavascript"));
+  check("the page installs the Back bridge",
+    /__eldmereBack\s*=\s*handleBack/.test(BACKSTACK) && /installBackBridge\(\)/.test(GAMEAPP));
+  check("Back opens the pause card and the exit is native",
+    KOTLIN.includes("exitToDesktop") && GAMEAPP.includes("Leave Eldmere?") && GAMEAPP.includes("Save and exit"));
+  check("Hud closes its own drawers on Back", HUD.includes("pushBackHandler"));
+}
+
+// ---- Save failure is visible in chat, not silent.
+check("a refused save warns in chat",
+  ENGINE_SRC.includes("SAVE_FAILED_MESSAGE") && /warnSaveFailed\(state, now\)/.test(ENGINE_SRC));
+
+// ---- Crash note on the next launch, with a copy button.
+{
+  const STARTUP = readFileSync(join(ROOT, "web", "src", "components", "StartupScreen.tsx"), "utf8");
+  check("a crash note appears on the next launch",
+    STARTUP.includes("Something went wrong last time") && /readErrorLog/.test(STARTUP) && /Copy details/.test(STARTUP));
+}
+
+// ---- Android shell tells CI when the page really rendered.
+{
+  const KOTLIN = readFileSync(join(ROOT, "app", "src", "main", "java", "com", "phatass", "eldmere", "MainActivity.kt"), "utf8");
+  const APP = readFileSync(join(ROOT, "web", "src", "App.tsx"), "utf8");
+  check("the page reports ready to the Android shell",
+    KOTLIN.includes("ELDMERE_READY") && /bridge\.ready\(\)/.test(APP));
+}
 
 console.log(failures === 0 ? "\nGuard passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

@@ -45,6 +45,9 @@ on:
       - "gradle/**"
       - "scripts/**"
       - ".github/workflows/android.yml"
+      # The release gate checks every prop sprite against this ledger. A fix
+      # that only touches LICENSES.md must re-run Android, or the red run stays.
+      - "LICENSES.md"
 
 permissions:
   contents: read
@@ -287,6 +290,46 @@ jobs:
           path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Signing checks and the R8 mapping guard prove the file is well formed.
+      # Only a launch proves the WebView really draws the game. The page calls
+      # EldmereAndroid.ready() when React has rendered, and the shell logs
+      # ELDMERE_READY. A blank white screen never sends it, so this step fails.
+      - name: Boot emulator and launch the release APK
+        timeout-minutes: 20
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          test -s "$APK"
+          ADB="$(command -v adb || echo "$ANDROID_HOME/platform-tools/adb")"
+          SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | tail -n1)"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platform-tools" "emulator" "system-images;android-34;google_apis;x86_64" > /dev/null
+          AVDM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager | tail -n1)"
+          echo no | "$AVDM" create avd -n smoke -k "system-images;android-34;google_apis;x86_64" --force > /dev/null
+          "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          EMU_PID=$!
+          for i in $(seq 1 120); do
+            [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ] && break
+            sleep 2
+          done
+          "$ADB" shell getprop sys.boot_completed | grep -q 1
+          "$ADB" install -r "$APK"
+          "$ADB" logcat -c
+          "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity || true
+          for i in $(seq 1 60); do
+            if "$ADB" logcat -d | grep -q "ELDMERE_READY"; then
+              echo "Release APK rendered the game on the emulator."
+              "$ADB" emu kill || kill "$EMU_PID" || true
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The release APK did not render the game within 120 s (no ELDMERE_READY in logcat)."
+          "$ADB" logcat -d -s Eldmere:* chromium:* | tail -n 40
+          "$ADB" emu kill || kill "$EMU_PID" || true
+          exit 1
 
       - name: Clean up keystore
         if: always()

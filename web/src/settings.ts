@@ -21,16 +21,8 @@ export interface GameSettings {
   screenFilter: ScreenFilter;
   textScale: TextScale; // HUD label size for players who need bigger text
   batterySaver: boolean; // draw at 30 frames per second to save battery
-  debugHud: boolean; // show a test button for the quest toast and the enemy panel
   playerName: string;
   language: Language; // always "en"
-  socialAccounts: {
-    gmail: boolean;
-    apple: boolean;
-    facebook: boolean;
-    x: boolean;
-    steam: boolean;
-  };
   plugins: {
     trueTile: boolean;
     groundItems: boolean;
@@ -53,16 +45,8 @@ const DEFAULT_SETTINGS: GameSettings = {
   screenFilter: "none",
   textScale: "normal",
   batterySaver: false,
-  debugHud: false,
   playerName: "Adventurer",
   language: "en",
-  socialAccounts: {
-    gmail: false,
-    apple: false,
-    facebook: false,
-    x: false,
-    steam: false,
-  },
   plugins: {
     trueTile: true,
     groundItems: true,
@@ -115,11 +99,9 @@ export function sanitizeSettings(value: any): GameSettings {
       ? parsed.screenFilter : DEFAULT_SETTINGS.screenFilter) as ScreenFilter,
     textScale: TEXT_SCALES.includes(parsed.textScale) ? parsed.textScale : "normal",
     batterySaver: parsed.batterySaver === true,
-    debugHud: parsed.debugHud === true,
     playerName: typeof parsed.playerName === "string" && parsed.playerName.trim() !== ""
       ? parsed.playerName.slice(0, 32) : DEFAULT_SETTINGS.playerName,
     language: "en",
-    socialAccounts: boolRecord(DEFAULT_SETTINGS.socialAccounts, parsed.socialAccounts),
     plugins: boolRecord(DEFAULT_SETTINGS.plugins, parsed.plugins),
   };
 }

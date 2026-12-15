@@ -25,7 +25,7 @@ let failRemoveKey: string | null = null;
 import "./seed";
 import {
   createInitialState, saveGameState, loadSavedPlayerState, getSaveLoadStatus,
-  handlePlayerDeath, reclaimGravestone, countItem, SAVE_VERSION,
+  handlePlayerDeath, reclaimGravestone, countItem, SAVE_VERSION, SAVE_FAILED_MESSAGE,
 } from "../src/engine";
 import {
   SAVE_KEY, BACKUP_KEY, QUARANTINE_KEY, MAX_SAVE_CHARS, validateSaveText,
@@ -244,6 +244,17 @@ reset();
   const result = importSaveText(heroText({ name: "Imported" }));
   check("import under full storage fails cleanly", result.ok === false && result.problem === "storage-full");
   check("hero intact after failed import", JSON.parse(readSaveText()!).name.startsWith("Second"));
+  // A refused save must be visible to the player, not silent.
+  const warned = createInitialState();
+  const told = saveGameState(warned, 5_000_000_000);
+  check("a failed save returns false", told === false);
+  check("a failed save warns in chat",
+    warned.chatLogs.some(c => c.message === SAVE_FAILED_MESSAGE));
+  // The throttle allows one warning per minute, not one per 5 s autosave.
+  const again = createInitialState();
+  saveGameState(again, 5_000_010_000);
+  check("the save warning is throttled",
+    again.chatLogs.filter(c => c.message === SAVE_FAILED_MESSAGE).length === 0);
 }
 
 // ---- Sanitization matrix: damaged fields degrade, hero still loads.
@@ -319,7 +330,7 @@ reset();
 store["dungeon_quest_settings"] = JSON.stringify({
   videoQuality: "potato", volumeMusic: 500, volumeSfx: "loud", npcVoice: "yes",
   playerName: 42, language: "es", plugins: { trueTile: false, bogus: true },
-  socialAccounts: null,
+  socialAccounts: { gmail: true }, debugHud: true,
 });
 {
   const settings = loadSettings();

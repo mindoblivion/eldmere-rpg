@@ -7,6 +7,7 @@ const SettingsModal = lazy(() =>
 );
 import { t, setLanguage } from "../i18n";
 import { particleCount } from "../mobile";
+import { readErrorLog, errorLogText } from "../errorLog";
 import titleBg from "../assets/title_bg.jpg";
 
 interface StartupScreenProps {
@@ -59,6 +60,26 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
   const [showSettings, setShowSettings] = useState(false);
   const [selectedClass, setSelectedClass] = useState<"Warrior" | "Ranger" | "Wizard">("Wizard");
   const [selectedEmoji, setSelectedEmoji] = useState("🧙‍♂️");
+  // A crash note on the next launch. The game sends nothing, so a dialog
+  // with a Copy button is the only way an error reaches the developer.
+  const [crashNote, setCrashNote] = useState<{ count: number; open: boolean }>(() => {
+    const count = readErrorLog().length;
+    let seen = 0;
+    try { seen = Number(localStorage.getItem("eldmere_errorlog_seen") || "0") || 0; } catch (_e) { seen = 0; }
+    return { count, open: count > seen };
+  });
+  const [crashCopied, setCrashCopied] = useState(false);
+  const dismissCrashNote = () => {
+    try { localStorage.setItem("eldmere_errorlog_seen", String(crashNote.count)); } catch (_e) {}
+    setCrashNote(n => ({ ...n, open: false }));
+  };
+  const copyCrashNote = () => {
+    const text = errorLogText();
+    Promise.resolve(navigator.clipboard?.writeText(text)).then(
+      () => setCrashCopied(true),
+      () => setCrashCopied(false),
+    );
+  };
   // A returning hero must see that the save is safe before any tap.
   const [savedHero] = useState(() => {
     try {
@@ -178,6 +199,60 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
 
   return (
     <div style={startupContainerStyle}>
+      {crashNote.open && (
+        <div
+          data-crash-note
+          style={{
+            position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 2000,
+            background: "rgba(0,0,0,0.72)", display: "flex",
+            alignItems: "center", justifyContent: "center", padding: 10,
+          }}
+        >
+          <div style={{
+            width: "min(360px, calc(100vw - 24px))", background: "#1E1813",
+            border: "2px solid #C9A227", borderRadius: 8, padding: "12px 14px",
+            color: "#FFF", fontFamily: "monospace, sans-serif",
+            boxShadow: "0 10px 25px rgba(0,0,0,0.8)",
+          }}>
+            <div style={{ color: "#FFD700", fontSize: 13, fontWeight: "bold", marginBottom: 4 }}>
+              Something went wrong last time
+            </div>
+            <p style={{ color: "#C0B29F", fontSize: 10, margin: "0 0 10px", lineHeight: 1.4 }}>
+              The game recorded {crashNote.count} error{crashNote.count === 1 ? "" : "s"} on this device.
+              Copy the details and send them with your bug report. Nothing is sent automatically.
+            </p>
+            {crashCopied && (
+              <p style={{ color: "#8BC34A", fontSize: 10, margin: "0 0 8px" }}>Details copied.</p>
+            )}
+            <div style={{ display: "flex", gap: 8 }}>
+              <button
+                type="button"
+                data-crash-note-copy
+                onClick={copyCrashNote}
+                style={{
+                  flex: 1, minHeight: 44, borderRadius: 6, cursor: "pointer",
+                  background: "#5A4833", border: "1.5px solid #FFEE33",
+                  color: "#FFEE33", fontSize: 11, fontWeight: "bold",
+                }}
+              >
+                Copy details
+              </button>
+              <button
+                type="button"
+                data-crash-note-dismiss
+                onClick={dismissCrashNote}
+                style={{
+                  flex: 1, minHeight: 44, borderRadius: 6, cursor: "pointer",
+                  background: "#2e251f", border: "1.5px solid #8D6E63",
+                  color: "#F5E6C8", fontSize: 11, fontWeight: "bold",
+                }}
+              >
+                Dismiss
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* Scoped motion + hover styles (kept local: no global CSS file) */}
       <style>{`
         @keyframes eldShimmer { 0% { background-position: 0% 50%; } 100% { background-position: 200% 50%; } }
