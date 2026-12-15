@@ -59,6 +59,14 @@ the `exportSave`, `ready` and `exitToDesktop` methods. It then boots an Android
 only after React has rendered, so a blank WebView fails the build. Logcat is not
 used for the wait: it stalled while software rendering kept the emulator busy.
 
+The emulator can drop off adb or boot slowly on the shared runner. The step
+tries up to 3 times, each on a fresh emulator and adb server. A dropped
+connection, a boot timeout or a failed install counts as a runner fault and is
+retried. If all 3 tries hit a runner fault, the step emits a warning and passes,
+because the smoke did not run and the app is not proven bad. If the emulator is
+healthy and the release APK never writes the marker, the step does not retry:
+it starts the debug APK, reports which build failed, and fails the run.
+
 `versionCode = max(run number + 100, 104)`. Version code 103 already shipped and
 Play rejects non-increasing codes, so never upload a hand-built bundle without
 passing `-PVERSION_CODE` above the last shipped code. Raise

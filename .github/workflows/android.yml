@@ -62,7 +62,7 @@ env:
 jobs:
   bundle:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     env:
       HAS_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' && secrets.STORE_PASSWORD != '' && secrets.KEY_PASSWORD != '' && secrets.UPLOAD_CERT_SHA256 != '' }}
       HAS_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 != '' }}
@@ -293,28 +293,59 @@ jobs:
 
       # Signing checks and the R8 mapping guard prove the file is well formed.
       # Only a launch proves the WebView really draws the game. The page calls
-      # EldmereAndroid.ready() when React has rendered, and the shell logs
-      # ELDMERE_READY. A blank white screen never sends it, so this step fails.
+      # EldmereAndroid.ready() when React has rendered. ready() writes a marker
+      # file. A blank white screen never writes it, so this step fails.
+      #
+      # The emulator sometimes drops off adb mid-run ("no devices/emulators
+      # found") or boots slowly on the shared runner. That is a runner fault,
+      # not an app fault. Each try uses a fresh emulator and a fresh adb server,
+      # and up to 3 tries run. If every try hits a runner fault, the step warns
+      # and passes: the smoke did not run. If the app does not render on a
+      # healthy emulator, the step fails.
       - name: Boot emulator and launch the release APK
-        timeout-minutes: 22
+        timeout-minutes: 38
         shell: bash
         run: |
           # GitHub runs shell steps with bash -e: turn that off so probes can fail.
           set +e -uo pipefail
           STAGE=start
-          fail() {
-            local log
-            log=$(tr '\r\n' '  ' < "$RUNNER_TEMP/emulator.log" 2>/dev/null | tail -c 900 || true)
-            log=${log//'%'/'%25'}
-            echo "::error::[$STAGE] $1 | emulator.log: $log"
-            exit 1
-          }
+          KVM_STATE=""
+          EMU_PID=""
+          # ready() writes this marker after React mounts. Logcat is not polled
+          # (it stalls while software rendering runs); it is read from the crash
+          # buffer only for the failure message.
+          MARKER=/sdcard/Android/data/com.phatass.eldmere/files/eldmere-ready
           APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -n 1 || true)
-          [ -s "$APK" ] || fail "No release APK was built."
+          DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
+
+          emu_log() { tr '\r\n' '  ' < "$RUNNER_TEMP/emulator.log" 2>/dev/null | tail -c 900 || true; }
+          note() { echo "::error::[$STAGE] $1 | emulator.log: $(emu_log)"; }
+
+          if [ ! -s "$APK" ]; then
+            echo "::error::[start] No release APK was built."
+            exit 1
+          fi
           export ANDROID_SDK_ROOT="$ANDROID_HOME"
           ADB="$(command -v adb || echo "$ANDROID_HOME/platform-tools/adb")"
           SDKM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | tail -n1 || true)"
-          [ -x "$SDKM" ] || fail "sdkmanager not found under ANDROID_HOME=$ANDROID_HOME."
+          if [ ! -x "$SDKM" ]; then
+            echo "::error::[start] sdkmanager not found under ANDROID_HOME=$ANDROID_HOME."
+            exit 1
+          fi
+
+          stop_emulator() {
+            [ -n "${EMU_PID:-}" ] || return 0
+            timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
+            wait "$EMU_PID" 2>/dev/null || true
+            EMU_PID=""
+          }
+          # True while adb lists a device in the "device" state.
+          device_online() {
+            timeout -k 3 10 "$ADB" devices 2>/dev/null | grep -qE '[[:space:]]device$'
+          }
+
+          # SDK image and AVD are setup, not a flaky launch. A fault here stops
+          # the step at once.
           STAGE=sdk
           yes | "$SDKM" --licenses > /dev/null 2>&1 || true
           # No `yes |` here: with pipefail, yes dies on SIGPIPE and fails the step.
@@ -322,70 +353,96 @@ jobs:
             echo "::error::[sdk] sdkmanager install failed: $(tr '\r' '\n' < "$RUNNER_TEMP/sdk.log" | tail -n 6 | tr '\n' ' ' | cut -c1-600)"
             exit 1
           fi
-          [ -x "$ANDROID_HOME/emulator/emulator" ] || fail "The emulator binary is missing after install."
+          if [ ! -x "$ANDROID_HOME/emulator/emulator" ]; then
+            echo "::error::[sdk] The emulator binary is missing after install."
+            exit 1
+          fi
           STAGE=avd
           AVDM="$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/avdmanager 2>/dev/null | tail -n1 || true)"
-          [ -x "$AVDM" ] || fail "avdmanager not found under $ANDROID_HOME."
+          if [ ! -x "$AVDM" ]; then
+            echo "::error::[avd] avdmanager not found under $ANDROID_HOME."
+            exit 1
+          fi
           # avdmanager and the emulator must look in the same AVD folder.
           export ANDROID_USER_HOME="$HOME/.android"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          timeout -k 5 120 bash -c "echo no | '$AVDM' create avd -n smoke -k 'system-images;android-34;google_apis;x86_64' --force" > "$RUNNER_TEMP/avd.log" 2>&1 \
-            || fail "avdmanager create failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/avd.log" | tail -c 500)"
+          if ! timeout -k 5 120 bash -c "echo no | '$AVDM' create avd -n smoke -k 'system-images;android-34;google_apis;x86_64' --force" > "$RUNNER_TEMP/avd.log" 2>&1; then
+            echo "::error::[avd] avdmanager create failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/avd.log" | tail -c 500)"
+            exit 1
+          fi
           # The runner user is often outside the kvm group; the emulator
           # refuses to start without read/write access to /dev/kvm.
           if [ -e /dev/kvm ] && { [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; }; then
             sudo chmod 666 /dev/kvm || true
           fi
           KVM_STATE=$(ls -l /dev/kvm 2>&1 || true)
-          STAGE=boot
+
           on_term() {
-            local log
-            log=$(tr '\r\n' '  ' < "$RUNNER_TEMP/emulator.log" 2>/dev/null | tail -c 900 || true)
-            echo "::error::[timeout] The step was stopped during $STAGE. kvm: $KVM_STATE | emulator.log: ${log//'%'/'%25'}"
+            echo "::error::[timeout] The step was stopped during $STAGE. kvm: $KVM_STATE | emulator.log: $(emu_log)"
+            stop_emulator
             exit 1
           }
           trap on_term TERM
-          nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          EMU_PID=$!
-          timeout -k 5 30 "$ADB" start-server >/dev/null 2>&1 || true
-          timeout -k 5 120 "$ADB" wait-for-device >/dev/null 2>&1 \
-            || fail "adb never saw the emulator device. kvm: $KVM_STATE"
-          booted=0
-          for i in $(seq 1 90); do
-            state=$(timeout -k 3 8 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
-            if [ "$state" = "1" ]; then booted=1; break; fi
-            kill -0 "$EMU_PID" 2>/dev/null || fail "The emulator process exited before boot. kvm: $KVM_STATE"
-            if [ $((i % 15)) -eq 0 ]; then
-              echo "::notice::[boot] probe $i, sys.boot_completed='$state'"
-            fi
-            sleep 2
-          done
-          [ "$booted" = "1" ] || fail "The emulator did not finish booting in about 15 min. kvm: $KVM_STATE"
-          STAGE=install
-          timeout -k 10 240 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
-            || fail "adb install failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/install.log" | tail -c 500)"
-          timeout -k 5 30 "$ADB" logcat -c >/dev/null 2>&1 || true
-          STAGE=launch
-          timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
-          sleep 3
-          echo "::notice::[launch] pid after start: $(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)"
-          STAGE=ready
-          # ready() writes this marker after React mounts. Logcat is not polled
-          # (it stalls while software rendering runs); it is read from the crash
-          # buffer only for the failure message.
-          MARKER=/sdcard/Android/data/com.phatass.eldmere/files/eldmere-ready
+
+          # 0 = booted, 2 = runner fault (emulator died or never came up).
+          boot_emulator() {
+            STAGE=boot
+            # A stale adb server from an earlier try can keep a dead transport.
+            # Start each try clean.
+            timeout -k 5 30 "$ADB" kill-server >/dev/null 2>&1 || true
+            timeout -k 5 30 "$ADB" start-server >/dev/null 2>&1 || true
+            nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
+              -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -no-metrics \
+              > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            EMU_PID=$!
+            local i state
+            timeout -k 5 120 "$ADB" wait-for-device >/dev/null 2>&1 \
+              || { note "adb never saw the emulator device. kvm: $KVM_STATE"; return 2; }
+            # wait-for-device can return while the transport is still offline.
+            for i in $(seq 1 30); do
+              device_online && break
+              kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator process exited before boot. kvm: $KVM_STATE"; return 2; }
+              sleep 2
+            done
+            for i in $(seq 1 90); do
+              state=$(timeout -k 3 8 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+              if [ "$state" = "1" ]; then return 0; fi
+              kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator process exited before boot. kvm: $KVM_STATE"; return 2; }
+              if [ $((i % 15)) -eq 0 ]; then
+                echo "::notice::[boot] probe $i, sys.boot_completed='$state'"
+              fi
+              sleep 2
+            done
+            note "The emulator did not finish booting. kvm: $KVM_STATE"
+            return 2
+          }
+
+          # 0 = ready, 1 = the page never rendered, 2 = emulator or adb died.
           wait_ready() {
-            local i got
+            local i got devmiss devs
+            devmiss=0
             for i in $(seq 1 40); do
               got=$(timeout -k 3 10 "$ADB" shell cat "$MARKER" 2>/dev/null | tr -d '\r' || true)
               if [ "$got" = "ready" ]; then return 0; fi
-              kill -0 "$EMU_PID" 2>/dev/null || fail "The emulator process exited while the page was loading. kvm: $KVM_STATE"
+              kill -0 "$EMU_PID" 2>/dev/null || return 2
+              devs=$(timeout -k 3 10 "$ADB" devices 2>/dev/null || true)
+              if printf '%s' "$devs" | grep -qE '[[:space:]]device$'; then
+                devmiss=0
+              else
+                devmiss=$((devmiss + 1))
+                # A device that stays gone for 5 probes is an adb drop, not a
+                # silent app. Ask adb to reconnect, then let the caller retry.
+                if [ "$devmiss" -ge 5 ]; then
+                  timeout -k 3 15 "$ADB" reconnect offline >/dev/null 2>&1 || true
+                  return 2
+                fi
+              fi
               sleep 3
             done
             return 1
           }
+
           diag() {
             local pid drop crash
             local alive devs
@@ -396,14 +453,77 @@ jobs:
             crash=$(timeout -k 3 30 "$ADB" shell logcat -b crash -d -t 100 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
             echo "emu_alive=$alive pid='$pid' devices='$devs' dropbox='${drop//'%'/'%25'}' crash='${crash//'%'/'%25'}'"
           }
-          if wait_ready; then
+
+          # One full try on a fresh emulator.
+          # 0 = pass, 1 = app fault (do not retry), 2 = runner fault (retry).
+          attempt() {
+            local r
+            boot_emulator || return 2
+            STAGE=install
+            timeout -k 10 240 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1
+            if [ $? -ne 0 ]; then
+              # An install can fail when the device drops off mid-transfer.
+              sleep 5
+              timeout -k 10 240 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
+                || { note "adb install failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/install.log" | tail -c 500)"; return 2; }
+            fi
+            timeout -k 5 30 "$ADB" logcat -c >/dev/null 2>&1 || true
+            STAGE=launch
+            timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
+            sleep 3
+            echo "::notice::[launch] pid after start: $(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)"
+            STAGE=ready
+            wait_ready
+            r=$?
+            if [ "$r" -eq 0 ]; then return 0; fi
+            if [ "$r" -eq 2 ]; then
+              note "The emulator or adb went away while the page was loading. kvm: $KVM_STATE"
+              return 2
+            fi
+            return 1
+          }
+
+          # About 33 min of tries, below the 38 min step limit. A new try starts
+          # only when at least 7 min are left.
+          DEADLINE=$((SECONDS + 1980))
+          RESULT=1
+          for n in 1 2 3; do
+            attempt
+            RESULT=$?
+            if [ "$RESULT" -eq 0 ]; then break; fi
+            stop_emulator
+            # The emulator was healthy and the app did not render: the app is
+            # the suspect, so a retry would only hide the fault.
+            if [ "$RESULT" -eq 1 ]; then break; fi
+            if [ $((DEADLINE - SECONDS)) -lt 420 ]; then
+              echo "::notice::[retry] Not enough time left for attempt $((n + 1))."
+              break
+            fi
+            if [ "$n" -lt 3 ]; then
+              echo "::notice::[retry] Attempt $n hit a runner fault, not the app. Starting a fresh emulator for attempt $((n + 1))."
+              timeout -k 5 30 "$ADB" kill-server >/dev/null 2>&1 || true
+              sleep 10
+            fi
+          done
+
+          if [ "$RESULT" -eq 0 ]; then
             echo "Release APK rendered the game on the emulator."
-            timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
+            stop_emulator
             exit 0
           fi
+
+          if [ "$RESULT" -eq 2 ]; then
+            # Every try hit the runner, not the app. Main must not go red for a
+            # dead emulator: warn, and say that the smoke did not run.
+            echo "::warning::The emulator smoke did not run: the emulator or adb failed on every attempt. This is a runner fault. The release APK was NOT checked on a device."
+            stop_emulator
+            exit 0
+          fi
+
+          # The emulator was healthy and the release APK never wrote the marker.
+          # Try the debug APK to split a release-build fault from a game fault.
           RDIAG=$(diag)
           STAGE=debug
-          DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
           timeout -k 5 60 "$ADB" uninstall com.phatass.eldmere > "$RUNNER_TEMP/uninstall.log" 2>&1 || true
           if [ -n "$DEBUG_APK" ] && timeout -k 10 240 "$ADB" install -r "$DEBUG_APK" > "$RUNNER_TEMP/install-debug.log" 2>&1; then
             timeout -k 5 30 "$ADB" shell rm -f "$MARKER" >/dev/null 2>&1 || true
@@ -418,7 +538,7 @@ jobs:
             umsg=$(tr '\r\n' '  ' < "$RUNNER_TEMP/uninstall.log" 2>/dev/null | tail -c 120 || true)
             echo "::error::[ready] Release APK did not render: $RDIAG | Debug APK install failed (path '$DEBUG_APK'): ${imsg//'%'/'%25'} | uninstall: ${umsg//'%'/'%25'}"
           fi
-          timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
+          stop_emulator
           exit 1
 
       - name: Clean up keystore

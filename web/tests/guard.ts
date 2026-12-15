@@ -198,6 +198,8 @@ check("a refused save warns in chat",
     KOTLIN.includes("ELDMERE_READY") && /bridge\.ready\(\)/.test(APP));
   check("the emulator smoke reads the ready marker file",
     KOTLIN.includes("eldmere-ready") && WORKFLOW.includes("eldmere-ready"));
+  check("the emulator smoke retries a runner fault on a fresh emulator",
+    /for n in 1 2 3/.test(WORKFLOW) && /kill-server/.test(WORKFLOW));
   check("the R8 guard covers the ready and exit bridge methods",
     R8.includes("void ready") && R8.includes("exitToDesktop"));
 }
