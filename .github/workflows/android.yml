@@ -339,18 +339,30 @@ jobs:
           fi
           KVM_STATE=$(ls -l /dev/kvm 2>&1 || true)
           STAGE=boot
+          on_term() {
+            local log
+            log=$(tr '\r\n' '  ' < "$RUNNER_TEMP/emulator.log" 2>/dev/null | tail -c 900 || true)
+            echo "::error::[timeout] The step was stopped during $STAGE. kvm: $KVM_STATE | emulator.log: ${log//'%'/'%25'}"
+            exit 1
+          }
+          trap on_term TERM
           nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
-            -no-snapshot -gpu swiftshader_indirect -memory 3072 -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
           EMU_PID=$!
           timeout 30 "$ADB" start-server >/dev/null 2>&1 || true
+          timeout 180 "$ADB" wait-for-device >/dev/null 2>&1 \
+            || fail "adb never saw the emulator device. kvm: $KVM_STATE"
           booted=0
-          for i in $(seq 1 100); do
-            state=$(timeout 15 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+          for i in $(seq 1 60); do
+            state=$(timeout 10 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             if [ "$state" = "1" ]; then booted=1; break; fi
             kill -0 "$EMU_PID" 2>/dev/null || fail "The emulator process exited before boot. kvm: $KVM_STATE"
-            sleep 3
+            if [ $((i % 10)) -eq 0 ]; then
+              echo "::notice::[boot] probe $i, sys.boot_completed='$state'"
+            fi
+            sleep 2
           done
-          [ "$booted" = "1" ] || fail "The emulator did not finish booting in 300 s. kvm: $KVM_STATE"
+          [ "$booted" = "1" ] || fail "The emulator did not finish booting in 720 s. kvm: $KVM_STATE"
           STAGE=install
           timeout 300 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
             || fail "adb install failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/install.log" | tail -c 500)"
