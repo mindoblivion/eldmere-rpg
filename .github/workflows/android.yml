@@ -508,14 +508,27 @@ jobs:
 
           if [ "$RESULT" -eq 0 ]; then
             echo "Release APK rendered the game on the emulator."
+            {
+              echo "### Emulator smoke: passed"
+              echo ""
+              echo "The release APK rendered the game on an Android 34 emulator."
+            } >> "$GITHUB_STEP_SUMMARY"
             stop_emulator
             exit 0
           fi
 
           if [ "$RESULT" -eq 2 ]; then
             # Every try hit the runner, not the app. Main must not go red for a
-            # dead emulator: warn, and say that the smoke did not run.
-            echo "::warning::The emulator smoke did not run: the emulator or adb failed on every attempt. This is a runner fault. The release APK was NOT checked on a device."
+            # dead emulator: warn, and write a note in the run summary so the
+            # gap is not forgotten.
+            echo "::warning title=Emulator smoke skipped::The emulator smoke did not run: the emulator or adb failed on every attempt. This is a runner fault. The release APK was NOT checked on a device."
+            {
+              echo "### Emulator smoke: SKIPPED"
+              echo ""
+              echo "Every try failed because the emulator or adb dropped on the runner."
+              echo "**The release APK was not checked on a device in this run.**"
+              echo "Test the release APK on a phone, or re-run this workflow, before upload."
+            } >> "$GITHUB_STEP_SUMMARY"
             stop_emulator
             exit 0
           fi
