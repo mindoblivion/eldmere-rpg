@@ -739,16 +739,18 @@ class SoundEngine {
     this.init();
 
     const melodies: Record<string, number[]> = {
-      FirstSteps: [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 392.00],
-      Harmony: [329.63, 392.00, 440.00, 523.25, 493.88, 392.00, 440.00, 329.63],
-      Warpath: [130.81, 146.83, 164.81, 196.00, 164.81, 146.83, 130.81, 110.00],
-      Dragonfire: [220.00, 261.63, 311.13, 293.66, 261.63, 220.00, 196.00, 220.00],
-      Spooky: [196.00, 207.65, 220.00, 196.00, 185.00, 174.61, 196.00, 164.81],
-      Inferno: [110.00, 123.47, 130.81, 146.83, 164.81, 146.83, 130.81, 98.00],
-      Garden: [392.00, 440.00, 493.88, 523.25, 587.33, 523.25, 493.88, 440.00],
-      Emberwilds: [110.00, 116.54, 110.00, 98.00, 103.83, 98.00, 92.50, 87.31],
-      DeepChambers: [146.83, 174.61, 220.00, 196.00, 174.61, 220.00, 261.63, 220.00],
-      CottageHearth: [261.63, 329.63, 392.00, 523.25, 440.00, 392.00, 349.23, 329.63],
+      TitleTheme: [392, 493.88, 587.33, 783.99, 698.46, 587.33, 493.88, 392,
+        329.63, 392, 493.88, 587.33, 523.25, 493.88, 392, 329.63],
+      FirstSteps: [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 392],
+      Harmony: [329.63, 392, 440, 523.25, 493.88, 392, 440, 329.63],
+      Warpath: [130.81, 146.83, 164.81, 196, 164.81, 146.83, 130.81, 110],
+      Dragonfire: [220, 261.63, 311.13, 293.66, 261.63, 220, 196, 220],
+      Spooky: [196, 207.65, 220, 196, 185, 174.61, 196, 164.81],
+      Inferno: [110, 123.47, 130.81, 146.83, 164.81, 146.83, 130.81, 98],
+      Garden: [392, 440, 493.88, 523.25, 587.33, 523.25, 493.88, 440],
+      Emberwilds: [110, 116.54, 110, 98, 103.83, 98, 92.5, 87.31],
+      DeepChambers: [146.83, 174.61, 220, 196, 174.61, 220, 261.63, 220],
+      CottageHearth: [261.63, 329.63, 392, 523.25, 440, 392, 349.23, 329.63],
     };
 
     const cleanKey = trackName.replace(/\s+/g, "");
@@ -758,21 +760,36 @@ class SoundEngine {
     this.musicInterval = setInterval(() => {
       if (!this.isMusicPlaying || !this.ctx || !this.musicGain || this.isMuted || this.isPausedForBg || this.ctx.state !== "running") return;
       try {
-        const freq = notes[step % notes.length];
-        const osc = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
         const now = this.ctx.currentTime;
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.09, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
-        osc.connect(gain);
-        gain.connect(this.musicGain);
-        osc.start(now);
-        osc.stop(now + 0.45);
+        const freq = notes[step % notes.length];
+        const lead = this.ctx.createOscillator();
+        const leadGain = this.ctx.createGain();
+        lead.type = "square";
+        lead.frequency.setValueAtTime(freq, now);
+        leadGain.gain.setValueAtTime(0.0001, now);
+        leadGain.gain.linearRampToValueAtTime(0.045, now + 0.012);
+        leadGain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+        lead.connect(leadGain);
+        leadGain.connect(this.musicGain);
+        lead.start(now);
+        lead.stop(now + 0.34);
+
+        if (step % 2 === 0) {
+          const bass = this.ctx.createOscillator();
+          const bassGain = this.ctx.createGain();
+          bass.type = "triangle";
+          bass.frequency.setValueAtTime(freq / 2, now);
+          bassGain.gain.setValueAtTime(0.0001, now);
+          bassGain.gain.linearRampToValueAtTime(0.035, now + 0.015);
+          bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          bass.connect(bassGain);
+          bassGain.connect(this.musicGain);
+          bass.start(now);
+          bass.stop(now + 0.4);
+        }
         step++;
       } catch (_e) {}
-    }, 500);
+    }, 375);
   }
 
   public stopBackgroundMusic() {
