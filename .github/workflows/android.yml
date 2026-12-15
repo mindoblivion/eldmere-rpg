@@ -372,29 +372,47 @@ jobs:
           sleep 3
           echo "::notice::[launch] pid after start: $(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)"
           STAGE=ready
-          # ready() writes this marker after React mounts. Logcat stalls
-          # while the software-rendered WebView is busy, so it is only read
-          # for the failure message.
+          # ready() writes this marker after React mounts. Logcat is not polled
+          # (it stalls while software rendering runs); it is read from the crash
+          # buffer only for the failure message.
           MARKER=/sdcard/Android/data/com.phatass.eldmere/files/eldmere-ready
-          ready=0
-          for i in $(seq 1 60); do
-            got=$(timeout -k 3 10 "$ADB" shell cat "$MARKER" 2>/dev/null | tr -d '\r' || true)
-            if [ "$got" = "ready" ]; then ready=1; break; fi
-            sleep 3
-          done
-          if [ "$ready" != "1" ]; then
+          wait_ready() {
+            local i got
+            for i in $(seq 1 40); do
+              got=$(timeout -k 3 10 "$ADB" shell cat "$MARKER" 2>/dev/null | tr -d '\r' || true)
+              if [ "$got" = "ready" ]; then return 0; fi
+              sleep 3
+            done
+            return 1
+          }
+          diag() {
+            local pid crash
             pid=$(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
-            exitinfo=$(timeout -k 3 20 "$ADB" shell dumpsys activity exit-info com.phatass.eldmere 2>/dev/null | tr '\r\n' '  ' | tail -c 700 || true)
-            timeout -k 3 30 "$ADB" shell logcat -d -t 400 > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
-            tail=$(tr '\r\n' '  ' < "$RUNNER_TEMP/logcat.txt" 2>/dev/null | grep -E "Eldmere|chromium|AndroidRuntime|FATAL|eldmere" | tail -c 700 || true)
-            startlog=$(tr '\r\n' '  ' < "$RUNNER_TEMP/start.log" 2>/dev/null | tail -c 250 || true)
-            echo "::error::[ready] No ready marker after 60 polls. pid='$pid' | start: $startlog | exit-info: ${exitinfo//'%'/'%25'} | logcat: ${tail//'%'/'%25'}"
+            crash=$(timeout -k 3 35 "$ADB" logcat -d -b crash -t 150 2>/dev/null | tr '\r\n' '  ' | tail -c 600 || true)
+            echo "pid='$pid' crash='${crash//'%'/'%25'}'"
+          }
+          if wait_ready; then
+            echo "Release APK rendered the game on the emulator."
             timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
-            exit 1
+            exit 0
           fi
-          echo "Release APK rendered the game on the emulator."
+          RDIAG=$(diag)
+          STAGE=debug
+          DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
+          timeout -k 5 30 "$ADB" uninstall com.phatass.eldmere >/dev/null 2>&1 || true
+          if [ -n "$DEBUG_APK" ] && timeout -k 10 240 "$ADB" install -r "$DEBUG_APK" > "$RUNNER_TEMP/install-debug.log" 2>&1; then
+            timeout -k 5 30 "$ADB" shell rm -f "$MARKER" >/dev/null 2>&1 || true
+            timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start-debug.log" 2>&1 || true
+            if wait_ready; then
+              echo "::error::[ready] Release APK did not render: $RDIAG | The debug APK rendered the game. The release build or its minification is the cause."
+            else
+              echo "::error::[ready] Release APK did not render: $RDIAG | Debug APK also did not render: $(diag)"
+            fi
+          else
+            echo "::error::[ready] Release APK did not render: $RDIAG | Debug APK install failed."
+          fi
           timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
-          exit 0
+          exit 1
 
       - name: Clean up keystore
         if: always()
