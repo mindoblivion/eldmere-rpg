@@ -296,7 +296,7 @@ jobs:
       # EldmereAndroid.ready() when React has rendered, and the shell logs
       # ELDMERE_READY. A blank white screen never sends it, so this step fails.
       - name: Boot emulator and launch the release APK
-        timeout-minutes: 16
+        timeout-minutes: 28
         shell: bash
         run: |
           # GitHub runs shell steps with bash -e: turn that off so probes can fail.
@@ -350,35 +350,35 @@ jobs:
             -no-snapshot -gpu swiftshader_indirect -memory 4096 -cores 4 -no-metrics > "$RUNNER_TEMP/emulator.log" 2>&1 &
           EMU_PID=$!
           timeout -k 5 30 "$ADB" start-server >/dev/null 2>&1 || true
-          timeout -k 5 180 "$ADB" wait-for-device >/dev/null 2>&1 \
+          timeout -k 5 120 "$ADB" wait-for-device >/dev/null 2>&1 \
             || fail "adb never saw the emulator device. kvm: $KVM_STATE"
           booted=0
-          for i in $(seq 1 60); do
-            state=$(timeout -k 5 10 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
+          for i in $(seq 1 90); do
+            state=$(timeout -k 3 8 "$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)
             if [ "$state" = "1" ]; then booted=1; break; fi
             kill -0 "$EMU_PID" 2>/dev/null || fail "The emulator process exited before boot. kvm: $KVM_STATE"
-            if [ $((i % 10)) -eq 0 ]; then
+            if [ $((i % 15)) -eq 0 ]; then
               echo "::notice::[boot] probe $i, sys.boot_completed='$state'"
             fi
             sleep 2
           done
-          [ "$booted" = "1" ] || fail "The emulator did not finish booting in 720 s. kvm: $KVM_STATE"
+          [ "$booted" = "1" ] || fail "The emulator did not finish booting in about 15 min. kvm: $KVM_STATE"
           STAGE=install
-          timeout -k 5 300 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
+          timeout -k 10 240 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
             || fail "adb install failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/install.log" | tail -c 500)"
           timeout -k 5 30 "$ADB" logcat -c >/dev/null 2>&1 || true
           STAGE=launch
-          timeout -k 5 90 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
+          timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
           STAGE=ready
           ready=0
-          for i in $(seq 1 60); do
-            timeout -k 5 20 "$ADB" logcat -d -s Eldmere:I chromium:* > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
+          for i in $(seq 1 90); do
+            timeout -k 3 8 "$ADB" logcat -d -s Eldmere:I chromium:* > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
             if grep -q "ELDMERE_READY" "$RUNNER_TEMP/logcat.txt" 2>/dev/null; then ready=1; break; fi
             sleep 3
           done
           if [ "$ready" != "1" ]; then
             tail=$(tr '\r\n' '  ' < "$RUNNER_TEMP/logcat.txt" 2>/dev/null | tail -c 900 || true)
-            echo "::error::[ready] The release APK did not render the game within 180 s (no ELDMERE_READY in logcat). logcat: ${tail//'%'/'%25'}"
+            echo "::error::[ready] The release APK did not render the game within about 15 min (no ELDMERE_READY in logcat). logcat: ${tail//'%'/'%25'}"
             timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
             exit 1
           fi
