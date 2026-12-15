@@ -369,6 +369,8 @@ jobs:
           timeout -k 5 30 "$ADB" logcat -c >/dev/null 2>&1 || true
           STAGE=launch
           timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
+          sleep 3
+          echo "::notice::[launch] pid after start: $(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)"
           STAGE=ready
           # ready() writes this marker after React mounts. Logcat stalls
           # while the software-rendered WebView is busy, so it is only read
@@ -382,10 +384,11 @@ jobs:
           done
           if [ "$ready" != "1" ]; then
             pid=$(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
-            timeout -k 5 45 "$ADB" logcat -d -t 400 > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
+            exitinfo=$(timeout -k 3 20 "$ADB" shell dumpsys activity exit-info com.phatass.eldmere 2>/dev/null | tr '\r\n' '  ' | tail -c 700 || true)
+            timeout -k 3 30 "$ADB" shell logcat -d -t 400 > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
             tail=$(tr '\r\n' '  ' < "$RUNNER_TEMP/logcat.txt" 2>/dev/null | grep -E "Eldmere|chromium|AndroidRuntime|FATAL|eldmere" | tail -c 700 || true)
-            startlog=$(tr '\r\n' '  ' < "$RUNNER_TEMP/start.log" 2>/dev/null | tail -c 300 || true)
-            echo "::error::[ready] The release APK did not write the ready marker in about 3 min. pid='$pid' | start: $startlog | logcat: ${tail//'%'/'%25'}"
+            startlog=$(tr '\r\n' '  ' < "$RUNNER_TEMP/start.log" 2>/dev/null | tail -c 250 || true)
+            echo "::error::[ready] No ready marker after 60 polls. pid='$pid' | start: $startlog | exit-info: ${exitinfo//'%'/'%25'} | logcat: ${tail//'%'/'%25'}"
             timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
             exit 1
           fi
