@@ -1,18 +1,9 @@
-# Build outputs and demo archives do not belong in git.
-/*.apk
-/*.zip
-/*.part-*
-tools/
+# Build outputs and temporary artifacts
+node_modules/
+dist/
+dist-test/
+smoke-title.png
 art/blender/out/
 review/*.png
-node_modules/
-web/dist/
-web/dist-test/
-web/smoke-title.png
-.gradle/
-.kotlin/
-local.properties
-app/build/
-build/
-*.jks
-*.keystore
+.env.local
+*.local

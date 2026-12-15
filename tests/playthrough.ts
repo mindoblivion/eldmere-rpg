@@ -416,8 +416,8 @@ check("HUD action row fits 640x360 (500 px)", rowAt640 <= 500, `${rowAt640} of 5
 
 // ---- Save safety: a phone may hide, page-hide or freeze the app at any time.
 // The wrapper must save on all three paths, or a player loses progress.
-const REPO_ROOT = join(import.meta.dirname ?? ".", "..", "..");
-const gameAppSource = readFileSync(join(REPO_ROOT, "web", "src", "GameApp.tsx"), "utf8");
+const REPO_ROOT = join(import.meta.dirname ?? ".", "..");
+const gameAppSource = readFileSync(join(REPO_ROOT, "src", "GameApp.tsx"), "utf8");
 check("save safety: saves when the app is hidden", /addEventListener\("visibilitychange"/.test(gameAppSource));
 check("save safety: saves on pagehide", /addEventListener\("pagehide"/.test(gameAppSource));
 check("save safety: saves when Android freezes the app", /addEventListener\("freeze"/.test(gameAppSource));

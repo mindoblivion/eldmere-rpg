@@ -20,10 +20,8 @@ import { STORY_QUESTS } from "../src/storyEngine";
 import { PETS_DATABASE, SLAYER_BOUNTY_OPTIONS, SKILLS } from "../src/data/gameConfig";
 import { createInitialState } from "../src/engine";
 
-const ROOT = join(import.meta.dirname ?? ".", "..", "..");
+const ROOT = join(import.meta.dirname ?? ".", "..");
 const LISTING = readFileSync(join(ROOT, "LISTING.md"), "utf8");
-const GRADLE = readFileSync(join(ROOT, "app", "build.gradle.kts"), "utf8");
-const MANIFEST = readFileSync(join(ROOT, "app", "src", "main", "AndroidManifest.xml"), "utf8");
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -104,26 +102,7 @@ if (shots.length > 0) {
   check("every screenshot is a supported size", bad.length === 0, `${bad.length} bad`);
 }
 
-// ---- Android: the store checks the target SDK and the 16 KB page rule.
-const target = GRADLE.match(/targetSdk = (\d+)/)?.[1];
-check("targetSdk is 36 (Play requirement for 2026)", target === "36", target ?? "missing");
-const minSdk = GRADLE.match(/minSdk = (\d+)/)?.[1];
-check("minSdk is 24", minSdk === "24", minSdk ?? "missing");
-check("the app is landscape locked", /android:screenOrientation="landscape"/.test(MANIFEST));
-check("the app asks for no network permission", !/uses-permission/.test(MANIFEST));
-
-// 16 KB page support only matters when the app ships native code.
-const nativeLibs: string[] = [];
-function walk(dir: string) {
-  if (!existsSync(dir)) return;
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const full = join(dir, entry.name);
-    if (entry.isDirectory()) walk(full);
-    else if (entry.name.endsWith(".so")) nativeLibs.push(full);
-  }
-}
-walk(join(ROOT, "app", "src"));
-check("no native .so files, so the 16 KB page rule does not apply", nativeLibs.length === 0, nativeLibs.join(", "));
+// ---- Web runtime: offline single-player (no Android native wrapper).
 
 // ---- Offline claim: a save that stays on the device needs no network code.
 // The listing says "offline", so any fetch, XHR, socket or beacon breaks it.
@@ -140,11 +119,11 @@ function scanForNetwork(dir: string) {
     }
   }
 }
-scanForNetwork(join(ROOT, "web", "src"));
+scanForNetwork(join(ROOT, "src"));
 check("the game has no network calls (offline claim holds)", netCalls.length === 0, netCalls.join(", "));
 
-// ---- Download size: the WebView payload is what the player installs.
-const assetDir = join(ROOT, "web", "src", "assets");
+// ---- Download size: the Web payload is what the player loads.
+const assetDir = join(ROOT, "src", "assets");
 let bytes = 0;
 function sumAssets(dir: string) {
   if (!existsSync(dir)) return;
@@ -160,7 +139,7 @@ check("game art is under 1.5 MB", bytes < 1.5 * 1024 * 1024, `${(bytes / 1024).t
 // ---- Docs and in-game labels must not resurrect removed claims.
 // The Records dialog sums every skill in the roster (21 + 3 oath), so a
 // hardcoded "(21 skills)" label understates the total it prints.
-const dialogs = readFileSync(join(ROOT, "web", "src", "Dialogs.tsx"), "utf8");
+const dialogs = readFileSync(join(ROOT, "src", "Dialogs.tsx"), "utf8");
 check("records total-level label derives the roster size",
   dialogs.includes("Total level (${Object.keys(player.skills).length} skills)") &&
   !/Total level \(\d+ skills\)/.test(dialogs));
@@ -180,7 +159,7 @@ for (const doc of ["TEAM_BRIEF.md", "JOBS.md"]) {
 // Shipped meta/manifest descriptions are player-facing claims too: the
 // skill count there must equal the roster (a stale "27 skills" shipped
 // in both files while the listing correctly said 21 + 3).
-for (const rel of ["web/index.html", "web/public/manifest.webmanifest"]) {
+for (const rel of ["index.html", "public/manifest.webmanifest"]) {
   const text = readFileSync(join(ROOT, rel), "utf8");
   const m = text.match(/(\d+) skills/);
   check(`${rel} states the true skill count`,
@@ -188,7 +167,7 @@ for (const rel of ["web/index.html", "web/public/manifest.webmanifest"]) {
 }
 // Casket examine text must not promise items outside the printed pool
 // (Medium once promised Trailstrider Boots, which it can never pay).
-const itemsSrc = readFileSync(join(ROOT, "web", "src", "data", "items.ts"), "utf8");
+const itemsSrc = readFileSync(join(ROOT, "src", "data", "items.ts"), "utf8");
 const casketLines = itemsSrc.split("\n").filter(l => l.includes("reward_casket_"));
 check("casket examine text matches the printed pools",
   casketLines.length === 4 && casketLines.every(l => l.includes("Printed odds:")) &&
@@ -196,28 +175,20 @@ check("casket examine text matches the printed pools",
   `${casketLines.length} caskets`);
 // Every shipped prop sprite needs a license-ledger entry.
 const licenses = readFileSync(join(ROOT, "LICENSES.md"), "utf8");
-const propFiles = readdirSync(join(ROOT, "web", "src", "assets", "props"));
+const propFiles = readdirSync(join(ROOT, "src", "assets", "props"));
 const unledgered = propFiles.filter(f => !licenses.includes(f));
 check("every prop sprite is in the license ledger",
   unledgered.length === 0, unledgered.join(", ") || `${propFiles.length} props`);
 // Text floor: no 8/8.5px HUD text (9px floor, JOBS.md); the 7px affix
 // sparkle is an emoji marker, not text.
-const hud = readFileSync(join(ROOT, "web", "src", "Hud.tsx"), "utf8");
+const hud = readFileSync(join(ROOT, "src", "Hud.tsx"), "utf8");
 check("HUD text respects the 9px floor",
   !/fontSize: 8(\.5)?(?![\d.])/.test(hud));
 
-// Title art: the shipped background sign once read "ELDORIA" and a stray
-// "Legend of the Dragon's Keep" screen sat in web/public/ (copied into the
-// bundle root by Vite) plus two unreferenced Android drawable copies.
-// The one true title background is the StartupScreen import; the strays
-// must not come back.
-check("no stray title art outside web/src/assets",
-  !existsSync(join(ROOT, "web", "public", "title_bg.jpg")) &&
-  !existsSync(join(ROOT, "app", "src", "main", "res", "drawable",
-    "img_title_background_1790986815318.jpg")) &&
-  !existsSync(join(ROOT, "app", "src", "main", "res", "drawable",
-    "title_bg_1797028771441.jpg")) &&
-  existsSync(join(ROOT, "web", "src", "assets", "title_bg.jpg")));
+// Title art: the one true title background is the StartupScreen import; no stray public copy.
+check("no stray title art outside src/assets",
+  !existsSync(join(ROOT, "public", "title_bg.jpg")) &&
+  existsSync(join(ROOT, "src", "assets", "title_bg.jpg")));
 
 console.log(failures === 0 ? "\nRelease gate passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

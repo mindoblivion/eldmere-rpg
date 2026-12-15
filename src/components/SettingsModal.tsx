@@ -18,6 +18,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
   const [activeTab, setActiveTab] = useState<"video" | "audio" | "social" | "extras">("video");
   // One line under the save buttons: what the file copy did, or why it failed.
   const [fileMsg, setFileMsg] = useState("");
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [diagText, setDiagText] = useState<string | null>(null);
 
   const updateSetting = (updater: (s: GameSettings) => void) => {
     const copy = JSON.parse(JSON.stringify(settings)) as GameSettings;
@@ -250,22 +254,47 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   <p style={{ fontSize: 9, color: "#9E8F80", margin: "2px 0 6px 0" }}>
                     {t("Permanently wipe your adventurer save, items, equipment, and levels to start fresh.")}
                   </p>
-                  <button
-                    onClick={() => {
-                      if (confirm(t("Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!"))) {
-                        localStorage.removeItem("dungeon_quest_player_save");
-                        window.location.reload();
-                      }
-                    }}
-                    style={{
-                      ...buttonStyle,
-                      background: "linear-gradient(180deg, #d32f2f 0%, #b71c1c 100%)",
-                      borderColor: "#FFEE33",
-                      color: "#FFF",
-                    }}
-                  >
-                    {t("WIPE & RESET ADVENTURER DATA")} ❌
-                  </button>
+                  {!confirmReset ? (
+                    <button
+                      onClick={() => setConfirmReset(true)}
+                      style={{
+                        ...buttonStyle,
+                        background: "linear-gradient(180deg, #d32f2f 0%, #b71c1c 100%)",
+                        borderColor: "#FFEE33",
+                        color: "#FFF",
+                      }}
+                    >
+                      {t("WIPE & RESET ADVENTURER DATA")} ❌
+                    </button>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                      <p style={{ fontSize: 9, color: "#FF8A80", margin: 0 }}>
+                        {t("Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!")}
+                      </p>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button
+                          onClick={() => {
+                            localStorage.removeItem("dungeon_quest_player_save");
+                            window.location.reload();
+                          }}
+                          style={{
+                            ...buttonStyle,
+                            background: "linear-gradient(180deg, #d32f2f 0%, #b71c1c 100%)",
+                            borderColor: "#FFEE33",
+                            color: "#FFF",
+                          }}
+                        >
+                          {t("Confirm Wipe")}
+                        </button>
+                        <button
+                          onClick={() => setConfirmReset(false)}
+                          style={{ ...buttonStyle, background: "#2e251f", borderColor: "#5a4a3a" }}
+                        >
+                          {t("Cancel")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -361,21 +390,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     </p>
                   )}
                   {hasSaveBackup() && (
-                    <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227" }} onClick={() => {
-                      if (confirm(t("Restore the last backup? Your current save is kept as the new backup."))) {
-                        if (restoreSaveBackup()) location.reload();
-                        else alert(t("There is no backup to restore."));
-                      }
-                    }}>↩️ {t("Restore last backup")}</button>
+                    !confirmRestore ? (
+                      <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227" }} onClick={() => setConfirmRestore(true)}>
+                        ↩️ {t("Restore last backup")}
+                      </button>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: 6, background: "#15100C", border: "1px solid #c9a227", borderRadius: 4 }}>
+                        <span style={{ fontSize: 9.5, color: "#FFEE33" }}>{t("Restore the last backup? Your current save is kept as the new backup.")}</span>
+                        <div style={{ display: "flex", gap: 6 }}>
+                          <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227", flex: 1 }} onClick={() => {
+                            if (restoreSaveBackup()) location.reload();
+                            else { setConfirmRestore(false); setFileMsg(t("There is no backup to restore.")); }
+                          }}>{t("Confirm Restore")}</button>
+                          <button style={{ ...socialLinkBtnStyle, flex: 1 }} onClick={() => setConfirmRestore(false)}>{t("Cancel")}</button>
+                        </div>
+                      </div>
+                    )
                   )}
-                  <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
-                    if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
-                      // Clear and verify every save copy before reloading (after the core save-flow repair).
-                      // On failure, keep autosave suspended and leave the player informed.
-                      if (deleteSave()) location.reload();
-                      else alert(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
-                    }
-                  }}>🗑️ {t("Delete save")}</button>
+                  {!confirmDelete ? (
+                    <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => setConfirmDelete(true)}>
+                      🗑️ {t("Delete save")}
+                    </button>
+                  ) : (
+                    <div style={{ display: "flex", flexDirection: "column", gap: 4, padding: 6, background: "#15100C", border: "1px solid #a33", borderRadius: 4 }}>
+                      <span style={{ fontSize: 9.5, color: "#FF8A80" }}>{t("Delete your hero and all progress on this device? This cannot be undone.")}</span>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button style={{ ...socialLinkBtnStyle, borderColor: "#a33", flex: 1 }} onClick={() => {
+                          // Clear and verify every save copy before reloading (after the core save-flow repair).
+                          // On failure, keep autosave suspended and leave the player informed.
+                          if (deleteSave()) location.reload();
+                          else {
+                            setConfirmDelete(false);
+                            setFileMsg(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
+                          }
+                        }}>{t("Confirm Delete")}</button>
+                        <button style={{ ...socialLinkBtnStyle, flex: 1 }} onClick={() => setConfirmDelete(false)}>{t("Cancel")}</button>
+                      </div>
+                    </div>
+                  )}
                   {/* The game sends nothing, so a crash report is only possible
                       if the player can export this file. */}
                   <button style={{ ...socialLinkBtnStyle }} onClick={() => {
@@ -389,15 +441,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     const text = `${saveHealthText()}\n\n${errorLogText()}`;
                     try {
                       await navigator.clipboard.writeText(text);
-                      alert(t("Diagnostics copied. Paste them into your bug report."));
+                      setDiagText(null);
+                      setFileMsg(t("Diagnostics copied. Paste them into your bug report."));
                     } catch (_e) {
-                      alert(text);
+                      setDiagText(text);
                     }
                   }}>📋 {t("Copy diagnostics")}</button>
+                  {diagText && (
+                    <textarea
+                      readOnly
+                      value={diagText}
+                      rows={4}
+                      style={{ ...inputStyle, width: "100%", fontSize: 9, resize: "vertical" }}
+                    />
+                  )}
                   {readErrorLog().length > 0 && (
                     <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                       clearErrorLog();
-                      alert(t("Error log cleared."));
+                      setFileMsg(t("Error log cleared."));
                     }}>🧹 {t("Clear error log")}</button>
                   )}
                 </div>

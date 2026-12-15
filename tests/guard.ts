@@ -18,9 +18,9 @@ import * as tick from "../src/tick";
 import { loadSettings } from "../src/settings";
 import { saveToFile } from "../src/saveSlots";
 
-const ROOT = join(import.meta.dirname ?? ".", "..", "..");
-const HUD = readFileSync(join(ROOT, "web", "src", "Hud.tsx"), "utf8");
-const ENGINE_SRC = readFileSync(join(ROOT, "web", "src", "engine.ts"), "utf8");
+const ROOT = join(import.meta.dirname ?? ".", "..");
+const HUD = readFileSync(join(ROOT, "src", "Hud.tsx"), "utf8");
+const ENGINE_SRC = readFileSync(join(ROOT, "src", "engine.ts"), "utf8");
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -137,7 +137,7 @@ check("HUD has the compact screen breakpoints", /\bcompact\b/.test(HUD) && /\bsh
 // ---- Settings honesty: every Option field is read somewhere, and no
 // test-only switch or dead social flag stays in the player settings.
 {
-  const SETTINGS_SRC = readFileSync(join(ROOT, "web", "src", "settings.ts"), "utf8");
+  const SETTINGS_SRC = readFileSync(join(ROOT, "src", "settings.ts"), "utf8");
   const iface = SETTINGS_SRC.match(/export interface GameSettings \{([\s\S]*?)\n\}/)?.[1] ?? "";
   const fields = [...iface.matchAll(/^\s{2}([a-zA-Z]+)\??:/gm)].map(m => m[1]);
   const walk = (dir: string): string[] => {
@@ -149,7 +149,7 @@ check("HUD has the compact screen breakpoints", /\bcompact\b/.test(HUD) && /\bsh
     }
     return out;
   };
-  const other = walk(join(ROOT, "web", "src"))
+  const other = walk(join(ROOT, "src"))
     .filter(f => !f.endsWith(`${join("src", "settings.ts")}`))
     .map(f => readFileSync(f, "utf8"))
     .join("\n");
@@ -157,23 +157,19 @@ check("HUD has the compact screen breakpoints", /\bcompact\b/.test(HUD) && /\bsh
   check("every GameSettings field is read by the game",
     fields.length >= 10 && unread.length === 0, unread.join(", ") || `${fields.length} fields`);
   check("settings has no dead social switches", !/socialAccounts/.test(SETTINGS_SRC));
-  const SETTINGS_MODAL = readFileSync(join(ROOT, "web", "src", "components", "SettingsModal.tsx"), "utf8");
+  const SETTINGS_MODAL = readFileSync(join(ROOT, "src", "components", "SettingsModal.tsx"), "utf8");
   check("players cannot switch on the HUD test button",
     !/debugHud/.test(SETTINGS_SRC) && !/debugHud/.test(SETTINGS_MODAL));
 }
 
-// ---- Android Back: the page owns Back, so a thumb tap never ends the game
-// mid-fight. The pause card needs a page handler and a native exit.
+// ---- Back stack: the page owns Back / Escape handling.
 {
-  const KOTLIN = readFileSync(join(ROOT, "app", "src", "main", "java", "com", "phatass", "eldmere", "MainActivity.kt"), "utf8");
-  const GAMEAPP = readFileSync(join(ROOT, "web", "src", "GameApp.tsx"), "utf8");
-  const BACKSTACK = readFileSync(join(ROOT, "web", "src", "backStack.ts"), "utf8");
-  check("Android Back asks the page before closing",
-    KOTLIN.includes("__eldmereBack") && KOTLIN.includes("evaluateJavascript"));
+  const GAMEAPP = readFileSync(join(ROOT, "src", "GameApp.tsx"), "utf8");
+  const BACKSTACK = readFileSync(join(ROOT, "src", "backStack.ts"), "utf8");
   check("the page installs the Back bridge",
     /__eldmereBack\s*=\s*handleBack/.test(BACKSTACK) && /installBackBridge\(\)/.test(GAMEAPP));
-  check("Back opens the pause card and the exit is native",
-    KOTLIN.includes("exitToDesktop") && GAMEAPP.includes("Leave Eldmere?") && GAMEAPP.includes("Save and exit"));
+  check("Back opens the pause card",
+    GAMEAPP.includes("Leave Eldmere?") && GAMEAPP.includes("Save and exit"));
   check("Hud closes its own drawers on Back", HUD.includes("pushBackHandler"));
 }
 
@@ -183,17 +179,9 @@ check("a refused save warns in chat",
 
 // ---- Crash note on the next launch, with a copy button.
 {
-  const STARTUP = readFileSync(join(ROOT, "web", "src", "components", "StartupScreen.tsx"), "utf8");
+  const STARTUP = readFileSync(join(ROOT, "src", "components", "StartupScreen.tsx"), "utf8");
   check("a crash note appears on the next launch",
     STARTUP.includes("Something went wrong last time") && /readErrorLog/.test(STARTUP) && /Copy details/.test(STARTUP));
-}
-
-// ---- Android shell tells CI when the page really rendered.
-{
-  const KOTLIN = readFileSync(join(ROOT, "app", "src", "main", "java", "com", "phatass", "eldmere", "MainActivity.kt"), "utf8");
-  const APP = readFileSync(join(ROOT, "web", "src", "App.tsx"), "utf8");
-  check("the page reports ready to the Android shell",
-    KOTLIN.includes("ELDMERE_READY") && /bridge\.ready\(\)/.test(APP));
 }
 
 console.log(failures === 0 ? "\nGuard passed." : `\n${failures} check(s) failed.`);

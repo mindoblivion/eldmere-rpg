@@ -1,10 +1,47 @@
 {
-  "name": "dungeon-quest-root",
+  "name": "eldmere-rpg",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "type": "module",
   "scripts": {
-    "dev": "npm run dev --prefix web",
-    "build": "npm run build --prefix web",
-    "install-all": "npm install --prefix web"
+    "dev": "vite --host 0.0.0.0 --port 3000",
+    "build": "vite build",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "preview": "vite preview",
+    "test": "esbuild tests/playthrough.ts --bundle --platform=node --format=esm --outfile=dist-test/playthrough.mjs --log-level=warning && node dist-test/playthrough.mjs",
+    "test:balance": "esbuild tests/balance.ts --bundle --platform=node --format=esm --outfile=dist-test/balance.mjs --log-level=warning && node dist-test/balance.mjs",
+    "test:first-ten": "esbuild tests/first-ten-minutes.ts --bundle --platform=node --format=esm --outfile=dist-test/first-ten-minutes.mjs --log-level=warning && node dist-test/first-ten-minutes.mjs",
+    "test:first-minute": "esbuild tests/first-minute.ts --bundle --platform=node --format=esm --outfile=dist-test/first-minute.mjs --log-level=warning && node dist-test/first-minute.mjs",
+    "test:release": "esbuild tests/release.ts --bundle --platform=node --format=esm --outfile=dist-test/release.mjs --log-level=warning && node dist-test/release.mjs",
+    "test:guard": "esbuild tests/guard.ts --bundle --platform=node --format=esm --outfile=dist-test/guard.mjs --log-level=warning && node dist-test/guard.mjs",
+    "test:save": "esbuild tests/save-system.ts --bundle --platform=node --format=esm --outfile=dist-test/save-system.mjs --log-level=warning && node dist-test/save-system.mjs",
+    "test:combat": "esbuild tests/engine-combat.ts --bundle --platform=node --format=esm --outfile=dist-test/engine-combat.mjs --log-level=warning && node dist-test/engine-combat.mjs",
+    "test:audit": "esbuild tests/audit-loot-progression.ts --bundle --platform=node --format=esm --outfile=dist-test/audit-loot-progression.mjs --log-level=warning && node dist-test/audit-loot-progression.mjs",
+    "test:loot-beam": "esbuild tests/loot-beam.ts --bundle --platform=node --format=esm --outfile=dist-test/loot-beam.mjs --log-level=warning && node dist-test/loot-beam.mjs",
+    "test:canvas-fx": "esbuild tests/canvas-fx.ts --bundle --platform=node --format=esm --outfile=dist-test/canvas-fx.mjs --log-level=warning && node dist-test/canvas-fx.mjs",
+    "test:mobile": "esbuild tests/mobile-opt.ts --bundle --platform=node --format=esm --outfile=dist-test/mobile-opt.mjs --log-level=warning && node dist-test/mobile-opt.mjs",
+    "test:mesh-props": "esbuild tests/mesh-props.ts --bundle --platform=node --format=esm --outfile=dist-test/mesh-props.mjs --log-level=warning && node dist-test/mesh-props.mjs",
+    "test:regression": "esbuild tests/combat-save-loot-progression.ts --bundle --platform=node --format=esm --outfile=dist-test/combat-save-loot-progression.mjs --log-level=warning && node dist-test/combat-save-loot-progression.mjs",
+    "test:kenney-props": "esbuild tests/kenney-props.ts --bundle --platform=node --format=esm --outfile=dist-test/kenney-props.mjs --log-level=warning && node dist-test/kenney-props.mjs",
+    "test:cc0-props": "esbuild tests/cc0-props.ts --bundle --platform=node --format=esm --outfile=dist-test/cc0-props.mjs --log-level=warning && node dist-test/cc0-props.mjs",
+    "test:blender-props": "esbuild tests/blender-props.ts --bundle --platform=node --format=esm --outfile=dist-test/blender-props.mjs --log-level=warning && node dist-test/blender-props.mjs",
+    "test:walk": "esbuild tests/story-walk.ts --bundle --platform=node --format=esm --outfile=dist-test/story-walk.mjs --log-level=warning && node dist-test/story-walk.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.12",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.4",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.6.3",
+    "vite": "^6.4.5"
+  },
+  "engines": {
+    "node": ">=22"
   }
 }

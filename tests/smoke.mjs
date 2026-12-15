@@ -37,7 +37,7 @@ try {
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(WEB, "dist");
 if (!fs.existsSync(path.join(DIST, "index.html"))) {
-  console.error("FAIL  web/dist/index.html missing — run `npm run build` first.");
+  console.error("FAIL  dist/index.html missing — run `npm run build` first.");
   process.exit(1);
 }
 
