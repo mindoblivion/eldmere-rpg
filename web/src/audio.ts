@@ -11,6 +11,8 @@ class SoundEngine {
   private musicInterval: any = null;
   private musicVolume = 0.5;
   private sfxVolume = 0.7;
+  /** Reused short noise sample for tactile impact transients; allocated once. */
+  private impactNoiseBuffer: AudioBuffer | null = null;
 
   private init() {
     if (!this.ctx) {
@@ -140,6 +142,37 @@ class SoundEngine {
       gain.connect(this.sfxGain);
       osc.start(now);
       osc.stop(now + 0.15);
+
+      // A short filtered noise transient adds the sharp "contact" layer that
+      // pure oscillators lack. Cache the sample so repeated combat hits do not
+      // allocate a new PCM buffer every time.
+      if (!this.impactNoiseBuffer) {
+        const sampleRate = this.ctx.sampleRate;
+        const frames = Math.max(1, Math.floor(sampleRate * 0.065));
+        this.impactNoiseBuffer = this.ctx.createBuffer(1, frames, sampleRate);
+        const samples = this.impactNoiseBuffer.getChannelData(0);
+        for (let i = 0; i < frames; i += 1) {
+          const envelope = Math.pow(1 - i / frames, 2.4);
+          samples[i] = (Math.random() * 2 - 1) * envelope;
+        }
+      }
+      const noise = this.ctx.createBufferSource();
+      const impactFilter = this.ctx.createBiquadFilter();
+      const impactGain = this.ctx.createGain();
+      noise.buffer = this.impactNoiseBuffer;
+      impactFilter.type = "bandpass";
+      impactFilter.frequency.setValueAtTime(
+        isDamageToPlayer ? 720 : isSpec ? 2350 : 1550,
+        now,
+      );
+      impactFilter.Q.setValueAtTime(isSpec ? 0.9 : 1.25, now);
+      impactGain.gain.setValueAtTime(isDamageToPlayer ? 0.15 : isSpec ? 0.19 : 0.12, now);
+      impactGain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      noise.connect(impactFilter);
+      impactFilter.connect(impactGain);
+      impactGain.connect(this.sfxGain);
+      noise.start(now);
+      noise.stop(now + 0.065);
     } catch (_e) {}
   }
 
