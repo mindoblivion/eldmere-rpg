@@ -330,6 +330,11 @@ jobs:
           echo no | "$AVDM" create avd -n smoke -k "system-images;android-34;google_apis;x86_64" --force > "$RUNNER_TEMP/avd.log" 2>&1 \
             || fail "avdmanager create failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/avd.log" | tail -c 500)"
           ls "$ANDROID_AVD_HOME" | tr '\n' ' '; echo
+          # The runner user is often outside the kvm group; the emulator
+          # refuses to start without read/write access to /dev/kvm.
+          if [ -e /dev/kvm ] && { [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; }; then
+            sudo chmod 666 /dev/kvm || true
+          fi
           KVM_STATE=$(ls -l /dev/kvm 2>&1 || true)
           echo "kvm: $KVM_STATE"
           nohup "$ANDROID_HOME/emulator/emulator" -avd smoke -no-window -no-audio -no-boot-anim \
