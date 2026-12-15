@@ -1,5 +1,14 @@
 # Release checklist — Eldmere: The Ninth Oath
 
+## Recent gameplay integrity fixes (Dec 15, 2026)
+
+- Casket opening now requires a valid casket item to be successfully removed from inventory before any payout is granted; stale prompts and repeated calls cannot mint rewards.
+- Casket runes, coins and the random pool reward are deposited in the bank when inventory capacity is exhausted. The reward chat explicitly lists any banked overflow.
+- Theatre of Thorns guaranteed coins, brews and combat potions also go to the bank when the inventory is full rather than disappearing.
+- Regression coverage verifies absent/non-casket claims, full-inventory reward preservation, one-time raid payout and the player-facing bank-overflow notice.
+- Full web test/build and Playwright smoke passed in CI run 49646480853. Android emulator release smoke is tracked separately; a green web smoke is not device acceptance.
+
+
 Machine-checked parts:
 
 ```sh

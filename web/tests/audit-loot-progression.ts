@@ -76,6 +76,8 @@ const give = (s: GameState, id: string, n = 1) => { addToInventory(s.player, id,
   const masterPool = ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "dragon_scimitar"];
   check("full-inventory casket preserves exactly one random pool reward",
     masterPool.reduce((sum, id) => sum + countItem(s.player, id) + (s.player.bank[id] ?? 0), 0) === 1);
+  check("full-inventory casket tells the player when rewards were banked",
+    s.chatLogs.some((line) => line.message.includes("Banked overflow")));
 }
 
 // --- printed casket odds match openCasketItem (ecf lootEngine pools)
