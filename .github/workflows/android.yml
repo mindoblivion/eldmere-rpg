@@ -381,16 +381,20 @@ jobs:
             for i in $(seq 1 40); do
               got=$(timeout -k 3 10 "$ADB" shell cat "$MARKER" 2>/dev/null | tr -d '\r' || true)
               if [ "$got" = "ready" ]; then return 0; fi
+              kill -0 "$EMU_PID" 2>/dev/null || fail "The emulator process exited while the page was loading. kvm: $KVM_STATE"
               sleep 3
             done
             return 1
           }
           diag() {
             local pid drop crash
+            local alive devs
+            alive=$(kill -0 "$EMU_PID" 2>/dev/null && echo yes || echo no)
             pid=$(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
+            devs=$(timeout -k 3 10 "$ADB" devices 2>/dev/null | tr '\r\n' '  ' || true)
             drop=$(timeout -k 3 25 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
             crash=$(timeout -k 3 30 "$ADB" shell logcat -b crash -d -t 100 2>/dev/null | tr '\r\n' '  ' | tail -c 450 || true)
-            echo "pid='$pid' dropbox='${drop//'%'/'%25'}' crash='${crash//'%'/'%25'}'"
+            echo "emu_alive=$alive pid='$pid' devices='$devs' dropbox='${drop//'%'/'%25'}' crash='${crash//'%'/'%25'}'"
           }
           if wait_ready; then
             echo "Release APK rendered the game on the emulator."
