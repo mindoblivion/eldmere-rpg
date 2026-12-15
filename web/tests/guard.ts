@@ -192,8 +192,14 @@ check("a refused save warns in chat",
 {
   const KOTLIN = readFileSync(join(ROOT, "app", "src", "main", "java", "com", "phatass", "eldmere", "MainActivity.kt"), "utf8");
   const APP = readFileSync(join(ROOT, "web", "src", "App.tsx"), "utf8");
+  const WORKFLOW = readFileSync(join(ROOT, ".github", "workflows", "android.yml"), "utf8");
+  const R8 = readFileSync(join(ROOT, "scripts", "verify-r8-mapping.sh"), "utf8");
   check("the page reports ready to the Android shell",
     KOTLIN.includes("ELDMERE_READY") && /bridge\.ready\(\)/.test(APP));
+  check("the emulator smoke reads the ready marker file",
+    KOTLIN.includes("eldmere-ready") && WORKFLOW.includes("eldmere-ready"));
+  check("the R8 guard covers the ready and exit bridge methods",
+    R8.includes("void ready") && R8.includes("exitToDesktop"));
 }
 
 console.log(failures === 0 ? "\nGuard passed." : `\n${failures} check(s) failed.`);

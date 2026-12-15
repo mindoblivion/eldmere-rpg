@@ -61,10 +61,15 @@ class MainActivity : Activity() {
         }
 
         /** Called once when the page has rendered. The CI emulator smoke
-         *  waits for this line in logcat, so a blank WebView fails the build. */
+         *  reads the marker file, so a blank WebView fails the build. Logcat
+         *  is not used there: it stalls while software rendering runs. */
         @JavascriptInterface
         fun ready() {
             Log.i("Eldmere", "ELDMERE_READY")
+            try {
+                val dir = getExternalFilesDir(null) ?: filesDir
+                File(dir, "eldmere-ready").writeText("ready")
+            } catch (_: Throwable) {}
         }
     }
 

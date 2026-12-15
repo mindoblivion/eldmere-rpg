@@ -22,4 +22,13 @@ grep -Eq '^[[:space:]]+[0-9]+:[0-9]+:void exportSave\(java\.lang\.String,java\.l
   exit 1
 }
 
-echo "R8 mapping preserves MainActivity, SaveBridge and the exportSave JavaScript bridge."
+grep -Eq '^[[:space:]]+[0-9]+:[0-9]+:void ready\(\):[0-9]+(:[0-9]+)? -> ready$' "$mapping" || {
+  echo "SaveBridge.ready was renamed or removed by R8; the emulator smoke cannot see the page render." >&2
+  exit 1
+}
+grep -Eq '^[[:space:]]+[0-9]+:[0-9]+:void exitToDesktop\(\):[0-9]+(:[0-9]+)? -> exitToDesktop$' "$mapping" || {
+  echo "SaveBridge.exitToDesktop was renamed or removed by R8; Save and exit may break." >&2
+  exit 1
+}
+
+echo "R8 mapping preserves MainActivity, SaveBridge and the exportSave, ready and exitToDesktop JavaScript bridges."

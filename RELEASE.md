@@ -30,7 +30,7 @@ gets much slower. The phone target (60 fps, p95 under 18 ms) is still
 `test:guard` checks the features a stale file copy once removed: save export
 through the Android bridge, the daily oath, the bread stack, the Android Back
 bridge, the save-failed chat warning, the crash note on the next launch, the
-`ELDMERE_READY` marker the emulator smoke waits for, and that every Options
+ready marker the emulator smoke waits for, and that every Options
 field is really read by the game (no dead switches, no player-facing test
 button).
 
@@ -53,10 +53,11 @@ targetSdk 36, minSdk 24, landscape lock, no network permission, no native `.so`
 and the release AAB (signed with the production key only when all four signing
 secrets exist), checks both release signatures, and runs
 `scripts/verify-r8-mapping.sh` so R8 keeps `MainActivity`, `SaveBridge` and
-`exportSave`. It then boots an Android 34 emulator, installs the release APK,
-starts it and waits for `ELDMERE_READY` in logcat: the page calls
-`EldmereAndroid.ready()` only after React has rendered, so a blank WebView fails
-the build.
+the `exportSave`, `ready` and `exitToDesktop` methods. It then boots an Android
+34 emulator, installs the release APK, starts it and waits for the
+`eldmere-ready` marker file that the page writes through `EldmereAndroid.ready()`
+only after React has rendered, so a blank WebView fails the build. Logcat is not
+used for the wait: it stalled while software rendering kept the emulator busy.
 
 `versionCode = max(run number + 100, 104)`. Version code 103 already shipped and
 Play rejects non-increasing codes, so never upload a hand-built bundle without

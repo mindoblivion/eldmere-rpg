@@ -296,7 +296,7 @@ jobs:
       # EldmereAndroid.ready() when React has rendered, and the shell logs
       # ELDMERE_READY. A blank white screen never sends it, so this step fails.
       - name: Boot emulator and launch the release APK
-        timeout-minutes: 28
+        timeout-minutes: 22
         shell: bash
         run: |
           # GitHub runs shell steps with bash -e: turn that off so probes can fail.
@@ -370,15 +370,22 @@ jobs:
           STAGE=launch
           timeout -k 5 60 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
           STAGE=ready
+          # ready() writes this marker after React mounts. Logcat stalls
+          # while the software-rendered WebView is busy, so it is only read
+          # for the failure message.
+          MARKER=/sdcard/Android/data/com.phatass.eldmere/files/eldmere-ready
           ready=0
-          for i in $(seq 1 90); do
-            timeout -k 3 8 "$ADB" logcat -d -s Eldmere:I chromium:* > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
-            if grep -q "ELDMERE_READY" "$RUNNER_TEMP/logcat.txt" 2>/dev/null; then ready=1; break; fi
+          for i in $(seq 1 60); do
+            got=$(timeout -k 3 10 "$ADB" shell cat "$MARKER" 2>/dev/null | tr -d '\r' || true)
+            if [ "$got" = "ready" ]; then ready=1; break; fi
             sleep 3
           done
           if [ "$ready" != "1" ]; then
-            tail=$(tr '\r\n' '  ' < "$RUNNER_TEMP/logcat.txt" 2>/dev/null | tail -c 900 || true)
-            echo "::error::[ready] The release APK did not render the game within about 15 min (no ELDMERE_READY in logcat). logcat: ${tail//'%'/'%25'}"
+            pid=$(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)
+            timeout -k 5 45 "$ADB" logcat -d -t 400 > "$RUNNER_TEMP/logcat.txt" 2>/dev/null || true
+            tail=$(tr '\r\n' '  ' < "$RUNNER_TEMP/logcat.txt" 2>/dev/null | grep -E "Eldmere|chromium|AndroidRuntime|FATAL|eldmere" | tail -c 700 || true)
+            startlog=$(tr '\r\n' '  ' < "$RUNNER_TEMP/start.log" 2>/dev/null | tail -c 300 || true)
+            echo "::error::[ready] The release APK did not write the ready marker in about 3 min. pid='$pid' | start: $startlog | logcat: ${tail//'%'/'%25'}"
             timeout -k 5 20 "$ADB" emu kill >/dev/null 2>&1 || kill "$EMU_PID" 2>/dev/null || true
             exit 1
           fi
