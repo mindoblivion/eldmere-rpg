@@ -66,7 +66,11 @@ retried. If all 3 tries hit a runner fault, the step emits a warning and passes,
 because the smoke did not run and the app is not proven bad. It also writes
 **Emulator smoke: SKIPPED** in the run summary, with the line "The release APK
 was not checked on a device in this run". A passing run writes **Emulator
-smoke: passed** there instead. If the emulator is healthy and the release APK
+smoke: passed** there instead. A skipped smoke also marks the release artifact:
+the last step of the job adds **Release artifact NOT device-checked** to the run
+summary and a warning named after the artifact (`eldmere-release-aab-<code>` or,
+without signing secrets, the rehearsal APK). It says that the file was not
+installed on a device. A passing or failed smoke adds no mark. If the emulator is healthy and the release APK
 never writes the marker, the step does not retry: it starts the debug APK,
 reports which build failed, and fails the run.
 

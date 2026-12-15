@@ -202,6 +202,8 @@ check("a refused save warns in chat",
     /for n in 1 2 3/.test(WORKFLOW) && /kill-server/.test(WORKFLOW));
   check("a skipped emulator smoke writes a run-summary note",
     WORKFLOW.includes("GITHUB_STEP_SUMMARY") && WORKFLOW.includes("was not checked on a device"));
+  check("a skipped emulator smoke marks the release artifact",
+    WORKFLOW.includes("device_check=skipped") && WORKFLOW.includes("steps.emu.outputs.device_check") && WORKFLOW.includes("was not installed on a device"));
   check("the R8 guard covers the ready and exit bridge methods",
     R8.includes("void ready") && R8.includes("exitToDesktop"));
 }

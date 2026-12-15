@@ -303,7 +303,10 @@ jobs:
       # and passes: the smoke did not run. If the app does not render on a
       # healthy emulator, the step fails.
       - name: Boot emulator and launch the release APK
+        id: emu
         timeout-minutes: 38
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
         shell: bash
         run: |
           # GitHub runs shell steps with bash -e: turn that off so probes can fail.
@@ -529,6 +532,9 @@ jobs:
               echo "**The release APK was not checked on a device in this run.**"
               echo "Test the release APK on a phone, or re-run this workflow, before upload."
             } >> "$GITHUB_STEP_SUMMARY"
+            # The last step of the job reads this and marks the uploaded release
+            # artifact, because the upload ran before this check.
+            echo "device_check=skipped" >> "$GITHUB_OUTPUT"
             stop_emulator
             exit 0
           fi
@@ -553,6 +559,31 @@ jobs:
           fi
           stop_emulator
           exit 1
+
+      # The release artifact upload runs before the emulator smoke. When the
+      # smoke was skipped, mark the artifact in the run summary so a signed AAB
+      # cannot look device-checked. A passing or failed smoke adds nothing here.
+      - name: Mark the release artifact when the device check was skipped
+        if: always() && steps.emu.outputs.device_check == 'skipped'
+        env:
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        shell: bash
+        run: |
+          if [ "$HAS_KEYSTORE" = "true" ]; then
+            NAME="eldmere-release-aab-${VERSION_CODE}"
+            KIND="signed release AAB and release APK"
+          else
+            NAME="eldmere-release-rehearsal-NOT-FOR-PLAY-${VERSION_CODE}"
+            KIND="rehearsal release APK (not for Play)"
+          fi
+          echo "::warning title=Release artifact NOT device-checked::Artifact $NAME ($KIND) was not installed on a device. The emulator smoke was skipped on a runner fault."
+          {
+            echo "### Release artifact NOT device-checked"
+            echo ""
+            echo "The emulator smoke was skipped because the emulator failed on the runner."
+            echo "**Artifact \`$NAME\` was not installed on a device in this run.**"
+            echo "It holds the $KIND. Test it on a phone, or re-run this workflow, before upload."
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Clean up keystore
         if: always()
