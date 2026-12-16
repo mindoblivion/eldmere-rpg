@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { canInitializeAudio, canPlayAudio, clampAudioVolume } from "../src/audio";
+import { canInitializeAudio, canPlayAudio, clampAudioVolume, shouldInitializeAudioOnResume } from "../src/audio";
 
 assert.equal(canPlayAudio(false, false), true, "normal foreground audio should play");
 assert.equal(canPlayAudio(true, false), false, "mute must suppress audio");
@@ -22,3 +22,10 @@ assert.equal(canInitializeAudio(false, "hidden"), false, "hidden document preven
 assert.equal(canInitializeAudio(true, "hidden"), false, "both background guards prevent audio allocation");
 
 console.log("Audio initialization lifecycle gate: 4 assertions passed");
+
+
+assert.equal(shouldInitializeAudioOnResume(true, false), true, "requested unmuted music initializes after foreground return");
+assert.equal(shouldInitializeAudioOnResume(false, false), false, "manually stopped music does not initialize on resume");
+assert.equal(shouldInitializeAudioOnResume(true, true), false, "muted music does not initialize on resume");
+
+console.log("Lazy audio resume initialization gate: 3 assertions passed");
