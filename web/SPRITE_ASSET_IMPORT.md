@@ -24,7 +24,7 @@ The archive contains category folders at its root (not a nested `sprites/` folde
 ## UI integration
 
 - `ItemSprite` is wired into inventory slots, worn equipment slots, and Treasure Album entries.
-- Existing emoji remain as graceful fallbacks if a mapped sprite is not present.
+- Existing emoji remain as graceful fallbacks if a mapped sprite is not present. The path registry is intentionally conservative: tier-based paths are synthesized only for recognized weapon families, while unknown or unmapped item IDs use their existing emoji instead of requesting guessed filenames.
 - `CreatureSprite` provides reusable creature portraits, resets its failed-image fallback when the selected creature changes, and is integrated into the Bounty Board. Skeleton, cave-bat, Grimjaw and Malakor target IDs resolve to their matching base creature portraits.
 - `armorPreviewPath` exposes static full-body armor preview art.
 
