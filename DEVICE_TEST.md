@@ -95,3 +95,4 @@ phone and one small phone. Write the result next to each line.
 28. Test reduced-motion/low-quality settings during dense encounters; particles must remain bounded and frame pacing must remain stable.
 29. Trigger multi-note combat/UI sounds (special attack, boss phase change, quest fanfare), press Home before their full sequence finishes, then reopen; no delayed part of the old sound may fire after resume.
 30. Repeat quick background/foreground transitions during combat; new sounds must work normally after return, with no stuck or duplicate audio.
+31. Trigger a multi-note sound, mute or set SFX volume to zero before it finishes, then unmute/raise volume; no remainder of the old sound may replay.
