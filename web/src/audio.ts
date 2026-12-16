@@ -1,7 +1,7 @@
 // Procedural Web Audio API Sound and Music Synthesizer for Eldmere: The Ninth Oath
 
 /** Stop every one-shot source already scheduled before the app backgrounds. */
-export function stopScheduledAudioNodes(nodes: Set<{ stop: () => void }>): void {
+export function stopScheduledAudioNodes<T extends { stop: () => void }>(nodes: Set<T>): void {
   for (const node of nodes) {
     try { node.stop(); } catch (_e) { /* an already-ended source is harmless */ }
   }
