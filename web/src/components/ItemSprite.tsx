@@ -90,3 +90,19 @@ export const ItemSprite: React.FC<ItemSpriteProps> = ({ itemId, fallback = "❓"
     style={{ width: size, height: size, objectFit: "contain", imageRendering: "auto", flexShrink: 0, ...style }} />
     : <span aria-hidden="true" style={{ fontSize: size * 0.72, lineHeight: 1, ...style }}>{fallback}</span>;
 };
+
+interface ArmorPreviewProps {
+  setId: string;
+  size?: number;
+  fallback?: string;
+}
+export const ArmorPreview: React.FC<ArmorPreviewProps> = ({ setId, size = 68, fallback = "🛡️" }) => {
+  const src = armorPreviewPath(setId);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
+  return src && !failed
+    ? <img src={src} alt={`${setId} armor set preview`} draggable={false}
+        onError={() => setFailed(true)}
+        style={{ width: size, height: size, objectFit: "contain", flexShrink: 0, imageRendering: "auto" }} />
+    : <span role="img" aria-label="Armor preview unavailable" style={{ width: size, height: size, display: "grid", placeItems: "center", fontSize: size * 0.48 }}>{fallback}</span>;
+};
