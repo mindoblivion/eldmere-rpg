@@ -39,3 +39,11 @@ stopScheduledAudioNodes(scheduledSfx);
 assert.equal(stoppedSfx, 2, "background suspension stops all previously scheduled one-shot sources");
 assert.equal(scheduledSfx.size, 0, "stopped one-shot source references are released");
 console.log("Scheduled SFX cancellation: 2 assertions passed");
+
+const mutedSfx = new Set<{ stop: () => void }>();
+let stoppedOnMute = 0;
+mutedSfx.add({ stop: () => { stoppedOnMute += 1; } });
+stopScheduledAudioNodes(mutedSfx);
+assert.equal(stoppedOnMute, 1, "muting cancels pending one-shot SFX instead of replaying them after unmute");
+assert.equal(mutedSfx.size, 0, "mute transition releases pending SFX references");
+console.log("Mute transition SFX cancellation: 2 assertions passed");
