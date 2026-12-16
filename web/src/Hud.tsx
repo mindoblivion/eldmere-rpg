@@ -1000,7 +1000,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {targetView && (
               <div data-hud="target" style={{
                 position: "absolute",
-                top: bannerBottom + (compact ? 12 : 6) + (buffs.length > 0 ? 24 : 0),
+                top: bannerBottom + (compact ? 12 : compactLandscapeLane ? 4 : 6) + (buffs.length > 0 ? 24 : 0),
                 left: compact || compactLandscapeLane ? 8 : "50%",
                 transform: compact || compactLandscapeLane ? "none" : "translateX(-50%)",
                 zIndex: 24, pointerEvents: "none",
