@@ -5,6 +5,11 @@ export function canPlayAudio(isMuted: boolean, isPausedForBackground: boolean): 
   return !isMuted && !isPausedForBackground;
 }
 
+/** Do not allocate or resume Web Audio while the page is hidden/backgrounded. */
+export function canInitializeAudio(isPausedForBackground: boolean, visibilityState: string): boolean {
+  return !isPausedForBackground && visibilityState !== "hidden";
+}
+
 /** Clamp slider volume while preserving the last safe value for invalid inputs. */
 export function clampAudioVolume(value: number, fallback: number = 0): number {
   const safeFallback = Number.isFinite(fallback) ? Math.max(0, Math.min(1, fallback)) : 0;
@@ -26,6 +31,7 @@ class SoundEngine {
   private impactNoiseBuffer: AudioBuffer | null = null;
 
   private init() {
+    if (!canInitializeAudio(this.isPausedForBg, typeof document === "undefined" ? "visible" : document.visibilityState)) return;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioCtx) {
