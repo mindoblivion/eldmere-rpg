@@ -32,7 +32,7 @@ These are 2D UI assets. They supplement—not replace—procedural world graphic
 
 ## Asset ownership and commercial use
 
-The creator has confirmed that the sprite artwork was made by the user and is intended for commercial use. On that basis, the project treats these illustrations as user-created assets, with no separate third-party art licence required for the original work. Before release, retain the original source files and confirm that any incorporated third-party textures, fonts, templates, reference elements, or generated components do not introduce separate licence restrictions. This note records the creator's confirmation; it is not an independent legal audit.
+The creator has confirmed that the sprite artwork was made by the user and is intended for commercial use. On that basis, the project treats the original illustrations as user-created assets. Before release, retain the original source files and confirm that any incorporated third-party textures, fonts, templates, or reference elements do not introduce separate licence restrictions. If any artwork was generated through a third-party AI service, retain the applicable terms and generation records and verify that the service permits the intended commercial use; permission to use an output commercially and copyright ownership of that output are separate questions. This note records the creator's confirmation; it is not an independent legal audit.
 
 ## Mobile landscape UI art direction
 
