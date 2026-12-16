@@ -49,3 +49,6 @@ This is a visual treatment layered over the existing responsive HUD—not a repl
 ## Character sheet landscape behavior
 
 The character sheet now switches to a two-column field-ledger layout on short landscape displays (viewport height at or below 520px). Identity spans the top; vitals and cottage blessings occupy the left column; combat mastery occupies the right; equipped gear spans the width below. The content remains independently scrollable, the panel expands to the available landscape width, and close/Done controls meet the 44px touch-target minimum. Portrait layouts retain the existing single-column flow. This is a CSS-only responsive presentation change; it does not alter character data or progression.
+
+
+Character Sheet equipment cards now use the same `ItemSprite` component as the inventory and Treasure Album, so equipment visuals stay consistent and retain the emoji fallback until the binary pack is imported.
