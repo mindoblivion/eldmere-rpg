@@ -822,7 +822,9 @@ class SoundEngine {
     const level = cave ? 0.10 : indoor ? 0.035 : 0.06;
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
+      // Ambience may be initialized while muted so it becomes audible if
+      // the player unmutes later; backgrounded pages must not queue it.
+      if (!this.ctx || !this.sfxGain || this.isPausedForBg) return;
       // Two seconds of brown noise, looped: soft wind, not a hiss.
       const sr = this.ctx.sampleRate;
       const buffer = this.ctx.createBuffer(1, sr * 2, sr);
