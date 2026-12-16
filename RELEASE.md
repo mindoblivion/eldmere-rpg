@@ -20,9 +20,12 @@ npm run test:perf      # zone frame times + cold start (needs Playwright)
 ```
 
 `npm run test:all` runs typecheck plus playthrough, balance, first-ten,
-first-minute, release, guard, save-system, engine-combat, loot-progression,
-loot-beam, canvas-fx, mobile, mesh-props, kenney-props, regression, cc0-props,
-blender-props and story-walk, in that order. Every suite in that list must pass.
+first-minute, release, sprite-assets, guard, save-system, engine-combat,
+loot-progression, loot-beam, canvas-fx, mobile, mesh-props, kenney-props,
+regression, cc0-props, blender-props, story-walk, audio-lifecycle and
+visibility-lifecycle, in that order. Every suite in that list must pass.
+`test:sprite-assets` verifies item, creature and armor-preview path helpers,
+including casing, aliases and unknown-ID fallbacks.
 
 CI (`.github/workflows/ci.yml`) runs the same complete `test:all` gate and the
 production web build on every push and pull request. The separate smoke job
