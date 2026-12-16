@@ -5,6 +5,12 @@ export function canPlayAudio(isMuted: boolean, isPausedForBackground: boolean): 
   return !isMuted && !isPausedForBackground;
 }
 
+/** Clamp slider volume while preserving the last safe value for invalid inputs. */
+export function clampAudioVolume(value: number, fallback: number = 0): number {
+  const safeFallback = Number.isFinite(fallback) ? Math.max(0, Math.min(1, fallback)) : 0;
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : safeFallback;
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private musicGain: GainNode | null = null;
@@ -896,14 +902,14 @@ class SoundEngine {
   }
 
   public setMusicVolume(val: number) {
-    this.musicVolume = Math.max(0, Math.min(1, val));
+    this.musicVolume = clampAudioVolume(val, this.musicVolume);
     if (this.musicGain && this.ctx && !this.isMuted) {
       this.musicGain.gain.setValueAtTime(this.musicVolume * 0.18, this.ctx.currentTime);
     }
   }
 
   public setSfxVolume(val: number) {
-    this.sfxVolume = Math.max(0, Math.min(1, val));
+    this.sfxVolume = clampAudioVolume(val, this.sfxVolume);
     if (this.sfxGain && this.ctx && !this.isMuted) {
       this.sfxGain.gain.setValueAtTime(this.sfxVolume * 0.35, this.ctx.currentTime);
     }
