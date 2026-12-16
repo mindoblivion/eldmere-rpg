@@ -27,6 +27,7 @@ The archive contains category folders at its root (not a nested `sprites/` folde
 - Existing emoji remain as graceful fallbacks if a mapped sprite is not present. The path registry is intentionally conservative: tier-based paths are synthesized only for recognized weapon families, while unknown or unmapped item IDs use their existing emoji instead of requesting guessed filenames.
 - `CreatureSprite` provides reusable creature portraits, resets its failed-image fallback when the selected creature changes, and is integrated into the Bounty Board. Skeleton, cave-bat, Grimjaw and Malakor target IDs resolve to their matching base creature portraits.
 - `armorPreviewPath` exposes static full-body armor preview art.
+- `npm run test:sprite-assets` validates path mappings and, once `web/public/assets/items/` exists, checks every referenced item, creature and armor-preview file on disk. Before the pack is imported, that file-existence portion reports an explicit skip while the path-helper regression tests still run.
 
 These are 2D UI assets. They supplement—not replace—procedural world graphics, character meshes, or combat animation. The armor illustrations are static previews, not animation rigs.
 
