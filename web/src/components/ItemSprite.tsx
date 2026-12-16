@@ -50,8 +50,7 @@ const PROGRESSION = new Set(["health", "leaf", "star", "blue_gem", "key", "treas
 
 export const itemSpritePath = (itemId: string): string | undefined => {
   const id = itemId.toLowerCase();
-  const path = EXACT[id] ?? WEAPON(id) ?? (CREATURES.has(id) ? `creatures/${id}` : "")
-    ?? (PROGRESSION.has(id) ? `progression-ui/${id}` : "");
+  const path = EXACT[id] ?? (WEAPON(id) || (CREATURES.has(id) ? `creatures/${id}` : "") || (PROGRESSION.has(id) ? `progression-ui/${id}` : ""));
   return path ? `/assets/items/${path}.webp` : undefined;
 };
 export const creatureSpritePath = (creatureId: string): string | undefined =>
