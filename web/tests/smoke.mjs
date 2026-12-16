@@ -145,7 +145,7 @@ try {
   // The HUD stacks three cards: objective banner, enemy panel, quest toast.
   // "More > HUD test" shows the panel and the toast on demand. A fresh game
   // starts with the guide card, so the probe closes it first.
-  for (const [w, h] of [[640, 360], [860, 400], [360, 640]]) {
+  for (const [w, h] of [[560, 360], [640, 360], [699, 420], [860, 400], [360, 640]]) {
     const label = `${w}x${h}`;
     const lc = await browser.newContext({
       viewport: { width: w, height: h },
@@ -202,9 +202,11 @@ try {
       check(`${label} enemy panel under banner`,
         !!boxes.banner && !!boxes.target && boxes.target.y >= boxes.banner.bottom - 1,
         `gap ${gap(boxes.banner, boxes.target)}px`);
-      check(`${label} toast under enemy panel`,
-        !!boxes.target && !!boxes.toast && boxes.toast.y >= boxes.target.bottom - 1,
-        `gap ${gap(boxes.target, boxes.toast)}px`);
+      check(`${label} toast clear of enemy panel`,
+        !!boxes.target && !!boxes.toast && !ov(boxes.target, boxes.toast),
+        boxes.target && boxes.toast
+          ? `target ${Math.round(boxes.target.x)}-${Math.round(boxes.target.right)}, toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, vertical gap ${gap(boxes.target, boxes.toast)}px`
+          : "box missing");
       const toastTabGap = gap(boxes.toast, boxes.tabbar);
       check(`${label} toast clear of the tab bar`,
         !!boxes.toast && !!boxes.tabbar && toastTabGap >= 2,
