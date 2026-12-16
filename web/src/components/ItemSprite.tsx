@@ -17,6 +17,8 @@ const EXACT: Record<string, string> = {
   bronze_dagger: "equipment-basics/dagger", iron_dagger: "equipment-basics/dagger",
   bronze_sword: "bows-swords-axes/wood_sword", bronze_scimitar: "bows-swords-axes/wood_sword",
   iron_scimitar: "bows-swords-axes/dark_sword", steel_scimitar: "bows-swords-axes/silver_sword",
+  dragon_dagger_p: "equipment-basics/dagger",
+  unstrung_yew_bow: "equipment-basics/bow", yew_shortbow: "equipment-basics/bow",
   dragon_scimitar: "bows-swords-axes/infernal_sword", armadyl_godsword: "bows-swords-axes/gold_sword",
   ancient_godsword: "bows-swords-axes/infernal_sword", shortbow: "equipment-basics/bow",
   magic_shortbow: "bows-swords-axes/frost_bow", staff_basic: "staves-warhammers/wood_wand",
@@ -27,6 +29,17 @@ const EXACT: Record<string, string> = {
   bronze_kiteshield: "equipment-basics/shield", iron_kiteshield: "equipment-basics/shield",
   anti_dragon_shield: "equipment-basics/shield",
   ghostspeak_amulet: "equipment-basics/gem_amulet", gem_ring: "equipment-basics/gem_ring",
+  golden_skull: "progression-ui/skull", wilderness_loot_key: "progression-ui/key",
+  clue_scroll: "progression-ui/treasure_map", clue_scroll_easy: "progression-ui/treasure_map",
+  clue_scroll_medium: "progression-ui/treasure_map", clue_scroll_hard: "progression-ui/treasure_map",
+  clue_scroll_master: "progression-ui/treasure_map", map_piece_1: "progression-ui/treasure_map",
+  map_piece_2: "progression-ui/treasure_map", map_piece_3: "progression-ui/treasure_map",
+  reward_casket_easy: "progression-ui/treasure_chest", reward_casket_medium: "progression-ui/treasure_chest",
+  reward_casket_hard: "progression-ui/treasure_chest", reward_casket_master: "progression-ui/treasure_chest",
+  eldorath_mystery_box: "progression-ui/treasure_chest", slayer_gem: "progression-ui/blue_gem",
+  dragonstone: "progression-ui/blue_gem", onyx: "progression-ui/blue_gem",
+  pet_baby_dragon: "creatures/dragon", pet_goblin: "creatures/goblin",
+  pet_skeleton: "creatures/armored_skeleton",
 };
 const TIER = (id: string) => id.startsWith("bronze_") ? "wood"
   : id.startsWith("iron_") ? "dark"
