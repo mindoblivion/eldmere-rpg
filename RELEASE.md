@@ -25,14 +25,17 @@ loot-progression, loot-beam, canvas-fx, mobile, mesh-props, kenney-props,
 regression, cc0-props, blender-props, story-walk, audio-lifecycle and
 visibility-lifecycle, in that order. Every suite in that list must pass.
 `test:sprite-assets` verifies item, creature and armor-preview path helpers,
-including casing, aliases and unknown-ID fallbacks.
+including casing, aliases and unknown-ID fallbacks. After the WebP pack is
+imported, it also verifies that every referenced sprite file exists on disk;
+without the pack it reports an explicit skip for that file check.
 
 CI (`.github/workflows/ci.yml`) runs the same complete `test:all` gate and the
 production web build on every push and pull request. The separate smoke job
 installs Chromium and runs `test:smoke` and `test:perf`. The smoke check covers
-640x360, 860x400 and 360x640: banner, enemy panel, quest toast, chat and tab bar
-must not overlap, the goal text must be whole, the Options quality words must
-fit, and every visible text run on a panel must reach 4.5:1 contrast. The perf
+560x360, 640x360, 699x420, 860x400 and 360x640: banner, enemy panel, quest toast,
+chat and tab bar must not overlap, the goal text must be whole, the Options
+quality words must fit, and every visible text run on a panel must reach 4.5:1
+contrast. The perf
 check records the cold start and the p95 frame time in the five main zones
 (Starter Isle, Brindle, Ember Caves, Cindervale Isle, Deep Emberwilds) and fails
 a zone above 50 ms on the headless build machine. That rail catches a zone that
