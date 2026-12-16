@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { canInitializeAudio, canPlayAudio, clampAudioVolume, shouldInitializeAudioOnResume } from "../src/audio";
+import { canInitializeAudio, canPlayAudio, clampAudioVolume, shouldInitializeAudioOnResume, stopScheduledAudioNodes } from "../src/audio";
 
 assert.equal(canPlayAudio(false, false), true, "normal foreground audio should play");
 assert.equal(canPlayAudio(true, false), false, "mute must suppress audio");
@@ -29,3 +29,13 @@ assert.equal(shouldInitializeAudioOnResume(false, false), false, "manually stopp
 assert.equal(shouldInitializeAudioOnResume(true, true), false, "muted music does not initialize on resume");
 
 console.log("Lazy audio resume initialization gate: 3 assertions passed");
+
+
+const scheduledSfx = new Set<{ stop: () => void }>();
+let stoppedSfx = 0;
+scheduledSfx.add({ stop: () => { stoppedSfx += 1; } });
+scheduledSfx.add({ stop: () => { stoppedSfx += 1; throw new Error("already ended"); } });
+stopScheduledAudioNodes(scheduledSfx);
+assert.equal(stoppedSfx, 2, "background suspension stops all previously scheduled one-shot sources");
+assert.equal(scheduledSfx.size, 0, "stopped one-shot source references are released");
+console.log("Scheduled SFX cancellation: 2 assertions passed");
