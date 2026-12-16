@@ -45,3 +45,7 @@ The gameplay HUD now uses an Elder Scrolls-inspired fantasy field-kit treatment 
 - Short-landscape sizing remains compact; reduced-motion preferences disable tab transitions.
 
 This is a visual treatment layered over the existing responsive HUD—not a replacement layout. Preserve the gameplay viewport, safe-area offsets, existing tap targets, and the current non-overlap behavior at 640x360 and 860x400. The next UI pass should extend the same design language to the chat panel, minimap, status orbs, dialogs, and inventory/equipment drawers, with device screenshots and touch testing before release.
+
+## Character sheet landscape behavior
+
+The character sheet now switches to a two-column field-ledger layout on short landscape displays (viewport height at or below 520px). Identity spans the top; vitals and cottage blessings occupy the left column; combat mastery occupies the right; equipped gear spans the width below. The content remains independently scrollable, the panel expands to the available landscape width, and close/Done controls meet the 44px touch-target minimum. Portrait layouts retain the existing single-column flow. This is a CSS-only responsive presentation change; it does not alter character data or progression.
