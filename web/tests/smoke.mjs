@@ -1,7 +1,7 @@
 // Browser smoke test: the built game boots, ENTER REALM starts it, a save
 // is written, and nothing errors. It also checks the phone layouts: at
-// 640x360, 860x400 and 360x640 the objective banner, the enemy panel, the
-// quest toast, the chat and the tab bar must not overlap, the goal text must
+// 560x360, 640x360, 699x420, 860x400 and 360x640 the objective banner, the
+// enemy panel, the quest toast, the chat and the tab bar must not overlap, the goal text must
 // be whole, and every word in the Options quality row must fit. HUD text must
 // also meet the 4.5:1 contrast floor against its panel. Run after `npm run build`:
 //   npm run test:smoke
@@ -215,7 +215,10 @@ try {
         !!boxes.toast && !ov(boxes.toast, boxes.chat),
         boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");
       check(`${label} banner clear of the tab bar`, !ov(boxes.banner, boxes.tabbar));
-      check(`${label} chat clear of the tab bar`, !ov(boxes.chat, boxes.tabbar));
+      check(`${label} chat clear of the tab bar`, !ov(boxes.chat, boxes.tabbar),
+        boxes.chat && boxes.tabbar
+          ? `chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)} y${Math.round(boxes.chat.y)}-${Math.round(boxes.chat.bottom)}, tabs ${Math.round(boxes.tabbar.x)}-${Math.round(boxes.tabbar.right)} y${Math.round(boxes.tabbar.y)}-${Math.round(boxes.tabbar.bottom)}`
+          : "box missing");
       check(`${label} toast inside the screen`,
         !!boxes.toast && boxes.toast.x >= -1 && boxes.toast.right <= w + 1,
         boxes.toast ? `${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)} of ${w}` : "box missing");
