@@ -704,11 +704,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           [data-hud="tabbar"] > div:first-child:not(:last-child) { max-height: min(238px, calc(100dvh - 128px)); }
           [data-hud="tabbar"] .hud-tab-btn { min-width: 44px !important; }
         }
-        /* At compact short-landscape widths the target panel and quest toast
-           share a narrow vertical band. Raise the docked toast 8px so it clears
-           the measured enemy panel while preserving room above the tab dock. */
+        /* At compact short-landscape widths, give the enemy card its own
+           left lane and dock the quest toast immediately below it. This avoids
+           a vertical collision without sacrificing the bottom tab clearance. */
         @media (orientation: landscape) and (min-width: 560px) and (max-width: 699px) and (max-height: 420px) {
-          [data-hud="toast"] { bottom: calc(152px + env(safe-area-inset-bottom)) !important; }
+          [data-hud="toast"] { bottom: calc(144px + env(safe-area-inset-bottom)) !important; }
         }
         @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
@@ -1001,7 +1001,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 left: compact ? 8 : "50%",
                 transform: compact ? "none" : "translateX(-50%)",
                 zIndex: 24, pointerEvents: "none",
-                width: compact ? "calc(100vw - 148px)" : 250,
+                width: compact ? "calc(100vw - 300px)" : 250,
                 background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
                 borderRadius: 6, padding: "4px 8px",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
