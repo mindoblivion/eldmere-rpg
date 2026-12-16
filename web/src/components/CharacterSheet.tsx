@@ -115,8 +115,8 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
           .eldmere-character-sheet-content > div:nth-child(4) { grid-column: 1; }
           .eldmere-character-sheet-content > div:nth-child(5) { grid-column: 1 / -1; }
           .eldmere-character-sheet-close { width: 44px !important; height: 44px !important; }
-          .eldmere-character-sheet-panel header { padding: 6px 10px !important; }
-          .eldmere-character-sheet-panel footer { padding: 6px 10px !important; }
+          .eldmere-character-sheet-panel > div:nth-of-type(1) { padding: 6px 10px !important; }
+          .eldmere-character-sheet-panel > div:nth-of-type(3) { padding: 6px 10px !important; }
           .eldmere-character-sheet-done { padding: 6px 0 !important; }
         }
         @media (prefers-reduced-motion: reduce) {
