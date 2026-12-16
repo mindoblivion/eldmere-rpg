@@ -35,6 +35,7 @@ import {
 } from "../src/saveSlots";
 import { loadSettings, saveSettings, sanitizeSettings } from "../src/settings";
 import { ITEMS } from "../src/data/items";
+import { getNewHeroStartupChoices } from "../src/startupCharacter";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -53,6 +54,24 @@ const heroText = (over: Record<string, any> = {}) => JSON.stringify({
   inventory: [{ itemId: "coins", amount: 500 }], equipment: {}, bank: { logs: 12 },
   ...over,
 });
+
+// ---- Returning heroes keep saved identity; creator choices only initialize new heroes.
+{
+  const savedHero = getNewHeroStartupChoices(true, {
+    name: "New Title Name", characterClass: "Ranger", emoji: "🏹",
+  });
+  check("existing save ignores title-screen identity choices", savedHero === null);
+  const freshHero = getNewHeroStartupChoices(false, {
+    name: "  New Hero  ", characterClass: "Warrior", emoji: "🪖",
+  });
+  check("new hero receives trimmed creator choices",
+    freshHero?.name === "New Hero" && freshHero.characterClass === "Warrior" && freshHero.emoji === "🪖");
+  const blankHero = getNewHeroStartupChoices(false, {
+    name: "  ", characterClass: "", emoji: "",
+  });
+  check("new hero creator defaults are safe",
+    blankHero?.name === "Adventurer" && blankHero.characterClass === "Wizard" && blankHero.emoji === "🧙‍♂️");
+}
 
 // ---- Round trip: everything the player earned survives save + load.
 reset();
