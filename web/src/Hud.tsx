@@ -644,6 +644,68 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           from { transform: translateY(-10px) scale(0.92); opacity: 0; }
           to { transform: translateY(0) scale(1); opacity: 1; }
         }
+
+        /* Eldmere's mobile HUD: a restrained Elder Scrolls-inspired field kit.
+           Smoked oak, aged brass, parchment text and restrained rune-light;
+           keep the world visible and every control thumb-sized. */
+        [data-hud="banner"], [data-hud="target"] {
+          background:
+            linear-gradient(135deg, rgba(66,48,29,.97), rgba(20,16,12,.985) 58%, rgba(38,27,17,.98)) !important;
+          border: 1px solid rgba(190,151,82,.9) !important;
+          border-radius: 3px !important;
+          box-shadow: 0 5px 18px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,224,160,.18),
+            inset 0 -1px 0 rgba(0,0,0,.8), 0 0 0 1px rgba(34,23,14,.9) !important;
+          backdrop-filter: blur(8px) saturate(.82);
+          -webkit-backdrop-filter: blur(8px) saturate(.82);
+        }
+        [data-hud="banner"] { border-top: 2px solid #d0ad69 !important; }
+        [data-hud="target"] { border-left: 2px solid #9d7540 !important; }
+        [data-hud="tabbar"] > div:first-child:not(:last-child) {
+          border: 1px solid #a98a58 !important;
+          border-top: 2px solid #d1b477 !important;
+          border-radius: 4px 4px 1px 1px !important;
+          background: linear-gradient(155deg, rgba(49,37,26,.985), rgba(13,11,9,.99) 70%) !important;
+          box-shadow: 0 -8px 24px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,232,183,.12) !important;
+          scrollbar-color: #80633c #17120d;
+        }
+        [data-hud="tabbar"] > div:last-child {
+          background: linear-gradient(180deg, #302419, #100d09 88%) !important;
+          border: 1px solid #8c7048 !important;
+          border-top: 2px solid #c5a46b !important;
+          border-radius: 3px !important;
+          box-shadow: 0 4px 14px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,230,180,.12) !important;
+          padding: 3px !important;
+        }
+        [data-hud="tabbar"] .hud-tab-btn {
+          min-width: 42px !important;
+          min-height: 44px !important;
+          border-radius: 3px !important;
+          transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+        }
+        [data-hud="tabbar"] .hud-tab-btn:active {
+          filter: brightness(1.25);
+          transform: translateY(1px) scale(.97) !important;
+        }
+        [data-hud="tabbar"] .hud-tab-btn[aria-pressed="true"] {
+          background: linear-gradient(180deg, #735631, #342316) !important;
+          border-color: #d5b875 !important;
+          box-shadow: inset 0 1px 0 rgba(255,238,190,.2), 0 0 9px rgba(196,153,77,.22) !important;
+        }
+        [data-hud="toast"] {
+          border-color: #c5a46b !important;
+          border-radius: 3px !important;
+          background: linear-gradient(145deg, rgba(58,43,27,.98), rgba(17,13,9,.99)) !important;
+          box-shadow: 0 8px 24px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,229,173,.14) !important;
+          backdrop-filter: blur(8px);
+        }
+        @media (orientation: landscape) and (max-height: 520px) {
+          [data-hud="banner"] { padding: 3px 7px !important; }
+          [data-hud="tabbar"] > div:first-child:not(:last-child) { max-height: min(238px, calc(100dvh - 128px)); }
+          [data-hud="tabbar"] .hud-tab-btn { min-width: 44px !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [data-hud="tabbar"] .hud-tab-btn { transition: none !important; }
+        }
         .hud-tab-btn { position: relative; }
         .hud-touch-tabs .hud-tab-btn::after {
           content: ""; position: absolute; left: 0; right: 0; top: 50%;
