@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
+import { ITEMS } from "../src/data/items";
 import { armorPreviewPath, creatureSpritePath, itemSpritePath } from "../src/components/ItemSprite";
 
 assert.equal(itemSpritePath("coins"), "/assets/items/progression-ui/gold_coin.webp");
@@ -23,5 +26,25 @@ assert.equal(creatureSpritePath("unknown_creature"), undefined);
 assert.equal(armorPreviewPath("bronze"), "/assets/items/armor-sets/bronze_knight.webp");
 assert.equal(armorPreviewPath("dark_iron_knight"), "/assets/items/armor-sets/dark_iron_knight.webp");
 assert.equal(armorPreviewPath("unknown"), undefined);
+
+// Once the real pack is imported, validate every path the UI can request.
+// Until then, keep CI useful by explicitly reporting that this file check is skipped.
+const assetRoot = resolve(process.cwd(), "public/assets/items");
+if (existsSync(assetRoot)) {
+  const creatureIds = ["goblin", "orc", "armored_skeleton", "dragon", "slime", "spider", "demon", "hooded_warlock", "zombie", "troll", "wolf", "bat"];
+  const armorIds = ["bronze", "iron", "steel", "frost", "gold", "infernal"];
+  const referenced = [
+    ...Object.keys(ITEMS).map(itemSpritePath),
+    ...creatureIds.map(creatureSpritePath),
+    ...armorIds.map(armorPreviewPath),
+  ].filter((path): path is string => !!path);
+  const missing = [...new Set(referenced)].filter(path =>
+    !existsSync(resolve(process.cwd(), "public", path.replace(/^\\/+/, "")))
+  );
+  assert.deepEqual(missing, [], `Missing referenced sprite files: ${missing.join(", ")}`);
+  console.log(`PASS  all ${new Set(referenced).size} referenced sprite files exist`);
+} else {
+  console.log("SKIP  sprite file existence check (the original WebP pack has not been imported)");
+}
 
 console.log("PASS  sprite asset path mappings, aliases, casing and unknown-ID fallbacks");
