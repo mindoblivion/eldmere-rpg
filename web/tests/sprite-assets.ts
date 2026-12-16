@@ -10,6 +10,14 @@ assert.equal(itemSpritePath("health_potion"), "/assets/items/magic-consumables/h
 assert.equal(itemSpritePath("bronze_crossbow"), "/assets/items/crossbows-maces-daggers/wood_crossbow.webp");
 assert.equal(itemSpritePath("frost_spear"), "/assets/items/swords-shields-spears/frost_spear.webp");
 assert.equal(itemSpritePath("iron_ore"), "/assets/items/resources/ore.webp");
+assert.equal(itemSpritePath("slayer_helmet"), "/assets/items/equipment-basics/helmet.webp");
+assert.equal(itemSpritePath("dharoks_helm"), "/assets/items/equipment-basics/helmet.webp");
+assert.equal(itemSpritePath("rune_platebody"), "/assets/items/equipment-basics/chest_armor.webp");
+assert.equal(itemSpritePath("bandos_chestplate"), "/assets/items/equipment-basics/chest_armor.webp");
+assert.equal(itemSpritePath("amulet_of_glory"), "/assets/items/equipment-basics/gem_amulet.webp");
+assert.equal(itemSpritePath("ring_of_the_gods"), "/assets/items/equipment-basics/gem_ring.webp");
+assert.equal(itemSpritePath("bronze_pickaxe"), undefined);
+assert.equal(itemSpritePath("iron_pickaxe"), undefined);
 assert.equal(itemSpritePath("bronze_bar"), undefined);
 assert.equal(itemSpritePath("gold_leaf"), undefined);
 assert.equal(itemSpritePath("steel_nails"), undefined);
