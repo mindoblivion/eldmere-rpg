@@ -713,6 +713,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         @media (orientation: landscape) and (min-width: 560px) and (max-width: 699px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(142px + env(safe-area-inset-bottom)) !important; }
         }
+        @media (orientation: landscape) and (min-width: 680px) and (max-width: 699px) and (max-height: 420px) {
+          [data-hud="toast"] { bottom: calc(140px + env(safe-area-inset-bottom)) !important; }
+        }
         @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
         }
@@ -1399,7 +1402,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <Chatbox
             messages={state.chatLogs}
             showFilters={!tiny && !short}
-            width={compact ? (tiny ? "calc(100vw - 158px)" : "44vw") : "240px"}
+            width={compactLandscapeLane ? "calc(100vw - 340px)" : compact ? (tiny ? "calc(100vw - 158px)" : "44vw") : "240px"}
           />
         </div>
       </div>
