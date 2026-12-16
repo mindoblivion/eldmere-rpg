@@ -1,5 +1,26 @@
 // Procedural Web Audio API Sound and Music Synthesizer for Eldmere: The Ninth Oath
 
+/** Shared gate for one-shot effects: never queue sounds while muted or backgrounded. */
+export function canPlayAudio(isMuted: boolean, isPausedForBackground: boolean): boolean {
+  return !isMuted && !isPausedForBackground;
+}
+
+/** Do not allocate or resume Web Audio while the page is hidden/backgrounded. */
+export function canInitializeAudio(isPausedForBackground: boolean, visibilityState: string): boolean {
+  return !isPausedForBackground && visibilityState !== "hidden";
+}
+
+/** Resume may lazily create the context only when an unmuted track is still desired. */
+export function shouldInitializeAudioOnResume(isMusicPlaying: boolean, isMuted: boolean): boolean {
+  return isMusicPlaying && !isMuted;
+}
+
+/** Clamp slider volume while preserving the last safe value for invalid inputs. */
+export function clampAudioVolume(value: number, fallback: number = 0): number {
+  const safeFallback = Number.isFinite(fallback) ? Math.max(0, Math.min(1, fallback)) : 0;
+  return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : safeFallback;
+}
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private musicGain: GainNode | null = null;
@@ -15,6 +36,7 @@ class SoundEngine {
   private impactNoiseBuffer: AudioBuffer | null = null;
 
   private init() {
+    if (!canInitializeAudio(this.isPausedForBg, typeof document === "undefined" ? "visible" : document.visibilityState)) return;
     if (!this.ctx) {
       const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
       if (AudioCtx) {
@@ -45,6 +67,7 @@ class SoundEngine {
   public resumeFromBackground() {
     this.isPausedForBg = false;
     try {
+      if (!this.ctx && shouldInitializeAudioOnResume(this.isMusicPlaying, this.isMuted)) this.init();
       if (this.ctx && this.ctx.state === "suspended" && !this.isMuted) {
         this.ctx.resume().catch(() => {});
       }
@@ -57,7 +80,7 @@ class SoundEngine {
   public playAttackSound(style: "melee" | "ranged" | "magic" | "spec" = "melee") {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
 
       if (style === "melee") {
@@ -119,7 +142,7 @@ class SoundEngine {
   public playHitSound(isSpec = false, isDamageToPlayer = false) {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       const now = this.ctx.currentTime;
@@ -179,7 +202,7 @@ class SoundEngine {
   public playMagicCast(spellId: string) {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       const now = this.ctx.currentTime;
@@ -222,11 +245,11 @@ class SoundEngine {
   public playPotionDrink() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
       // Dual glug bubble
       [420, 560].forEach((freq, idx) => {
-        if (!this.ctx || !this.sfxGain) return;
+        if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "sine";
@@ -245,7 +268,7 @@ class SoundEngine {
   public playEatFood() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -264,7 +287,7 @@ class SoundEngine {
   public playPrayerSound() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -283,7 +306,7 @@ class SoundEngine {
   public playFarmingAction() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -302,11 +325,11 @@ class SoundEngine {
   public playMinigameWave() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const notes = [220, 277.18, 329.63, 440]; // A3, C#4, E4, A4 horn
       const now = this.ctx.currentTime;
       notes.forEach((freq, idx) => {
-        if (!this.ctx || !this.sfxGain) return;
+        if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "sawtooth";
@@ -324,7 +347,7 @@ class SoundEngine {
   public playBossRoar() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
@@ -344,7 +367,7 @@ class SoundEngine {
   public playBossPhaseChange() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
       // Low ominous brass war-horn
       const osc1 = this.ctx.createOscillator();
@@ -378,7 +401,7 @@ class SoundEngine {
   public playSkillSound(skill: string) {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const now = this.ctx.currentTime;
 
       if (skill === "Woodcutting") {
@@ -484,7 +507,7 @@ class SoundEngine {
       } else if (skill === "Cooking") {
         // Sizzling pan crackle
         [380, 520, 710, 940].forEach((freq, idx) => {
-          if (!this.ctx || !this.sfxGain) return;
+          if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
           const osc = this.ctx.createOscillator();
           const gain = this.ctx.createGain();
           osc.type = "sawtooth";
@@ -587,11 +610,11 @@ class SoundEngine {
   public playRiddleCompletion() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const notes = [440, 554.37, 659.25, 880, 1108.73];
       const now = this.ctx.currentTime;
       notes.forEach((freq, idx) => {
-        if (!this.ctx || !this.sfxGain) return;
+        if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "triangle";
@@ -609,7 +632,7 @@ class SoundEngine {
   public playEmberwildsAlarm() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       const now = this.ctx.currentTime;
@@ -628,11 +651,11 @@ class SoundEngine {
   public playPetTrick() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const notes = [659.25, 783.99, 1046.50];
       const now = this.ctx.currentTime;
       notes.forEach((freq, idx) => {
-        if (!this.ctx || !this.sfxGain) return;
+        if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "sine";
@@ -650,11 +673,11 @@ class SoundEngine {
   public playLevelUpJingle() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
       const now = this.ctx.currentTime;
       notes.forEach((freq, idx) => {
-        if (!this.ctx || !this.sfxGain) return;
+        if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "triangle";
@@ -672,11 +695,11 @@ class SoundEngine {
   public playQuestCompleteFanfare() {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const notes = [440, 554.37, 659.25, 880, 783.99, 880];
       const now = this.ctx.currentTime;
       notes.forEach((freq, idx) => {
-        if (!this.ctx || !this.sfxGain) return;
+        if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
         const osc = this.ctx.createOscillator();
         const gain = this.ctx.createGain();
         osc.type = "sawtooth";
@@ -696,7 +719,7 @@ class SoundEngine {
   private blip(type: OscillatorType, f0: number, f1: number, dur: number, vol: number, delay = 0) {
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain || this.isMuted) return;
+      if (!this.ctx || !this.sfxGain || !canPlayAudio(this.isMuted, this.isPausedForBg)) return;
       const osc = this.ctx.createOscillator();
       const gain = this.ctx.createGain();
       const at = this.ctx.currentTime + delay;
@@ -718,7 +741,7 @@ class SoundEngine {
   public playError() { this.blip("square", 160, 110, 0.14, 0.16); }
 
   public playDangerWarning(kind: "fire" | "void" | "lightning" | "seismic" = "seismic") {
-    if (this.isMuted || this.isPausedForBg) return;
+    if (!canPlayAudio(this.isMuted, this.isPausedForBg)) return;
     if (kind === "fire") {
       this.blip("sawtooth", 280, 620, 0.18, 0.18);
     } else if (kind === "void") {
@@ -817,7 +840,9 @@ class SoundEngine {
     const level = cave ? 0.10 : indoor ? 0.035 : 0.06;
     try {
       this.init();
-      if (!this.ctx || !this.sfxGain) return;
+      // Ambience may be initialized while muted so it becomes audible if
+      // the player unmutes later; backgrounded pages must not queue it.
+      if (!this.ctx || !this.sfxGain || this.isPausedForBg) return;
       // Two seconds of brown noise, looped: soft wind, not a hiss.
       const sr = this.ctx.sampleRate;
       const buffer = this.ctx.createBuffer(1, sr * 2, sr);
@@ -889,14 +914,14 @@ class SoundEngine {
   }
 
   public setMusicVolume(val: number) {
-    this.musicVolume = Math.max(0, Math.min(1, val));
+    this.musicVolume = clampAudioVolume(val, this.musicVolume);
     if (this.musicGain && this.ctx && !this.isMuted) {
       this.musicGain.gain.setValueAtTime(this.musicVolume * 0.18, this.ctx.currentTime);
     }
   }
 
   public setSfxVolume(val: number) {
-    this.sfxVolume = Math.max(0, Math.min(1, val));
+    this.sfxVolume = clampAudioVolume(val, this.sfxVolume);
     if (this.sfxGain && this.ctx && !this.isMuted) {
       this.sfxGain.gain.setValueAtTime(this.sfxVolume * 0.35, this.ctx.currentTime);
     }
