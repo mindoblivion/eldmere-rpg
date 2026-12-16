@@ -83,6 +83,7 @@ phone and one small phone. Write the result next to each line.
 | export and import save | | |
 | music starts on first tap | | |
 | music stops in the background | | |
+| queued SFX cancelled on background / mute | | |
 | mute remembered | | |
 | reduce motion works | | |
 
