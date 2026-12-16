@@ -12,6 +12,7 @@ import { loadSettings, saveSettings, type GameSettings } from "./settings";
 import { hasValidSave } from "./saveSlots";
 import { soundEngine } from "./audio";
 import { stopNpcVoice } from "./npcVoice";
+import { shouldResumeAfterVisibilityChange } from "./visibilityLifecycle";
 import { installBackBridge, pushBackHandler } from "./backStack";
 
 export interface GameAppProps {
@@ -133,6 +134,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // app goes to the back, so no progress is lost.
   useEffect(() => {
     const save = () => saveGameState(stateRef.current);
+    let wasHidden = document.visibilityState === "hidden";
     const pauseAll = () => {
       save();
       soundEngine.suspendForBackground();
@@ -140,12 +142,18 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     };
     const resumeAll = () => {
       if (document.visibilityState !== "hidden") {
+        wasHidden = false;
         soundEngine.resumeFromBackground();
       }
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") pauseAll();
-      else soundEngine.resumeFromBackground();
+      if (document.visibilityState === "hidden") {
+        wasHidden = true;
+        pauseAll();
+      } else if (shouldResumeAfterVisibilityChange(wasHidden, document.visibilityState)) {
+        wasHidden = false;
+        soundEngine.resumeFromBackground();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", pauseAll);
