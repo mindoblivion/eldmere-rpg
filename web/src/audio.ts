@@ -10,6 +10,11 @@ export function canInitializeAudio(isPausedForBackground: boolean, visibilitySta
   return !isPausedForBackground && visibilityState !== "hidden";
 }
 
+/** Resume may lazily create the context only when an unmuted track is still desired. */
+export function shouldInitializeAudioOnResume(isMusicPlaying: boolean, isMuted: boolean): boolean {
+  return isMusicPlaying && !isMuted;
+}
+
 /** Clamp slider volume while preserving the last safe value for invalid inputs. */
 export function clampAudioVolume(value: number, fallback: number = 0): number {
   const safeFallback = Number.isFinite(fallback) ? Math.max(0, Math.min(1, fallback)) : 0;
@@ -62,6 +67,7 @@ class SoundEngine {
   public resumeFromBackground() {
     this.isPausedForBg = false;
     try {
+      if (!this.ctx && shouldInitializeAudioOnResume(this.isMusicPlaying, this.isMuted)) this.init();
       if (this.ctx && this.ctx.state === "suspended" && !this.isMuted) {
         this.ctx.resume().catch(() => {});
       }
