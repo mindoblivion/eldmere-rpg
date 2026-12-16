@@ -711,9 +711,6 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
            left lane and dock the quest toast immediately below it. This avoids
            a vertical collision without sacrificing the bottom tab clearance. */
         @media (orientation: landscape) and (min-width: 560px) and (max-width: 699px) and (max-height: 420px) {
-          [data-hud="toast"] { bottom: calc(143px + env(safe-area-inset-bottom)) !important; }
-        }
-        @media (orientation: landscape) and (min-width: 680px) and (max-width: 699px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(144px + env(safe-area-inset-bottom)) !important; }
         }
         @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
