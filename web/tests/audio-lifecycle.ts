@@ -1,9 +1,16 @@
 import { strict as assert } from "node:assert";
-import { canPlayAudio } from "../src/audio";
+import { canPlayAudio, clampAudioVolume } from "../src/audio";
 
 assert.equal(canPlayAudio(false, false), true, "normal foreground audio should play");
 assert.equal(canPlayAudio(true, false), false, "mute must suppress audio");
 assert.equal(canPlayAudio(false, true), false, "background suspension must suppress one-shot audio");
 assert.equal(canPlayAudio(true, true), false, "mute and background suspension both suppress audio");
 
-console.log("Audio lifecycle gate: 4 assertions passed");
+
+assert.equal(clampAudioVolume(0.4), 0.4, "valid slider volume is preserved");
+assert.equal(clampAudioVolume(-2), 0, "negative slider volume clamps to zero");
+assert.equal(clampAudioVolume(3), 1, "high slider volume clamps to one");
+assert.equal(clampAudioVolume(Number.NaN, 0.35), 0.35, "non-finite slider volume preserves the last safe value");
+assert.equal(clampAudioVolume(Number.POSITIVE_INFINITY, 0.2), 0.2, "infinite slider volume preserves the last safe value");
+
+console.log("Audio lifecycle and volume gates: 9 assertions passed");
