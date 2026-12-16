@@ -1,5 +1,13 @@
 // Procedural Web Audio API Sound and Music Synthesizer for Eldmere: The Ninth Oath
 
+/** Stop every one-shot source already scheduled before the app backgrounds. */
+export function stopScheduledAudioNodes<T extends { stop: () => void }>(nodes: Set<T>): void {
+  for (const node of nodes) {
+    try { node.stop(); } catch (_e) { /* an already-ended source is harmless */ }
+  }
+  nodes.clear();
+}
+
 /** Shared gate for one-shot effects: never queue sounds while muted or backgrounded. */
 export function canPlayAudio(isMuted: boolean, isPausedForBackground: boolean): boolean {
   return !isMuted && !isPausedForBackground;
@@ -34,6 +42,13 @@ class SoundEngine {
   private sfxVolume = 0.7;
   /** Reused short noise sample for tactile impact transients; allocated once. */
   private impactNoiseBuffer: AudioBuffer | null = null;
+  /** One-shot SFX sources may be scheduled ahead; stop them before resuming a suspended context. */
+  private activeSfxNodes = new Set<AudioScheduledSourceNode>();
+
+  private trackSfxNode(node: AudioScheduledSourceNode) {
+    this.activeSfxNodes.add(node);
+    node.addEventListener("ended", () => this.activeSfxNodes.delete(node), { once: true });
+  }
 
   private init() {
     if (!canInitializeAudio(this.isPausedForBg, typeof document === "undefined" ? "visible" : document.visibilityState)) return;
@@ -57,6 +72,7 @@ class SoundEngine {
 
   public suspendForBackground() {
     this.isPausedForBg = true;
+    stopScheduledAudioNodes(this.activeSfxNodes);
     try {
       if (this.ctx && this.ctx.state === "running") {
         this.ctx.suspend().catch(() => {});
@@ -94,7 +110,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.1);
       } else if (style === "ranged") {
         // Bow string twang
@@ -107,7 +123,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.12);
       } else if (style === "magic") {
         // Rising arcane charge (was silently unimplemented)
@@ -120,7 +136,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.14);
       } else if (style === "spec") {
         // Resonant special strike
@@ -133,7 +149,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.2);
       }
     } catch (_e) {}
@@ -163,7 +179,7 @@ class SoundEngine {
 
       osc.connect(gain);
       gain.connect(this.sfxGain);
-      osc.start(now);
+      this.trackSfxNode(osc); osc.start(now);
       osc.stop(now + 0.15);
 
       // A short filtered noise transient adds the sharp "contact" layer that
@@ -194,7 +210,7 @@ class SoundEngine {
       noise.connect(impactFilter);
       impactFilter.connect(impactGain);
       impactGain.connect(this.sfxGain);
-      noise.start(now);
+      this.trackSfxNode(noise); noise.start(now);
       noise.stop(now + 0.065);
     } catch (_e) {}
   }
@@ -216,7 +232,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.35);
       } else if (spellId === "fire_blast") {
         osc.type = "sawtooth";
@@ -226,7 +242,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.2);
       } else {
         // Wind strike
@@ -236,7 +252,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.15);
       }
     } catch (_e) {}
@@ -259,7 +275,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.08 + 0.07);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now + idx * 0.08);
+        this.trackSfxNode(osc); osc.start(now + idx * 0.08);
         osc.stop(now + idx * 0.08 + 0.07);
       });
     } catch (_e) {}
@@ -279,7 +295,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
       osc.connect(gain);
       gain.connect(this.sfxGain);
-      osc.start(now);
+      this.trackSfxNode(osc); osc.start(now);
       osc.stop(now + 0.08);
     } catch (_e) {}
   }
@@ -298,7 +314,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.25);
       osc.connect(gain);
       gain.connect(this.sfxGain);
-      osc.start(now);
+      this.trackSfxNode(osc); osc.start(now);
       osc.stop(now + 0.25);
     } catch (_e) {}
   }
@@ -317,7 +333,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
       osc.connect(gain);
       gain.connect(this.sfxGain);
-      osc.start(now);
+      this.trackSfxNode(osc); osc.start(now);
       osc.stop(now + 0.12);
     } catch (_e) {}
   }
@@ -338,7 +354,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.3);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now + idx * 0.1);
+        this.trackSfxNode(osc); osc.start(now + idx * 0.1);
         osc.stop(now + idx * 0.1 + 0.3);
       });
     } catch (_e) {}
@@ -359,7 +375,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
       osc.connect(gain);
       gain.connect(this.sfxGain);
-      osc.start(now);
+      this.trackSfxNode(osc); osc.start(now);
       osc.stop(now + 0.5);
     } catch (_e) {}
   }
@@ -380,7 +396,7 @@ class SoundEngine {
       gain1.gain.exponentialRampToValueAtTime(0.01, now + 0.9);
       osc1.connect(gain1);
       gain1.connect(this.sfxGain);
-      osc1.start(now);
+      this.trackSfxNode(osc1); osc1.start(now);
       osc1.stop(now + 0.9);
 
       // Rising alert shimmer
@@ -393,7 +409,7 @@ class SoundEngine {
       gain2.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
       osc2.connect(gain2);
       gain2.connect(this.sfxGain);
-      osc2.start(now + 0.1);
+      this.trackSfxNode(osc2); osc2.start(now + 0.1);
       osc2.stop(now + 0.5);
     } catch (_e) {}
   }
@@ -415,7 +431,7 @@ class SoundEngine {
         gainThud.gain.exponentialRampToValueAtTime(0.01, now + 0.09);
         oscThud.connect(gainThud);
         gainThud.connect(this.sfxGain);
-        oscThud.start(now);
+        this.trackSfxNode(oscThud); oscThud.start(now);
         oscThud.stop(now + 0.09);
 
         // Splinter snap
@@ -428,7 +444,7 @@ class SoundEngine {
         gainSnap.gain.exponentialRampToValueAtTime(0.01, now + 0.07);
         oscSnap.connect(gainSnap);
         gainSnap.connect(this.sfxGain);
-        oscSnap.start(now + 0.02);
+        this.trackSfxNode(oscSnap); oscSnap.start(now + 0.02);
         oscSnap.stop(now + 0.07);
       } else if (skill === "Mining") {
         // Metallic pickaxe chime (high ping + resonant ring)
@@ -441,7 +457,7 @@ class SoundEngine {
         gainPing.gain.exponentialRampToValueAtTime(0.01, now + 0.14);
         oscPing.connect(gainPing);
         gainPing.connect(this.sfxGain);
-        oscPing.start(now);
+        this.trackSfxNode(oscPing); oscPing.start(now);
         oscPing.stop(now + 0.14);
 
         const oscSub = this.ctx.createOscillator();
@@ -453,7 +469,7 @@ class SoundEngine {
         gainSub.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
         oscSub.connect(gainSub);
         gainSub.connect(this.sfxGain);
-        oscSub.start(now);
+        this.trackSfxNode(oscSub); oscSub.start(now);
         oscSub.stop(now + 0.1);
       } else if (skill === "Smithing") {
         // Ringing anvil chime + hammer strike
@@ -465,7 +481,7 @@ class SoundEngine {
         gainAnvil.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
         oscAnvil.connect(gainAnvil);
         gainAnvil.connect(this.sfxGain);
-        oscAnvil.start(now);
+        this.trackSfxNode(oscAnvil); oscAnvil.start(now);
         oscAnvil.stop(now + 0.22);
 
         const oscStrike = this.ctx.createOscillator();
@@ -477,7 +493,7 @@ class SoundEngine {
         gainStrike.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
         oscStrike.connect(gainStrike);
         gainStrike.connect(this.sfxGain);
-        oscStrike.start(now);
+        this.trackSfxNode(oscStrike); oscStrike.start(now);
         oscStrike.stop(now + 0.08);
       } else if (skill === "Fishing") {
         // Water splash sweep + droplet plop
@@ -490,7 +506,7 @@ class SoundEngine {
         gainSplash.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
         oscSplash.connect(gainSplash);
         gainSplash.connect(this.sfxGain);
-        oscSplash.start(now);
+        this.trackSfxNode(oscSplash); oscSplash.start(now);
         oscSplash.stop(now + 0.15);
 
         const oscDrop = this.ctx.createOscillator();
@@ -502,7 +518,7 @@ class SoundEngine {
         gainDrop.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
         oscDrop.connect(gainDrop);
         gainDrop.connect(this.sfxGain);
-        oscDrop.start(now + 0.08);
+        this.trackSfxNode(oscDrop); oscDrop.start(now + 0.08);
         oscDrop.stop(now + 0.18);
       } else if (skill === "Cooking") {
         // Sizzling pan crackle
@@ -517,7 +533,7 @@ class SoundEngine {
           gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.04 + 0.06);
           osc.connect(gain);
           gain.connect(this.sfxGain);
-          osc.start(now + idx * 0.04);
+          this.trackSfxNode(osc); osc.start(now + idx * 0.04);
           osc.stop(now + idx * 0.04 + 0.06);
         });
       } else if (skill === "Firemaking") {
@@ -532,7 +548,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.22);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.22);
       } else if (skill === "Fletching" || skill === "Crafting") {
         // Wood shave / bowstring twang
@@ -545,7 +561,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.12);
       } else if (skill === "Herbalism" || skill === "Farming") {
         const osc = this.ctx.createOscillator();
@@ -557,7 +573,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.12);
       } else if (skill === "Construction") {
         const osc = this.ctx.createOscillator();
@@ -569,7 +585,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.15);
       } else if (skill === "Agility") {
         const osc = this.ctx.createOscillator();
@@ -581,7 +597,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.15);
       } else {
         const osc = this.ctx.createOscillator();
@@ -593,7 +609,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now);
+        this.trackSfxNode(osc); osc.start(now);
         osc.stop(now + 0.12);
       }
     } catch (_e) {}
@@ -623,7 +639,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.09 + 0.2);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now + idx * 0.09);
+        this.trackSfxNode(osc); osc.start(now + idx * 0.09);
         osc.stop(now + idx * 0.09 + 0.2);
       });
     } catch (_e) {}
@@ -643,7 +659,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
       osc.connect(gain);
       gain.connect(this.sfxGain);
-      osc.start(now);
+      this.trackSfxNode(osc); osc.start(now);
       osc.stop(now + 0.3);
     } catch (_e) {}
   }
@@ -664,7 +680,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.1 + 0.2);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now + idx * 0.1);
+        this.trackSfxNode(osc); osc.start(now + idx * 0.1);
         osc.stop(now + idx * 0.1 + 0.2);
       });
     } catch (_e) {}
@@ -686,7 +702,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.12 + 0.25);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now + idx * 0.12);
+        this.trackSfxNode(osc); osc.start(now + idx * 0.12);
         osc.stop(now + idx * 0.12 + 0.25);
       });
     } catch (_e) {}
@@ -708,7 +724,7 @@ class SoundEngine {
         gain.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.15 + 0.3);
         osc.connect(gain);
         gain.connect(this.sfxGain);
-        osc.start(now + idx * 0.15);
+        this.trackSfxNode(osc); osc.start(now + idx * 0.15);
         osc.stop(now + idx * 0.15 + 0.3);
       });
     } catch (_e) {}
@@ -730,7 +746,7 @@ class SoundEngine {
       gain.gain.exponentialRampToValueAtTime(0.01, at + dur);
       osc.connect(gain);
       gain.connect(this.sfxGain);
-      osc.start(at);
+      this.trackSfxNode(osc); osc.start(at);
       osc.stop(at + dur);
     } catch (_e) {}
   }
@@ -905,6 +921,7 @@ class SoundEngine {
 
   public setMuted(muted: boolean) {
     this.isMuted = muted;
+    if (muted) stopScheduledAudioNodes(this.activeSfxNodes);
     if (this.musicGain && this.ctx) {
       this.musicGain.gain.setValueAtTime(muted ? 0 : this.musicVolume * 0.18, this.ctx.currentTime);
     }
@@ -922,6 +939,7 @@ class SoundEngine {
 
   public setSfxVolume(val: number) {
     this.sfxVolume = clampAudioVolume(val, this.sfxVolume);
+    if (this.sfxVolume === 0) stopScheduledAudioNodes(this.activeSfxNodes);
     if (this.sfxGain && this.ctx && !this.isMuted) {
       this.sfxGain.gain.setValueAtTime(this.sfxVolume * 0.35, this.ctx.currentTime);
     }
