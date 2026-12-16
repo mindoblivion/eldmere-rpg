@@ -25,7 +25,7 @@ The archive contains category folders at its root (not a nested `sprites/` folde
 
 - `ItemSprite` is wired into inventory slots, worn equipment slots, and Treasure Album entries.
 - Existing emoji remain as graceful fallbacks if a mapped sprite is not present.
-- `CreatureSprite` provides a reusable bestiary/creature portrait component.
+- `CreatureSprite` provides a reusable bestiary/creature portrait component and resets its failed-image fallback when the selected creature changes.
 - `armorPreviewPath` exposes static full-body armor preview art.
 
 These are 2D UI assets. They supplement—not replace—procedural world graphics, character meshes, or combat animation. The armor illustrations are static previews, not animation rigs.
@@ -44,7 +44,7 @@ The gameplay HUD now uses an Elder Scrolls-inspired fantasy field-kit treatment 
 - Quest toasts share the same material language.
 - Short-landscape sizing remains compact; reduced-motion preferences disable tab transitions.
 
-This is a visual treatment layered over the existing responsive HUD—not a replacement layout. Preserve the gameplay viewport, safe-area offsets, existing tap targets, and the current non-overlap behavior at 640x360 and 860x400. The next UI pass should extend the same design language to the chat panel, minimap, status orbs, dialogs, and inventory/equipment drawers, with device screenshots and touch testing before release.
+This is a visual treatment layered over the existing responsive HUD—not a replacement layout. Preserve the gameplay viewport, safe-area offsets, existing tap targets, and the current non-overlap behavior at 640x360 and 860x400. The short-landscape quest toast now receives additional clearance above the bottom-right dock at wide shallow widths, while a compact vertical buffer protects the 640x360 layout. The browser smoke test asserts toast/tab separation at both landscape sizes. Sprite path helpers are covered by `npm run test:sprite-assets`, included in `npm run test:all`. The next UI pass should extend the same design language to the status orbs, dialogs, and inventory/equipment drawers, with device screenshots and touch testing before release.
 
 ## Character sheet landscape behavior
 
