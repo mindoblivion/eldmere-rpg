@@ -102,6 +102,11 @@ check("PlayerState has dailyBlessingOn", /dailyBlessingOn\?:/.test(ENGINE_SRC));
 // ---- Tick: auto-eat. The switch is module state, so check both halves.
 check("tick exports setAutoEatEnabled", isFn(tick, "setAutoEatEnabled"));
 check("tick exports maybeAutoEat", isFn(tick, "maybeAutoEat"));
+check("tick exports the host lifecycle pause predicate", isFn(tick, "shouldAdvanceGameLoop"));
+if (isFn(tick, "shouldAdvanceGameLoop")) {
+  check("world simulation advances while foregrounded", tick.shouldAdvanceGameLoop(false) === true);
+  check("world simulation freezes while backgrounded", tick.shouldAdvanceGameLoop(true) === false);
+}
 if (isFn(tick, "setAutoEatEnabled") && isFn(tick, "maybeAutoEat")) {
   tick.setAutoEatEnabled(false);
   const state = engine.createInitialState();
