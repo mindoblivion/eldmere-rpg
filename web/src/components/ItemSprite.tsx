@@ -37,6 +37,10 @@ const WEAPON = (id: string) => {
   const tier = TIER(id);
   if (!tier) return "";
   const base = id.replace(/^(bronze|iron|steel|frost|gold|infernal)_/, "");
+  // Only synthesize paths for actual weapon families. Many non-weapon IDs
+  // share tier prefixes (ore, bars, armor pieces, nails, leaves); treating
+  // those as weapons creates requests for files that cannot exist.
+  if (!/(crossbow|mace|triple_dagger|staff|wand|warhammer|greatsword|shield|spear|bow|sword|axe|dagger)/.test(base)) return "";
   const category = base.includes("crossbow") || base.includes("mace") || base.includes("triple_dagger")
     ? "crossbows-maces-daggers"
     : base.includes("staff") || base.includes("wand") || base.includes("warhammer")
