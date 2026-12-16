@@ -77,6 +77,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
 
   return (
     <div
+      className="eldmere-character-sheet-overlay"
       role="dialog"
       aria-modal="true"
       aria-label={t("Character Sheet")}
@@ -97,7 +98,33 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
         touchAction: "manipulation",
       }}
     >
+      <style>{`
+        .eldmere-character-sheet-panel { width: min(96vw, 680px); max-height: min(88dvh, 620px); }
+        .eldmere-character-sheet-content { min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #80633c #17120d; }
+        .eldmere-character-sheet-close, .eldmere-character-sheet-done { min-height: 44px; }
+        @media (orientation: landscape) and (max-height: 520px) {
+          .eldmere-character-sheet-overlay { padding: 6px !important; }
+          .eldmere-character-sheet-panel { width: min(96vw, 900px) !important; max-height: 94dvh !important; }
+          .eldmere-character-sheet-content {
+            display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+            align-content: start; gap: 8px !important; padding: 8px !important;
+          }
+          .eldmere-character-sheet-content > div:nth-child(1) { grid-column: 1 / -1; }
+          .eldmere-character-sheet-content > div:nth-child(2) { grid-column: 1; }
+          .eldmere-character-sheet-content > div:nth-child(3) { grid-column: 2; grid-row: 2 / span 2; }
+          .eldmere-character-sheet-content > div:nth-child(4) { grid-column: 1; }
+          .eldmere-character-sheet-content > div:nth-child(5) { grid-column: 1 / -1; }
+          .eldmere-character-sheet-close { width: 44px !important; height: 44px !important; }
+          .eldmere-character-sheet-panel header { padding: 6px 10px !important; }
+          .eldmere-character-sheet-panel footer { padding: 6px 10px !important; }
+          .eldmere-character-sheet-done { padding: 6px 0 !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .eldmere-character-sheet-panel * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+        }
+      `}</style>
       <div
+        className="eldmere-character-sheet-panel"
         style={{
           background: "linear-gradient(145deg, #382a1c 0%, #17120d 42%, #0e0b08 100%)",
           border: "1px solid #b18d55",
@@ -142,6 +169,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
             </div>
           </div>
           <button
+            className="eldmere-character-sheet-close"
             onClick={onClose}
             aria-label={t("Close Character Sheet")}
             style={{
@@ -163,7 +191,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
         </div>
 
         {/* Scrollable Content */}
-        <div style={{ overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="eldmere-character-sheet-content" style={{ overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
           {/* Identity & Rank Badge */}
           <div
             style={{
@@ -318,9 +346,11 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
         {/* Footer Close */}
         <div style={{ padding: 12, borderTop: "1px solid #3A2B20", background: "rgba(0,0,0,0.2)" }}>
           <button
+            className="eldmere-character-sheet-done"
             onClick={onClose}
             style={{
               width: "100%",
+              minHeight: 44,
               padding: "10px 0",
               background: "linear-gradient(180deg, #5D4037 0%, #3E2723 100%)",
               border: "1px solid #8D6E63",
