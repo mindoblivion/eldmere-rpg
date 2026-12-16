@@ -3033,9 +3033,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.beginPath();
           ctx.arc(s.x, s.y - TILE_H / 2, ringRad, 0, Math.PI * 2);
           ctx.stroke();
-          // Lightning spark lines
-          for (let sp = 0; sp < 6; sp++) {
-            const ang = (sp / 6) * Math.PI * 2;
+          // Scale secondary lightning detail with the user's graphics setting.
+          // The primary ring remains visible at every quality level.
+          const sparkCount = settings.videoQuality === "low" ? 2
+            : settings.videoQuality === "medium" ? 4 : 6;
+          for (let sp = 0; sp < sparkCount; sp++) {
+            const ang = (sp / sparkCount) * Math.PI * 2;
             const dist = impactFrac * 22 * zoom;
             ctx.strokeStyle = `rgba(255, 245, 157, ${ringAlpha.toFixed(2)})`;
             ctx.lineWidth = Math.max(1, 1.5 * zoom);
