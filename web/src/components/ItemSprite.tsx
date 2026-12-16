@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { ITEMS } from "../data/items";
 
 const EXACT: Record<string, string> = {
   coins: "progression-ui/gold_coin",
   bread: "resources/bread",
-  logs: "resources/logs", oak_logs: "resources/logs", willow_logs: "resources/logs", yew_logs: "resources/logs",
+  logs: "resources/logs", oak_logs: "resources/logs", willow_logs: "resources/logs", yew_logs: "resources/logs", magic_logs: "resources/logs",
   copper_ore: "resources/ore", tin_ore: "resources/ore", iron_ore: "resources/ore", coal_ore: "resources/ore",
   cooked_chicken: "resources/roasted_chicken", cooked_beef: "resources/roasted_chicken", cooked_rat_meat: "resources/roasted_chicken",
   shrimps: "resources/fish", trout: "resources/fish", salmon: "resources/fish", cooked_shark: "resources/fish",
@@ -40,7 +41,9 @@ const WEAPON = (id: string) => {
   // Only synthesize paths for actual weapon families. Many non-weapon IDs
   // share tier prefixes (ore, bars, armor pieces, nails, leaves); treating
   // those as weapons creates requests for files that cannot exist.
-  if (!/(crossbow|mace|triple_dagger|staff|wand|warhammer|greatsword|shield|spear|bow|sword|axe|dagger)/.test(base)) return "";
+  const namedWeapon = /(crossbow|mace|triple_dagger|staff|wand|warhammer|greatsword|shield|spear|bow|sword|dagger)/.test(base);
+  const namedAxe = /(^|_)axe($|_)/.test(base);
+  if (!namedWeapon && !namedAxe) return "";
   const category = base.includes("crossbow") || base.includes("mace") || base.includes("triple_dagger")
     ? "crossbows-maces-daggers"
     : base.includes("staff") || base.includes("wand") || base.includes("warhammer")
@@ -57,10 +60,19 @@ const CREATURE_ALIASES: Record<string, string> = {
   boss_malakor: "armored_skeleton",
 };
 const PROGRESSION = new Set(["health", "leaf", "star", "blue_gem", "key", "treasure_map", "treasure_chest", "skull", "crown", "settings_gear", "quest_alert"]);
+const SLOT_SPRITES: Record<string, string> = {
+  HEAD: "equipment-basics/helmet",
+  BODY: "equipment-basics/chest_armor",
+  SHIELD: "equipment-basics/shield",
+  AMULET: "equipment-basics/gem_amulet",
+  RING: "equipment-basics/gem_ring",
+};
 
 export const itemSpritePath = (itemId: string): string | undefined => {
   const id = itemId.toLowerCase();
-  const path = EXACT[id] ?? (WEAPON(id) || (CREATURES.has(id) ? `creatures/${id}` : "") || (PROGRESSION.has(id) ? `progression-ui/${id}` : ""));
+  const item = ITEMS[id];
+  const slotPath = item?.slot ? SLOT_SPRITES[item.slot] : "";
+  const path = EXACT[id] ?? (WEAPON(id) || slotPath || (CREATURES.has(id) ? `creatures/${id}` : "") || (PROGRESSION.has(id) ? `progression-ui/${id}` : ""));
   return path ? `/assets/items/${path}.webp` : undefined;
 };
 export const creatureSpritePath = (creatureId: string): string | undefined => {
