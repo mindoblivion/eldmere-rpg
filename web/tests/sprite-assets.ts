@@ -6,7 +6,7 @@ assert.equal(itemSpritePath("BREAD"), "/assets/items/resources/bread.webp");
 assert.equal(itemSpritePath("health_potion"), "/assets/items/magic-consumables/health_potion.webp");
 assert.equal(itemSpritePath("bronze_crossbow"), "/assets/items/crossbows-maces-daggers/wood_crossbow.webp");
 assert.equal(itemSpritePath("frost_spear"), "/assets/items/swords-shields-spears/frost_spear.webp");
-assert.equal(itemSpritePath("iron_ore"), undefined);
+assert.equal(itemSpritePath("iron_ore"), "/assets/items/resources/ore.webp");
 assert.equal(itemSpritePath("bronze_bar"), undefined);
 assert.equal(itemSpritePath("gold_leaf"), undefined);
 assert.equal(itemSpritePath("steel_nails"), undefined);
