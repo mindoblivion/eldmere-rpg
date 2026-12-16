@@ -5,6 +5,8 @@ assert.equal(canPlayAudio(false, false), true, "normal foreground audio should p
 assert.equal(canPlayAudio(true, false), false, "mute must suppress audio");
 assert.equal(canPlayAudio(false, true), false, "background suspension must suppress one-shot audio");
 assert.equal(canPlayAudio(true, true), false, "mute and background suspension both suppress audio");
+assert.equal(canPlayAudio(false, false, 0), false, "zero SFX volume prevents scheduling silent effects that could replay later");
+assert.equal(canPlayAudio(false, false, 0.01), true, "positive SFX volume permits effects");
 
 
 assert.equal(clampAudioVolume(0.4), 0.4, "valid slider volume is preserved");
