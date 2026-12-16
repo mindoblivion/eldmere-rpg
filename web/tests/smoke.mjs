@@ -205,9 +205,10 @@ try {
       check(`${label} toast under enemy panel`,
         !!boxes.target && !!boxes.toast && boxes.toast.y >= boxes.target.bottom - 1,
         `gap ${gap(boxes.target, boxes.toast)}px`);
+      const toastTabGap = gap(boxes.toast, boxes.tabbar);
       check(`${label} toast clear of the tab bar`,
-        !!boxes.toast && !!boxes.tabbar && boxes.toast.bottom <= boxes.tabbar.y + 1,
-        `gap ${gap(boxes.toast, boxes.tabbar)}px (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
+        !!boxes.toast && !!boxes.tabbar && toastTabGap >= 2,
+        `gap ${toastTabGap}px; require at least 2px clearance (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
       check(`${label} toast clear of the chat`,
         !!boxes.toast && !ov(boxes.toast, boxes.chat),
         boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");
