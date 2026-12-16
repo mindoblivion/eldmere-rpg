@@ -1,5 +1,7 @@
 # Device test — the steps that need a real phone
 
+Latest green Android rehearsal: [run 49690718981](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49690718981), source commit `9c6f5a547fb9`, versionCode 211. [Release rehearsal artifact 16951205260](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49690718981/artifacts/16951205260) and [debug APK 16949698368](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49690718981/artifacts/16949698368) are CI-only; the rehearsal uses a disposable key and is **NOT FOR PLAY**.
+
 These steps cannot run in the build machine. Do them on one mid-range Android
 phone and one small phone. Write the result next to each line.
 
@@ -83,3 +85,11 @@ phone and one small phone. Write the result next to each line.
 | music stops in the background | | |
 | mute remembered | | |
 | reduce motion works | | |
+
+
+## Music, sound effects and particles
+
+25. Confirm the original title music begins after the first tap and transitions to exploration, combat and boss themes at the correct gameplay states.
+26. Confirm music stays quieter than combat SFX, NPC voices and UI feedback; verify mute, volume persistence, loop seams and no duplicate playback after resume.
+27. Trigger weapon hits, enemy defeats, level-ups, loot and boss abilities; confirm punchy SFX and particles remain synchronized with events.
+28. Test reduced-motion/low-quality settings during dense encounters; particles must remain bounded and frame pacing must remain stable.
