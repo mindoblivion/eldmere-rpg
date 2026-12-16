@@ -102,7 +102,8 @@ const QuestToast: React.FC<{
     // Right of the chat, which ends near 240px on the narrow layouts.
     left: tight ? "auto" : "50%",
     right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
-    transform: tight ? "none" : "translateX(-50%)",
+    // Keep a small clearance buffer above the tab dock across short layouts.
+    transform: tight ? "translateY(-6px)" : "translateX(-50%)",
     zIndex: 60,
     background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
     border: tight ? "1px solid #FFD700" : "2px solid #FFD700", borderRadius: 10,
