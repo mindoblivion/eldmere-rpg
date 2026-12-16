@@ -1,6 +1,7 @@
 import React from "react";
 import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
+import { ItemSprite } from "./ItemSprite";
 import { deriveStats, getCottageBonuses } from "../characterStats";
 import { t } from "../i18n";
 
@@ -329,7 +330,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
                       minWidth: 0,
                     }}
                   >
-                    <span style={{ fontSize: 16, filter: item ? "none" : "grayscale(100%)", opacity: item ? 1 : 0.5 }}>{item ? item.iconEmoji : slot.icon}</span>
+                    <ItemSprite itemId={item ? item.id : ""} fallback={slot.icon} size={26} style={{ opacity: item ? 1 : 0.5, filter: item ? "none" : "grayscale(100%)" }} />
                     <div style={{ overflow: "hidden", minWidth: 0 }}>
                       <div style={{ color: "#7C7268", fontSize: 9, letterSpacing: 0.4 }}>{t(slot.label).toUpperCase()}</div>
                       <div style={{ color: item ? rarityColor(item.tier) : "#555", fontSize: 10, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
