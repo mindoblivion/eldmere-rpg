@@ -10,7 +10,6 @@ import { LevelUpCelebration } from "./components/LevelUpCelebration";
 import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, saveSettings, type GameSettings } from "./settings";
 import { hasValidSave } from "./saveSlots";
-import { getNewHeroStartupChoices } from "./startupCharacter";
 import { soundEngine } from "./audio";
 import { stopNpcVoice } from "./npcVoice";
 import { shouldResumeAfterVisibilityChange } from "./visibilityLifecycle";
@@ -291,36 +290,30 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     if (enteredRef.current) return;
     enteredRef.current = true;
     const player = stateRef.current.player;
+    player.name = playerName || "Adventurer";
+    player.class = characterClass || "Wizard";
+    player.emoji = characterEmoji || "🧙‍♂️";
 
-    // A returning hero's saved identity and build are authoritative. The
-    // title-screen creator only configures a genuinely new hero.
-    // Corrupt text is not a valid existing hero: it starts fresh after the
-    // unreadable save has been quarantined by the load path.
+    // Set up custom starter class kits inside inventory if starting fresh.
+    // Corrupt text in the save slot is not an existing hero: that player
+    // starts fresh (the unreadable text was quarantined on load).
     const hasExistingSave = hasValidSave();
-    const newHeroChoices = getNewHeroStartupChoices(hasExistingSave, {
-      name: playerName,
-      characterClass,
-      emoji: characterEmoji,
-    });
-    if (newHeroChoices) {
-      player.name = newHeroChoices.name;
-      player.class = newHeroChoices.characterClass;
-      player.emoji = newHeroChoices.emoji;
-      if (newHeroChoices.characterClass === "Warrior") {
+    if (!hasExistingSave) {
+      if (characterClass === "Warrior") {
         addToInventory(player, "bronze_scimitar", 1);
         addToInventory(player, "bronze_kite_shield", 1);
         if (player.skills["attack"]) {
           player.skills["attack"].level = 3;
           player.skills["attack"].xp = 175; // XP for level 3
         }
-      } else if (newHeroChoices.characterClass === "Ranger") {
+      } else if (characterClass === "Ranger") {
         addToInventory(player, "shortbow", 1);
         addToInventory(player, "bronze_arrow", 50);
         if (player.skills["ranged"]) {
           player.skills["ranged"].level = 3;
           player.skills["ranged"].xp = 175;
         }
-      } else if (newHeroChoices.characterClass === "Wizard") {
+      } else if (characterClass === "Wizard") {
         addToInventory(player, "staff_basic", 1);
         addToInventory(player, "air_rune", 100);
         addToInventory(player, "mind_rune", 100);
