@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { armorPreviewPath, creatureSpritePath, itemSpritePath } from "../src/components/ItemSprite";
+
+assert.equal(itemSpritePath("coins"), "/assets/items/progression-ui/gold_coin.webp");
+assert.equal(itemSpritePath("BREAD"), "/assets/items/resources/bread.webp");
+assert.equal(itemSpritePath("health_potion"), "/assets/items/magic-consumables/health_potion.webp");
+assert.equal(itemSpritePath("bronze_crossbow"), "/assets/items/crossbows-maces-daggers/wood_crossbow.webp");
+assert.equal(itemSpritePath("frost_spear"), "/assets/items/swords-shields-spears/frost_spear.webp");
+assert.equal(itemSpritePath("unknown_item"), undefined);
+
+assert.equal(creatureSpritePath("Goblin"), "/assets/items/creatures/goblin.webp");
+assert.equal(creatureSpritePath("unknown_creature"), undefined);
+
+assert.equal(armorPreviewPath("bronze"), "/assets/items/armor-sets/bronze_knight.webp");
+assert.equal(armorPreviewPath("dark_iron_knight"), "/assets/items/armor-sets/dark_iron_knight.webp");
+assert.equal(armorPreviewPath("unknown"), undefined);
+
+console.log("PASS  sprite asset path mappings, aliases, casing and unknown-ID fallbacks");
