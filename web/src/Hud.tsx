@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import type { GameState } from "./engine";
 import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, dailyBlessingDue } from "./storyEngine";
 import { CharacterSheet } from "./components/CharacterSheet";
+import { ItemSprite } from "./components/ItemSprite";
 import { LootUI } from "./components/LootUI";
 import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
 import { equipmentBonusAccessor, newSkillDefs } from "./engine";
@@ -1658,7 +1659,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       >
                         {slot && (
                           <>
-                            <span style={{ fontSize: 14 }}>{getItem(slot.itemId).iconEmoji}</span>
+                            <ItemSprite itemId={slot.itemId} fallback={getItem(slot.itemId).iconEmoji} size={28} />
                             {hasAffix && (
                               <span style={{ position: "absolute", top: 1, left: 2, fontSize: 7, color: "#EA80FC", pointerEvents: "none" }}>✨</span>
                             )}
@@ -1681,7 +1682,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     const def = itemId ? getItem(itemId) : null;
                     return (
                       <div key={slot} onClick={() => itemId && handleEquipClick(slot)} style={equipSlotStyle} title={def ? `${def.name} (tap to unequip)` : label}>
-                        {def ? <span style={{ fontSize: 14 }}>{def.iconEmoji}</span> : <span style={{ fontSize: 10, opacity: 0.3 }}>{emoji}</span>}
+                        {def ? <ItemSprite itemId={itemId!} fallback={def.iconEmoji} size={28} /> : <span style={{ fontSize: 10, opacity: 0.3 }}>{emoji}</span>}
                       </div>
                     );
                   })}
