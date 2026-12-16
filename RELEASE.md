@@ -120,6 +120,12 @@ days). Suites are seeded (`web/tests/seed.ts`) so CI is reproducible;
 
 ## What a machine cannot check
 
+Before signing, import the creator's `eldmere-sprites-webp-import.zip` into
+`web/public/assets/items/`, preserving its category folders. Run
+`npm run test:sprite-assets` and confirm the on-disk file check reports PASS
+rather than SKIP; then inspect the inventory, equipment, Bounty Board and
+Treasure Album in-game. The sprite pack is not yet present in this repository.
+
 Do these once on a real phone before upload. Nothing here has been done yet.
 
 1. **Build the signed production bundle.** Configure the four GitHub Actions
