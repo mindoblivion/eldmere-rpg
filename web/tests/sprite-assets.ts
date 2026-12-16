@@ -22,6 +22,11 @@ assert.equal(itemSpritePath("reward_casket_hard"), "/assets/items/progression-ui
 assert.equal(itemSpritePath("slayer_gem"), "/assets/items/progression-ui/blue_gem.webp");
 assert.equal(itemSpritePath("pet_goblin"), "/assets/items/creatures/goblin.webp");
 assert.equal(itemSpritePath("pet_baby_dragon"), "/assets/items/creatures/dragon.webp");
+assert.equal(itemSpritePath("ghrazi_rapier"), "/assets/items/bows-swords-axes/silver_sword.webp");
+assert.equal(itemSpritePath("sanguinesti_staff"), "/assets/items/staves-warhammers/wood_wand.webp");
+assert.equal(itemSpritePath("elder_maul"), "/assets/items/staves-warhammers/wood_warhammer.webp");
+assert.equal(itemSpritePath("twisted_bow"), "/assets/items/equipment-basics/bow.webp");
+assert.equal(itemSpritePath("venomed_dragon_dagger"), "/assets/items/equipment-basics/dagger.webp");
 assert.equal(itemSpritePath("bronze_pickaxe"), undefined);
 assert.equal(itemSpritePath("iron_pickaxe"), undefined);
 assert.equal(itemSpritePath("bronze_bar"), undefined);
