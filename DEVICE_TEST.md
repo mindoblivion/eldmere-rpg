@@ -93,3 +93,5 @@ phone and one small phone. Write the result next to each line.
 26. Confirm music stays quieter than combat SFX, NPC voices and UI feedback; verify mute, volume persistence, loop seams and no duplicate playback after resume.
 27. Trigger weapon hits, enemy defeats, level-ups, loot and boss abilities; confirm punchy SFX and particles remain synchronized with events.
 28. Test reduced-motion/low-quality settings during dense encounters; particles must remain bounded and frame pacing must remain stable.
+29. Trigger multi-note combat/UI sounds (special attack, boss phase change, quest fanfare), press Home before their full sequence finishes, then reopen; no delayed part of the old sound may fire after resume.
+30. Repeat quick background/foreground transitions during combat; new sounds must work normally after return, with no stuck or duplicate audio.
