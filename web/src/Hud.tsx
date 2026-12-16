@@ -704,10 +704,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           [data-hud="tabbar"] > div:first-child:not(:last-child) { max-height: min(238px, calc(100dvh - 128px)); }
           [data-hud="tabbar"] .hud-tab-btn { min-width: 44px !important; }
         }
-        /* At wider short-landscape widths the right dock is taller than the
-           compact-phone dock. Lift the quest toast enough to clear its top edge. */
+        /* At compact short-landscape widths the target panel and quest toast
+           share a narrow vertical band. Raise the docked toast 8px so it clears
+           the measured enemy panel while preserving room above the tab dock. */
         @media (orientation: landscape) and (min-width: 560px) and (max-width: 699px) and (max-height: 420px) {
-          [data-hud="toast"] { bottom: calc(144px + env(safe-area-inset-bottom)) !important; }
+          [data-hud="toast"] { bottom: calc(152px + env(safe-area-inset-bottom)) !important; }
         }
         @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
