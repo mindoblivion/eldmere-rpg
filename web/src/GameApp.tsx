@@ -141,7 +141,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       stopNpcVoice();
     };
     const resumeAll = () => {
-      if (document.visibilityState !== "hidden") {
+      if (document.visibilityState === "visible") {
         wasHidden = false;
         soundEngine.resumeFromBackground();
       }
