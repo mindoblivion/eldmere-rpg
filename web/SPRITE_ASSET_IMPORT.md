@@ -33,3 +33,15 @@ These are 2D UI assets. They supplement—not replace—procedural world graphic
 ## Release gate
 
 The source sheets were user-supplied. Commercial-use rights have not been independently verified. Confirm ownership or commercial-use permission before public distribution.
+
+## Mobile landscape UI art direction
+
+The gameplay HUD now uses an Elder Scrolls-inspired fantasy field-kit treatment designed around landscape phone screens:
+
+- Smoked-oak and near-black surfaces with aged-brass edging, subtle inset highlights, restrained parchment/gold typography, and controlled blur.
+- The objective and target cards read as mounted leather-and-metal plaques without changing their positioning or blocking world interaction.
+- The bottom-right inventory/character/quest tab dock has a stronger framed silhouette, clear selected-state contrast, and minimum 44px touch targets.
+- Quest toasts share the same material language.
+- Short-landscape sizing remains compact; reduced-motion preferences disable tab transitions.
+
+This is a visual treatment layered over the existing responsive HUD—not a replacement layout. Preserve the gameplay viewport, safe-area offsets, existing tap targets, and the current non-overlap behavior at 640x360 and 860x400. The next UI pass should extend the same design language to the chat panel, minimap, status orbs, dialogs, and inventory/equipment drawers, with device screenshots and touch testing before release.
