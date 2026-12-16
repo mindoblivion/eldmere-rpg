@@ -39,7 +39,7 @@ if (existsSync(assetRoot)) {
     ...armorIds.map(armorPreviewPath),
   ].filter((path): path is string => !!path);
   const missing = [...new Set(referenced)].filter(path =>
-    !existsSync(resolve(process.cwd(), "public", path.replace(/^\\/+/, "")))
+    !existsSync(resolve(process.cwd(), "public", path.startsWith("/") ? path.slice(1) : path))
   );
   assert.deepEqual(missing, [], `Missing referenced sprite files: ${missing.join(", ")}`);
   console.log(`PASS  all ${new Set(referenced).size} referenced sprite files exist`);
