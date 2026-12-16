@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 
 const EXACT: Record<string, string> = {
   coins: "progression-ui/gold_coin",
@@ -69,8 +69,9 @@ interface ItemSpriteProps {
 }
 export const ItemSprite: React.FC<ItemSpriteProps> = ({ itemId, fallback = "❓", size = 28, style }) => {
   const src = itemSpritePath(itemId);
-  return src ? <img src={src} alt="" aria-hidden="true" draggable={false}
-    onError={(event) => { event.currentTarget.style.display = "none"; }}
+  const [failed, setFailed] = useState(false);
+  return src && !failed ? <img src={src} alt="" aria-hidden="true" draggable={false}
+    onError={() => setFailed(true)}
     style={{ width: size, height: size, objectFit: "contain", imageRendering: "auto", flexShrink: 0, ...style }} />
     : <span aria-hidden="true" style={{ fontSize: size * 0.72, lineHeight: 1, ...style }}>{fallback}</span>;
 };
