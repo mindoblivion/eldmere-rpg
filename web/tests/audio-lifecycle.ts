@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { canPlayAudio, clampAudioVolume } from "../src/audio";
+import { canInitializeAudio, canPlayAudio, clampAudioVolume } from "../src/audio";
 
 assert.equal(canPlayAudio(false, false), true, "normal foreground audio should play");
 assert.equal(canPlayAudio(true, false), false, "mute must suppress audio");
@@ -14,3 +14,11 @@ assert.equal(clampAudioVolume(Number.NaN, 0.35), 0.35, "non-finite slider volume
 assert.equal(clampAudioVolume(Number.POSITIVE_INFINITY, 0.2), 0.2, "infinite slider volume preserves the last safe value");
 
 console.log("Audio lifecycle and volume gates: 9 assertions passed");
+
+
+assert.equal(canInitializeAudio(false, "visible"), true, "foreground may initialize audio");
+assert.equal(canInitializeAudio(true, "visible"), false, "lifecycle pause prevents audio allocation");
+assert.equal(canInitializeAudio(false, "hidden"), false, "hidden document prevents audio allocation");
+assert.equal(canInitializeAudio(true, "hidden"), false, "both background guards prevent audio allocation");
+
+console.log("Audio initialization lifecycle gate: 4 assertions passed");
