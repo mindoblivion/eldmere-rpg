@@ -1078,10 +1078,47 @@ export function maybeAutoEat(state: GameState): boolean {
   return false;
 }
 
+/** Pure lifecycle predicate used by the loop and its headless regression checks. */
+export function shouldAdvanceGameLoop(hostPaused: boolean): boolean {
+  return !hostPaused;
+}
+
 export function startGameLoop(state: GameState, onTick: () => void): () => void {
   let lastSave = 0;
+  let hostPaused = typeof document !== "undefined" && document.visibilityState === "hidden";
   autoEatEnabled = loadSettings().autoEat === true;
+
+  // Timers can continue (at a throttled rate) while an Android WebView is
+  // backgrounded. Freeze world simulation as well as audio: otherwise NPCs,
+  // farming, regeneration and timed encounters continue while the player
+  // cannot see or control the hero.
+  const pauseLoop = () => {
+    if (hostPaused) return;
+    hostPaused = true;
+    saveGameState(state);
+  };
+  const resumeLoop = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    hostPaused = false;
+  };
+  const onVisibility = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") pauseLoop();
+    else resumeLoop();
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("freeze", pauseLoop);
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", pauseLoop);
+    window.addEventListener("pageshow", resumeLoop);
+    window.addEventListener("blur", pauseLoop);
+    window.addEventListener("focus", resumeLoop);
+  }
+
   const interval = setInterval(() => {
+    if (!shouldAdvanceGameLoop(hostPaused)) return;
     gameTick(state);
     maybeAutoEat(state);
     onTick();
@@ -1096,6 +1133,16 @@ export function startGameLoop(state: GameState, onTick: () => void): () => void 
   // Unmounting the game view must not strand up to 5 s of progress.
   return () => {
     clearInterval(interval);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("freeze", pauseLoop);
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pagehide", pauseLoop);
+      window.removeEventListener("pageshow", resumeLoop);
+      window.removeEventListener("blur", pauseLoop);
+      window.removeEventListener("focus", resumeLoop);
+    }
     saveGameState(state);
   };
 }
