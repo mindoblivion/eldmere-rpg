@@ -1,7 +1,7 @@
 import React from "react";
 import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
-import { ItemSprite } from "./ItemSprite";
+import { ArmorPreview, ItemSprite } from "./ItemSprite";
 import { deriveStats, getCottageBonuses } from "../characterStats";
 import { t } from "../i18n";
 
@@ -55,6 +55,14 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
   const title = player.activeTitle || "Squire of the Ninth Oath";
   const heroClass = player.class || "Warrior";
   const heroEmoji = player.emoji || "⚔️";
+  const bodyItemId = (player.equipment as any)?.BODY as string | undefined;
+  const armorPreviewSet = bodyItemId?.startsWith("bronze_") ? "bronze"
+    : bodyItemId?.startsWith("iron_") ? "iron"
+    : bodyItemId?.startsWith("steel_") ? "steel"
+    : bodyItemId?.startsWith("frost_") ? "frost"
+    : bodyItemId?.startsWith("gold_") ? "gold"
+    : bodyItemId?.startsWith("infernal_") || bodyItemId?.startsWith("dragon_") ? "infernal"
+    : undefined;
 
   // Calculate total level
   let totalLevel = 0;
@@ -312,6 +320,16 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
           {/* Equipped Armaments */}
           <div style={{ background: "#18120E", padding: 10, borderRadius: 8, border: "1px solid #3A2B20" }}>
             <SectionTitle icon="🛡️">{t("Equipped Relics & Gear")}</SectionTitle>
+            {armorPreviewSet && bodyItemId && (
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, padding: "6px 8px", borderRadius: 7, border: "1px solid rgba(190,151,82,.45)", background: "linear-gradient(90deg, rgba(77,54,31,.45), rgba(20,15,10,.6))" }}>
+                <ArmorPreview setId={armorPreviewSet} size={68} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ color: "#C9A85F", fontSize: 9, fontWeight: 900, letterSpacing: 1 }}>ARMOUR SILHOUETTE</div>
+                  <div style={{ color: "#E8D9BC", fontSize: 11, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getItem(bodyItemId).name}</div>
+                  <div style={{ color: "#8D806D", fontSize: 9 }}>Static style reference · equipped body armour</div>
+                </div>
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 6 }}>
               {equipmentSlots.map(slot => {
                 const itemId = (player.equipment as any)?.[slot.key];
