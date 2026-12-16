@@ -714,7 +714,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           [data-hud="toast"] { bottom: calc(142px + env(safe-area-inset-bottom)) !important; }
         }
         @media (orientation: landscape) and (min-width: 680px) and (max-width: 699px) and (max-height: 420px) {
-          [data-hud="toast"] { bottom: calc(143px + env(safe-area-inset-bottom)) !important; }
+          [data-hud="toast"] { bottom: calc(144px + env(safe-area-inset-bottom)) !important; }
         }
         @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
