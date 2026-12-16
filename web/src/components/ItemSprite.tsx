@@ -65,6 +65,14 @@ const WEAPON = (id: string) => {
         ? "swords-shields-spears" : "bows-swords-axes";
   return `${category}/${tier}_${base}`;
 };
+const GENERIC_WEAPON = (id: string): string => {
+  if (id.includes("dagger")) return "equipment-basics/dagger";
+  if (id.includes("bow") && !id.includes("string")) return "equipment-basics/bow";
+  if (/(scimitar|sword|godblade|rapier|blade)/.test(id)) return "bows-swords-axes/silver_sword";
+  if (/(staff|wand)/.test(id)) return "staves-warhammers/wood_wand";
+  if (/(maul|warhammer)/.test(id)) return "staves-warhammers/wood_warhammer";
+  return "";
+};
 const CREATURES = new Set(["goblin", "orc", "armored_skeleton", "dragon", "slime", "spider", "demon", "hooded_warlock", "zombie", "troll", "wolf", "bat"]);
 const CREATURE_ALIASES: Record<string, string> = {
   skeleton: "armored_skeleton",
@@ -85,7 +93,8 @@ export const itemSpritePath = (itemId: string): string | undefined => {
   const id = itemId.toLowerCase();
   const item = ITEMS[id];
   const slotPath = item?.slot ? SLOT_SPRITES[item.slot] : "";
-  const path = EXACT[id] ?? (WEAPON(id) || slotPath || (CREATURES.has(id) ? `creatures/${id}` : "") || (PROGRESSION.has(id) ? `progression-ui/${id}` : ""));
+  const genericWeapon = item?.slot === "WEAPON" ? GENERIC_WEAPON(id) : "";
+  const path = EXACT[id] ?? (WEAPON(id) || genericWeapon || slotPath || (CREATURES.has(id) ? `creatures/${id}` : "") || (PROGRESSION.has(id) ? `progression-ui/${id}` : ""));
   return path ? `/assets/items/${path}.webp` : undefined;
 };
 export const creatureSpritePath = (creatureId: string): string | undefined => {
