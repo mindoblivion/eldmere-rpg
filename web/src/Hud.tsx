@@ -2419,6 +2419,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <button
                 key={tab.id}
                 className="hud-tab-btn"
+                aria-pressed={isActive}
+                aria-label={t(tab.label)}
                 onClick={() => toggleTab(tab.id)}
                 style={{
                   background: isActive ? "linear-gradient(180deg, #6B502F 0%, #2D2015 100%)" : "transparent",
