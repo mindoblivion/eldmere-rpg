@@ -163,6 +163,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     document.addEventListener("freeze", pauseAll);
     window.addEventListener("blur", pauseAll);
     window.addEventListener("focus", resumeAll);
+    if (wasHidden) pauseAll();
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", pauseAll);
