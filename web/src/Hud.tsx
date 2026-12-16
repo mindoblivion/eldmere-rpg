@@ -703,6 +703,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           [data-hud="tabbar"] > div:first-child:not(:last-child) { max-height: min(238px, calc(100dvh - 128px)); }
           [data-hud="tabbar"] .hud-tab-btn { min-width: 44px !important; }
         }
+        /* At wider short-landscape widths the right dock is taller than the
+           compact-phone dock. Lift the quest toast enough to clear its top edge. */
+        @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
+          [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
+        }
         @media (prefers-reduced-motion: reduce) {
           [data-hud="tabbar"] .hud-tab-btn { transition: none !important; }
         }
