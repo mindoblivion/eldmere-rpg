@@ -169,6 +169,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // but shallow (860x400). Width alone cannot see that: the action row wrapped
   // to three lines and covered the world.
   const short = vh < 520;
+  // In 560–699px short-landscape viewports, give the target card and quest
+  // toast separate horizontal lanes instead of forcing them into one column.
+  const compactLandscapeLane = short && vw >= 560 && vw <= 699;
   // Narrowest phones: the 7-tab row reaches the chat's filter buttons, so the
   // chat has to start above it (see the BOTTOM-LEFT block below).
   const tiny = vw < 420;
@@ -998,10 +1001,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <div data-hud="target" style={{
                 position: "absolute",
                 top: bannerBottom + (compact ? 12 : 6) + (buffs.length > 0 ? 24 : 0),
-                left: compact ? 8 : "50%",
-                transform: compact ? "none" : "translateX(-50%)",
+                left: compact || compactLandscapeLane ? 8 : "50%",
+                transform: compact || compactLandscapeLane ? "none" : "translateX(-50%)",
                 zIndex: 24, pointerEvents: "none",
-                width: compact ? "calc(100vw - 300px)" : 250,
+                width: compactLandscapeLane ? "calc(100vw - 300px)" : compact ? "calc(100vw - 148px)" : 250,
                 background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
                 borderRadius: 6, padding: "4px 8px",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
