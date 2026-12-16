@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 const EXACT: Record<string, string> = {
   coins: "progression-ui/gold_coin",
@@ -71,6 +71,7 @@ interface ItemSpriteProps {
 export const ItemSprite: React.FC<ItemSpriteProps> = ({ itemId, fallback = "❓", size = 28, style }) => {
   const src = itemSpritePath(itemId);
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
   return src && !failed ? <img src={src} alt="" aria-hidden="true" draggable={false}
     onError={() => setFailed(true)}
     style={{ width: size, height: size, objectFit: "contain", imageRendering: "auto", flexShrink: 0, ...style }} />
