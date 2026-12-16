@@ -706,6 +706,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         }
         /* At wider short-landscape widths the right dock is taller than the
            compact-phone dock. Lift the quest toast enough to clear its top edge. */
+        @media (orientation: landscape) and (min-width: 560px) and (max-width: 699px) and (max-height: 420px) {
+          [data-hud="toast"] { bottom: calc(140px + env(safe-area-inset-bottom)) !important; }
+        }
         @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
         }
