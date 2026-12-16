@@ -46,6 +46,12 @@ const WEAPON = (id: string) => {
   return `${category}/${tier}_${base}`;
 };
 const CREATURES = new Set(["goblin", "orc", "armored_skeleton", "dragon", "slime", "spider", "demon", "hooded_warlock", "zombie", "troll", "wolf", "bat"]);
+const CREATURE_ALIASES: Record<string, string> = {
+  skeleton: "armored_skeleton",
+  cave_bat: "bat",
+  boss_grimjaw: "goblin",
+  boss_malakor: "armored_skeleton",
+};
 const PROGRESSION = new Set(["health", "leaf", "star", "blue_gem", "key", "treasure_map", "treasure_chest", "skull", "crown", "settings_gear", "quest_alert"]);
 
 export const itemSpritePath = (itemId: string): string | undefined => {
@@ -53,8 +59,11 @@ export const itemSpritePath = (itemId: string): string | undefined => {
   const path = EXACT[id] ?? (WEAPON(id) || (CREATURES.has(id) ? `creatures/${id}` : "") || (PROGRESSION.has(id) ? `progression-ui/${id}` : ""));
   return path ? `/assets/items/${path}.webp` : undefined;
 };
-export const creatureSpritePath = (creatureId: string): string | undefined =>
-  CREATURES.has(creatureId.toLowerCase()) ? `/assets/items/creatures/${creatureId.toLowerCase()}.webp` : undefined;
+export const creatureSpritePath = (creatureId: string): string | undefined => {
+  const id = creatureId.toLowerCase();
+  const key = CREATURE_ALIASES[id] ?? id;
+  return CREATURES.has(key) ? `/assets/items/creatures/${key}.webp` : undefined;
+};
 export const armorPreviewPath = (setId: string): string | undefined => {
   const aliases: Record<string, string> = { bronze: "bronze_knight", iron: "dark_iron_knight", steel: "silver_knight", frost: "frost_knight", gold: "gold_knight", infernal: "infernal_knight" };
   const key = aliases[setId.toLowerCase()] ?? setId.toLowerCase();
