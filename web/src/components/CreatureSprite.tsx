@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { creatureSpritePath } from "./ItemSprite";
 
 interface CreatureSpriteProps {
@@ -13,6 +13,7 @@ interface CreatureSpriteProps {
 export const CreatureSprite: React.FC<CreatureSpriteProps> = ({ creatureId, fallback = "🐾", size = 64, className, style }) => {
   const src = creatureSpritePath(creatureId);
   const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [src]);
   if (!src || failed) return <span className={className} aria-hidden="true" style={{ fontSize: size * 0.65, ...style }}>{fallback}</span>;
   return <img className={className} src={src} alt={creatureId.replace(/_/g, " ")} loading="lazy" draggable={false}
     onError={() => setFailed(true)}
