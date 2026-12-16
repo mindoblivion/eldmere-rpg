@@ -16,6 +16,12 @@ assert.equal(itemSpritePath("rune_platebody"), "/assets/items/equipment-basics/c
 assert.equal(itemSpritePath("bandos_chestplate"), "/assets/items/equipment-basics/chest_armor.webp");
 assert.equal(itemSpritePath("amulet_of_glory"), "/assets/items/equipment-basics/gem_amulet.webp");
 assert.equal(itemSpritePath("ring_of_the_gods"), "/assets/items/equipment-basics/gem_ring.webp");
+assert.equal(itemSpritePath("golden_skull"), "/assets/items/progression-ui/skull.webp");
+assert.equal(itemSpritePath("clue_scroll_master"), "/assets/items/progression-ui/treasure_map.webp");
+assert.equal(itemSpritePath("reward_casket_hard"), "/assets/items/progression-ui/treasure_chest.webp");
+assert.equal(itemSpritePath("slayer_gem"), "/assets/items/progression-ui/blue_gem.webp");
+assert.equal(itemSpritePath("pet_goblin"), "/assets/items/creatures/goblin.webp");
+assert.equal(itemSpritePath("pet_baby_dragon"), "/assets/items/creatures/dragon.webp");
 assert.equal(itemSpritePath("bronze_pickaxe"), undefined);
 assert.equal(itemSpritePath("iron_pickaxe"), undefined);
 assert.equal(itemSpritePath("bronze_bar"), undefined);
