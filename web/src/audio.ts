@@ -921,6 +921,7 @@ class SoundEngine {
 
   public setMuted(muted: boolean) {
     this.isMuted = muted;
+    if (muted) stopScheduledAudioNodes(this.activeSfxNodes);
     if (this.musicGain && this.ctx) {
       this.musicGain.gain.setValueAtTime(muted ? 0 : this.musicVolume * 0.18, this.ctx.currentTime);
     }
@@ -938,6 +939,7 @@ class SoundEngine {
 
   public setSfxVolume(val: number) {
     this.sfxVolume = clampAudioVolume(val, this.sfxVolume);
+    if (this.sfxVolume === 0) stopScheduledAudioNodes(this.activeSfxNodes);
     if (this.sfxGain && this.ctx && !this.isMuted) {
       this.sfxGain.gain.setValueAtTime(this.sfxVolume * 0.35, this.ctx.currentTime);
     }
