@@ -13,6 +13,7 @@ import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
 import { AppearanceModal } from "./components/AppearanceModal";
+import { CreatureSprite } from "./components/CreatureSprite";
 
 // Tutorial speech is rebuilt on every render and the game renders once per
 // tick, so a bare setTimeout here advanced the step again and again and
@@ -565,13 +566,23 @@ export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forc
         <div style={{ ...listStyle, maxHeight: "70vh", padding: 8 }}>
           {vm.bounties.map(({ bounty, status, progress, needed }) => (
             <div key={bounty.id} style={cardStyle}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
-                <span style={{ color: status === "claimed" ? "#9E9E9E" : "#FFF", fontSize: 11.5, fontWeight: "bold", lineHeight: 1.3 }}>{bounty.title}</span>
-                <span style={statusPill(status === "claimed" ? "#4CAF50" : status === "ready" ? "#00FF80" : status === "active" ? "#FF9800" : "#00E5FF")}>
-                  {status === "claimed" ? t("Claimed") : status === "ready" ? t("Ready") : status === "active" ? t("In Progress") : t("Open")}
-                </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <CreatureSprite
+                  creatureId={bounty.targetId}
+                  fallback={bounty.targetId.includes("skeleton") ? "💀" : bounty.targetId.includes("bat") ? "🦇" : bounty.targetId.includes("grimjaw") ? "👹" : "🐾"}
+                  size={40}
+                  style={{ padding: 3, borderRadius: 4, background: "rgba(0,0,0,.28)", border: "1px solid rgba(190,151,82,.45)" }}
+                />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 6 }}>
+                    <span style={{ color: status === "claimed" ? "#9E9E9E" : "#FFF", fontSize: 11.5, fontWeight: "bold", lineHeight: 1.3 }}>{bounty.title}</span>
+                    <span style={statusPill(status === "claimed" ? "#4CAF50" : status === "ready" ? "#00FF80" : status === "active" ? "#FF9800" : "#00E5FF")}>
+                      {status === "claimed" ? t("Claimed") : status === "ready" ? t("Ready") : status === "active" ? t("In Progress") : t("Open")}
+                    </span>
+                  </div>
+                  <div style={{ color: "#FFD700", fontSize: 10.5, marginTop: 3 }}>🪙 {bounty.rewardCoins ?? ""} coins</div>
+                </div>
               </div>
-              <div style={{ color: "#FFD700", fontSize: 10.5, marginTop: 3 }}>🪙 {bounty.rewardCoins ?? ""} coins</div>
               <div style={{ color: "#AAA", fontSize: 10, margin: "4px 0", lineHeight: 1.4 }}>{bounty.description}</div>
               <div style={{ color: "#00E5FF", fontSize: 10 }}>
                 {status === "available" ? `Defeat ${needed}x ${bountyTargetLabel(bounty.targetId)}`
