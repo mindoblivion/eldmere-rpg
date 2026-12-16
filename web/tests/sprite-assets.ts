@@ -9,6 +9,10 @@ assert.equal(itemSpritePath("frost_spear"), "/assets/items/swords-shields-spears
 assert.equal(itemSpritePath("unknown_item"), undefined);
 
 assert.equal(creatureSpritePath("Goblin"), "/assets/items/creatures/goblin.webp");
+assert.equal(creatureSpritePath("skeleton"), "/assets/items/creatures/armored_skeleton.webp");
+assert.equal(creatureSpritePath("cave_bat"), "/assets/items/creatures/bat.webp");
+assert.equal(creatureSpritePath("boss_grimjaw"), "/assets/items/creatures/goblin.webp");
+assert.equal(creatureSpritePath("boss_malakor"), "/assets/items/creatures/armored_skeleton.webp");
 assert.equal(creatureSpritePath("unknown_creature"), undefined);
 
 assert.equal(armorPreviewPath("bronze"), "/assets/items/armor-sets/bronze_knight.webp");
