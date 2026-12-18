@@ -226,7 +226,7 @@ register(item("clue_scroll_hard", "Clue Scroll (Hard)", "A challenging treasure 
 register(item("clue_scroll_master", "Clue Scroll (Master)", "A masterwork cryptic clue requiring elite mastery!", "MYTHIC", 100000, { isConsumable: true, iconEmoji: "📜" }));
 
 register(item("reward_casket_easy", "Reward Casket (Easy)", "Printed odds: steel scimitar, iron full helm, prayer potion or cooked shark, plus air runes and coins.", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: steel scimitar, iron full helm, prayer potion or cooked shark, plus air runes and coins. Same table as Easy.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: graceful gloves, steel platebody, prayer potion or cooked shark, plus wild runes and coins.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
 register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: dragon scimitar, dragon platelegs, trimmed rune armor or prayer potion, plus death runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
 register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: relic bow, elder warhammer, relic robe piece or dragon scimitar, plus blood runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
 
