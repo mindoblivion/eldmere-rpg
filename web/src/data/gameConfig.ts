@@ -24,6 +24,13 @@ export const SKILLS: SkillDefinition[] = [
   { id: "cooking", name: "Cooking", iconEmoji: "🍳", defaultLevel: 1, defaultXp: 0 },
   { id: "smithing", name: "Smithing", iconEmoji: "⚒️", defaultLevel: 1, defaultXp: 0 },
   { id: "firemaking", name: "Firemaking", iconEmoji: "🔥", defaultLevel: 1, defaultXp: 0 },
+  // Promoted 2026-12-18: these three already trained as hidden companion
+  // skills (damage taken, kills, clue scrolls) but were invisible in the
+  // roster and their XP was dropped on reload. They are real skills now,
+  // each with a derived benefit in characterStats.deriveStats.
+  { id: "endurance", name: "Endurance", iconEmoji: "🏋️", defaultLevel: 1, defaultXp: 0 },
+  { id: "hunting", name: "Hunting", iconEmoji: "🐾", defaultLevel: 1, defaultXp: 0 },
+  { id: "lore", name: "Lore", iconEmoji: "📚", defaultLevel: 1, defaultXp: 0 },
 ];
 
 // XP table
