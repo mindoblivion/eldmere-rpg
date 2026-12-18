@@ -111,6 +111,13 @@ const minSdk = GRADLE.match(/minSdk = (\d+)/)?.[1];
 check("minSdk is 24", minSdk === "24", minSdk ?? "missing");
 check("the app is landscape locked", /android:screenOrientation="landscape"/.test(MANIFEST));
 check("the app asks for no network permission", !/uses-permission/.test(MANIFEST));
+check("cloud backup is disabled", /android:allowBackup="false"/.test(MANIFEST));
+check("legacy backup rules exclude app data",
+  /android:fullBackupContent="@xml\/backup_rules"/.test(MANIFEST) &&
+  existsSync(join(ROOT, "app", "src", "main", "res", "xml", "backup_rules.xml")));
+check("Android 12+ extraction rules exclude cloud backup and device transfer",
+  /android:dataExtractionRules="@xml\/data_extraction_rules"/.test(MANIFEST) &&
+  existsSync(join(ROOT, "app", "src", "main", "res", "xml", "data_extraction_rules.xml")));
 
 // 16 KB page support only matters when the app ships native code.
 const nativeLibs: string[] = [];
