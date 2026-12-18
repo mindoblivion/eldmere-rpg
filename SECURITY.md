@@ -1,21 +1,22 @@
 # Security Policy
 
-## Supported Versions
+Eldmere: The Ninth Oath is an offline single-player Android game. It has no
+accounts, no server, no ads and no network permission; saves stay on the
+device (Android cloud backup and device-to-device transfer of app data are
+disabled — see `app/src/main/AndroidManifest.xml` and
+`app/src/main/res/xml/`). The privacy policy is at
+https://mindoblivion.github.io/game-privacy/eldmere/
 
-Use this section to tell people about which versions of your project are
-currently being supported with security updates.
+## Supported versions
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 5.1.x   | :white_check_mark: |
-| 5.0.x   | :x:                |
-| 4.0.x   | :white_check_mark: |
-| < 4.0   | :x:                |
+Only the latest release built from `main` is supported with security fixes.
+There are no separately maintained older release branches.
 
-## Reporting a Vulnerability
+## Reporting a vulnerability
 
-Use this section to tell people how to report a vulnerability.
-
-Tell them where to go, how often they can expect to get an update on a
-reported vulnerability, what to expect if the vulnerability is accepted or
-declined, etc.
+Email the developer, Phatass, at phatass731@gmail.com with a description of
+the issue, the app version (`versionName`/`versionCode` from the tested
+build) and steps to reproduce. Please do not open a public issue for a
+suspected vulnerability until it has been assessed. You should expect an
+acknowledgement; fixes ship in a later build from `main` rather than as
+patches to old versions.
