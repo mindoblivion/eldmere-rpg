@@ -17,7 +17,7 @@ import {
   createInitialState, addToInventory, countItem, addXp, changeZone,
   calcHitChance, calcMaxHit, playerAttackNpc, npcAttackPlayer,
   handlePlayerDeath, saveGameState, shopSellPrice, isBoundItem,
-  createMarketOffer, type GameState,
+  createMarketOffer, pickupGroundItem, addToCollectionLog, type GameState,
 } from "../src/engine";
 import { gameTick } from "../src/tick";
 import { ITEMS, getItem } from "../src/data/items";
@@ -25,7 +25,7 @@ import {
   COMBAT_NPCS, COLLECTION_LOG_CATEGORIES, TREASURE_ALBUM_CATEGORIES,
   SKILLS, getXpForLevel, getLevelForXp,
 } from "../src/data/gameConfig";
-import { casketOddsText, openCasketItem, rollAndDropKillLoot, isUniqueItem } from "../src/lootEngine";
+import { casketOddsText, openCasketItem, rollAndDropKillLoot, isUniqueItem, recordCollection } from "../src/lootEngine";
 import { canEnterZone, deathReclaimFee, bossRecommendation } from "../src/progressionEngine";
 import { startQuest, storyOnWave, STORY_QUESTS } from "../src/storyEngine";
 import { validateSaveText, SAVE_KEY } from "../src/saveSlots";
@@ -242,6 +242,10 @@ function restoreRandom() { Math.random = realRandom; }
       pool: ["dragon_scimitar", "dragon_platelegs", "trimmed_rune_armor", "prayer_potion_4"],
       runes: "death_rune", runeQty: 50, coinMin: 25_000, coinMax: 75_000,
     },
+    reward_casket_medium: {
+      pool: ["graceful_gloves", "steel_platebody", "prayer_potion_4", "cooked_shark"],
+      runes: "nature_rune", runeQty: 50, coinMin: 10_000, coinMax: 30_000,
+    },
     reward_casket_easy: {
       pool: ["steel_scimitar", "iron_full_helm", "prayer_potion_4", "cooked_shark"],
       runes: "air_rune", runeQty: 100, coinMin: 2_500, coinMax: 12_500,
@@ -272,6 +276,30 @@ function restoreRandom() { Math.random = realRandom; }
     check(`${casket}: printed pool odds match pool size`,
       odds[0].odds === `1 in ${spec.pool.length} (${(100 / spec.pool.length).toFixed(1)}%)`, odds[0].odds);
   }
+}
+
+// Collection log: a ground pickup credits the picked-up quantity (the old
+// call passed the rarity string, poisoning the count to NaN/"0RARE" so the
+// album never credited pickups), and malformed quantities credit nothing.
+{
+  const s = fresh();
+  s.groundItems.push({
+    id: "test_pickup", itemId: "dragon_bones", name: "Dragon bones",
+    qty: 3, tileX: s.player.tileX, tileY: s.player.tileY, value: 2500,
+    despawnTick: s.tick + 200, rarity: "RARE",
+  } as any);
+  pickupGroundItem(s, s.groundItems[s.groundItems.length - 1]);
+  check("pickup credits collection log by quantity",
+    s.player.treasureAlbum["dragon_bones"] === 3,
+    `${s.player.treasureAlbum["dragon_bones"]}`);
+  recordCollection(s, "dragon_bones", Number.NaN);
+  recordCollection(s, "dragon_bones", "RARE" as any);
+  addToCollectionLog(s, "dragon_bones", -2);
+  check("malformed collection quantities credit nothing",
+    s.player.treasureAlbum["dragon_bones"] === 3);
+  const uniqueLogIds = new Set(COLLECTION_LOG_CATEGORIES.flatMap(c => c.items));
+  check("collection categories hold 42 unique relics (pets listed twice)",
+    uniqueLogIds.size === 42, `${uniqueLogIds.size}`);
 }
 
 // Kill loot: chance-1 drops always land, chance-0 never, always-drops land,

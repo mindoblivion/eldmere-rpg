@@ -214,6 +214,8 @@ check("journal rows carry rewards", vm.main.length === 8 && vm.main.every(r => t
 check("completed quest shows as done", vm.main.find(r => r.quest.id === "act1_the_unlit_hearth")?.status === "done");
 check("journal shows the next quest as available", vm.main.find(r => r.quest.id === "act3_the_ninth_lantern")?.status === "available");
 check("tracked flag is off by default", vm.main.length === 8 && vm.main.every(r => r.tracked === false));
+check("available quest says who starts it", (vm.main.find(r => r.quest.id === "act3_the_ninth_lantern")?.startHint ?? "").includes("Guildmaster Brian"));
+check("locked quest names its prerequisite", (vm.main.find(r => r.quest.id === "act4_sigil_of_the_wild")?.lockedByTitle ?? "") === "The Ninth Lantern Ignited");
 check("no choices on a plain quest", choiceOptions(STORY_QUESTS[0]).length === 0);
 check("choosing on a plain quest is a no-op", chooseOption(s, "act2_fall_of_embermaw", "nope") === false);
 
