@@ -50,7 +50,7 @@ re-take at least two from the signed build on a real phone (landscape,
 per `RELEASE.md`. Never upload `store-assets/screenshots/legacy-860x400/`
 (2.15:1, fails Play's aspect rule).
 
-Skill count, if a form or page asks: 24 total = 21 skills + 3 oath skills
+Skill count, if a form or page asks: 27 total = 24 skills + 3 oath skills
 (Oathkeeping, Wardcraft, Cartography), as stated in `LISTING.md`.
 
 ## Release track
