@@ -79,6 +79,10 @@ import blenderTrophyCupUrl from "./assets/props/blender_trophy_cup.webp";
 import blenderBannerStandUrl from "./assets/props/blender_banner_stand.webp";
 import blenderAmphoraClusterUrl from "./assets/props/blender_amphora_cluster.webp";
 import blenderScarecrowUrl from "./assets/props/blender_scarecrow.webp";
+import blenderMushroomClusterUrl from "./assets/props/blender_mushroom_cluster.webp";
+import blenderCrystalClusterUrl from "./assets/props/blender_crystal_cluster.webp";
+import blenderBeehiveUrl from "./assets/props/blender_beehive.webp";
+import blenderFishingRackUrl from "./assets/props/blender_fishing_rack.webp";
 
 
 
@@ -134,6 +138,12 @@ const PROP_DEFS: Record<string, PropDef> = {
   blender_banner_stand: { url: blenderBannerStandUrl, anchorX: 0.5, anchorY: 0.9346, drawWidthTiles: 0.671 },
   blender_amphora_cluster: { url: blenderAmphoraClusterUrl, anchorX: 0.4834, anchorY: 0.8506, drawWidthTiles: 0.687 },
   blender_scarecrow: { url: blenderScarecrowUrl, anchorX: 0.501, anchorY: 0.9502, drawWidthTiles: 0.978 },
+  // Blender wave2 (Dec 18 2026): mushroom/crystal/beehive/fishing-rack
+  // sprites, anchors measured from rendered alpha like the Dec 13 set.
+  blender_mushroom_cluster: { url: blenderMushroomClusterUrl, anchorX: 0.5, anchorY: 0.9463, drawWidthTiles: 0.918 },
+  blender_crystal_cluster: { url: blenderCrystalClusterUrl, anchorX: 0.5039, anchorY: 0.8818, drawWidthTiles: 0.896 },
+  blender_beehive: { url: blenderBeehiveUrl, anchorX: 0.501, anchorY: 0.9541, drawWidthTiles: 0.905 },
+  blender_fishing_rack: { url: blenderFishingRackUrl, anchorX: 0.5205, anchorY: 0.9209, drawWidthTiles: 0.903 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
