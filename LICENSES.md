@@ -138,3 +138,20 @@ loader.
 | blender_banner_stand.webp (8,024 B) | Original Blender model (legion banner stand, 818 tris) | Original work | Starter Isle dock path + Brindle plaza |
 | blender_amphora_cluster.webp (12,452 B) | Original Blender model (terracotta amphora cluster, 1,476 tris) | Original work | Starter Isle well + Brindle dock/kitchen |
 | blender_scarecrow.webp (12,140 B) | Original Blender model (farm scarecrow, 840 tris) | Original work | Brindle wheat field |
+
+## Blender wave2 prop sprites (wired 2026-12-18)
+
+4 isometric sprites in `web/src/assets/props/` (65,232 B total, shipped
+as .webp), rendered in Blender 5.2.3 from original procedural models at
+the GameCanvas camera convention (ortho, 45° yaw, ~42° down, 512px,
+Cycles 48; anchors measured from rendered alpha). Original work created
+for Eldmere; no external assets, no attribution required. The source
+models are not shipped: the game is a 2D canvas renderer with no GLB
+loader.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_mushroom_cluster.webp (17,904 B) | Original Blender model (toadstool cluster, 2,684 tris) | Original work | Starter Isle west grass + Brindle chapel north |
+| blender_crystal_cluster.webp (10,456 B) | Original Blender model (essence crystal cluster, 600 tris) | Original work | Starter Isle altar row |
+| blender_beehive.webp (17,158 B) | Original Blender model (straw skep beehive, 2,912 tris) | Original work | Brindle wheat field east |
+| blender_fishing_rack.webp (19,714 B) | Original Blender model (fish-drying rack, 2,524 tris) | Original work | Starter Isle dock + Brindle dock |
