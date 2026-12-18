@@ -53,7 +53,7 @@ if (short) {
 const counts = {
   regions: Object.keys(ZONES).length,
   items: Object.keys(ITEMS).length,
-  quests: STORY_QUESTS.length,
+  quests: STORY_QUESTS.filter(q => q.main).length,
   bounties: SLAYER_BOUNTY_OPTIONS.length,
   pets: Object.keys(PETS_DATABASE).length,
 };

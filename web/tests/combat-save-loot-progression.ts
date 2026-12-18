@@ -27,7 +27,8 @@ import {
 } from "../src/data/gameConfig";
 import { casketOddsText, openCasketItem, rollAndDropKillLoot, isUniqueItem, recordCollection } from "../src/lootEngine";
 import { canEnterZone, deathReclaimFee, bossRecommendation } from "../src/progressionEngine";
-import { startQuest, storyOnWave, STORY_QUESTS } from "../src/storyEngine";
+import { startQuest, storyOnWave, STORY_QUESTS, storyComplete, questsForNpc, completeQuest, journalViewModel } from "../src/storyEngine";
+import { deriveStats } from "../src/characterStats";
 import { validateSaveText, SAVE_KEY } from "../src/saveSlots";
 
 let failures = 0, total = 0;
@@ -448,17 +449,68 @@ function restoreRandom() { Math.random = realRandom; }
     && unknown.recommendedCombatLevel === 15);
 }
 
-// Skill roster shape the listing claims: 21 listed + 3 oath skills.
+// Skill roster shape the listing claims: 24 listed + 3 oath skills.
 {
   const s = fresh();
   const roster = Object.keys(s.player.skills);
-  check("roster is 21 listed skills + 3 oath skills",
-    SKILLS.length === 21 && roster.length === 24
+  check("roster is 24 listed skills + 3 oath skills",
+    SKILLS.length === 24 && roster.length === 27
     && SKILLS.every(def => roster.includes(def.id)),
     roster.join(","));
   const questIds = STORY_QUESTS.map(q => q.id);
   check("every quest prerequisite is a real quest",
     STORY_QUESTS.every(q => !q.requires || questIds.includes(q.requires)));
+}
+
+// Content added 2026-12-18: 4 side quests + Endurance/Hunting/Lore as real
+// roster skills (they trained hidden before; XP was dropped on reload).
+{
+  const s = fresh();
+  const main = STORY_QUESTS.filter(q => q.main);
+  const side = STORY_QUESTS.filter(q => !q.main);
+  check("8 main quests + 4 side quests", main.length === 8 && side.length === 4,
+    `${main.length}+${side.length}`);
+  check("every side quest has a giver, objectives and rewards",
+    side.every(q => q.giverNpc && q.objectives.length > 0 && q.rewardCoins > 0 && q.qp === 1));
+  check("side quest kill targets are real combat NPCs",
+    side.flatMap(q => q.objectives).filter(o => o.kind === "kill")
+      .every(o => !!COMBAT_NPCS[o.target ?? ""]));
+  check("side quest item targets are real items",
+    side.flatMap(q => q.objectives).filter(o => o.kind === "item")
+      .every(o => !!ITEMS[o.target ?? ""]));
+  const vm = journalViewModel(s);
+  check("journal lists side quests separately", vm.main.length === 8 && vm.side.length === 4);
+  // Story completion waits on main quests only, not side quests.
+  for (const q of main) s.player.storyQuests[q.id] = { stage: 1, progress: [], done: true };
+  check("story complete without side quests", storyComplete(s.player) === true);
+  // A side quest can be started from its giver and handed in.
+  const s2 = fresh();
+  s2.player.storyQuests["act1_blade_of_the_oath"] = { stage: 1, progress: [], done: true };
+  check("Town Guard offers Roads of Brindle",
+    questsForNpc(s2, "brindle_town_guard", "npc_town_guard").available
+      .some(q => q.id === "side_roads_of_brindle"));
+  startQuest(s2, "side_roads_of_brindle");
+  s2.player.storyQuests["side_roads_of_brindle"].progress = [8];
+  const qpBefore = s2.player.questPoints ?? 0;
+  check("side quest hands in for QP + title",
+    completeQuest(s2, "side_roads_of_brindle") === true
+    && (s2.player.questPoints ?? 0) === qpBefore + 1
+    && s2.player.titles.includes("Roadwarden"));
+  // Promoted skills: XP persists in roster and benefits are real.
+  const s3 = fresh();
+  addXp(s3.player, "endurance", 5000);
+  addXp(s3.player, "hunting", 5000);
+  addXp(s3.player, "lore", 5000);
+  check("promoted skills level from XP",
+    s3.player.skills.endurance.level > 1 && s3.player.skills.hunting.level > 1
+    && s3.player.skills.lore.level > 1);
+  const base = deriveStats(fresh().player);
+  const trained = deriveStats(s3.player);
+  check("endurance/hunting/lore benefits are real",
+    trained.damageReduction > base.damageReduction
+    && trained.critChance > base.critChance
+    && trained.xpBonus > 0 && trained.xpBonus <= 0.25,
+    `${trained.damageReduction} ${trained.critChance} ${trained.xpBonus}`);
 }
 
 console.log(`\n${total - failures}/${total} checks passed`);

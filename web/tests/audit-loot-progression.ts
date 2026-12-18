@@ -228,8 +228,8 @@ check("verza/graalor/zilvara have combat configs",
 // --- skill wiring
 {
   const s = fresh();
-  check("skill roster is exactly 24 (21 + 3 oath)",
-    Object.keys(s.player.skills).length === 24, String(Object.keys(s.player.skills).length));
+  check("skill roster is exactly 27 (24 + 3 oath)",
+    Object.keys(s.player.skills).length === 27, String(Object.keys(s.player.skills).length));
   const xp0 = s.player.skills.attack.xp;
   addXp(s.player, "attack", Number.NaN); addXp(s.player, "attack", -100);
   check("addXp guards NaN/negative", s.player.skills.attack.xp === xp0);
