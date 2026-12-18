@@ -16,3 +16,9 @@ app/build/
 build/
 *.jks
 *.keystore
+/*.aab
+keystore.properties
+key.properties
+.env
+.env.*
+!.env.example
