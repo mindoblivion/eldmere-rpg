@@ -2463,17 +2463,17 @@ export function cleanHerb(state: GameState, slotIndex: number): boolean {
   const recipe = HERBALISM_RECIPES.find(r => r.herbId === slot.itemId && r.secondaryId === "");
   if (!recipe) return false;
 
-  const herbLvl = getSkillLevel(player, "herbalism");
+  const herbLvl = getSkillLevel(player, "herblore");
   if (herbLvl < recipe.levelReq) {
-    addChat(state, `You need level ${recipe.levelReq} Herbalism to clean this herb.`, "#FF4444");
+    addChat(state, `You need level ${recipe.levelReq} Herblore to clean this herb.`, "#FF4444");
     return false;
   }
 
   removeFromInventory(player, slot.itemId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herbalism", recipe.xp);
+  addXp(player, "herblore", recipe.xp);
   soundEngine.playSkillSound("Herbalism");
-  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${recipe.xp} Herbalism XP)`, "#4CAF50");
+  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${recipe.xp} Herblore XP)`, "#4CAF50");
   return true;
 }
 
@@ -2482,9 +2482,9 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   const recipe = HERBALISM_RECIPES.find(r => r.id === recipeId);
   if (!recipe) return false;
 
-  const herbLvl = getSkillLevel(player, "herbalism");
+  const herbLvl = getSkillLevel(player, "herblore");
   if (herbLvl < recipe.levelReq) {
-    addChat(state, `You need level ${recipe.levelReq} Herbalism to brew ${recipe.name}.`, "#FF4444");
+    addChat(state, `You need level ${recipe.levelReq} Herblore to brew ${recipe.name}.`, "#FF4444");
     return false;
   }
 
@@ -2496,10 +2496,10 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   removeFromInventory(player, recipe.herbId, 1);
   if (recipe.secondaryId) removeFromInventory(player, recipe.secondaryId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herbalism", recipe.xp);
+  addXp(player, "herblore", recipe.xp);
   addXp(player, "enchanting", recipe.xp * 0.25); // companion: binding essence
   soundEngine.playSkillSound("Herbalism");
-  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herbalism XP)`, "#00E5FF");
+  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herblore XP)`, "#00E5FF");
   return true;
 }
 

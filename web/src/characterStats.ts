@@ -13,6 +13,8 @@ export interface CombatStats {
   damageReduction: number;
   dodgeChance: number;
   radianceRegen: number;
+  /** Lore bonus: fraction added to every XP grant (capped 25% in addXp). */
+  xpBonus: number;
   resistances: {
     fire: number;
     void: number;
@@ -91,6 +93,9 @@ export function deriveStats(player: PlayerState): CombatStats {
   const rangedLvl = skills["ranged"]?.level ?? 1;
   const magicLvl = skills["magic"]?.level ?? 1;
   const oathLvl = Math.max(skills["oathkeeping"]?.level ?? 1, skills["prayer"]?.level ?? 1);
+  const enduranceLvl = skills["endurance"]?.level ?? 1;
+  const huntingLvl = skills["hunting"]?.level ?? 1;
+  const loreLvl = skills["lore"]?.level ?? 1;
 
   // Base attributes derived from player progression
   let attackPower = Math.floor(strengthLvl * 1.5 + 4);
@@ -103,6 +108,12 @@ export function deriveStats(player: PlayerState): CombatStats {
   let dodgeChance = Math.min(0.25, defenceLvl * 0.002);
   let damageReduction = Math.min(0.40, defenceLvl * 0.0035);
   let radianceRegen = 1 + Math.floor(oathLvl / 20);
+  // Endurance (trains by taking damage): steadier under blows.
+  damageReduction += Math.min(0.10, enduranceLvl * 0.001);
+  // Hunting (trains on every kill): knows where the weak point is.
+  critChance += Math.min(0.05, huntingLvl * 0.0005);
+  // Lore (trains on clue scrolls): every lesson lands a little deeper.
+  const xpBonus = Math.min(0.25, Math.max(0, loreLvl - 1) * 0.0025);
 
   const resistances = {
     fire: 0.0,
@@ -211,6 +222,7 @@ export function deriveStats(player: PlayerState): CombatStats {
     damageReduction: Math.min(0.70, damageReduction),
     dodgeChance: Math.min(0.40, dodgeChance),
     radianceRegen,
+    xpBonus,
     resistances,
   };
 }

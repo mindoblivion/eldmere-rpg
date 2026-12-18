@@ -338,6 +338,106 @@ export const STORY_QUESTS: StoryQuest[] = [
     rewardTitle: "Ninth Oathsworn",
     qp: 8,
   },
+  // SIDE QUESTS (main: false) — optional work from Brindle's people.
+  // They grant quest points like any quest, but storyComplete/endgame only
+  // wait on the eight main quests.
+  {
+    id: "side_bats_in_the_belfry",
+    act: 1,
+    title: "Bats in the Belfry",
+    main: false,
+    summary: "Cave bats roost in the Slayer Crypt and their screeching carries into the chapel. Father Joshua wants the roost thinned.",
+    intro: [
+      "Father Joshua: 'The bats under the hill scream through every prayer.'",
+      "'Thin the roost in the Slayer Crypt, and the chapel can hear itself think.'",
+    ],
+    completeText: ["Father Joshua: 'Quiet at last. The wardens thank you.'"],
+    giverNpc: "npc_priest",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Defeat 5 Cave Bats in the Slayer Crypt", kind: "kill", target: "cave_bat", countNeeded: 5, hint: "Slayer Crypt" },
+    ],
+    rewardCoins: 1500,
+    rewardXpSkill: "hunting",
+    rewardXpAmount: 1200,
+    rewardXp2Skill: "prayer",
+    rewardXp2Amount: 800,
+    rewardItem: "prayer_potion_4",
+    rewardTitle: "Batwarden of Brindle",
+    qp: 1,
+  },
+  {
+    id: "side_feathers_for_the_furrows",
+    act: 1,
+    title: "Feathers for the Furrows",
+    main: false,
+    summary: "Seed Master Martin lines his seed beds with feathers to keep the frost off. He needs a fresh bundle from Brindle's chickens.",
+    intro: [
+      "Seed Master Martin: 'Frost takes the young shoots first. Feathers keep them warm.'",
+      "'Bring me twenty feathers and I will teach you what the furrows know.'",
+    ],
+    completeText: ["Seed Master Martin: 'Warm beds, happy seeds. You have a farmer's patience.'"],
+    giverNpc: "npc_seed_master",
+    objectives: [
+      { text: "Bring 20 Feathers to Seed Master Martin", kind: "item", target: "feathers", countNeeded: 20, hint: "Chickens around Brindle" },
+    ],
+    rewardCoins: 2000,
+    rewardXpSkill: "farming",
+    rewardXpAmount: 1500,
+    rewardXp2Skill: "lore",
+    rewardXp2Amount: 1000,
+    rewardTitle: "Friend of the Furrows",
+    qp: 1,
+  },
+  {
+    id: "side_roads_of_brindle",
+    act: 2,
+    title: "Roads of Brindle",
+    main: false,
+    summary: "Goblin scouts south of Brindle are marking the grain road for a raid. The Town Guard wants the road cleared before the next wagon rolls.",
+    intro: [
+      "Town Guard: 'Scouts on the south road again, counting our wagons.'",
+      "'Clear eight of them and the grain rolls safe.'",
+    ],
+    completeText: ["Town Guard: 'Road is clear. Brindle eats because of you.'"],
+    giverNpc: "npc_town_guard",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Defeat 8 Goblins south of Brindle Village", kind: "kill", target: "goblin", countNeeded: 8, hint: "Southern Plains" },
+    ],
+    rewardCoins: 3000,
+    rewardXpSkill: "endurance",
+    rewardXpAmount: 2000,
+    rewardXp2Skill: "hunting",
+    rewardXp2Amount: 1500,
+    rewardTitle: "Roadwarden",
+    qp: 1,
+  },
+  {
+    id: "side_ashes_remember",
+    act: 4,
+    title: "Ashes Remember",
+    main: false,
+    summary: "Kolvar reads the names of the fallen in ash, but the crypt skeletons keep scattering his pages. Still them, and he will read yours kindly.",
+    intro: [
+      "Kolvar: 'The dead below keep turning my pages with their rattling.'",
+      "'Still six of the crypt skeletons, and I will teach you to read ash.'",
+    ],
+    completeText: ["Kolvar: 'The pages rest. Ash remembers you now, Ashreader.'"],
+    giverNpc: "npc_kolvar",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Defeat 6 Restless Skeletons in the Graveyard Crypt", kind: "kill", target: "skeleton", countNeeded: 6, hint: "Graveyard Crypt" },
+    ],
+    rewardCoins: 15000,
+    rewardXpSkill: "lore",
+    rewardXpAmount: 8000,
+    rewardXp2Skill: "endurance",
+    rewardXp2Amount: 4000,
+    rewardItem: "super_combat_potion",
+    rewardTitle: "Ashreader",
+    qp: 1,
+  },
 ];
 
 export const CODEX_ENTRIES = [
@@ -372,6 +472,8 @@ export const CODEX_ENTRIES = [
 
   // Magic and lore
   { id: "codex_ninth_lantern", title: "The Ninth Lantern", category: "Magic", body: "The lantern that has no city. It is lit only when a lone hero carries a spark into a place with no light. When it burns, the eight city lanterns burn a little brighter. The ninth keeper is never named in advance." },
+  { id: "codex_slayer_crypt", title: "The Slayer Crypt", category: "Geography", body: "A dungeon under the hill where Brindle's slayers earn their name. Cave bats roost in its rafters and worse things pace its floors. Father Joshua can hear the bats from his chapel." },
+  { id: "codex_ashreading", title: "Ashreading", category: "Lore", body: "Kolvar's art: reading the names of the fallen in cooled ash. He says ash remembers everyone it has touched, and that a kind reader is remembered kindly in return." },
   { id: "codex_oathsworn", title: "The Oathsworn", category: "Lore", body: "A hero who has lit the ninth lantern and kept the oath. No king gives this title; the eight lanterns accept it on their own. Oathsworn heroes are welcome in every hall and feared in every crypt." },
 ];
 
@@ -414,6 +516,8 @@ const CODEX_QUEST_UNLOCKS: Record<string, string[]> = {
   act3_the_ninth_lantern: ["codex_ninth_lantern"],
   act4_sigil_of_the_wild: ["codex_sylvan_concord"],
   act5_the_ninth_oath: ["codex_oathsworn"],
+  side_bats_in_the_belfry: ["codex_slayer_crypt"],
+  side_ashes_remember: ["codex_ashreading"],
 };
 
 /**
@@ -539,7 +643,9 @@ export function guildRank(player: PlayerState): {
 
 /** True when every story quest is finished, so the endgame goals apply. */
 export function storyComplete(player: PlayerState): boolean {
-  return STORY_QUESTS.length > 0 && STORY_QUESTS.every(q => isQuestDone(player, q.id));
+  // Side quests are optional: the story ends when the main quests do.
+  const main = STORY_QUESTS.filter(q => q.main);
+  return main.length > 0 && main.every(q => isQuestDone(player, q.id));
 }
 
 export function rankName(rank: any): string {
@@ -676,7 +782,7 @@ export function completeQuest(state: GameState, questId: string): boolean {
   }
   unlockCodex(state, CODEX_QUEST_UNLOCKS[questId] ?? []);
   // The last main quest ends the story: point at the long-term goals once.
-  if (!STORY_QUESTS.some(other => !player.storyQuests[other.id]?.done)) {
+  if (!STORY_QUESTS.some(other => other.main && !player.storyQuests[other.id]?.done)) {
     addChat(state, "🏛️ The story is over. Your journal now lists long-term goals.", "#FFD700");
   }
   return true;
@@ -892,6 +998,7 @@ const ITEM_SOURCES: Record<string, string> = {
   // could never finish the step, so "Walk to Goal" led nowhere.
   plank_oak: "brindle_general_shopkeeper",
   steel_nails: "brindle_general_shopkeeper",
+  feathers: "tut_chicken_1",
   dragonscale_shield: "brindle_weapon_shopkeeper",
 };
 
@@ -902,6 +1009,9 @@ const NPC_ENTITIES: Record<string, string> = {
   npc_shopkeeper_weapons: "brindle_weapon_shopkeeper",
   npc_captain_bram: "brindle_captain_bram",
   npc_slayer_master: "npc_slayer_master",
+  npc_seed_master: "brindle_seed_master",
+  npc_town_guard: "brindle_town_guard",
+  npc_kolvar: "emberwilds_sanctum_kolvar",
 };
 
 /** Display names used by the tracker when it points at a person. */
@@ -912,6 +1022,9 @@ const NPC_NAMES: Record<string, string> = {
   npc_shopkeeper_weapons: "Guildmaster Brian",
   npc_captain_bram: "Captain Bram",
   npc_slayer_master: "Slayer Master Vannor",
+  npc_seed_master: "Seed Master Martin",
+  npc_town_guard: "the Town Guard",
+  npc_kolvar: "Kolvar",
 };
 
 function npcLabel(npcId: string): string {

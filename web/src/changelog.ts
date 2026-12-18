@@ -8,6 +8,15 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "1.2",
+    date: "Dec 2026",
+    lines: [
+      "Four new side quests from the people of Brindle.",
+      "Three new skills: Endurance, Hunting and Lore.",
+      "Two new codex entries to discover.",
+    ],
+  },
+  {
     version: "1.1",
     date: "Dec 2026",
     lines: [
