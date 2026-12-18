@@ -6,7 +6,7 @@
 - Casket runes, coins and the random pool reward are deposited in the bank when inventory capacity is exhausted. The reward chat explicitly lists any banked overflow.
 - Theatre of Thorns guaranteed coins, brews and combat potions also go to the bank when the inventory is full rather than disappearing.
 - Regression coverage verifies absent/non-casket claims, full-inventory reward preservation, one-time raid payout and the player-facing bank-overflow notice.
-- Latest main CI run [49751784993](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49751784993) passed the complete seeded web test/build gate and Chromium smoke/performance job on main commit `4eab3165a97a`. Latest Android bundle run [49751784922](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49751784922) built versionCode **217**, passed R8 bridge/signature checks with the disposable key, and successfully installed/launched the release rehearsal APK in the Android 34 emulator. The rehearsal artifact [16975604617](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49751784922/artifacts/16975604617) and debug APK [16976063694](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49751784922/artifacts/16976063694) are CI-only; the rehearsal APK is **NOT FOR PLAY**. Emulator success does not replace real-phone acceptance or production-key signing.
+- Latest main runs at the Dec 18, 2026 audit: CI [50361988311](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988311) and Android bundle [50361988297](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988297), both green on main commit `32b408c086a5`. Without production signing secrets the Android artifact is a disposable-key rehearsal and is **NOT FOR PLAY**; CI/emulator success does not replace real-phone acceptance or production-key signing. (Earlier Dec 15 evidence on `4eab3165a97a`, versionCode 217, is superseded by these runs.)
 
 
 Machine-checked parts:
@@ -22,7 +22,8 @@ npm run test:perf      # zone frame times + cold start (needs Playwright)
 `npm run test:all` runs typecheck plus playthrough, balance, first-ten,
 first-minute, release, guard, save-system, engine-combat, loot-progression,
 loot-beam, canvas-fx, mobile, mesh-props, kenney-props, regression, cc0-props,
-blender-props and story-walk, in that order. Every suite in that list must pass.
+blender-props, story-walk, audio-lifecycle and
+visibility-lifecycle, in that order. Every suite in that list must pass.
 
 CI (`.github/workflows/ci.yml`) runs the same complete `test:all` gate and the
 production web build on every push and pull request. The separate smoke job

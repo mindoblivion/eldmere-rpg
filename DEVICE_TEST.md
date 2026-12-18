@@ -1,6 +1,6 @@
 # Device test — the steps that need a real phone
 
-Latest green Android rehearsal: [run 49751784922](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49751784922), main source commit `4eab3165a97a`, versionCode **217**. [Release rehearsal artifact 16975604617](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49751784922/artifacts/16975604617) and [debug APK 16976063694](https://github.com/mindoblivion/eldmere-rpg/actions/runs/49751784922/artifacts/16976063694) are CI-only; the rehearsal uses a disposable key and is **NOT FOR PLAY**.
+Latest green Android rehearsal at the Dec 18, 2026 audit: [run 50361988297](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988297) on main commit `32b408c086a5` (CI run [50361988311](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988311) also green). Its artifacts are CI-only; without production signing secrets the rehearsal uses a disposable key and is **NOT FOR PLAY**. Always take the newest green run (step 1) rather than this dated pointer.
 
 These steps cannot run in the build machine. Do them on one mid-range Android
 phone and one small phone. Write the result next to each line.
