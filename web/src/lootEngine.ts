@@ -20,6 +20,13 @@ export function casketOddsText(casketItemId: string): { label: string; odds: str
       { label: "Coins (100,000 - 250,000)", odds: "Guaranteed (100%)" },
     ];
   }
+  if (casketItemId.includes("medium")) {
+    return [
+      { label: "One of: Graceful Gloves, Steel Platebody, Prayer Potion, Cooked Shark (each)", odds: "1 in 4 (25.0%)" },
+      { label: "Wild Runes (x50)", odds: "Guaranteed (100%)" },
+      { label: "Coins (10,000 - 30,000)", odds: "Guaranteed (100%)" },
+    ];
+  }
   if (casketItemId.includes("hard")) {
     return [
       { label: "One of: Dragon Scimitar, Dragon Platelegs, Trimmed Rune Armor, Prayer Potion (each)", odds: "1 in 4 (25.0%)" },
@@ -61,6 +68,11 @@ export function openCasketItem(state: GameState, casketItemId: string): void {
     const pool = ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "dragon_scimitar"];
     rewards.push(pool[Math.floor(Math.random() * pool.length)]);
     grantReward("blood_rune", 150);
+  } else if (casketItemId.includes("medium")) {
+    coins = Math.floor(Math.random() * 20000) + 10000;
+    const pool = ["graceful_gloves", "steel_platebody", "prayer_potion_4", "cooked_shark"];
+    rewards.push(pool[Math.floor(Math.random() * pool.length)]);
+    grantReward("nature_rune", 50);
   } else if (casketItemId.includes("hard")) {
     coins = Math.floor(Math.random() * 50000) + 25000;
     const pool = ["dragon_scimitar", "dragon_platelegs", "trimmed_rune_armor", "prayer_potion_4"];
@@ -130,8 +142,13 @@ function dropItemOnGround(state: GameState, itemId: string, qty: number, tileX: 
 
 export function recordCollection(state: GameState, itemId: string, qty: number): void {
   if (!state.player.treasureAlbum) state.player.treasureAlbum = {};
-  const current = state.player.treasureAlbum[itemId] ?? 0;
-  state.player.treasureAlbum[itemId] = current + qty;
+  // A malformed qty (the old pickup call passed the rarity string) must
+  // never poison the count into NaN or a string; credit nothing instead.
+  const add = typeof qty === "number" && Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : 0;
+  if (add === 0) return;
+  const current = state.player.treasureAlbum[itemId];
+  state.player.treasureAlbum[itemId] =
+    (typeof current === "number" && Number.isFinite(current) && current > 0 ? Math.floor(current) : 0) + add;
 }
 
 export function registerLootItems(): void {

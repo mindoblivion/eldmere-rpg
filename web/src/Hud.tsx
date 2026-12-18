@@ -417,19 +417,41 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       targetEntityId = "tut_tree_1";
       targetLocationHint = "East path";
     } else if (step === 2) {
-      currentGoalText = "Fish Raw Shrimps (🐟) & Cook on Range (🍳)";
-      targetEntityId = "tut_fish_spot";
-      targetLocationHint = "South-east shore";
+      // Two actions, one banner: point at whichever is actually next, or
+      // "Walk to Goal" sends a player holding raw shrimp back to the water.
+      if (countItem(player, "raw_shrimp") > 0 || countItem(player, "raw_anchovies") > 0) {
+        currentGoalText = "Cook your Raw Shrimps on the Range (🍳)";
+        targetEntityId = "tut_cooking_range";
+        targetLocationHint = "Beside the fishing shore";
+      } else {
+        currentGoalText = "Fish Raw Shrimps (🐟) at the Fishing Spot";
+        targetEntityId = "tut_fish_spot";
+        targetLocationHint = "South-east shore";
+      }
     } else if (step === 3) {
-      currentGoalText = "Mine Copper/Tin & Smelt Bronze Bar (🔥)";
-      targetEntityId = "tut_copper_rock";
-      targetLocationHint = "West smithy";
+      const hasCopper = countItem(player, "copper_ore") > 0;
+      const hasTin = countItem(player, "tin_ore") > 0;
+      if (hasCopper && hasTin) {
+        currentGoalText = "Smelt a Bronze Bar at the Furnace (🔥)";
+        targetEntityId = "tut_furnace";
+        targetLocationHint = "West smithy";
+      } else if (hasCopper) {
+        currentGoalText = "Mine Tin Ore (🪨) — you already have Copper";
+        targetEntityId = "tut_tin_rock";
+        targetLocationHint = "West smithy";
+      } else {
+        currentGoalText = "Mine Copper Ore (🪨), then Tin Ore";
+        targetEntityId = "tut_copper_rock";
+        targetLocationHint = "West smithy";
+      }
     } else if (step === 4) {
       currentGoalText = "Forge Bronze Dagger at Anvil (⚒️)";
       targetEntityId = "tut_anvil";
       targetLocationHint = "Beside Furnace";
     } else if (step === 5) {
-      currentGoalText = "Equip Bronze Dagger & speak to Combat Instructor (⚔️)";
+      currentGoalText = player.equipment.WEAPON === "bronze_dagger"
+        ? "Speak to Combat Instructor (⚔️)"
+        : "Equip the Bronze Dagger from your bag (🎒 Inv), then speak to Combat Instructor (⚔️)";
       targetEntityId = "tut_combat";
       targetLocationHint = "North gate";
     } else if (step === 6) {
@@ -478,6 +500,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     currentGoalText = "Defeat Goblin Warlord Grimjaw (👺)! Dodge Ground Slams!";
     targetEntityId = "boss_grimjaw_1";
     targetLocationHint = "Goblin Den";
+  } else {
+    // Every other zone (cottage, raids, Cindervale, …) used to fall through
+    // to "Explore the realm!", hiding the tracked quest exactly when the
+    // player had left Brindle to do it.
+    const objective = activeObjective(state);
+    if (objective) {
+      currentGoalText = objective.text;
+      targetEntityId = objective.targetEntityId;
+      targetLocationHint = objective.hint;
+    } else if (!storyComplete(player)) {
+      currentGoalText = "No main quest is open. Open the Quest Journal (📜) for what is next.";
+      targetLocationHint = "Quest Journal";
+    }
   }
 
   // Once every story quest is done, the tracker carries the next long-term goal.

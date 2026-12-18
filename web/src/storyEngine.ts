@@ -1018,6 +1018,12 @@ export function journalViewModel(state: GameState) {
       tracked: p.storyTrackedQuestId === q.id,
       rewards: rewardLine(q),
       objectives: objectiveRows(state, q),
+      // A "Locked" pill alone never said what unlocks it, and "Available"
+      // never said who starts it — both are the journal's whole job.
+      lockedByTitle: status === "locked" && q.requires
+        ? (questById(q.requires)?.title ?? null) : null,
+      startHint: status === "available"
+        ? `Speak with ${npcLabel(q.giverNpc)} to start this quest.` : null,
     };
 
     if (q.main) main.push(row);

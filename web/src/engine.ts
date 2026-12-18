@@ -2055,7 +2055,7 @@ export function pickupGroundItem(state: GameState, item: GroundItem) {
     addChat(state, "Your inventory is full!", "#FF4444");
     return;
   }
-  recordCollection(state, item.itemId, (item as any).rarity);
+  recordCollection(state, item.itemId, item.qty);
   state.groundItems = state.groundItems.filter(g => g.id !== item.id);
   addChat(state, `You picked up ${item.qty}x ${item.name}.`, "#FFD700");
 }
@@ -3239,8 +3239,11 @@ export function interactPet(state: GameState, action: "trick" | "feed" | "dialog
 
 export function addToCollectionLog(state: GameState, itemId: string, qty: number = 1): void {
   const log = state.player.treasureAlbum;
-  const oldVal = log[itemId] ?? 0;
-  log[itemId] = oldVal + qty;
+  const add = typeof qty === "number" && Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : 0;
+  if (add === 0) return;
+  const stored = log[itemId];
+  const oldVal = typeof stored === "number" && Number.isFinite(stored) && stored > 0 ? Math.floor(stored) : 0;
+  log[itemId] = oldVal + add;
   if (oldVal === 0) {
     const item = getItem(itemId);
     soundEngine.playLevelUpJingle();

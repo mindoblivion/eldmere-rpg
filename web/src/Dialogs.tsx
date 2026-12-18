@@ -614,6 +614,12 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
         <span style={statusPill(statusColor(row.status))}>{statusLabel(row.status)}</span>
       </div>
       <div style={{ color: "#AAA", fontSize: 10, margin: "4px 0", lineHeight: 1.4 }}>{row.quest.summary}</div>
+      {row.lockedByTitle && (
+        <div style={{ color: "#FF9800", fontSize: 10, margin: "2px 0" }}>🔒 Complete “{row.lockedByTitle}” first to unlock this quest.</div>
+      )}
+      {row.startHint && (
+        <div style={{ color: "#00E5FF", fontSize: 10, margin: "2px 0" }}>🧭 {row.startHint}</div>
+      )}
       {(row.status === "active" || row.status === "ready") && row.objectives.map((o, i) => (
         <div key={i} style={{ color: o.done ? "#00FF80" : "#DDD", fontSize: 10, lineHeight: 1.5 }}>
           {o.done ? "✅" : "⬜"} {o.objective.text}
