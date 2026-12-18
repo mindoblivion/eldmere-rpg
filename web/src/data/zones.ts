@@ -90,6 +90,12 @@ function createStarterIsle(): ZoneDefinition {
     // amphorae by the well.
     { id: "blender_banner_stand", tileX: 10, tileY: 16 },
     { id: "blender_amphora_cluster", tileX: 13, tileY: 16 },
+    // Blender wave2 dressing (Dec 18): essence crystals east of the
+    // altar row, toadstools on the west grass, fish-drying rack by
+    // the departure dock.
+    { id: "blender_crystal_cluster", tileX: 16, tileY: 5 },
+    { id: "blender_mushroom_cluster", tileX: 3, tileY: 12 },
+    { id: "blender_fishing_rack", tileX: 8, tileY: 17 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -293,6 +299,12 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "blender_amphora_cluster", tileX: 30, tileY: 13 },
     { id: "blender_amphora_cluster", tileX: 16, tileY: 17 },
     { id: "blender_scarecrow", tileX: 7, tileY: 35 },
+    // Blender wave2 dressing (Dec 18): toadstools north of the chapel
+    // by the Kenney mushrooms, beehive east of the wheat field,
+    // fish-drying rack at the dock.
+    { id: "blender_mushroom_cluster", tileX: 13, tileY: 7 },
+    { id: "blender_beehive", tileX: 9, tileY: 33 },
+    { id: "blender_fishing_rack", tileX: 29, tileY: 13 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
