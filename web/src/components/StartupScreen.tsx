@@ -410,7 +410,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               <span>{t("CHRONICLES OF ELDMERE")}</span>
             </div>
             <p style={{ fontSize: 9.5, color: "#D7CCC8", lineHeight: 1.5, margin: "0 0 8px 0" }}>
-              Explore Starter Isle, conquer deep cavern dungeons, and master 24 gathering and combat skills in a cosy single-player realm.
+              Explore Starter Isle, conquer deep cavern dungeons, and master 27 gathering and combat skills in a cosy single-player realm.
             </p>
             <div style={tagsRowStyle}>
               <span style={tagStyle}>🛡️  HUD</span>
