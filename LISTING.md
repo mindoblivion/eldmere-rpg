@@ -8,7 +8,7 @@ Create your hero — Warrior, Ranger, or Wizard — and train on friendly Starte
 Isle, then set out into the kingdom of Eldmere, where the lanterns are going
 out and the dead are restless.
 
-• A five-act story: eight story quests and eight side quests (16 quests in
+• A five-act story: eight story quests and twelve side quests (20 quests in
   all) from a cold kitchen hearth in Brindle
   to the Ninth Oath at the broken halls of the Emberwilds, with one real branch
   that sets your standing with three factions and changes the closing scene of
@@ -25,7 +25,7 @@ out and the dead are restless.
   found a solo guild hall, collect pets and fill your Treasure Album
 • Trade with Brindle's market merchants and gear up at your own pace
 
-The world: 16 regions, 292 items, 24 skills + 3 oath skills, 8 story quests + 8 side quests,
+The world: 16 regions, 292 items, 24 skills + 3 oath skills, 8 story quests + 12 side quests,
 7 bounties, 8 pets.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
