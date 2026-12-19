@@ -147,7 +147,7 @@ try {
   // starts with the guide card, so the probe closes it first.
   // 16:9, 20:9 and the Android-first 740x360 target from src/mobile.ts,
   // plus a portrait shape. Issue #18: no card may collide at any of them.
-  for (const [w, h] of [[640, 360], [740, 360], [800, 360], [860, 400], [900, 405], [360, 640]]) {
+  for (const [w, h] of [[560, 360], [640, 360], [699, 420], [740, 360], [800, 360], [860, 400], [900, 405], [360, 640]]) {
     const label = `${w}x${h}`;
     const lc = await browser.newContext({
       viewport: { width: w, height: h },
@@ -209,12 +209,15 @@ try {
       check(`${label} enemy panel under banner`,
         !!boxes.banner && !!boxes.target && boxes.target.y >= boxes.banner.bottom - 1,
         `gap ${gap(boxes.banner, boxes.target)}px`);
-      check(`${label} toast under enemy panel`,
-        !!boxes.target && !!boxes.toast && boxes.toast.y >= boxes.target.bottom - 1,
-        `gap ${gap(boxes.target, boxes.toast)}px`);
+      check(`${label} toast clear of enemy panel`,
+        !!boxes.target && !!boxes.toast && !ov(boxes.target, boxes.toast),
+        boxes.target && boxes.toast
+          ? `target ${Math.round(boxes.target.x)}-${Math.round(boxes.target.right)}, toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}`
+          : "box missing");
+      const toastTabGap = gap(boxes.toast, boxes.tabbar);
       check(`${label} toast clear of the tab bar`,
-        !!boxes.toast && !!boxes.tabbar && boxes.toast.bottom <= boxes.tabbar.y + 1,
-        `gap ${gap(boxes.toast, boxes.tabbar)}px (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
+        !!boxes.toast && !!boxes.tabbar && toastTabGap >= 2,
+        `gap ${toastTabGap}px; require at least 2px clearance (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
       check(`${label} toast clear of the chat`,
         !!boxes.toast && !ov(boxes.toast, boxes.chat),
         boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");
