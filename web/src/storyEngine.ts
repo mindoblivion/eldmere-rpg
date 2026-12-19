@@ -535,7 +535,105 @@ export const STORY_QUESTS: StoryQuest[] = [
     rewardTitle: "Bloodfiend Bane",
     qp: 1,
   },
+  {
+    id: "side_timber_for_the_ferry",
+    act: 2,
+    title: "Timber for the Ferry",
+    main: false,
+    summary: "Captain Bram's ferry takes a beating on the Cindervale crossing. He needs sound oak timber for repairs before the next sailing.",
+    intro: [
+      "Captain Bram: 'She creaks like an old gate, and I will not sail a leaky hull.'",
+      "'Bring me ten oak logs and she will cross proud again.'",
+    ],
+    completeText: ["Captain Bram: 'Good oak, straight grain. The strait thanks you.'"],
+    giverNpc: "npc_captain_bram",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Bring 10 Oak Logs to Captain Bram", kind: "item", target: "oak_logs", countNeeded: 10, hint: "Chop oak trees" },
+    ],
+    rewardCoins: 4000,
+    rewardXpSkill: "woodcutting",
+    rewardXpAmount: 3000,
+    rewardXp2Skill: "construction",
+    rewardXp2Amount: 2000,
+    rewardTitle: "Ferry Friend",
+    qp: 1,
+  },
+  {
+    id: "side_bones_for_the_chapel",
+    act: 1,
+    title: "Bones for the Chapel",
+    main: false,
+    summary: "Father Joshua tends the chapel graves, but restless bones keep turning up in the churchyard. He asks for them to be gathered and laid to rest properly.",
+    intro: [
+      "Father Joshua: 'The churchyard gives up its dead too easily these days.'",
+      "'Gather ten big bones and I will see them rested with prayer.'",
+    ],
+    completeText: ["Father Joshua: 'They rest now. The chapel is quieter for your kindness.'"],
+    giverNpc: "npc_priest",
+    requires: "act1_the_unlit_hearth",
+    objectives: [
+      { text: "Bring 10 Big Bones to Father Joshua", kind: "item", target: "big_bones", countNeeded: 10, hint: "Giants and crypt beasts drop them" },
+    ],
+    rewardCoins: 2500,
+    rewardXpSkill: "prayer",
+    rewardXpAmount: 2500,
+    rewardXp2Skill: "lore",
+    rewardXp2Amount: 1500,
+    rewardTitle: "Chapel Keeper",
+    qp: 1,
+  },
+  {
+    id: "side_embers_for_the_champion",
+    act: 4,
+    title: "Embers for the Champion",
+    main: false,
+    summary: "The Emberkin Champion keeps the count in the Ember Caves, and the count is paid in ember tokens. Earn fifty and prove you belong in the caves.",
+    intro: [
+      "Emberkin Champion: 'Anyone can enter the caves. Few leave richer.'",
+      "'Bring me fifty ember tokens and I will know your name.'",
+    ],
+    completeText: ["Emberkin Champion: 'Fifty tokens. The caves respect you now.'"],
+    giverNpc: "npc_emberkin_master",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Bring 50 Ember Tokens to the Emberkin Champion", kind: "item", target: "ember_tokens", countNeeded: 50, hint: "Ember Caves waves" },
+    ],
+    rewardCoins: 15000,
+    rewardXpSkill: "firemaking",
+    rewardXpAmount: 8000,
+    rewardXp2Skill: "slayer",
+    rewardXp2Amount: 6000,
+    rewardTitle: "Emberfriend",
+    qp: 1,
+  },
+  {
+    id: "side_the_beast_below",
+    act: 4,
+    title: "The Beast Below",
+    main: false,
+    summary: "A dark beast prowls the Slayer Crypt, and even the Restless Spirit fears its tread. Put it down so the dead can rest.",
+    intro: [
+      "Restless Spirit: 'Something below hunts even the dead. I hear its hooves.'",
+      "'Slay the dark beast in the crypt, and we shall all sleep.'",
+    ],
+    completeText: ["Restless Spirit: 'The hooves are silent. Rest, at last, for all of us.'"],
+    giverNpc: "npc_ghost",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Defeat the Dark Beast in the Slayer Crypt", kind: "kill", target: "dark_beast", countNeeded: 1, hint: "Slayer Crypt, deep floor" },
+    ],
+    rewardCoins: 25000,
+    rewardXpSkill: "slayer",
+    rewardXpAmount: 12000,
+    rewardXp2Skill: "prayer",
+    rewardXp2Amount: 6000,
+    rewardItem: "super_combat_potion",
+    rewardTitle: "Beastbane",
+    qp: 1,
+  },
 ];
+
 
 export const CODEX_ENTRIES = [
   // The four starter entries. Older saves unlocked them with the first quest
@@ -573,6 +671,8 @@ export const CODEX_ENTRIES = [
   { id: "codex_ashreading", title: "Ashreading", category: "Lore", body: "Kolvar's art: reading the names of the fallen in cooled ash. He says ash remembers everyone it has touched, and that a kind reader is remembered kindly in return." },
   { id: "codex_bloodfiends", title: "Mutated Bloodfiends", category: "Bestiary", body: "Bloated beasts that nest in the Slayer Crypt and feed on whatever the dark provides. Slayers cull them before they grow bold enough to hunt the chapel road." },
   { id: "codex_marks_of_grace", title: "Marks of Grace", category: "Lore", body: "Small tokens Wren awards for clean laps of the Brindle agility course. Runners trade them for Featherstep cloth, light enough to cross a rooftop without waking the tiles." },
+  { id: "codex_dark_beast", title: "The Dark Beast", category: "Bestiary", body: "A ferocious predator from the underworld that prowls the deep floor of the Slayer Crypt. Even the restless dead keep clear of its hooves. Slayers who face it bring prayer and their best steel." },
+  { id: "codex_ember_tokens", title: "Ember Tokens", category: "Lore", body: "Volcanic tokens paid out in the Ember Caves, where the Emberkin Champion keeps the count of every wave. Fifty tokens is the price of being known by name in the caves." },
   { id: "codex_oathsworn", title: "The Oathsworn", category: "Lore", body: "A hero who has lit the ninth lantern and kept the oath. No king gives this title; the eight lanterns accept it on their own. Oathsworn heroes are welcome in every hall and feared in every crypt." },
 ];
 
@@ -618,6 +718,8 @@ const CODEX_QUEST_UNLOCKS: Record<string, string[]> = {
   side_bats_in_the_belfry: ["codex_slayer_crypt"],
   side_ashes_remember: ["codex_ashreading"],
   side_blood_in_the_crypt: ["codex_bloodfiends"],
+  side_the_beast_below: ["codex_dark_beast"],
+  side_embers_for_the_champion: ["codex_ember_tokens"],
   side_wrens_rooftop_run: ["codex_marks_of_grace"],
 };
 
