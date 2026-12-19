@@ -449,19 +449,19 @@ check("every shop item exists", missingShopItems.length === 0, missingShopItems.
 // ---- Content guards: Acts 4-5, the codex, the clue tiles and the endgame.
 // These read the data the page renders, so a broken entry fails here first.
 
-// Story shape: 8 main chapters in five acts + 8 side quests, 35 quest
+// Story shape: 8 main chapters in five acts + 12 side quests, 39 quest
 // points in all (27 from the main story), one top rank.
-check("story has 8 main + 8 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 16, `${STORY_QUESTS.length}`);
+check("story has 8 main + 12 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 20, `${STORY_QUESTS.length}`);
 check("story quest ids are unique", new Set(STORY_QUESTS.map(q => q.id)).size === STORY_QUESTS.length);
 const storyActs = new Set(STORY_QUESTS.map(q => q.act));
 check("story covers acts 1 to 5", [1, 2, 3, 4, 5].every(a => storyActs.has(a)), [...storyActs].join(","));
 const totalQp = STORY_QUESTS.reduce((n, q) => n + q.qp, 0);
-check("quests offer 35 quest points", totalQp === 35, `${totalQp}`);
+check("quests offer 39 quest points", totalQp === 39, `${totalQp}`);
 const topRank = guildRank({ questPoints: 27 } as any);
 check("27 QP is the top rank", topRank.current.title === "Ninth Oathsworn" && topRank.next === null, topRank.current.title);
 
-// Codex: 24 full entries, and unlocks are quiet and idempotent.
-check("codex has 24 entries", CODEX_ENTRIES.length === 24, `${CODEX_ENTRIES.length}`);
+// Codex: 26 full entries, and unlocks are quiet and idempotent.
+check("codex has 26 entries", CODEX_ENTRIES.length === 26, `${CODEX_ENTRIES.length}`);
 check("codex ids are unique", new Set(CODEX_ENTRIES.map(e => e.id)).size === CODEX_ENTRIES.length);
 check("every codex entry has text", CODEX_ENTRIES.every(e => !!e.title && !!e.category && !!e.body));
 const codexState = freshState();

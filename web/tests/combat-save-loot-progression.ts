@@ -462,13 +462,13 @@ function restoreRandom() { Math.random = realRandom; }
     STORY_QUESTS.every(q => !q.requires || questIds.includes(q.requires)));
 }
 
-// Content added 2026-12-18/19: 8 side quests + Endurance/Hunting/Lore as real
+// Content added 2026-12-18/19: 12 side quests + Endurance/Hunting/Lore as real
 // roster skills (they trained hidden before; XP was dropped on reload).
 {
   const s = fresh();
   const main = STORY_QUESTS.filter(q => q.main);
   const side = STORY_QUESTS.filter(q => !q.main);
-  check("8 main quests + 8 side quests", main.length === 8 && side.length === 8,
+  check("8 main quests + 12 side quests", main.length === 8 && side.length === 12,
     `${main.length}+${side.length}`);
   check("every side quest has a giver, objectives and rewards",
     side.every(q => q.giverNpc && q.objectives.length > 0 && q.rewardCoins > 0 && q.qp === 1));
@@ -479,7 +479,7 @@ function restoreRandom() { Math.random = realRandom; }
     side.flatMap(q => q.objectives).filter(o => o.kind === "item")
       .every(o => !!ITEMS[o.target ?? ""]));
   const vm = journalViewModel(s);
-  check("journal lists side quests separately", vm.main.length === 8 && vm.side.length === 8);
+  check("journal lists side quests separately", vm.main.length === 8 && vm.side.length === 12);
   // Story completion waits on main quests only, not side quests.
   for (const q of main) s.player.storyQuests[q.id] = { stage: 1, progress: [], done: true };
   check("story complete without side quests", storyComplete(s.player) === true);
