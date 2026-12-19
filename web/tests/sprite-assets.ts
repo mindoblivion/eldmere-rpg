@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { createElement, Fragment } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ProceduralSprite } from "../src/components/ProceduralSprite";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { ITEMS } from "../src/data/items";
@@ -65,5 +68,16 @@ if (existsSync(assetRoot)) {
 } else {
   console.log("PASS  optional WebP pack absent; procedural SVG fallback is available");
 }
+
+// Procedural fallback icons must have isolated SVG gradient IDs when rendered together.
+const spriteMarkup = renderToStaticMarkup(createElement(Fragment, null,
+  createElement(ProceduralSprite, { id: "iron_sword", size: 32 }),
+  createElement(ProceduralSprite, { id: "dragon", kind: "creature", size: 48 }),
+  createElement(ProceduralSprite, { id: "steel_armor", kind: "armor", size: 64 }),
+));
+const gradientIds = [...spriteMarkup.matchAll(/id="(eldmere-(?:metal|glow)-[^"]+)"/g)].map(match => match[1]);
+assert.equal(gradientIds.length, 6, "each procedural sprite defines two SVG gradients");
+assert.equal(new Set(gradientIds).size, gradientIds.length, "procedural sprite gradient IDs are unique per instance");
+assert.equal((spriteMarkup.match(/<svg/g) || []).length, 3, "item, creature and armor fallback sprites render");
 
 console.log("PASS  sprite asset path mappings, aliases, casing and unknown-ID fallbacks");
