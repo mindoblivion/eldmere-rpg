@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ITEMS } from "../data/items";
+import { ProceduralSprite } from "./ProceduralSprite";
 
 const EXACT: Record<string, string> = {
   coins: "progression-ui/gold_coin",
@@ -122,7 +123,7 @@ export const ItemSprite: React.FC<ItemSpriteProps> = ({ itemId, fallback = "❓"
   return src && !failed ? <img src={src} alt="" aria-hidden="true" draggable={false}
     onError={() => setFailed(true)}
     style={{ width: size, height: size, objectFit: "contain", imageRendering: "auto", flexShrink: 0, ...style }} />
-    : <span aria-hidden="true" style={{ fontSize: size * 0.72, lineHeight: 1, ...style }}>{fallback}</span>;
+    : <ProceduralSprite id={itemId} size={size} style={style} />;
 };
 
 interface ArmorPreviewProps {
@@ -138,5 +139,5 @@ export const ArmorPreview: React.FC<ArmorPreviewProps> = ({ setId, size = 68, fa
     ? <img src={src} alt={`${setId} armor set preview`} draggable={false}
         onError={() => setFailed(true)}
         style={{ width: size, height: size, objectFit: "contain", flexShrink: 0, imageRendering: "auto" }} />
-    : <span role="img" aria-label="Armor preview unavailable" style={{ width: size, height: size, display: "grid", placeItems: "center", fontSize: size * 0.48 }}>{fallback}</span>;
+    : <ProceduralSprite id={setId} kind="armor" size={size} />;
 };
