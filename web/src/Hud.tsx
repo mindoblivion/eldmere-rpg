@@ -740,6 +740,14 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
           [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
         }
+        /* At 700–799px, keep the centered target clear of the right-side toast. */
+        @media (orientation: landscape) and (min-width: 700px) and (max-width: 799px) and (max-height: 420px) {
+          [data-hud="target"] {
+            width: 220px !important;
+            left: calc(50% - 20px) !important;
+            transform: translateX(-50%) !important;
+          }
+        }
         @media (prefers-reduced-motion: reduce) {
           [data-hud="tabbar"] .hud-tab-btn { transition: none !important; }
         }
