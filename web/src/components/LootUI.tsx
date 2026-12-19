@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
+import { ItemSprite } from "./ItemSprite";
 import { COLLECTION_LOG_CATEGORIES } from "../data/gameConfig";
 import { t } from "../i18n";
 
@@ -223,9 +224,7 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
                       ✓
                     </span>
                   )}
-                  <span style={{ fontSize: 26, filter: isFound ? "none" : "grayscale(100%)" }}>
-                    {item.iconEmoji}
-                  </span>
+                  <ItemSprite itemId={itemId} fallback={item.iconEmoji} size={52} style={{ filter: isFound ? "none" : "grayscale(100%)" }} />
                   <div style={{ color: isFound ? rarityColor(item.tier) : "#777", fontSize: 11, fontWeight: "bold", marginTop: 4, lineHeight: 1.2 }}>
                     {item.name}
                     {isFound && item.tier && (

@@ -1,6 +1,7 @@
 import React from "react";
 import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
+import { ArmorPreview, ItemSprite } from "./ItemSprite";
 import { deriveStats, getCottageBonuses } from "../characterStats";
 import { t } from "../i18n";
 
@@ -54,6 +55,14 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
   const title = player.activeTitle || "Squire of the Ninth Oath";
   const heroClass = player.class || "Warrior";
   const heroEmoji = player.emoji || "⚔️";
+  const bodyItemId = (player.equipment as any)?.BODY as string | undefined;
+  const armorPreviewSet = bodyItemId?.startsWith("bronze_") ? "bronze"
+    : bodyItemId?.startsWith("iron_") ? "iron"
+    : bodyItemId?.startsWith("steel_") ? "steel"
+    : bodyItemId?.startsWith("frost_") ? "frost"
+    : bodyItemId?.startsWith("gold_") ? "gold"
+    : bodyItemId?.startsWith("infernal_") || bodyItemId?.startsWith("dragon_") ? "infernal"
+    : undefined;
 
   // Calculate total level
   let totalLevel = 0;
@@ -77,6 +86,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
 
   return (
     <div
+      className="eldmere-character-sheet-overlay"
       role="dialog"
       aria-modal="true"
       aria-label={t("Character Sheet")}
@@ -97,14 +107,40 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
         touchAction: "manipulation",
       }}
     >
+      <style>{`
+        .eldmere-character-sheet-panel { width: min(96vw, 680px); max-height: min(88dvh, 620px); }
+        .eldmere-character-sheet-content { min-height: 0; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #80633c #17120d; }
+        .eldmere-character-sheet-close, .eldmere-character-sheet-done { min-height: 44px; }
+        @media (orientation: landscape) and (max-height: 520px) {
+          .eldmere-character-sheet-overlay { padding: 6px !important; }
+          .eldmere-character-sheet-panel { width: min(96vw, 900px) !important; max-height: 94dvh !important; }
+          .eldmere-character-sheet-content {
+            display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+            align-content: start; gap: 8px !important; padding: 8px !important;
+          }
+          .eldmere-character-sheet-content > div:nth-child(1) { grid-column: 1 / -1; }
+          .eldmere-character-sheet-content > div:nth-child(2) { grid-column: 1; }
+          .eldmere-character-sheet-content > div:nth-child(3) { grid-column: 2; grid-row: 2 / span 2; }
+          .eldmere-character-sheet-content > div:nth-child(4) { grid-column: 1; }
+          .eldmere-character-sheet-content > div:nth-child(5) { grid-column: 1 / -1; }
+          .eldmere-character-sheet-close { width: 44px !important; height: 44px !important; }
+          .eldmere-character-sheet-panel > div:nth-of-type(1) { padding: 6px 10px !important; }
+          .eldmere-character-sheet-panel > div:nth-of-type(3) { padding: 6px 10px !important; }
+          .eldmere-character-sheet-done { padding: 6px 0 !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .eldmere-character-sheet-panel * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+        }
+      `}</style>
       <div
+        className="eldmere-character-sheet-panel"
         style={{
-          background: "linear-gradient(180deg, #221A15 0%, #15100D 100%)",
-          border: "2px solid #8D6E63",
-          borderRadius: 12,
-          boxShadow: "0 12px 40px rgba(0,0,0,0.9), 0 0 20px rgba(255,215,0,0.15)",
-          width: "min(96vw, 480px)",
-          maxHeight: "92vh",
+          background: "linear-gradient(145deg, #382a1c 0%, #17120d 42%, #0e0b08 100%)",
+          border: "1px solid #b18d55",
+          borderRadius: 4,
+          boxShadow: "0 16px 48px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,225,170,0.16), 0 0 0 2px rgba(30,20,12,.9)",
+          width: "min(96vw, 680px)",
+          maxHeight: "min(88dvh, 620px)",
           display: "flex",
           flexDirection: "column",
           overflow: "hidden",
@@ -115,7 +151,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
           style={{
             padding: "12px 16px",
             borderBottom: "1px solid #4A3A2A",
-            background: "rgba(0,0,0,0.3)",
+            background: "linear-gradient(90deg, rgba(105,78,43,.35), rgba(0,0,0,.22))",
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
@@ -142,6 +178,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
             </div>
           </div>
           <button
+            className="eldmere-character-sheet-close"
             onClick={onClose}
             aria-label={t("Close Character Sheet")}
             style={{
@@ -163,7 +200,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
         </div>
 
         {/* Scrollable Content */}
-        <div style={{ overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="eldmere-character-sheet-content" style={{ overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
           {/* Identity & Rank Badge */}
           <div
             style={{
@@ -283,6 +320,16 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
           {/* Equipped Armaments */}
           <div style={{ background: "#18120E", padding: 10, borderRadius: 8, border: "1px solid #3A2B20" }}>
             <SectionTitle icon="🛡️">{t("Equipped Relics & Gear")}</SectionTitle>
+            {armorPreviewSet && bodyItemId && (
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8, padding: "6px 8px", borderRadius: 7, border: "1px solid rgba(190,151,82,.45)", background: "linear-gradient(90deg, rgba(77,54,31,.45), rgba(20,15,10,.6))" }}>
+                <ArmorPreview setId={armorPreviewSet} size={68} />
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ color: "#C9A85F", fontSize: 9, fontWeight: 900, letterSpacing: 1 }}>ARMOUR SILHOUETTE</div>
+                  <div style={{ color: "#E8D9BC", fontSize: 11, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{getItem(bodyItemId).name}</div>
+                  <div style={{ color: "#8D806D", fontSize: 9 }}>Static style reference · equipped body armour</div>
+                </div>
+              </div>
+            )}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(130px, 1fr))", gap: 6 }}>
               {equipmentSlots.map(slot => {
                 const itemId = (player.equipment as any)?.[slot.key];
@@ -301,7 +348,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
                       minWidth: 0,
                     }}
                   >
-                    <span style={{ fontSize: 16, filter: item ? "none" : "grayscale(100%)", opacity: item ? 1 : 0.5 }}>{item ? item.iconEmoji : slot.icon}</span>
+                    <ItemSprite itemId={item ? item.id : ""} fallback={slot.icon} size={26} style={{ opacity: item ? 1 : 0.5, filter: item ? "none" : "grayscale(100%)" }} />
                     <div style={{ overflow: "hidden", minWidth: 0 }}>
                       <div style={{ color: "#7C7268", fontSize: 9, letterSpacing: 0.4 }}>{t(slot.label).toUpperCase()}</div>
                       <div style={{ color: item ? rarityColor(item.tier) : "#555", fontSize: 10, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -318,9 +365,11 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
         {/* Footer Close */}
         <div style={{ padding: 12, borderTop: "1px solid #3A2B20", background: "rgba(0,0,0,0.2)" }}>
           <button
+            className="eldmere-character-sheet-done"
             onClick={onClose}
             style={{
               width: "100%",
+              minHeight: 44,
               padding: "10px 0",
               background: "linear-gradient(180deg, #5D4037 0%, #3E2723 100%)",
               border: "1px solid #8D6E63",
