@@ -115,11 +115,11 @@ export const Chatbox: React.FC<Props> = ({ messages, width = "74%", showFilters 
               onClick={() => setFilter(f)}
               aria-pressed={active}
               style={{
-                padding: "2px 10px", minHeight: 44, borderRadius: 8, cursor: "pointer",
+                padding: "2px 10px", minHeight: 44, borderRadius: 3, cursor: "pointer",
                 fontSize: 9, fontWeight: active ? "bold" : "normal",
-                border: active ? "1px solid #FFEE33" : "1px solid transparent",
-                background: active ? "linear-gradient(180deg, #5A4726 0%, #3A2D18 100%)" : "transparent",
-                color: active ? "#FFEE33" : "#8C8070",
+                border: active ? "1px solid #d5b875" : "1px solid rgba(142,112,72,.35)",
+                background: active ? "linear-gradient(180deg, #735631 0%, #342316 100%)" : "linear-gradient(180deg, rgba(42,32,22,.55), rgba(14,11,8,.35))",
+                color: active ? "#F3D99E" : "#B5A184",
                 textShadow: "1px 1px 1px #000", whiteSpace: "nowrap",
                 transition: "background 0.15s ease, color 0.15s ease",
               }}
