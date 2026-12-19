@@ -32,7 +32,7 @@
     "test:perf": "node tests/perf-zones.mjs",
     "test:audio-lifecycle": "esbuild tests/audio-lifecycle.ts --bundle --platform=node --format=esm --outfile=dist-test/audio-lifecycle.mjs --log-level=warning && node dist-test/audio-lifecycle.mjs",
     "test:visibility-lifecycle": "esbuild tests/visibility-lifecycle.ts --bundle --platform=node --format=esm --outfile=dist-test/visibility-lifecycle.mjs --log-level=warning && node dist-test/visibility-lifecycle.mjs",
-    "test:sprite-assets": "esbuild tests/sprite-assets.ts --bundle --platform=node --format=esm --outfile=dist-test/sprite-assets.mjs --log-level=warning && node dist-test/sprite-assets.mjs",
+    "test:sprite-assets": "esbuild tests/sprite-assets.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-test/sprite-assets.mjs --log-level=warning && node dist-test/sprite-assets.mjs",
     "test:layout": "esbuild tests/layout.ts --bundle --platform=node --format=esm --outfile=dist-test/layout.mjs --log-level=warning && node dist-test/layout.mjs"
   },
   "dependencies": {
