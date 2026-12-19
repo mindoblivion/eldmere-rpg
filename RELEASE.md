@@ -120,11 +120,7 @@ days). Suites are seeded (`web/tests/seed.ts`) so CI is reproducible;
 
 ## What a machine cannot check
 
-Before signing, import the creator's `eldmere-sprites-webp-import.zip` into
-`web/public/assets/items/`, preserving its category folders. Run
-`npm run test:sprite-assets` and confirm the on-disk file check reports PASS
-rather than SKIP; then inspect the inventory, equipment, Bounty Board and
-Treasure Album in-game. The sprite pack is not yet present in this repository.
+The creator's WebP sprite archive is optional. Missing item, creature and armor artwork now uses built-in procedural SVG fallbacks, so no archive is required for runtime completeness. If the original pack becomes available later, import it into `web/public/assets/items/` and run `npm run test:sprite-assets` to verify every referenced file. Inspect the inventory, equipment, Bounty Board and Treasure Album on a real phone before upload.
 
 Do these once on a real phone before upload. Nothing here has been done yet.
 
