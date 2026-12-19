@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { creatureSpritePath } from "./ItemSprite";
+import { ProceduralSprite } from "./ProceduralSprite";
 
 interface CreatureSpriteProps {
   creatureId: string;
@@ -14,7 +15,7 @@ export const CreatureSprite: React.FC<CreatureSpriteProps> = ({ creatureId, fall
   const src = creatureSpritePath(creatureId);
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [src]);
-  if (!src || failed) return <span className={className} aria-hidden="true" style={{ fontSize: size * 0.65, ...style }}>{fallback}</span>;
+  if (!src || failed) return <ProceduralSprite id={creatureId} kind="creature" size={size} className={className} style={style} />;
   return <img className={className} src={src} alt={creatureId.replace(/_/g, " ")} loading="lazy" draggable={false}
     onError={() => setFailed(true)}
     style={{ width: size, height: size, objectFit: "contain", flexShrink: 0, ...style }} />;
