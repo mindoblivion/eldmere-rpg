@@ -145,7 +145,9 @@ try {
   // The HUD stacks three cards: objective banner, enemy panel, quest toast.
   // "More > HUD test" shows the panel and the toast on demand. A fresh game
   // starts with the guide card, so the probe closes it first.
-  for (const [w, h] of [[640, 360], [860, 400], [360, 640]]) {
+  // 16:9, 20:9 and the Android-first 740x360 target from src/mobile.ts,
+  // plus a portrait shape. Issue #18: no card may collide at any of them.
+  for (const [w, h] of [[640, 360], [740, 360], [800, 360], [860, 400], [900, 405], [360, 640]]) {
     const label = `${w}x${h}`;
     const lc = await browser.newContext({
       viewport: { width: w, height: h },
@@ -194,6 +196,11 @@ try {
       });
       const missing = Object.entries(boxes).filter(([, b]) => !b).map(([k]) => k);
       check(`${label} HUD boxes found`, missing.length === 0, missing.join(", "));
+      for (const [name, box] of Object.entries(boxes)) {
+        check(`${label} ${name} inside the screen`,
+          !!box && box.x >= -1 && box.y >= -1 && box.right <= w + 1 && box.bottom <= h + 1,
+          box ? `${Math.round(box.x)},${Math.round(box.y)} to ${Math.round(box.right)},${Math.round(box.bottom)}` : "box missing");
+      }
 
       const ov = (a, b) =>
         !!a && !!b && a.x < b.right - 1 && b.x < a.right - 1 &&
