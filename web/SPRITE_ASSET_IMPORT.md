@@ -1,6 +1,6 @@
 # Eldmere sprite asset integration
 
-This branch adds sprite-backed item rendering and prepares creature and armor portrait helpers.
+This branch adds sprite-backed item rendering with a built-in procedural SVG fallback for items, creatures and armor. The original WebP pack is now an optional visual enhancement, not a runtime or release prerequisite.
 
 ## Import path
 
@@ -8,7 +8,7 @@ Extract the contents of the supplied optimized WebP archive directly into:
 
 `web/public/assets/items/`
 
-The archive contains category folders at its root (not a nested `sprites/` folder). Preserve the directory names and filenames. The resulting structure should include:
+If the original creator archive becomes available later, it can be imported as an optional art upgrade. The game no longer depends on it: missing WebP files automatically render locally generated vector artwork. If importing the pack, preserve the directory names and filenames. The resulting structure should include:
 
 - `resources/`
 - `creatures/`
@@ -24,10 +24,10 @@ The archive contains category folders at its root (not a nested `sprites/` folde
 ## UI integration
 
 - `ItemSprite` is wired into inventory slots, worn equipment slots, and Treasure Album entries.
-- Existing emoji remain as graceful fallbacks if a mapped sprite is not present. The path registry is intentionally conservative: tier-based paths are synthesized only for recognized weapon families; known equipment slots reuse shared helmet, chest-armor, shield, amulet and ring icons; un-tiered swords, staffs, mauls, bows and daggers reuse a verified generic family image; clue scrolls, caskets, map pieces, gems, skulls and supported pet items reuse their matching progression/creature art. The current mapping is a first coverage pass, not a claim that every game item has a unique illustration; unrecognized items keep their emoji until the real asset manifest can be audited and appropriate shared art assigned.
+- `ProceduralSprite` renders a self-contained fantasy SVG glyph when a mapped WebP is absent or fails to load; no external asset, network request, or archive is required for the fallback. The original emoji props remain accepted for compatibility but are no longer the primary missing-art treatment. The path registry is intentionally conservative: tier-based paths are synthesized only for recognized weapon families; known equipment slots reuse shared helmet, chest-armor, shield, amulet and ring icons; un-tiered swords, staffs, mauls, bows and daggers reuse a verified generic family image; clue scrolls, caskets, map pieces, gems, skulls and supported pet items reuse their matching progression/creature art. The current mapping is a first coverage pass, not a claim that every game item has a unique illustration; unrecognized items keep their emoji until the real asset manifest can be audited and appropriate shared art assigned.
 - `CreatureSprite` provides reusable creature portraits, resets its failed-image fallback when the selected creature changes, and is integrated into the Bounty Board. Skeleton, cave-bat, Grimjaw and Malakor target IDs resolve to their matching base creature portraits.
 - `ArmorPreview` displays the matching static full-body silhouette in the Character Sheet when the equipped body armor has a supported tier (bronze, iron, steel, frost, gold or infernal/Cindersteel); it falls back cleanly until the image is present. `armorPreviewPath` exposes the underlying path helper.
-- `npm run test:sprite-assets` validates path mappings and, once `web/public/assets/items/` exists, checks every referenced item, creature and armor-preview file on disk. Before the pack is imported, that file-existence portion reports an explicit skip while the path-helper regression tests still run.
+- `npm run test:sprite-assets` validates path mappings and, once `web/public/assets/items/` exists, checks every referenced item, creature and armor-preview file on disk. The optional archive file-existence check reports a skip when the pack is absent; this is no longer a release blocker because all missing files have a procedural fallback.
 
 These are 2D UI assets. They supplement—not replace—procedural world graphics, character meshes, or combat animation. The armor illustrations are static previews, not animation rigs.
 
@@ -51,4 +51,9 @@ This is a visual treatment layered over the existing responsive HUD—not a repl
 
 The character sheet now switches to a two-column field-ledger layout on short landscape displays (viewport height at or below 520px). Identity spans the top; vitals and cottage blessings occupy the left column; combat mastery occupies the right; equipped gear spans the width below. The content remains independently scrollable, the panel expands to the available landscape width, and close/Done controls meet the 44px touch-target minimum. Portrait layouts retain the existing single-column flow. This is a CSS-only responsive presentation change; it does not alter character data or progression.
 
-Character Sheet equipment cards now use the same `ItemSprite` component as the inventory and Treasure Album, so equipment visuals stay consistent and retain the emoji fallback until the binary pack is imported.
+Character Sheet equipment cards now use the same `ItemSprite` component as the inventory and Treasure Album, so equipment visuals stay consistent and retain the emoji fallback until optional binary artwork is imported.
+
+
+## Archive-independent fallback
+
+The missing 138-WebP archive is no longer a blocker. Item, creature and armor components now fall back to `ProceduralSprite`, which draws a themed vector icon in React/SVG when the corresponding image is unavailable. This works offline, scales cleanly across mobile resolutions, and does not add a binary asset dependency. The original WebP pack can still be imported later to replace selected generic glyphs with the creator's bespoke illustrations.
