@@ -1,4 +1,4 @@
-import type { ItemDefinition, EquipmentSlot, ItemTier } from "../types";
+import type { ItemDefinition, ItemTier } from "../types";
 
 function item(
   id: string, name: string, examine: string, tier: ItemTier, value: number,

@@ -2,12 +2,10 @@ import React, { useState, useEffect, useRef } from "react";
 import type { GameState, WorldEntity } from "./engine";
 import {
   SHOP_INVENTORIES, buyFromShop, sellToShop, depositToBank, withdrawFromBank,
-  addToInventory, removeFromInventory, countItem, addChat, changeZone, addXp,
-  assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
+  countItem, addChat, changeZone, assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
-  finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, openRewardCasket, summonPet, interactPet,
-  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, pickpocketTarget,
-  reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath
+  finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, summonPet, interactPet,
+  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath
 } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
@@ -31,7 +29,7 @@ function advanceTutorialOnce(
 }
 import { getItem } from "./data/items";
 import { talkTutorialNpc } from "./quests";
-import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES } from "./data/gameConfig";
+import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, CRAFTING_RECIPES, FLETCHING_RECIPES } from "./data/gameConfig";
 import type { HouseRoomType } from "./types";
 import {
   questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt,

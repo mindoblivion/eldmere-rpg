@@ -3,13 +3,13 @@ import {
   addChat, addXp, addToInventory, changeZone, dist, findPath, getSkillLevel,
   isBlocked, npcAttackPlayer, playerAttackNpc, removeFromInventory, getWeaponDef,
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
-  exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
+  exitEmberCaves, countItem, startRaid, finishRaidAndReward,
   doAgilityObstacle, crossWildernessDitch, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood
+  handlePlayerDeath, mitigatePlayerDamage, eatBestFood
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { getCottageBonuses } from "./characterStats";
-import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE } from "./data/gameConfig";
+import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, PETS_DATABASE } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import { soundEngine } from "./audio";
 import { loadSettings } from "./settings";

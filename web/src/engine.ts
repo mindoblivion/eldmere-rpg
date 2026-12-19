@@ -1,16 +1,14 @@
 import type {
-  ZoneDefinition, ZoneEntitySpawn, GroundItem, HitMarker, DangerTile,
+  ZoneDefinition, GroundItem, HitMarker, DangerTile,
   ChatLogEntry, InventoryItem, EquipmentSlot, CombatStyle, FarmingPatchState,
   SlayerTask, EmberCaveState, HouseState, ActiveRiddle, RiddleStep, RaidState, HouseRoomType,
   GuildState, GrandMarketOffer, StoryQuestState, BountyState
 } from "./types";
 import { getZone, ZONES } from "./data/zones";
 import {
-  COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG,
-  SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
+  COMBAT_NPCS, SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
   RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
-  BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES,
-  THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
+  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
