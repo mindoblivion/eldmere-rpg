@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import type { GameState } from "./engine";
 import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, dailyBlessingDue } from "./storyEngine";
 import { CharacterSheet } from "./components/CharacterSheet";
+import { ItemSprite } from "./components/ItemSprite";
 import { LootUI } from "./components/LootUI";
 import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
 import { equipmentBonusAccessor, newSkillDefs } from "./engine";
@@ -107,7 +108,7 @@ const QuestToast: React.FC<{
     // Right of the chat, which ends near 240px on the narrow layouts.
     left: tight ? "auto" : "50%",
     right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
-    transform: tight ? "none" : "translateX(-50%)",
+    transform: tight ? "translateY(-6px)" : "translateX(-50%)",
     zIndex: 60,
     background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
     border: tight ? "1px solid #FFD700" : "2px solid #FFD700", borderRadius: 10,
@@ -173,6 +174,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // but shallow (860x400). Width alone cannot see that: the action row wrapped
   // to three lines and covered the world.
   const short = vh < 520;
+  // Narrow short-landscape phones need separate target and toast lanes.
+  const compactLandscapeLane = short && vw >= 560 && vw <= 699;
   // Narrowest phones: the 7-tab row reaches the chat's filter buttons, so the
   // chat has to start above it (see the BOTTOM-LEFT block below).
   const tiny = vw < 420;
@@ -686,6 +689,60 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           from { transform: translateY(-10px) scale(0.92); opacity: 0; }
           to { transform: translateY(0) scale(1); opacity: 1; }
         }
+        /* Mobile-landscape field kit: smoked oak, aged brass and parchment. */
+        [data-hud="banner"], [data-hud="target"] {
+          background: linear-gradient(135deg, rgba(66,48,29,.97), rgba(20,16,12,.985) 58%, rgba(38,27,17,.98)) !important;
+          border: 1px solid rgba(190,151,82,.9) !important;
+          border-radius: 3px !important;
+          box-shadow: 0 5px 18px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,224,160,.18), inset 0 -1px 0 rgba(0,0,0,.8), 0 0 0 1px rgba(34,23,14,.9) !important;
+          backdrop-filter: blur(8px) saturate(.82);
+          -webkit-backdrop-filter: blur(8px) saturate(.82);
+        }
+        [data-hud="banner"] { border-top: 2px solid #d0ad69 !important; }
+        [data-hud="target"] { border-left: 2px solid #9d7540 !important; }
+        [data-hud="tabbar"] > div:first-child:not(:last-child) {
+          border: 1px solid #a98a58 !important; border-top: 2px solid #d1b477 !important;
+          border-radius: 4px 4px 1px 1px !important;
+          background: linear-gradient(155deg, rgba(49,37,26,.985), rgba(13,11,9,.99) 70%) !important;
+          box-shadow: 0 -8px 24px rgba(0,0,0,.72), inset 0 1px 0 rgba(255,232,183,.12) !important;
+        }
+        [data-hud="tabbar"] > div:last-child {
+          background: linear-gradient(180deg, #302419, #100d09 88%) !important;
+          border: 1px solid #8c7048 !important; border-top: 2px solid #c5a46b !important;
+          border-radius: 3px !important;
+          box-shadow: 0 4px 14px rgba(0,0,0,.75), inset 0 1px 0 rgba(255,230,180,.12) !important;
+          padding: 3px !important;
+        }
+        [data-hud="tabbar"] .hud-tab-btn {
+          min-width: 44px !important; min-height: 44px !important; border-radius: 3px !important;
+          transition: background 120ms ease, border-color 120ms ease, transform 120ms ease;
+        }
+        [data-hud="tabbar"] .hud-tab-btn:active { filter: brightness(1.25); transform: translateY(1px) scale(.97) !important; }
+        [data-hud="tabbar"] .hud-tab-btn[aria-pressed="true"] {
+          background: linear-gradient(180deg, #735631, #342316) !important;
+          border-color: #d5b875 !important;
+          box-shadow: inset 0 1px 0 rgba(255,238,190,.2), 0 0 9px rgba(196,153,77,.22) !important;
+        }
+        [data-hud="toast"] {
+          border-color: #c5a46b !important; border-radius: 3px !important;
+          background: linear-gradient(145deg, rgba(58,43,27,.98), rgba(17,13,9,.99)) !important;
+          box-shadow: 0 8px 24px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,229,173,.14) !important;
+          backdrop-filter: blur(8px);
+        }
+        @media (orientation: landscape) and (max-height: 520px) {
+          [data-hud="banner"] { padding: 3px 7px !important; }
+          [data-hud="tabbar"] > div:first-child:not(:last-child) { max-height: min(238px, calc(100dvh - 128px)); }
+          [data-hud="tabbar"] .hud-tab-btn { min-width: 44px !important; }
+        }
+        @media (orientation: landscape) and (min-width: 560px) and (max-width: 699px) and (max-height: 420px) {
+          [data-hud="toast"] { bottom: calc(147px + env(safe-area-inset-bottom)) !important; }
+        }
+        @media (orientation: landscape) and (min-width: 700px) and (max-height: 420px) {
+          [data-hud="toast"] { bottom: calc(146px + env(safe-area-inset-bottom)) !important; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          [data-hud="tabbar"] .hud-tab-btn { transition: none !important; }
+        }
         .hud-tab-btn { position: relative; }
         .hud-touch-tabs .hud-tab-btn::after {
           content: ""; position: absolute; left: 0; right: 0; top: 50%;
@@ -754,7 +811,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         top: bannerTopFor(vw, vh),
         // On a phone the banner sits left of the zoom buttons.
         left: compact ? "calc(8px + env(safe-area-inset-left))" : "50%",
-        transform: compact ? "none" : "translateX(-50%)",
+        transform: compact || compactLandscapeLane ? "none" : "translateX(-50%)",
         zIndex: 25,
         display: "flex",
         alignItems: "center",
@@ -928,7 +985,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <div data-hud="buffs" style={{
                 position: "absolute",
                 top: bannerBottom + (compact ? 6 : 4),
-                left: compact ? 8 : "50%",
+                left: compact || compactLandscapeLane ? 8 : "50%",
                 transform: compact ? "none" : "translateX(-50%)",
                 zIndex: 24,
                 display: "flex",
@@ -971,7 +1028,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 left: compact ? 8 : "50%",
                 transform: compact ? "none" : "translateX(-50%)",
                 zIndex: 24, pointerEvents: "none",
-                width: compact ? "calc(100vw - 148px)" : 250,
+                width: compactLandscapeLane ? "calc(100vw - 300px)" : compact ? "calc(100vw - 148px)" : 250,
                 background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
                 borderRadius: 6, padding: "4px 8px",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
@@ -1366,7 +1423,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <Chatbox
             messages={state.chatLogs}
             showFilters={!tiny && !short}
-            width={compact ? (tiny ? "calc(100vw - 158px)" : "44vw") : "240px"}
+            width={compactLandscapeLane ? "calc(100vw - 340px)" : compact ? (tiny ? "calc(100vw - 158px)" : "44vw") : "240px"}
           />
         </div>
       </div>
@@ -1701,7 +1758,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       >
                         {slot && (
                           <>
-                            <span style={{ fontSize: 14 }}>{getItem(slot.itemId).iconEmoji}</span>
+                            <ItemSprite itemId={slot.itemId} fallback={getItem(slot.itemId).iconEmoji} size={28} />
                             {hasAffix && (
                               <span style={{ position: "absolute", top: 1, left: 2, fontSize: 7, color: "#EA80FC", pointerEvents: "none" }}>✨</span>
                             )}
@@ -1724,7 +1781,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     const def = itemId ? getItem(itemId) : null;
                     return (
                       <div key={slot} onClick={() => itemId && handleEquipClick(slot)} style={equipSlotStyle} title={def ? `${def.name} (tap to unequip)` : label}>
-                        {def ? <span style={{ fontSize: 14 }}>{def.iconEmoji}</span> : <span style={{ fontSize: 10, opacity: 0.3 }}>{emoji}</span>}
+                        {def ? <ItemSprite itemId={itemId!} fallback={def.iconEmoji} size={28} /> : <span style={{ fontSize: 10, opacity: 0.3 }}>{emoji}</span>}
                       </div>
                     );
                   })}
@@ -2399,6 +2456,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <button
                 key={tab.id}
                 className="hud-tab-btn"
+                aria-pressed={isActive}
+                aria-label={t(tab.label)}
                 onClick={() => toggleTab(tab.id)}
                 style={{
                   background: isActive ? "linear-gradient(180deg, #6B502F 0%, #2D2015 100%)" : "transparent",
