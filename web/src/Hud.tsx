@@ -21,6 +21,12 @@ import { soundEngine } from "./audio";
 import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
 import { CHANGELOG } from "./changelog";
+import {
+  bannerTop as bannerTopFor,
+  targetPanelHeight as panelHeightFor,
+  utilityPanelFrame,
+  TOAST_BOTTOM,
+} from "./hudLayout";
 
 interface Props {
   state: GameState;
@@ -97,7 +103,7 @@ const QuestToast: React.FC<{
     position: "absolute",
     // Under the banner, and under the target panel when a fight is on.
     top: tight ? undefined : top,
-    bottom: tight ? "calc(136px + env(safe-area-inset-bottom))" : undefined,
+    bottom: tight ? `calc(${TOAST_BOTTOM}px + env(safe-area-inset-bottom))` : undefined,
     // Right of the chat, which ends near 240px on the narrow layouts.
     left: tight ? "auto" : "50%",
     right: tight ? "calc(8px + env(safe-area-inset-right))" : "auto",
@@ -186,7 +192,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Height of the enemy panel: two label rows, a health bar and padding.
   // Larger text makes it taller, so the estimate grows with it and the toast
   // keeps its gap below the panel instead of covering it.
-  const targetPanelHeight = 46 + Math.round((textMul - 1) * 30);
+  const targetPanelHeight = panelHeightFor(textMul);
   // A short landscape screen (640x360) holds the goal text on two rows. One
   // row with an ellipsis cut the title ("Speak to Starter ..."), and the
   // player lost the rest of the instruction. On a narrow portrait screen the
@@ -233,6 +239,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // of a guessed number.
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerBottom, setBannerBottom] = useState(144);
+  // Landscape geometry lives in src/hudLayout.ts (guarded by tests/layout.ts).
+  const utilityPanel = utilityPanelFrame(vw, vh, bannerBottom);
   // The bottom tab bar grows to several rows on a portrait phone. Measure it
   // so the chat can sit above it instead of under it.
   const tabbarRef = useRef<HTMLDivElement | null>(null);
@@ -743,7 +751,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         // The 44px quick-action row pushes the utility toolbar down to y=94.
         // At 640 wide the centered banner reached x=151 and swallowed the
         // Emotes tap, so on short screens it starts below the toolbar.
-        top: compact ? 104 : short ? 98 : 62,
+        top: bannerTopFor(vw, vh),
         // On a phone the banner sits left of the zoom buttons.
         left: compact ? "calc(8px + env(safe-area-inset-left))" : "50%",
         transform: compact ? "none" : "translateX(-50%)",
@@ -2422,10 +2430,14 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       {isUtilityTabOpen && (
         <div style={{
           position: "absolute",
-          top: 126,
+          // Below the objective banner: at top 126 it covered the goal text on
+          // every phone. Scrolls instead of running under the tab bar.
+          top: utilityPanel.top,
           left: "calc(6px + env(safe-area-inset-left))",
           // On a 320px screen 235 wide covered the minimap and its orbs.
-          width: compact ? "min(235px, calc(100vw - 150px))" : 235,
+          width: utilityPanel.width,
+          maxHeight: `calc(${utilityPanel.maxHeight}px - env(safe-area-inset-bottom))`,
+          overflowY: "auto",
           background: "linear-gradient(180deg, rgba(28, 20, 14, 0.98) 0%, rgba(16, 12, 8, 0.99) 100%)",
           border: "1px solid #8D6E63",
           borderTop: "2px solid #FFD700",

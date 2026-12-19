@@ -13,6 +13,7 @@ import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
 import { AppearanceModal } from "./components/AppearanceModal";
+import { dialogWidthCss, dialogMaxHeightCss } from "./hudLayout";
 
 // Tutorial speech is rebuilt on every render and the game renders once per
 // tick, so a bare setTimeout here advanced the step again and again and
@@ -74,7 +75,7 @@ const overlayStyle: React.CSSProperties = {
 const dialogStyle: React.CSSProperties = {
   background: "linear-gradient(180deg, #2B221A 0%, #1A1410 100%)",
   border: "2px solid #A9825B", borderRadius: 12,
-  width: "min(380px, calc(100dvw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)))", maxHeight: "min(88dvh, calc(100dvh - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom)))", display: "flex", flexDirection: "column",
+  width: dialogWidthCss(), maxHeight: dialogMaxHeightCss(), display: "flex", flexDirection: "column",
   boxShadow: "0 18px 50px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,215,130,0.14)",
   overflow: "hidden",
 };
