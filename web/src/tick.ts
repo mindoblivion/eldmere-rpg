@@ -380,7 +380,7 @@ export function gameTick(state: GameState): string | null {
       const torrentInterval = isPhase2 ? 10 : 20;
       if (state.tick % torrentInterval === 0) {
         // Cinderwyrm Dragonfire Torrent (wider and intensified in phase 2)
-        addChat(state, `🔥 ${npc.name} ${isPhase2 ? "unleashes an APOCALYPTIC INFERNO SURGE" : "inhales deeply to unleash an incinerating Dragonfire Torrent"}!`, "#FF1744");
+        addChat(state, `🔥 ${npc.name} ${isPhase2 ? "unleashes an inferno surge" : "inhales deeply to unleash an incinerating Dragonfire Torrent"}!`, "#FF1744");
         soundEngine.playDangerWarning("fire");
         const px = player.tileX, py = player.tileY;
         const dmg = isPhase2 ? 26 : 20;
