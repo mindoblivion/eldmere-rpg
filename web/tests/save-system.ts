@@ -71,6 +71,17 @@ const heroText = (over: Record<string, any> = {}) => JSON.stringify({
   });
   check("new hero creator defaults are safe",
     blankHero?.name === "Adventurer" && blankHero.characterClass === "Wizard" && blankHero.emoji === "🧙‍♂️");
+  const styledHero = getNewHeroStartupChoices(false, {
+    name: "Styled", characterClass: "Ranger", emoji: "🥷",
+    appearance: { hairStyle: "long", hairColor: "#d4a64a", skinColor: "#8d5836", outfitColor: "#386b3a", trimColor: "#3fb56c" },
+  });
+  check("new hero creator appearance is kept",
+    styledHero?.appearance.hairStyle === "long" && styledHero.appearance.outfitColor === "#386b3a");
+  const bogusHero = getNewHeroStartupChoices(false, {
+    appearance: { hairStyle: "mohawk" as never, hairColor: "red;evil" },
+  });
+  check("bogus creator appearance falls back to defaults",
+    bogusHero?.appearance.hairStyle === "short" && bogusHero.appearance.hairColor === "#4a3220");
 }
 
 // ---- Round trip: everything the player earned survives save + load.

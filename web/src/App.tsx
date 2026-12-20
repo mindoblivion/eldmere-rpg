@@ -1,6 +1,7 @@
 import React, { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { StartupScreen } from "./components/StartupScreen";
 import { soundEngine } from "./audio";
+import type { StartupAppearance } from "./startupCharacter";
 
 // Code-split (fix queue, Dec 9): everything past the title screen — engine,
 // tick loop, GameCanvas, Hud, Dialogs, story/loot data, audio — is in the
@@ -18,6 +19,7 @@ interface PlayChoice {
   playerName: string;
   characterClass: string;
   characterEmoji: string;
+  appearance?: StartupAppearance;
 }
 
 export const App: React.FC = () => {
@@ -34,9 +36,9 @@ export const App: React.FC = () => {
   }, []);
 
   const handlePlay = useCallback(
-    (playerName: string, characterClass: string, characterEmoji: string) => {
+    (playerName: string, characterClass: string, characterEmoji: string, appearance?: StartupAppearance) => {
       soundEngine.startBackgroundMusic("FirstSteps");
-      setChoice({ playerName, characterClass, characterEmoji });
+      setChoice({ playerName, characterClass, characterEmoji, appearance });
     },
     []
   );
@@ -70,6 +72,7 @@ export const App: React.FC = () => {
             playerName={choice.playerName}
             characterClass={choice.characterClass}
             characterEmoji={choice.characterEmoji}
+            appearance={choice.appearance}
           />
         </Suspense>
       )}

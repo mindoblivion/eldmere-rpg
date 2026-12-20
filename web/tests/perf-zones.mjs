@@ -67,6 +67,16 @@ function check(name, ok, detail = "") {
 }
 
 const { srv, url } = await serve(DIST);
+
+// Stepped creator: NEXT, NEXT, BEGIN THE OATH. A returning hero sees CONTINUE.
+async function enterRealm(page) {
+  const cont = page.getByText(/CONTINUE/i).first();
+  if (await cont.isVisible().catch(() => false)) { await cont.click(); return; }
+  await page.getByText(/NEXT/i).first().click();
+  await page.getByText(/NEXT/i).first().click();
+  await page.getByText(/BEGIN THE OATH/i).first().click();
+}
+
 const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"] });
 try {
   // ---- Cold start: from navigation to the title button on screen.
@@ -75,7 +85,7 @@ try {
     const p = await c.newPage();
     const t0 = Date.now();
     await p.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-    await p.getByText(/ENTER REALM/i).first().waitFor({ state: "visible", timeout: 20_000 });
+    await p.getByText(/NEXT/i).first().waitFor({ state: "visible", timeout: 20_000 });
     const ms = Date.now() - t0;
     check("cold start reaches the title screen", ms <= COLD_START_BUDGET_MS, `${ms} ms (budget ${COLD_START_BUDGET_MS})`);
     await c.close();
@@ -88,7 +98,7 @@ try {
   const perfUrl = new URL(url);
   perfUrl.searchParams.set("perf", "1");
   await page.goto(perfUrl.toString(), { waitUntil: "domcontentloaded" });
-  await page.getByText(/ENTER REALM/i).first().click();
+  await enterRealm(page);
   await page.waitForSelector('[data-hud="banner"]');
   const guide = page.getByRole("button", { name: /Let's play/i });
   if (await guide.count()) await guide.first().click().catch(() => {});
@@ -104,7 +114,7 @@ try {
       localStorage.setItem("dungeon_quest_player_save", JSON.stringify(s));
     }, zone);
     await page.goto(perfUrl.toString(), { waitUntil: "domcontentloaded" });
-    await page.getByText(/ENTER REALM/i).first().click();
+    await enterRealm(page);
     await page.waitForSelector('[data-hud="banner"]');
     await page.waitForFunction(
       () => /p95/.test(document.querySelector('[data-perf="readout"]')?.textContent || ""),

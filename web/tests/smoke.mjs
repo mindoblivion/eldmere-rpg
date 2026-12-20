@@ -1,4 +1,4 @@
-// Browser smoke test: the built game boots, ENTER REALM starts it, a save
+// Browser smoke test: the built game boots, the stepped creator starts it, a save
 // is written, and nothing errors. It also checks the phone layouts: at
 // 640x360, 860x400 and 360x640 the objective banner, the enemy panel, the
 // quest toast, the chat and the tab bar must not overlap, the goal text must
@@ -80,6 +80,16 @@ const withTimeout = (p, ms, label) =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${label} timed out after ${ms}ms`)), ms))]);
 
 const { srv, url } = await serve(DIST);
+
+// Stepped creator: NEXT, NEXT, BEGIN THE OATH. A returning hero sees CONTINUE.
+async function enterRealm(page) {
+  const cont = page.getByText(/CONTINUE/i).first();
+  if (await cont.isVisible().catch(() => false)) { await cont.click(); return; }
+  await page.getByText(/NEXT/i).first().click();
+  await page.getByText(/NEXT/i).first().click();
+  await page.getByText(/BEGIN THE OATH/i).first().click();
+}
+
 const browser = await chromium.launch({
   args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
 });
@@ -101,9 +111,9 @@ try {
   check("page loads with HTTP 200", resp?.status() === 200, `${resp?.status()}`);
 
   // Wait for the actual start control, not for network quiescence.
-  const enter = page.getByText(/ENTER REALM/i).first();
+  const enter = page.getByText(/NEXT/i).first();
   await enter.waitFor({ state: "visible", timeout: 20_000 });
-  check("title screen shows ENTER REALM", await enter.isVisible());
+  check("title screen shows creator NEXT", await enter.isVisible());
 
   // Title screenshot: artifact only, never a gate (SwiftShader capture can hang).
   try {
@@ -116,7 +126,7 @@ try {
     console.log(`INFO  title screenshot skipped: ${e.message} (non-fatal)`);
   }
 
-  await enter.click();
+  await enterRealm(page);
 
   // In-game proof without a screenshot: the HUD/objective appears in the
   // DOM and the game writes its save. Poll the save key with a deadline.
@@ -127,7 +137,7 @@ try {
     ).then((h) => h.jsonValue()),
     25_000, "save write",
   ).catch(() => 0);
-  check("ENTER REALM writes a save", saveBytes > 100, `${saveBytes} bytes`);
+  check("BEGIN THE OATH writes a save", saveBytes > 100, `${saveBytes} bytes`);
 
   const bodyText = await withTimeout(
     page.evaluate(() => (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 2000)),
@@ -166,7 +176,7 @@ try {
       const layoutUrl = new URL(url);
       layoutUrl.searchParams.set("hudTest", "1");
       await lp.goto(layoutUrl.toString(), { waitUntil: "domcontentloaded", timeout: 30_000 });
-      await lp.getByText(/ENTER REALM/i).first().click();
+      await enterRealm(lp);
       await lp.waitForSelector('[data-hud="banner"]', { timeout: 20_000 });
       const guide = lp.getByRole("button", { name: /Let's play/i });
       if (await guide.count()) await guide.first().click().catch(() => {});
