@@ -1,5 +1,5 @@
-// Blender-refine (Dec 13) + blender wave2 (Dec 18) prop wiring: the
-// eight original Blender sprites
+// Blender-refine (Dec 13) + blender wave2 (Dec 18) + wave3
+// (Dec 19) prop wiring: the twelve original Blender sprites
 // are placed on free tiles, block pathfinding, and no placement shares a
 // tile with an entity spawn, a zone spawn, or another prop. Sprite/anchor
 // wiring lives in GameCanvas PROP_DEFS (not importable here without React).
@@ -24,6 +24,14 @@ const expected: { id: string; zone: string; tileX: number; tileY: number }[] = [
   { id: "blender_mushroom_cluster", zone: "brindle_mainland", tileX: 13, tileY: 7 },
   { id: "blender_beehive", zone: "brindle_mainland", tileX: 9, tileY: 33 },
   { id: "blender_fishing_rack", zone: "brindle_mainland", tileX: 29, tileY: 13 },
+  { id: "blender_lantern_keeper", zone: "starter_isle", tileX: 9, tileY: 16 },
+  { id: "blender_rune_gate", zone: "starter_isle", tileX: 5, tileY: 4 },
+  { id: "blender_alembic_still", zone: "starter_isle", tileX: 11, tileY: 8 },
+  { id: "blender_rowboat", zone: "starter_isle", tileX: 10, tileY: 17 },
+  { id: "blender_lantern_keeper", zone: "brindle_mainland", tileX: 26, tileY: 13 },
+  { id: "blender_rune_gate", zone: "brindle_mainland", tileX: 15, tileY: 6 },
+  { id: "blender_alembic_still", zone: "brindle_mainland", tileX: 15, tileY: 15 },
+  { id: "blender_rowboat", zone: "brindle_mainland", tileX: 28, tileY: 14 },
 ];
 
 for (const want of expected) {
@@ -42,7 +50,7 @@ for (const want of expected) {
   check(`${want.id} ${want.tileX},${want.tileY} tile has no second prop`, sharing.length === 1);
 }
 
-// Every blender_* prop placed anywhere is one of the eight wired sprites.
+// Every blender_* prop placed anywhere is one of the twelve wired sprites.
 const known = new Set(expected.map(e => e.id));
 for (const zone of Object.values(ZONES)) {
   for (const pr of zone.props ?? []) {

@@ -155,3 +155,21 @@ loader.
 | blender_crystal_cluster.webp (10,456 B) | Original Blender model (essence crystal cluster, 600 tris) | Original work | Starter Isle altar row |
 | blender_beehive.webp (17,158 B) | Original Blender model (straw skep beehive, 2,912 tris) | Original work | Brindle wheat field east |
 | blender_fishing_rack.webp (19,714 B) | Original Blender model (fish-drying rack, 2,524 tris) | Original work | Starter Isle dock + Brindle dock |
+
+## Blender wave3 prop sprites (wired 2026-12-19)
+
+4 isometric sprites in `web/src/assets/props/` (69,060 B total, shipped
+as .webp), rendered in Blender 5.2.3 from original procedural models
+with procedural PIL albedo textures at the GameCanvas camera
+convention (ortho, 45° yaw, ~42° down, 512px, Cycles 48; anchors
+measured from rendered alpha), including a lantern-keeper NPC
+character. Original work created for Eldmere; no external assets, no
+attribution required. The source models are not shipped: the game is
+a 2D canvas renderer with no GLB loader.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_lantern_keeper.webp (13,698 B) | Original Blender model (hooded lantern-keeper NPC, 3,196 tris) | Original work | Starter Isle dock path + Brindle east plaza |
+| blender_rune_gate.webp (20,228 B) | Original Blender model (standing-stone rune gate, 1,292 tris) | Original work | Starter Isle north grass + Brindle north-west |
+| blender_alembic_still.webp (19,492 B) | Original Blender model (copper alembic still, 2,984 tris) | Original work | Starter Isle cooking area + Brindle west market |
+| blender_rowboat.webp (15,642 B) | Original Blender model (wooden rowboat, 1,836 tris) | Original work | Starter Isle departure dock + Brindle dock |
