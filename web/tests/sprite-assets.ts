@@ -79,7 +79,7 @@ const spriteMarkup = renderToStaticMarkup(createElement(Fragment, null,
   createElement(ProceduralSprite, { id: "blue_gem", size: 32 }),
 ));
 const gradientIds = [...spriteMarkup.matchAll(/id="(eldmere-(?:metal|glow)-[^"]+)"/g)].map(match => match[1]);
-assert.equal(gradientIds.length, 6, "each procedural sprite defines two SVG gradients");
+assert.equal(gradientIds.length, 12, "each procedural sprite defines two SVG gradients");
 assert.equal(new Set(gradientIds).size, gradientIds.length, "procedural sprite gradient IDs are unique per instance");
 assert.equal((spriteMarkup.match(/<svg/g) || []).length, 6, "all procedural glyph categories render");
 // Every SVG paint-server reference must resolve to a gradient defined by that
