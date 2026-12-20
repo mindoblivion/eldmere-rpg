@@ -83,6 +83,10 @@ import blenderMushroomClusterUrl from "./assets/props/blender_mushroom_cluster.w
 import blenderCrystalClusterUrl from "./assets/props/blender_crystal_cluster.webp";
 import blenderBeehiveUrl from "./assets/props/blender_beehive.webp";
 import blenderFishingRackUrl from "./assets/props/blender_fishing_rack.webp";
+import blenderLanternKeeperUrl from "./assets/props/blender_lantern_keeper.webp";
+import blenderRuneGateUrl from "./assets/props/blender_rune_gate.webp";
+import blenderAlembicStillUrl from "./assets/props/blender_alembic_still.webp";
+import blenderRowboatUrl from "./assets/props/blender_rowboat.webp";
 
 
 
@@ -144,6 +148,13 @@ const PROP_DEFS: Record<string, PropDef> = {
   blender_crystal_cluster: { url: blenderCrystalClusterUrl, anchorX: 0.5039, anchorY: 0.8818, drawWidthTiles: 0.896 },
   blender_beehive: { url: blenderBeehiveUrl, anchorX: 0.501, anchorY: 0.9541, drawWidthTiles: 0.905 },
   blender_fishing_rack: { url: blenderFishingRackUrl, anchorX: 0.5205, anchorY: 0.9209, drawWidthTiles: 0.903 },
+  // Blender wave3 (Dec 19 2026): lantern-keeper NPC character, rune
+  // gate, alembic still, rowboat; textured models, anchors measured
+  // from rendered alpha like the earlier sets.
+  blender_lantern_keeper: { url: blenderLanternKeeperUrl, anchorX: 0.459, anchorY: 0.9385, drawWidthTiles: 0.771, glow: 0.85 },
+  blender_rune_gate: { url: blenderRuneGateUrl, anchorX: 0.498, anchorY: 0.9443, drawWidthTiles: 0.906, glow: 0.5 },
+  blender_alembic_still: { url: blenderAlembicStillUrl, anchorX: 0.5059, anchorY: 0.9365, drawWidthTiles: 0.95, glow: 0.6 },
+  blender_rowboat: { url: blenderRowboatUrl, anchorX: 0.5361, anchorY: 0.8389, drawWidthTiles: 1.05, glow: 0.55 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
