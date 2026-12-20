@@ -165,3 +165,11 @@ and screenshots. Read the screenshots first: they show the HUD at 640x360 and
 - Do not claim a second language. The game and the listing are English only.
 - Keep `LISTING.md` and the store page in step: `npm run test:release` fails when
   a count in the page no longer matches the game data.
+
+## Procedural sprite and mobile-landscape UI follow-up — 2026-12-19
+
+- Added archive-independent procedural SVG fallbacks for item, creature and armor preview art. The missing 138-WebP archive is not a runtime dependency; the original creator artwork remains an optional later enhancement.
+- Integrated item art into inventory, worn equipment, Treasure Album and Character Sheet; creature portraits are integrated into the Bounty Board.
+- Ported the smoked-oak / aged-brass landscape HUD treatment and the compact 560–699px landscape target/toast lane to a clean branch based on current main, rather than merging the diverged historical feature branch.
+- Added sprite-path and procedural-render regression coverage to `npm run test:all`, and extended browser smoke viewports to include 560×360 and 699×420.
+- Validation is pending on the new clean branch. No real-phone touch/safe-area acceptance or production-signed AAB is claimed.

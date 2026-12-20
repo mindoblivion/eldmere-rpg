@@ -24,8 +24,8 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
   const py = 4 + state.player.tileY * scale;
 
   return (
-    <div style={{ width: size, height: size, position: "relative", cursor: "pointer" }}>
-      <svg width={size} height={size} style={{ display: "block", borderRadius: "50%", boxShadow: "0 3px 10px rgba(0,0,0,0.55)" }}>
+    <div style={{ width: size, height: size, position: "relative", cursor: "pointer", padding: 3, boxSizing: "content-box", borderRadius: "50%", background: "linear-gradient(145deg, #d4b477 0%, #654a2c 24%, #17120d 52%, #a7834d 78%, #2a1c10 100%)", border: "1px solid #d0ad69", boxShadow: "0 4px 14px rgba(0,0,0,.78), inset 0 1px 2px rgba(255,235,190,.3)" }}>
+      <svg width={size} height={size} style={{ display: "block", borderRadius: "50%", boxShadow: "0 1px 5px rgba(0,0,0,0.8), inset 0 0 8px rgba(0,0,0,.5)", border: "1px solid rgba(224,190,125,.65)" }}>
         <defs>
           <clipPath id={clipId}>
             <circle cx={r} cy={r} r={r - 3} />
