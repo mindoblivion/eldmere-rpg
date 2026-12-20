@@ -21,7 +21,6 @@ import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDial
 import { soundEngine } from "./audio";
 import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
-import { CHANGELOG } from "./changelog";
 import {
   bannerTop as bannerTopFor,
   targetPanelHeight as panelHeightFor,

@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
+import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";

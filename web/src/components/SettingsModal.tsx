@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
+import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings } from "../settings";
 import { t, setLanguage } from "../i18n";
 import { deleteSave, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile } from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
