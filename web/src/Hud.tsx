@@ -110,10 +110,10 @@ const QuestToast: React.FC<{
     transform: tight ? "translateY(-6px)" : "translateX(-50%)",
     zIndex: 60,
     background: "linear-gradient(180deg, rgba(46,32,14,0.97) 0%, rgba(24,16,8,0.97) 100%)",
-    border: tight ? "1px solid #FFD700" : "2px solid #FFD700", borderRadius: 10,
+    border: tight ? "1px solid #E0A458" : "2px solid #E0A458", borderRadius: 10,
     padding: tight ? "0px 6px" : (compact || short ? "7px 10px" : "12px 20px"),
     textAlign: "center",
-    boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(255,215,0,0.35)", pointerEvents: "none",
+    boxShadow: "0 10px 36px rgba(0,0,0,0.85), 0 0 22px rgba(224,164,88,0.35)", pointerEvents: "none",
     maxWidth: tight ? "calc(100vw - 268px)" : (compact || short ? "min(94%, 520px)" : "92%"),
     // The centred card pops in from the middle. The docked card is anchored
     // on its right edge, so the same keyframes would throw it half its width
@@ -121,30 +121,30 @@ const QuestToast: React.FC<{
     animation: tight ? "eld-pop-right 220ms ease-out" : "eld-pop 220ms ease-out",
   }}>
     <div style={{
-      color: "#00FF80", fontSize: fs(tight ? 8 : (compact || short ? 13 : 16)),
+      color: "#8FBC6A", fontSize: fs(tight ? 8 : (compact || short ? 13 : 16)),
       lineHeight: tight ? "8px" : undefined,
       fontWeight: 900, letterSpacing: 0.5,
       whiteSpace: tight ? "nowrap" : undefined,
       overflow: tight ? "hidden" : undefined,
       textOverflow: tight ? "ellipsis" : undefined,
     }}>
-      🎉 Quest Complete!{tight && <span style={{ color: "#FFD700" }}> {toast.title}</span>}
+      🎉 Quest Complete!{tight && <span style={{ color: "#E0A458" }}> {toast.title}</span>}
     </div>
     {!tight && (
-      <div style={{ color: "#FFD700", fontSize: fs(compact || short ? 11 : 13), fontWeight: "bold", marginTop: 1 }}>{toast.title}</div>
+      <div style={{ color: "#E0A458", fontSize: fs(compact || short ? 11 : 13), fontWeight: "bold", marginTop: 1 }}>{toast.title}</div>
     )}
     <div style={{ display: "flex", gap: tight ? 2 : (compact || short ? 3 : 6), justifyContent: "center", flexWrap: "wrap", marginTop: tight ? 0 : (compact || short ? 3 : 4) }}>
       {typeof toast.qp === "number" && (
-        <span style={{ background: "rgba(0,255,128,0.12)", border: "1px solid #00FF80", color: "#00FF80", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
+        <span style={{ background: "rgba(143,188,106,0.12)", border: "1px solid #8FBC6A", color: "#8FBC6A", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} QP</span>
       )}
       {!!toast.coins && (
-        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
+        <span style={{ background: "rgba(224,164,88,0.12)", border: "1px solid #E0A458", color: "#E0A458", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
       )}
       {toast.item && (
         <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
       )}
       {toast.titleUnlocked && (
-        <span style={{ background: "rgba(255,215,0,0.12)", border: "1px solid #FFD700", color: "#FFD700", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
+        <span style={{ background: "rgba(224,164,88,0.12)", border: "1px solid #E0A458", color: "#E0A458", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
       )}
     </div>
     {guildLabel && !tight && (
@@ -762,21 +762,21 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       {showGuide && (
         <div style={{
           position: "fixed", inset: 0, zIndex: 300,
-          background: "rgba(8,6,4,0.72)",
+          background: "rgba(4,6,5,0.72)",
           display: "flex", alignItems: "center", justifyContent: "center",
           padding: 12,
         }}>
           <div style={{
             width: "min(420px, 94vw)", maxHeight: "92vh", overflowY: "auto",
-            background: "linear-gradient(180deg, #2A2016 0%, #14100B 100%)",
-            border: "2px solid #C9A227", borderRadius: 14,
-            boxShadow: "0 18px 48px rgba(0,0,0,0.8), 0 0 26px rgba(255,200,60,0.25)",
-            padding: "16px 16px 14px", color: "#F5E9D0",
+            background: "linear-gradient(180deg, #15211B 0%, #0A100D 100%)",
+            border: "2px solid #B98A4E", borderRadius: 14,
+            boxShadow: "0 18px 48px rgba(0,0,0,0.8), 0 0 26px rgba(224,164,88,0.25)",
+            padding: "16px 16px 14px", color: "#ECE0C8",
           }}>
-            <div style={{ color: "#FFD700", fontSize: 15, fontWeight: 900, letterSpacing: 0.5, textAlign: "center" }}>
+            <div style={{ color: "#E0A458", fontSize: 15, fontWeight: 900, letterSpacing: 0.5, textAlign: "center" }}>
               ⚔️ Welcome to Eldmere
             </div>
-            <div style={{ color: "#C8B5A2", fontSize: 10, textAlign: "center", margin: "4px 0 12px" }}>
+            <div style={{ color: "#CBBFA3", fontSize: 10, textAlign: "center", margin: "4px 0 12px" }}>
               Three things and you are playing.
             </div>
             {[
@@ -796,8 +796,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               }}
               style={{
                 width: "100%", marginTop: 12, minHeight: 46,
-                background: "linear-gradient(180deg, #FFD966 0%, #C68A00 100%)",
-                border: "1px solid #FFF3C4", borderRadius: 10,
+                background: "linear-gradient(180deg, #EEC27F 0%, #A8743A 100%)",
+                border: "1px solid #F6EAD0", borderRadius: 10,
                 color: "#211406", fontSize: 14, fontWeight: 900, cursor: "pointer",
                 textShadow: "0 1px 0 rgba(255,255,255,0.35)",
               }}
@@ -825,11 +825,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         flexWrap: "wrap",
         gap: 6,
         rowGap: 4,
-        background: "linear-gradient(180deg, rgba(38, 26, 16, 0.96) 0%, rgba(16, 11, 7, 0.98) 100%)",
-        border: "1px solid #C9A227",
+        background: "linear-gradient(180deg, rgba(19,30,25, 0.96) 0%, rgba(8,12,10, 0.98) 100%)",
+        border: "1px solid #B98A4E",
         borderRadius: 8,
         padding: "4px 9px 4px 6px",
-        boxShadow: "0 6px 18px rgba(0,0,0,0.75), 0 0 16px rgba(255, 200, 60, 0.22), inset 0 1px 0 rgba(255,236,180,0.16)",
+        boxShadow: "0 6px 18px rgba(0,0,0,0.75), 0 0 16px rgba(224,164,88, 0.22), inset 0 1px 0 rgba(236,224,200,0.16)",
         // The banner stops short of the right column (XP Tracker at 126 wide
         // plus its margin). 62% of a 320px screen still touched that panel.
         maxWidth: compact ? "calc(100vw - 148px)" : "58%",
@@ -837,12 +837,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         <span style={{
           display: "flex", alignItems: "center", justifyContent: "center",
           width: 20, height: 20, borderRadius: "50%", flex: "0 0 auto",
-          background: "radial-gradient(circle at 32% 28%, #FFE9A3 0%, #E0A106 55%, #7A4B00 100%)",
-          boxShadow: "0 0 10px rgba(255, 205, 60, 0.55), inset 0 0 5px rgba(0,0,0,0.35)",
+          background: "radial-gradient(circle at 32% 28%, #F2DDB0 0%, #C98F4A 55%, #6E4F2A 100%)",
+          boxShadow: "0 0 10px rgba(224,164,88, 0.55), inset 0 0 5px rgba(0,0,0,0.35)",
           fontSize: 10,
         }}>🎯</span>
         <div style={{ display: "flex", flexDirection: "column", minWidth: 0, flex: compact ? "1 1 calc(100% - 32px)" : 1 }}>
-          <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
+          <span style={{ color: "#E0A458", fontSize: fs(9), fontWeight: 900, letterSpacing: 1.2, opacity: 0.9 }}>
             OBJECTIVE
           </span>
           <span data-hud="goal" style={{
@@ -859,20 +859,20 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           </span>
           {goalProgress && (
             <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 2 }}>
-              <div style={{ flex: 1, height: 4, borderRadius: 2, background: "#2A2118", overflow: "hidden", minWidth: 50 }}>
+              <div style={{ flex: 1, height: 4, borderRadius: 2, background: "#15211B", overflow: "hidden", minWidth: 50 }}>
                 <div style={{
                   width: `${Math.min(100, (goalProgress.current / goalProgress.needed) * 100)}%`,
                   height: "100%",
-                  background: "linear-gradient(90deg, #E0A106 0%, #FFE082 100%)",
+                  background: "linear-gradient(90deg, #C98F4A 0%, #ECD3A0 100%)",
                 }} />
               </div>
-              <span style={{ color: "#FFE082", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>
+              <span style={{ color: "#ECD3A0", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>
                 {goalProgress.current}/{goalProgress.needed}
               </span>
             </div>
           )}
           {targetLocationHint && (
-            <span style={{ color: "#C8B5A2", fontSize: fs(9), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            <span style={{ color: "#CBBFA3", fontSize: fs(9), whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
               📍 {targetLocationHint}
             </span>
           )}
@@ -881,7 +881,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               title={endgame
                 ? `${endgame.goal.description} — ${endgame.progress}/${endgame.goal.target} ${endgame.goal.unit}`
                 : "Every long-term goal is met."}
-              style={{ color: "#FFD700", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
+              style={{ color: "#E0A458", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}
             >
               🕯️ {endgame
                 ? `${endgame.goal.title} ${endgame.progress}/${endgame.goal.target}: ${endgame.goal.description}`
@@ -895,8 +895,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             onClick={handleWalkToGoal}
             title="Auto-walk directly to active goal"
             style={{
-              background: "linear-gradient(180deg, #FFB300 0%, #E65100 100%)",
-              border: "1px solid #FFE082",
+              background: "linear-gradient(180deg, #E0A458 0%, #E65100 100%)",
+              border: "1px solid #ECD3A0",
               color: "#211406",
               fontWeight: 900,
               fontSize: fs(9),
@@ -915,8 +915,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             onClick={() => { if (claimDailyBlessing(state)) forceUpdate(); }}
             title="Claim once a day: +250 coins"
             style={{
-              background: "linear-gradient(180deg, #FFE082 0%, #C68A00 100%)",
-              border: "1px solid #FFF3C4", color: "#211406", fontWeight: 900,
+              background: "linear-gradient(180deg, #ECD3A0 0%, #A8743A 100%)",
+              border: "1px solid #F6EAD0", color: "#211406", fontWeight: 900,
               fontSize: fs(9), padding: "3px 7px", borderRadius: 3, cursor: "pointer",
               whiteSpace: "nowrap",
             }}
@@ -942,8 +942,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             key: "sigils",
             icon: "🕯️",
             label: sigils.length === 1 ? (sigilNames[sigils[0]] ?? "Oath") : `${sigils.length} Oaths`,
-            color: "#00E5FF",
-            bg: "rgba(0, 77, 64, 0.92)",
+            color: "#63C7B2",
+            bg: "rgba(30,74,62, 0.92)",
             onClick: () => setActiveTab("prayer"),
           });
         }
@@ -956,8 +956,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             key: "boost",
             icon: "⚗️",
             label: `${shortStat} ${secs}s`,
-            color: "#FFD700",
-            bg: "rgba(62, 39, 35, 0.94)",
+            color: "#E0A458",
+            bg: "rgba(32,49,40, 0.94)",
           });
         }
         if (player.equipment.SHIELD === "dragonscale_shield" || player.equipment.SHIELD === "anti_dragon_shield") {
@@ -1036,7 +1036,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 transform: compact || compactLandscapeLane ? "none" : "translateX(-50%)",
                 zIndex: 24, pointerEvents: "none",
                 width: compactLandscapeLane ? "calc(100vw - 300px)" : compact ? "calc(100vw - 148px)" : 250,
-                background: "rgba(20,16,12,0.94)", border: "1px solid #8D6E63",
+                background: "rgba(10,16,13,0.94)", border: "1px solid #7D9684",
                 borderRadius: 6, padding: "4px 8px",
                 boxShadow: "0 4px 12px rgba(0,0,0,0.6)",
               }}>
@@ -1044,9 +1044,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <span style={{ color: "#FFF", fontSize: fs(10), fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
               ⚔️ {targetView.name}
             </span>
-            <span style={{ color: "#FFD700", fontSize: fs(9), fontWeight: "bold", flex: "0 0 auto", whiteSpace: "nowrap" }}>Lv {targetView.level}</span>
+            <span style={{ color: "#E0A458", fontSize: fs(9), fontWeight: "bold", flex: "0 0 auto", whiteSpace: "nowrap" }}>Lv {targetView.level}</span>
           </div>
-          <div style={{ height: 5, borderRadius: 3, background: "#3A2B20", overflow: "hidden", marginTop: 2 }}>
+          <div style={{ height: 5, borderRadius: 3, background: "#1E2E26", overflow: "hidden", marginTop: 2 }}>
             <div style={{
               width: `${Math.min(100, (targetView.hp / targetView.max) * 100)}%`,
               height: "100%",
@@ -1054,7 +1054,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             }} />
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginTop: 1 }}>
-            <span style={{ color: "#FFAB91", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{targetView.hp}/{targetView.max}</span>
+            <span style={{ color: "#E0B498", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{targetView.hp}/{targetView.max}</span>
             <span style={{ color: "#B0BEC5", fontSize: fs(9), whiteSpace: "nowrap" }}>{targetView.weakness}</span>
           </div>
         </div>
@@ -1095,23 +1095,23 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       }}>
         <div style={{
           display: "flex", alignItems: "center", gap: 6,
-          background: "rgba(27,22,17,0.92)", border: "1px solid #423525",
+          background: "rgba(14,21,17,0.92)", border: "1px solid #22342B",
           borderRadius: 4, padding: "2px 6px",
           // Long zone names and the flavour line used to run past the screen
           // edge and under the toolbar buttons.
           maxWidth: compact ? "calc(100vw - 16px)" : "calc(100vw - 360px)", minWidth: 0, overflow: "hidden",
           whiteSpace: "nowrap",
         }}>
-          <span style={{ color: "#FFEE33", fontSize: 9, fontWeight: "bold", textShadow: "1px 1px 1px #000" }}>⚔️ Eldmere</span>
+          <span style={{ color: "#E8C47A", fontSize: 9, fontWeight: "bold", textShadow: "1px 1px 1px #000" }}>⚔️ Eldmere</span>
           <span style={{ color: "#FFF", fontSize: 9, textShadow: "1px 1px 1px #000" }}>{state.zone.name}</span>
-          <span style={{ color: "#FFD700", fontSize: 9, textShadow: "1px 1px 1px #000" }}>🪙 {countCoins(player)}</span>
-          <span style={{ color: "#00E5FF", fontSize: 9, textShadow: "1px 1px 1px #000" }}>CB: {player.combatLevel}</span>
-          <span style={{ color: "#00FF80", fontSize: 9, textShadow: "1px 1px 1px #000" }}>⭐ QP: {player.questPoints ?? 0}</span>
+          <span style={{ color: "#E0A458", fontSize: 9, textShadow: "1px 1px 1px #000" }}>🪙 {countCoins(player)}</span>
+          <span style={{ color: "#63C7B2", fontSize: 9, textShadow: "1px 1px 1px #000" }}>CB: {player.combatLevel}</span>
+          <span style={{ color: "#8FBC6A", fontSize: 9, textShadow: "1px 1px 1px #000" }}>⭐ QP: {player.questPoints ?? 0}</span>
           {player.slayerPoints > 0 && (
             <span style={{ color: "#E040FB", fontSize: 9, textShadow: "1px 1px 1px #000" }}>💀 Pts: {player.slayerPoints}</span>
           )}
           {player.activeTitle && (
-            <span style={{ color: "#FFD700", fontSize: 9, textShadow: "1px 1px 1px #000" }}>👑 {player.activeTitle}</span>
+            <span style={{ color: "#E0A458", fontSize: 9, textShadow: "1px 1px 1px #000" }}>👑 {player.activeTitle}</span>
           )}
           {!compact && !short && <span style={{
             color: "#B0BEC5", fontSize: 9, textShadow: "1px 1px 1px #000",
@@ -1134,35 +1134,35 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         }}>
           <button
             onClick={() => setShowCharacter(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
+            style={{ background: "#263B30", border: "1px solid #E0A458", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
             title="Character sheet: attributes, derived stats, all skills"
           >
             🧑 Character
           </button>
           <button
             onClick={() => setShowJournal(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
+            style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
             title="Quest journal, codex, factions, titles"
           >
             📜 Journal
           </button>
           <button
             onClick={() => setShowBounties(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
+            style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
             title="Bounty board (also at the Town Guard)"
           >
             🏹 Bounties
           </button>
           <button
             onClick={() => setShowLoot(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
+            style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
             title="Bestiary drop tables with printed odds + collection log"
           >
             🐲 Bestiary
           </button>
           <button
             onClick={() => setShowHouseBuilder(true)}
-            style={{ background: "#4A3A2A", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
+            style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
             title="Hero's Cottage Builder"
           >
             🏠 POH
@@ -1186,7 +1186,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {(compact || short) && (
             <button
               onClick={() => setShowMoreActions(v => !v)}
-              style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
+              style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
               title="More actions"
             >
               ⋯ More
@@ -1197,7 +1197,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               type="button"
               data-hud-test-trigger
               onClick={() => setDemoAt(Date.now())}
-              style={{ background: "#263238", border: "1px solid #80CBC4", color: "#B2DFDB", fontSize: 9, fontWeight: "bold", padding: "2px 5px", minHeight: 32, borderRadius: 3, cursor: "pointer" }}
+              style={{ background: "#263238", border: "1px solid #8FC7BA", color: "#C4DDD2", fontSize: 9, fontWeight: "bold", padding: "2px 5px", minHeight: 32, borderRadius: 3, cursor: "pointer" }}
               title="Show the sample enemy panel and quest toast for layout testing"
             >
               🧪 HUD test
@@ -1211,14 +1211,14 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {/* On wider screens keep the secondary actions inline. */}
           {!(compact || short) && (
             <>
-              <button onClick={() => setShowMarket(true)} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
+              <button onClick={() => setShowMarket(true)} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#ECE0C8", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
               <button onClick={() => setShowHonours(true)} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#1A0D00", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
               <button onClick={() => setShowAlbum(true)} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
-              <button onClick={() => setShowGuild(true)} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
+              <button onClick={() => setShowGuild(true)} style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
               <button onClick={() => setShowThorns(true)} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
-              <button onClick={() => setShowCrypts(true)} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
-              <button onClick={() => setShowWorkshopDialog(true)} style={{ background: "#4E342E", border: "1px solid #FFAB91", color: "#FFE0B2", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Artisan Crafting & Fletching">🛠️ Craft</button>
-              <button onClick={() => setShowRecords(true)} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
+              <button onClick={() => setShowCrypts(true)} style={{ background: "#203128", border: "1px solid #ECE0C8", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
+              <button onClick={() => setShowWorkshopDialog(true)} style={{ background: "#283E33", border: "1px solid #E0B498", color: "#ECD9B8", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Artisan Crafting & Fletching">🛠️ Craft</button>
+              <button onClick={() => setShowRecords(true)} style={{ background: "#1E4A3E", border: "1px solid #4FAE9D", color: "#63C7B2", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
             </>
           )}
         </div>
@@ -1226,26 +1226,26 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <div style={{
             position: "absolute", top: "100%", left: 0, marginTop: 2,
             display: "flex", flexDirection: "column", gap: 2,
-            background: "rgba(20,16,12,0.96)", border: "1px solid #423525",
+            background: "rgba(10,16,13,0.96)", border: "1px solid #22342B",
             borderRadius: 4, padding: 4, zIndex: 40,
             minWidth: 176, maxHeight: "calc(100vh - 72px)", overflowY: "auto",
             maxWidth: "calc(100vw - 140px)",
           }}>
-            <button onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#FFD700", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
+            <button onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#ECE0C8", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
             <button onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#1A0D00", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
             <button onClick={() => { setShowAlbum(true); setShowMoreActions(false); }} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
-            <button onClick={() => { setShowGuild(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #8D6E63", color: "#FFD700", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
+            <button onClick={() => { setShowGuild(true); setShowMoreActions(false); }} style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
             <button onClick={() => { setShowThorns(true); setShowMoreActions(false); }} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
-            <button onClick={() => { setShowCrypts(true); setShowMoreActions(false); }} style={{ background: "#3E2723", border: "1px solid #D7CCC8", color: "#FFD700", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
-            <button onClick={() => { setShowRecords(true); setShowMoreActions(false); }} style={{ background: "#004D40", border: "1px solid #00BFA5", color: "#00E5FF", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
+            <button onClick={() => { setShowCrypts(true); setShowMoreActions(false); }} style={{ background: "#203128", border: "1px solid #ECE0C8", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
+            <button onClick={() => { setShowRecords(true); setShowMoreActions(false); }} style={{ background: "#1E4A3E", border: "1px solid #4FAE9D", color: "#63C7B2", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
           </div>
         )}
         </div>
 
         {/* Compact Utility Toolbar (Options, Music, Emotes) */}
         <div style={{
-          display: "flex", gap: 2, background: "rgba(20,16,12,0.92)",
-          border: "1px solid #423525", borderRadius: 4, padding: "2px 4px",
+          display: "flex", gap: 2, background: "rgba(10,16,13,0.92)",
+          border: "1px solid #22342B", borderRadius: 4, padding: "2px 4px",
           width: "fit-content",
         }}>
           {UTILITY_TABS.map(tab => (
@@ -1253,15 +1253,15 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               key={tab.id}
               onClick={() => toggleTab(tab.id)}
               style={{
-                background: activeTab === tab.id ? "#5A442E" : "transparent",
-                border: activeTab === tab.id ? "1.5px solid #FFD700" : "1.5px solid transparent",
+                background: activeTab === tab.id ? "#2E483B" : "transparent",
+                border: activeTab === tab.id ? "1.5px solid #E0A458" : "1.5px solid transparent",
                 borderRadius: 3, padding: "1px 4px", cursor: "pointer",
                 display: "flex", alignItems: "center", gap: 2,
               }}
               title={t(tab.label)}
             >
               <span style={{ fontSize: 10 }}>{tab.icon}</span>
-              <span style={{ color: activeTab === tab.id ? "#FFD700" : "#AAA", fontSize: fs(9), fontWeight: "bold" }}>{t(tab.label)}</span>
+              <span style={{ color: activeTab === tab.id ? "#E0A458" : "#AAA", fontSize: fs(9), fontWeight: "bold" }}>{t(tab.label)}</span>
             </button>
           ))}
         </div>
@@ -1282,7 +1282,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <Minimap state={state} size={88} />
             <span style={{
               position: "absolute", bottom: -2, right: 0,
-              background: "rgba(18, 13, 10, 0.92)", border: "1px solid #8D6E63",
+              background: "rgba(9,14,11, 0.92)", border: "1px solid #7D9684",
               borderRadius: 999, padding: "1px 4px", fontSize: 9, lineHeight: 1.1,
               pointerEvents: "none",
             }}>🗺️</span>
@@ -1295,7 +1295,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               icon="❤️"
               currentVal={player.hp}
               maxVal={player.maxHp}
-              fillColor="#00D13B"
+              fillColor="#6FAE5E"
               borderColor="#D32F2F"
               size={30}
               tooltip="Hitpoints (Click to view Inventory/Eat)"
@@ -1309,7 +1309,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               icon="✝️"
               currentVal={player.prayer}
               maxVal={player.maxPrayer}
-              fillColor="#00E5FF"
+              fillColor="#63C7B2"
               borderColor="#0288D1"
               size={30}
               tooltip="Prayer Points (Click to open Prayer Tab)"
@@ -1323,7 +1323,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               icon="⚡"
               currentVal={player.runEnergy}
               maxVal={100}
-              fillColor="#FFD700"
+              fillColor="#E0A458"
               borderColor="#2E7D32"
               size={28}
               tooltip="Run Energy"
@@ -1336,7 +1336,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               icon="⚔️"
               currentVal={player.specEnergy ?? 100}
               maxVal={100}
-              fillColor="#00E5FF"
+              fillColor="#63C7B2"
               borderColor="#0D47A1"
               size={28}
               isActive={player.specActive}
@@ -1360,11 +1360,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           right: "calc(6px + env(safe-area-inset-right))",
           width: compact ? 126 : 148,
           zIndex: 16,
-          background: "linear-gradient(180deg, rgba(28,20,14,0.94) 0%, rgba(16,12,8,0.96) 100%)",
-          border: "1px solid #5A442E",
+          background: "linear-gradient(180deg, rgba(14,22,18,0.94) 0%, rgba(8,12,10,0.96) 100%)",
+          border: "1px solid #2E483B",
           borderRadius: 4,
           boxShadow: "0 2px 8px rgba(0,0,0,0.6)",
-          color: "#D7CCC8",
+          color: "#ECE0C8",
           fontSize: 9,
         }}>
           <div
@@ -1373,11 +1373,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             style={{
               display: "flex", justifyContent: "space-between", alignItems: "center",
               padding: "2px 5px", cursor: "pointer",
-              borderBottom: xpCollapsed ? "none" : "1px solid #3A2C1F",
+              borderBottom: xpCollapsed ? "none" : "1px solid #1E2E26",
             }}
           >
-            <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 9 }}>📊 XP Tracker</span>
-            <span style={{ color: "#8D6E63", fontSize: 9 }}>{xpCollapsed ? "▸" : "▾"}</span>
+            <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 9 }}>📊 XP Tracker</span>
+            <span style={{ color: "#7D9684", fontSize: 9 }}>{xpCollapsed ? "▸" : "▾"}</span>
           </div>
           {!xpCollapsed && (
             <div style={{ padding: "3px 5px 4px", display: "flex", flexDirection: "column", gap: 1 }}>
@@ -1391,22 +1391,22 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span style={{ color: "#AAA" }}>Session</span>
-                <span style={{ color: xpSess.gained > 0 ? "#00FF80" : "#777", fontWeight: xpSess.gained > 0 ? "bold" : "normal" }}>
+                <span style={{ color: xpSess.gained > 0 ? "#8FBC6A" : "#777", fontWeight: xpSess.gained > 0 ? "bold" : "normal" }}>
                   +{fmtXp(xpSess.gained)}
                 </span>
               </div>
               <div style={{ display: "flex", justifyContent: "space-between" }}>
                 <span style={{ color: "#AAA" }}>Rate</span>
-                <span style={{ color: "#00E5FF" }}>{xpRate == null ? "—" : `${fmtXp(xpRate)}/h`}</span>
+                <span style={{ color: "#63C7B2" }}>{xpRate == null ? "—" : `${fmtXp(xpRate)}/h`}</span>
               </div>
               <div style={{
-                marginTop: 2, paddingTop: 2, borderTop: "1px solid #33271C",
+                marginTop: 2, paddingTop: 2, borderTop: "1px solid #1A2821",
                 whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
               }}>
-                <span style={{ color: "#FFD700" }}>{lastSkillIcon}</span>{" "}
+                <span style={{ color: "#E0A458" }}>{lastSkillIcon}</span>{" "}
                 <span style={{ color: "#FFF" }}>{lastSkillName}</span>{" "}
                 <span style={{ color: "#AAA" }}>Lv {lastSkillLevel}</span>
-                {lastSkillGain > 0 && <span style={{ color: "#00FF80" }}> +{fmtXp(lastSkillGain)}</span>}
+                {lastSkillGain > 0 && <span style={{ color: "#8FBC6A" }}> +{fmtXp(lastSkillGain)}</span>}
               </div>
             </div>
           )}
@@ -1452,9 +1452,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             // 228 leaves 96px of the chat visible on a 320px screen.
             width: compact ? "min(228px, calc(100vw - 140px))" : 228,
             maxHeight: "min(275px, calc(100dvh - 150px))",
-            background: "linear-gradient(180deg, rgba(28, 20, 14, 0.98) 0%, rgba(16, 12, 8, 0.99) 100%)",
-            border: "1.5px solid #8D6E63",
-            borderBottom: "1px solid #4A3A2A",
+            background: "linear-gradient(180deg, rgba(14,22,18, 0.98) 0%, rgba(8,12,10, 0.99) 100%)",
+            border: "1.5px solid #7D9684",
+            borderBottom: "1px solid #263B30",
             borderRadius: "6px 6px 0 0",
             overflowY: "auto",
             padding: 8,
@@ -1462,8 +1462,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             marginBottom: 2,
           }}>
             {/* Tab Header with Close Button */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, paddingBottom: 2, borderBottom: "1px solid #4A3A2A" }}>
-              <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, paddingBottom: 2, borderBottom: "1px solid #263B30" }}>
+              <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>
                 {MAIN_TABS.find(tab => tab.id === activeTab)?.icon} {t(MAIN_TABS.find(tab => tab.id === activeTab)?.label ?? "")}
               </span>
               <button
@@ -1486,11 +1486,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         const n = equipBestGear(s);
                         addChat(s, n > 0
                           ? `⚡ Equipped your best gear (${n} slot${n === 1 ? "" : "s"}).`
-                          : "⚡ You already wear the best gear you carry.", n > 0 ? "#00FF80" : "#FFD700");
+                          : "⚡ You already wear the best gear you carry.", n > 0 ? "#8FBC6A" : "#E0A458");
                       });
                       forceUpdate();
                     }}
-                    style={{ flex: 1, background: "linear-gradient(180deg, #5A442E 0%, #33261A 100%)", border: "1px solid #C9A227", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
+                    style={{ flex: 1, background: "linear-gradient(180deg, #2E483B 0%, #1A2821 100%)", border: "1px solid #B98A4E", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer" }}
                     title="Wear the best weapon, armour and shield you carry"
                   >
                     ⚡ Best
@@ -1517,9 +1517,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       flex: 1,
                       background: moveMode
                         ? "linear-gradient(180deg, #0D47A1 0%, #07285C 100%)"
-                        : "linear-gradient(180deg, #2C221A 0%, #19130E 100%)",
-                      border: moveMode ? "1px solid #00E5FF" : "1px solid #6D4C41",
-                      color: moveMode ? "#E1F5FE" : "#D7CCC8",
+                        : "linear-gradient(180deg, #16231D 0%, #0D1410 100%)",
+                      border: moveMode ? "1px solid #63C7B2" : "1px solid #385747",
+                      color: moveMode ? "#E1F5FE" : "#ECE0C8",
                       fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer",
                     }}
                     title="Toggle Move Mode to rearrange pack slots"
@@ -1536,10 +1536,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     style={{
                       flex: 1,
                       background: inspectMode
-                        ? "linear-gradient(180deg, #00695C 0%, #003D33 100%)"
-                        : "linear-gradient(180deg, #2C221A 0%, #19130E 100%)",
-                      border: inspectMode ? "1px solid #00E5FF" : "1px solid #6D4C41",
-                      color: inspectMode ? "#E0F7FA" : "#D7CCC8",
+                        ? "linear-gradient(180deg, #2E6B5E 0%, #173D33 100%)"
+                        : "linear-gradient(180deg, #16231D 0%, #0D1410 100%)",
+                      border: inspectMode ? "1px solid #63C7B2" : "1px solid #385747",
+                      color: inspectMode ? "#E0F7FA" : "#ECE0C8",
                       fontSize: 9, fontWeight: "bold", padding: "4px 0", borderRadius: 3, cursor: "pointer",
                     }}
                     title="Toggle Inspect Mode (or long-press any item)"
@@ -1551,8 +1551,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   onClick={() => setShowHerbalismLab(true)}
                   style={{
                     width: "100%",
-                    background: "linear-gradient(180deg, #00897B 0%, #004D40 100%)",
-                    border: "1px solid #4DB6AC",
+                    background: "linear-gradient(180deg, #3D8578 0%, #1E4A3E 100%)",
+                    border: "1px solid #63B3A2",
                     color: "#E0F2F1",
                     fontSize: 9,
                     fontWeight: "bold",
@@ -1572,10 +1572,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   const affix = (slot as any).affix as { displayName: string; rarity: string; mods: Record<string, number> } | undefined;
                   const rarity = (affix?.rarity ?? def.tier ?? "COMMON").toUpperCase();
                   const tierColor = rarity === "MYTHIC" || rarity === "LEGENDARY"
-                    ? "#FF9100"
+                    ? "#D99A4E"
                     : rarity === "RARE" || rarity === "EPIC"
                       ? "#E040FB"
-                      : rarity === "UNCOMMON" ? "#4CAF50" : "#D7CCC8";
+                      : rarity === "UNCOMMON" ? "#4CAF50" : "#ECE0C8";
                   const bound = isBoundItem(slot.itemId);
                   const primaryLabel =
                     (slot.itemId.startsWith("riddle_scroll") || slot.itemId.startsWith("clue_scroll")) ? "📜 Read"
@@ -1602,7 +1602,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   return (
                     <div style={{
                       marginBottom: 5,
-                      background: "rgba(18, 13, 10, 0.98)",
+                      background: "rgba(9,14,11, 0.98)",
                       border: `1px solid ${tierColor}`,
                       borderRadius: 5,
                       padding: 6,
@@ -1628,13 +1628,13 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           ✕
                         </button>
                       </div>
-                      <div style={{ color: "#D7CCC8", fontSize: 9, lineHeight: 1.25, marginTop: 3 }}>
+                      <div style={{ color: "#ECE0C8", fontSize: 9, lineHeight: 1.25, marginTop: 3 }}>
                         {def.examine}
                       </div>
                       {statTags.length > 0 && (
                         <div style={{ display: "flex", flexWrap: "wrap", gap: 3, marginTop: 4 }}>
                           {statTags.map(tag => (
-                            <span key={tag} style={{ background: "#2A2018", border: "1px solid #5A442E", color: "#FFE082", fontSize: 9, padding: "1px 4px", borderRadius: 3 }}>
+                            <span key={tag} style={{ background: "#15211B", border: "1px solid #2E483B", color: "#ECD3A0", fontSize: 9, padding: "1px 4px", borderRadius: 3 }}>
                               {tag}
                             </span>
                           ))}
@@ -1670,8 +1670,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           }}
                           style={{
                             flex: 1,
-                            background: bound ? "#211B17" : "linear-gradient(180deg, #5D1A1A 0%, #3A0E0E 100%)",
-                            border: bound ? "1px solid #4A3A2A" : "1px solid #EF5350",
+                            background: bound ? "#111A15" : "linear-gradient(180deg, #5D1A1A 0%, #3A0E0E 100%)",
+                            border: bound ? "1px solid #263B30" : "1px solid #EF5350",
                             color: bound ? "#777" : "#FFCDD2",
                             fontSize: 9, fontWeight: "bold", padding: "5px 4px", borderRadius: 3,
                             cursor: bound ? "not-allowed" : "pointer",
@@ -1754,9 +1754,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         style={{
                           ...invSlotStyle,
                           border: isMoveSrc
-                            ? "1.5px solid #00FF80"
+                            ? "1.5px solid #8FBC6A"
                             : isSelected
-                              ? "1.5px solid #00E5FF"
+                              ? "1.5px solid #63C7B2"
                               : hasAffix
                                 ? "1px solid #AB47BC"
                                 : invSlotStyle.border,
@@ -1795,9 +1795,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 </div>
 
                 {/* Follower Pet */}
-                <div style={{ marginTop: 6, background: "rgba(0,0,0,0.4)", padding: 4, borderRadius: 3, border: "1px solid #4A3A2A" }}>
-                  <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>🐾 Follower Pet: </span>
-                  <span style={{ color: player.activePet ? "#00FF80" : "#888", fontSize: 9 }}>
+                <div style={{ marginTop: 6, background: "rgba(0,0,0,0.4)", padding: 4, borderRadius: 3, border: "1px solid #263B30" }}>
+                  <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>🐾 Follower Pet: </span>
+                  <span style={{ color: player.activePet ? "#8FBC6A" : "#888", fontSize: 9 }}>
                     {player.activePet ? getItem(player.activePet).name : "None (Summon from inv)"}
                   </span>
                 </div>
@@ -1810,9 +1810,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     minHeight: 44,
                     padding: "6px 0",
                     background: "linear-gradient(180deg, #6B4C9A 0%, #42296B 100%)",
-                    border: "1px solid #C89B3C",
+                    border: "1px solid #B98A4E",
                     borderRadius: 4,
-                    color: "#FFD700",
+                    color: "#E0A458",
                     fontSize: 10,
                     fontWeight: "bold",
                     cursor: "pointer",
@@ -1826,16 +1826,16 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Combat Tab */}
             {activeTab === "combat_stats" && (
               <div>
-                <div style={{ color: "#FFF", fontSize: 9, marginBottom: 3 }}>Combat Level: <span style={{ color: "#FFEE33", fontWeight: "bold" }}>{player.combatLevel}</span></div>
+                <div style={{ color: "#FFF", fontSize: 9, marginBottom: 3 }}>Combat Level: <span style={{ color: "#E8C47A", fontWeight: "bold" }}>{player.combatLevel}</span></div>
                 
                 {/* Special Attack Bar */}
-                <div style={{ marginBottom: 4, background: "rgba(0,0,0,0.5)", padding: 4, borderRadius: 4, border: "1px solid #4A3A2A" }}>
+                <div style={{ marginBottom: 4, background: "rgba(0,0,0,0.5)", padding: 4, borderRadius: 4, border: "1px solid #263B30" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 2 }}>
-                    <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>⚡ SPECIAL ATTACK</span>
-                    <span style={{ color: "#00E5FF", fontSize: 9, fontWeight: "bold" }}>{player.specEnergy ?? 100}%</span>
+                    <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>⚡ SPECIAL ATTACK</span>
+                    <span style={{ color: "#63C7B2", fontSize: 9, fontWeight: "bold" }}>{player.specEnergy ?? 100}%</span>
                   </div>
                   <div style={{ width: "100%", height: 6, background: "#1a1a0a", borderRadius: 3, overflow: "hidden", marginBottom: 4 }}>
-                    <div style={{ width: `${player.specEnergy ?? 100}%`, height: "100%", background: "linear-gradient(90deg, #00C853, #00E5FF)" }} />
+                    <div style={{ width: `${player.specEnergy ?? 100}%`, height: "100%", background: "linear-gradient(90deg, #6FAE5E, #63C7B2)" }} />
                   </div>
 
                   {weaponDef?.specialAttackCost ? (
@@ -1847,9 +1847,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       style={{
                         width: "100%",
                         padding: "3px 0",
-                        background: player.specActive ? "linear-gradient(180deg, #00C853 0%, #007E33 100%)" : "#2A1E14",
-                        border: player.specActive ? "1.5px solid #00FF80" : "1px solid #5A442E",
-                        color: player.specActive ? "#FFF" : "#FFD700",
+                        background: player.specActive ? "linear-gradient(180deg, #6FAE5E 0%, #007E33 100%)" : "#15211B",
+                        border: player.specActive ? "1.5px solid #8FBC6A" : "1px solid #2E483B",
+                        color: player.specActive ? "#FFF" : "#E0A458",
                         fontSize: 9,
                         fontWeight: "bold",
                         cursor: "pointer",
@@ -1883,8 +1883,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     style={{
                       display: "block", width: "100%", padding: "2px 4px", marginBottom: 2,
                       color: "#FFF", fontSize: 9, cursor: "pointer", borderRadius: 3,
-                      background: player.combatStyle === style ? "#4a3a2a" : "#2a2a1a",
-                      border: player.combatStyle === style ? "1px solid #FFEE33" : "1px solid #555",
+                      background: player.combatStyle === style ? "#263B30" : "#2a2a1a",
+                      border: player.combatStyle === style ? "1px solid #E8C47A" : "1px solid #555",
                     }}
                   >
                     {style}
@@ -1909,8 +1909,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     cursor: "pointer",
                     background: player.autoRetaliate !== false
                       ? "linear-gradient(180deg, #1B5E20 0%, #0E3A12 100%)"
-                      : "#261E18",
-                    border: player.autoRetaliate !== false ? "1px solid #4CAF50" : "1px solid #5A442E",
+                      : "#131E19",
+                    border: player.autoRetaliate !== false ? "1px solid #4CAF50" : "1px solid #2E483B",
                     color: player.autoRetaliate !== false ? "#C8F5C8" : "#B0BEC5",
                   }}
                   title="Automatically strike back when attacked while idle"
@@ -1927,7 +1927,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   {[
                     { id: "wind_strike", name: "Wind Strike", icon: "💨", runes: [["air_rune", "Air", 1], ["mind_rune", "Mind", 1]] as const, max: "8 dmg", color: "#81D4FA" },
                     { id: "fire_blast", name: "Fire Blast", icon: "🔥", runes: [["fire_rune", "Fire", 4], ["air_rune", "Air", 3], ["chaos_rune", "Chaos", 1]] as const, max: "18 dmg", color: "#FF7043" },
-                    { id: "glacial_barrage", name: "Glacial Barrage", icon: "❄️", runes: [["water_rune", "Water", 6], ["death_rune", "Death", 4], ["blood_rune", "Blood", 2]] as const, max: "30 dmg + Freeze", color: "#00E5FF" },
+                    { id: "glacial_barrage", name: "Glacial Barrage", icon: "❄️", runes: [["water_rune", "Water", 6], ["death_rune", "Death", 4], ["blood_rune", "Blood", 2]] as const, max: "30 dmg + Freeze", color: "#63C7B2" },
                   ].map(spell => {
                     const isAutocasting = player.autocastSpell === spell.id;
                     const canCast = spell.runes.every(([id, , need]) => countItem(player, id) >= need);
@@ -1941,8 +1941,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           forceUpdate();
                         }}
                         style={{
-                          background: isAutocasting ? "rgba(0, 229, 255, 0.25)" : "#1C1610",
-                          border: isAutocasting ? "1.5px solid #00E5FF" : "1px solid #4A3A2A",
+                          background: isAutocasting ? "rgba(99,199,178, 0.25)" : "#0E1612",
+                          border: isAutocasting ? "1.5px solid #63C7B2" : "1px solid #263B30",
                           borderRadius: 3,
                           padding: "3px 5px",
                           cursor: "pointer",
@@ -1953,7 +1953,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           <span style={{ color: spell.color, fontSize: 9, fontWeight: "bold" }}>
                             {spell.icon} {spell.name}
                           </span>
-                          <span style={{ fontSize: 9, color: isAutocasting ? "#00FF80" : "#AAA", fontWeight: "bold" }}>
+                          <span style={{ fontSize: 9, color: isAutocasting ? "#8FBC6A" : "#AAA", fontWeight: "bold" }}>
                             {isAutocasting ? "AUTOCASTING" : spell.max}
                           </span>
                         </div>
@@ -1995,8 +1995,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         fontSize: 9,
                         fontWeight: "bold",
                         cursor: disabled ? "not-allowed" : "pointer",
-                        background: disabled ? "#211B17" : "linear-gradient(180deg, #0D47A1 0%, #07285C 100%)",
-                        border: disabled ? "1px solid #4A3A2A" : "1px solid #4FC3F7",
+                        background: disabled ? "#111A15" : "linear-gradient(180deg, #0D47A1 0%, #07285C 100%)",
+                        border: disabled ? "1px solid #263B30" : "1px solid #4FC3F7",
                         color: disabled ? "#9E9E9E" : "#E1F5FE",
                       }}
                       title="Free teleport back to Brindle Town (30s cooldown)"
@@ -2011,8 +2011,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Lantern Sigils & Oaths Tab */}
             {activeTab === "prayer" && (
               <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #4A3A2A", paddingBottom: 3 }}>
-                  <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: "1px solid #263B30", paddingBottom: 3 }}>
+                  <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>
                     🕯️ Radiance: {player.prayer}/{player.maxPrayer}
                   </span>
                   <span style={{ color: "#AAA", fontSize: 9 }}>
@@ -2021,12 +2021,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 </div>
                 <div style={{ maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
                   {[
-                    { id: "sigil_hearth", name: "Sigil of the Hearth", emoji: "🕯️", levelReq: 1, desc: "Restores +2 HP every 5 ticks while active.", color: "#FFB74D" },
+                    { id: "sigil_hearth", name: "Sigil of the Hearth", emoji: "🕯️", levelReq: 1, desc: "Restores +2 HP every 5 ticks while active.", color: "#E8B878" },
                     { id: "sigil_cinder", name: "Cinderstrike Oath", emoji: "🔥", levelReq: 10, desc: "Imbues strikes with burning embers (+15% Dmg).", color: "#FF5722" },
                     { id: "sigil_iron_ward", name: "Iron Ward", emoji: "🛡️", levelReq: 20, desc: "Hardens resolve (+25% Armor & +8% Damage Reduction).", color: "#90CAF9" },
                     { id: "sigil_sylvan_eye", name: "Sylvan Eagle Eye", emoji: "🦅", levelReq: 30, desc: "Eagle focus (+20% Ranged & +8% Crit Chance).", color: "#66BB6A" },
                     { id: "sigil_astral_surge", name: "Astral Surge", emoji: "✨", levelReq: 40, desc: "Celestial ether amplifying magical surge by +25%.", color: "#BA68C8" },
-                    { id: "sigil_ninth_oath", name: "The Ninth Oath", emoji: "👑", levelReq: 50, desc: "Mastery: +10% Crit, +10% Damage Reduction, Void Shield.", color: "#FFD700" },
+                    { id: "sigil_ninth_oath", name: "The Ninth Oath", emoji: "👑", levelReq: 50, desc: "Mastery: +10% Crit, +10% Damage Reduction, Void Shield.", color: "#E0A458" },
                   ].map(sigil => {
                     const oathLvl = player.skills["prayer"]?.level ?? 1;
                     const isUnlocked = oathLvl >= sigil.levelReq;
@@ -2057,9 +2057,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         }}
                         style={{
                           background: isActive
-                            ? "linear-gradient(180deg, #3E2B1E 0%, #20150D 100%)"
-                            : isUnlocked ? "#17120E" : "#110D0A",
-                          border: isActive ? `1.5px solid ${sigil.color}` : isUnlocked ? "1px solid #4A3A2A" : "1px dashed #2A2018",
+                            ? "linear-gradient(180deg, #203128 0%, #101915 100%)"
+                            : isUnlocked ? "#0B120F" : "#080D0B",
+                          border: isActive ? `1.5px solid ${sigil.color}` : isUnlocked ? "1px solid #263B30" : "1px dashed #15211B",
                           boxShadow: isActive ? `0 0 8px ${sigil.color}55` : "none",
                           borderRadius: 4,
                           padding: "4px 6px",
@@ -2077,7 +2077,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                             <span style={{ color: isActive ? sigil.color : "#FFF", fontSize: 9, fontWeight: "bold" }}>
                               {sigil.name}
                             </span>
-                            <span style={{ color: isUnlocked ? (isActive ? "#00FF80" : "#888") : "#FF4444", fontSize: 9, fontWeight: "bold" }}>
+                            <span style={{ color: isUnlocked ? (isActive ? "#8FBC6A" : "#888") : "#FF4444", fontSize: 9, fontWeight: "bold" }}>
                               {isUnlocked ? (isActive ? "ACTIVE" : `Lvl ${sigil.levelReq}`) : `Lvl ${sigil.levelReq}`}
                             </span>
                           </div>
@@ -2099,8 +2099,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   <button
                     onClick={() => setShowWorkshopDialog(true)}
                     style={{
-                      flex: 1, background: "linear-gradient(180deg, #4E342E 0%, #2C1D18 100%)",
-                      border: "1px solid #8D6E63", color: "#FFE0B2", fontSize: 9, fontWeight: "bold",
+                      flex: 1, background: "linear-gradient(180deg, #283E33 0%, #16231D 100%)",
+                      border: "1px solid #7D9684", color: "#ECD9B8", fontSize: 9, fontWeight: "bold",
                       borderRadius: 4, padding: "3px 4px", cursor: "pointer",
                     }}
                   >
@@ -2109,8 +2109,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   <button
                     onClick={() => setShowHerbalismLab(true)}
                     style={{
-                      flex: 1, background: "linear-gradient(180deg, #004D40 0%, #00251A 100%)",
-                      border: "1px solid #26A69A", color: "#B2DFDB", fontSize: 9, fontWeight: "bold",
+                      flex: 1, background: "linear-gradient(180deg, #1E4A3E 0%, #12291F 100%)",
+                      border: "1px solid #4FAE9D", color: "#C4DDD2", fontSize: 9, fontWeight: "bold",
                       borderRadius: 4, padding: "3px 4px", cursor: "pointer",
                     }}
                   >
@@ -2130,10 +2130,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
                           <span style={{ fontSize: 9 }}>{skill.iconEmoji}</span>
                           <span style={{ color: "#FFF", fontSize: 9, width: 42, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
-                          <span style={{ color: "#FFEE33", fontSize: 9, fontWeight: "bold", marginLeft: "auto" }}>{level}</span>
+                          <span style={{ color: "#E8C47A", fontSize: 9, fontWeight: "bold", marginLeft: "auto" }}>{level}</span>
                         </div>
                         <div style={{ height: 1.5, background: "rgba(0,0,0,0.5)", borderRadius: 2, overflow: "hidden", opacity: 0.8 }}>
-                          <div style={{ width: `${pct}%`, height: "100%", background: "linear-gradient(90deg, #7A5C14, #D9B94A)" }} />
+                          <div style={{ width: `${pct}%`, height: "100%", background: "linear-gradient(90deg, #7A5A34, #C9A05E)" }} />
                         </div>
                       </div>
                     );
@@ -2146,21 +2146,21 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {activeTab === "quest_journal" && (
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-                  <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>📜 Quests</span>
-                  <span style={{ color: "#00FF80", fontSize: 9, fontWeight: "bold" }}>⭐ {player.questPoints ?? 0} QP</span>
+                  <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>📜 Quests</span>
+                  <span style={{ color: "#8FBC6A", fontSize: 9, fontWeight: "bold" }}>⭐ {player.questPoints ?? 0} QP</span>
                   <button
                     onClick={() => setShowJournal(true)}
-                    style={{ background: "#4A3A2A", border: "1px solid #FFD700", color: "#FFD700", fontSize: 9, fontWeight: "bold", padding: "2px 6px", borderRadius: 3, cursor: "pointer" }}>
+                    style={{ background: "#263B30", border: "1px solid #E0A458", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "2px 6px", borderRadius: 3, cursor: "pointer" }}>
                     Open Journal
                   </button>
                 </div>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
                   {questRows.map(row => {
-                    const color = row.status === "done" ? "#4CAF50" : row.status === "ready" ? "#00FF80" : row.status === "active" ? "#FF9800" : row.status === "locked" ? "#666" : "#00E5FF";
+                    const color = row.status === "done" ? "#4CAF50" : row.status === "ready" ? "#8FBC6A" : row.status === "active" ? "#FF9800" : row.status === "locked" ? "#666" : "#63C7B2";
                     const label = row.status === "done" ? "Completed" : row.status === "ready" ? "Ready" : row.status === "active" ? "In Progress" : row.status === "locked" ? "Locked" : "Available";
                     return (
-                      <div key={row.quest.id} style={{ background: "linear-gradient(90deg, rgba(28,22,16,0.98), rgba(18,14,10,0.98))", padding: "3px 5px 3px 6px", borderRadius: 4, border: "1px solid #4A3A2A", borderLeft: `3px solid ${color}` }}>
+                      <div key={row.quest.id} style={{ background: "linear-gradient(90deg, rgba(14,22,18,0.98), rgba(9,14,11,0.98))", padding: "3px 5px 3px 6px", borderRadius: 4, border: "1px solid #263B30", borderLeft: `3px solid ${color}` }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                           <span style={{ color, fontSize: 9, fontWeight: "bold" }}>{row.quest.main ? "⭐" : "📜"} {row.quest.title}</span>
                           <span style={{ color, fontSize: 9, fontWeight: "bold" }}>{label}</span>
@@ -2181,8 +2181,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           display: "flex",
           gap: 4,
           marginBottom: 3,
-          background: "rgba(18, 14, 10, 0.94)",
-          border: "1px solid #4A3A2A",
+          background: "rgba(9,14,11, 0.94)",
+          border: "1px solid #263B30",
           borderRadius: 6,
           padding: "3px 4px",
           touchAction: "manipulation",
@@ -2206,7 +2206,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               }
             }}
             style={{
-              background: "linear-gradient(180deg, #3E2723 0%, #21120D 100%)",
+              background: "linear-gradient(180deg, #203128 0%, #111A15 100%)",
               border: "1px solid #FF7043",
               color: "#FFF",
               borderRadius: 4,
@@ -2243,7 +2243,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               }
             }}
             style={{
-              background: "linear-gradient(180deg, #01579B 0%, #002f56 100%)",
+              background: "linear-gradient(180deg, #01579B 0%, #1C3A44 100%)",
               border: "1px solid #29B6F6",
               color: "#FFF",
               borderRadius: 4,
@@ -2272,10 +2272,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             style={{
               background: player.specActive
                 ? "linear-gradient(180deg, #F57F17 0%, #E65100 100%)"
-                : "linear-gradient(180deg, #372A1C 0%, #1F1710 100%)",
-              border: player.specActive ? "1.5px solid #FFD700" : "1px solid #5A442E",
-              color: player.specActive ? "#FFF" : "#FFD700",
-              boxShadow: player.specActive ? "0 0 8px rgba(255,215,0,0.6)" : "none",
+                : "linear-gradient(180deg, #1C2C24 0%, #101814 100%)",
+              border: player.specActive ? "1.5px solid #E0A458" : "1px solid #2E483B",
+              color: player.specActive ? "#FFF" : "#E0A458",
+              boxShadow: player.specActive ? "0 0 8px rgba(224,164,88,0.6)" : "none",
               borderRadius: 4,
               padding: "4px 8px",
               minHeight: 44,
@@ -2327,11 +2327,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 }}
                 style={{
                   background: oathActive
-                    ? "linear-gradient(180deg, #00695C 0%, #003D33 100%)"
-                    : "linear-gradient(180deg, #2A2018 0%, #19130E 100%)",
-                  border: oathActive ? "1.5px solid #00E5FF" : "1px solid #5A442E",
-                  color: oathActive ? "#E0F7FA" : "#C5B9AD",
-                  boxShadow: oathActive ? "0 0 8px rgba(0,229,255,0.45)" : "none",
+                    ? "linear-gradient(180deg, #2E6B5E 0%, #173D33 100%)"
+                    : "linear-gradient(180deg, #15211B 0%, #0D1410 100%)",
+                  border: oathActive ? "1.5px solid #63C7B2" : "1px solid #2E483B",
+                  color: oathActive ? "#E0F7FA" : "#C4BBA6",
+                  boxShadow: oathActive ? "0 0 8px rgba(99,199,178,0.45)" : "none",
                   borderRadius: 4,
                   padding: "4px 8px",
                   minHeight: 32,
@@ -2393,8 +2393,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               forceUpdate();
             }}
             style={{
-              background: "linear-gradient(180deg, #00838F 0%, #006064 100%)",
-              border: "1px solid #00ACC1",
+              background: "linear-gradient(180deg, #3D8578 0%, #2A5F57 100%)",
+              border: "1px solid #4A9E94",
               color: "#FFF",
               borderRadius: 4,
               padding: "3px 8px",
@@ -2419,8 +2419,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               forceUpdate();
             }}
             style={{
-              background: player.autoRetaliate ? "linear-gradient(180deg, #E65100 0%, #BF360C 100%)" : "linear-gradient(180deg, #2A2018 0%, #19130E 100%)",
-              border: player.autoRetaliate ? "1px solid #FF9800" : "1px solid #5A442E",
+              background: player.autoRetaliate ? "linear-gradient(180deg, #E65100 0%, #BF360C 100%)" : "linear-gradient(180deg, #15211B 0%, #0D1410 100%)",
+              border: player.autoRetaliate ? "1px solid #FF9800" : "1px solid #2E483B",
               color: player.autoRetaliate ? "#FFF" : "#AAA",
               borderRadius: 4,
               padding: "3px 8px",
@@ -2445,8 +2445,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           gap: compact ? 1 : 2,
           alignItems: "center",
           minHeight: compact || short ? 48 : undefined,
-          background: "rgba(20, 16, 12, 0.96)",
-          border: "1.5px solid #5A442E",
+          background: "rgba(10,16,13, 0.96)",
+          border: "1.5px solid #2E483B",
           borderRadius: isMainTabOpen ? "0 0 6px 6px" : "6px",
           padding: compact ? "2px 2px" : "2px 3px",
           boxShadow: "0 4px 12px rgba(0,0,0,0.75)",
@@ -2467,8 +2467,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 aria-label={t(tab.label)}
                 onClick={() => toggleTab(tab.id)}
                 style={{
-                  background: isActive ? "linear-gradient(180deg, #6B502F 0%, #2D2015 100%)" : "transparent",
-                  border: isActive ? "1px solid #FFD700" : "1px solid transparent",
+                  background: isActive ? "linear-gradient(180deg, #375546 0%, #17241D 100%)" : "transparent",
+                  border: isActive ? "1px solid #E0A458" : "1px solid transparent",
                   borderRadius: 5,
                   padding: "3px 4px 4px",
                   cursor: "pointer",
@@ -2478,14 +2478,14 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   gap: 1,
                   minWidth: short ? 44 : 26,
                   boxShadow: isActive
-                    ? "0 0 10px rgba(255, 215, 0, 0.45), inset 0 1px 0 rgba(255, 245, 200, 0.25), inset 0 -6px 8px rgba(0,0,0,0.35)"
+                    ? "0 0 10px rgba(224,164,88, 0.45), inset 0 1px 0 rgba(255, 245, 200, 0.25), inset 0 -6px 8px rgba(0,0,0,0.35)"
                     : "none",
                   transform: isActive ? "translateY(-1px)" : "none",
                 }}
                 title={t(tab.label)}
               >
                 <span style={{ fontSize: 13 }}>{tab.icon}</span>
-                <span style={{ color: isActive ? "#FFD700" : "#AAA", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{t(tab.label)}</span>
+                <span style={{ color: isActive ? "#E0A458" : "#AAA", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{t(tab.label)}</span>
               </button>
             );
           })}
@@ -2504,16 +2504,16 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           width: utilityPanel.width,
           maxHeight: `calc(${utilityPanel.maxHeight}px - env(safe-area-inset-bottom))`,
           overflowY: "auto",
-          background: "linear-gradient(180deg, rgba(28, 20, 14, 0.98) 0%, rgba(16, 12, 8, 0.99) 100%)",
-          border: "1px solid #8D6E63",
-          borderTop: "2px solid #FFD700",
+          background: "linear-gradient(180deg, rgba(14,22,18, 0.98) 0%, rgba(8,12,10, 0.99) 100%)",
+          border: "1px solid #7D9684",
+          borderTop: "2px solid #E0A458",
           borderRadius: 6,
           padding: 8,
           zIndex: 35,
-          boxShadow: "0 10px 28px rgba(0,0,0,0.85), 0 0 12px rgba(255,205,60,0.12)",
+          boxShadow: "0 10px 28px rgba(0,0,0,0.85), 0 0 12px rgba(224,164,88,0.12)",
         }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, borderBottom: "1px solid #4A3A2A", paddingBottom: 2 }}>
-            <span style={{ color: "#FFD700", fontSize: 9, fontWeight: "bold" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, borderBottom: "1px solid #263B30", paddingBottom: 2 }}>
+            <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>
               {UTILITY_TABS.find(tab => tab.id === activeTab)?.icon} {t(UTILITY_TABS.find(tab => tab.id === activeTab)?.label ?? "")}
             </span>
             <button aria-label="Close" onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF4444", cursor: "pointer", fontSize: 10, fontWeight: "bold" }}>✕</button>
@@ -2521,9 +2521,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
           {activeTab === "music_player" && (
             <div>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, background: "#120D0A", padding: "4px 6px", borderRadius: 4, border: "1px solid #4A3A2A" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6, background: "#090E0B", padding: "4px 6px", borderRadius: 4, border: "1px solid #263B30" }}>
                 <div>
-                  <span style={{ color: "#00E5FF", fontSize: 9, fontWeight: "bold" }}>Now Playing: </span>
+                  <span style={{ color: "#63C7B2", fontSize: 9, fontWeight: "bold" }}>Now Playing: </span>
                   <span style={{ color: "#FFF", fontSize: 9 }}>{currentTrackPlaying}</span>
                 </div>
                 <button
@@ -2566,7 +2566,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       // Save it, so Options and this panel show one number.
                       onSettingsChanged({ ...settings, volumeMusic: Math.round(v * 100) });
                     }}
-                    style={{ width: 110, accentColor: "#FFD700" }}
+                    style={{ width: 110, accentColor: "#E0A458" }}
                   />
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -2583,7 +2583,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       soundEngine.setSfxVolume(v);
                       onSettingsChanged({ ...settings, volumeSfx: Math.round(v * 100) });
                     }}
-                    style={{ width: 110, accentColor: "#00E5FF" }}
+                    style={{ width: 110, accentColor: "#63C7B2" }}
                   />
                 </div>
               </div>
@@ -2603,8 +2603,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "center",
-                        background: isCurrent ? "#3A2A1A" : "#120D0A",
-                        border: isCurrent ? "1px solid #FFD700" : "1px solid #33271C",
+                        background: isCurrent ? "#1E2E26" : "#090E0B",
+                        border: isCurrent ? "1px solid #E0A458" : "1px solid #1A2821",
                         padding: "3px 6px",
                         borderRadius: 3,
                         cursor: "pointer",
@@ -2612,7 +2612,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     >
                       <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
                         <span style={{ fontSize: 10 }}>{t.emoji}</span>
-                        <span style={{ color: isCurrent ? "#FFD700" : "#FFF", fontSize: 9, fontWeight: isCurrent ? "bold" : "normal" }}>
+                        <span style={{ color: isCurrent ? "#E0A458" : "#FFF", fontSize: 9, fontWeight: isCurrent ? "bold" : "normal" }}>
                           {t.name}
                         </span>
                       </div>
@@ -2629,8 +2629,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <button
                 onClick={() => setShowAdvanced(true)}
                 style={{
-                  width: "100%", background: "#5a4833", border: "1px solid #FFEE33",
-                  color: "#FFEE33", fontSize: 9, fontWeight: "bold", padding: "4px 2px",
+                  width: "100%", background: "#2E483B", border: "1px solid #E8C47A",
+                  color: "#E8C47A", fontSize: 9, fontWeight: "bold", padding: "4px 2px",
                   borderRadius: 3, cursor: "pointer", marginBottom: 6,
                 }}
               >
@@ -2650,12 +2650,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       onClick={() => togglePlugin(item.key as keyof typeof settings.plugins)}
                       style={{
                         display: "flex", justifyContent: "space-between", alignItems: "center",
-                        background: "#120D0A", padding: "3px 4px", borderRadius: 2,
-                        cursor: "pointer", fontSize: 9, border: "1px solid #42372A",
+                        background: "#090E0B", padding: "3px 4px", borderRadius: 2,
+                        cursor: "pointer", fontSize: 9, border: "1px solid #22342B",
                       }}
                     >
-                      <span style={{ color: "#C0B29F" }}>{item.label}</span>
-                      <span style={{ color: enabled ? "#00FF44" : "#FF3333", fontWeight: "bold" }}>
+                      <span style={{ color: "#C1B7A3" }}>{item.label}</span>
+                      <span style={{ color: enabled ? "#7FB45E" : "#FF3333", fontWeight: "bold" }}>
                         {enabled ? "ON" : "OFF"}
                       </span>
                     </div>
@@ -2667,7 +2667,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
           {activeTab === "emotes" && (
             <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ color: "#FFD700", fontSize: 9.5, fontWeight: "bold", textAlign: "center", borderBottom: "1px solid #4A3A2A", paddingBottom: 3 }}>
+              <div style={{ color: "#E0A458", fontSize: 9.5, fontWeight: "bold", textAlign: "center", borderBottom: "1px solid #263B30", paddingBottom: 3 }}>
                 🕺 Hero Emotes
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
@@ -2693,11 +2693,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       forceUpdate();
                     }}
                     style={{
-                      background: "linear-gradient(180deg, #37281C 0%, #1F1710 100%)",
-                      border: "1px solid #6A4E38",
+                      background: "linear-gradient(180deg, #1C2C24 0%, #101814 100%)",
+                      border: "1px solid #375445",
                       borderRadius: 4,
                       padding: "6px 4px",
-                      color: "#F5EDE1",
+                      color: "#ECE0C8",
                       fontSize: 9,
                       fontWeight: "bold",
                       cursor: "pointer",
@@ -2863,11 +2863,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           background: "rgba(0,0,0,0.65)", display: "flex", alignItems: "center", justifyContent: "center",
         }}>
           <div style={{
-            background: "#251E17", border: "2px solid #FFD700", borderRadius: 8,
+            background: "#131D18", border: "2px solid #E0A458", borderRadius: 8,
             width: "min(94vw, 400px)", maxHeight: "85%", display: "flex", flexDirection: "column",
             boxShadow: "0 10px 30px rgba(0,0,0,0.8)",
           }}>
-            <div style={{ padding: "8px 12px", borderBottom: "1px solid #4a3a2a", color: "#FFD700", fontWeight: "bold", fontSize: 12 }}>
+            <div style={{ padding: "8px 12px", borderBottom: "1px solid #263B30", color: "#E0A458", fontWeight: "bold", fontSize: 12 }}>
               🎁 {getItem(casketPrompt).name} — printed odds
             </div>
             <div style={{ overflowY: "auto", padding: 10 }}>
@@ -2877,7 +2877,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               {casketOddsText(casketPrompt).map((row, i) => (
                 <div key={i} style={{ display: "flex", justifyContent: "space-between", gap: 8, padding: "3px 0", borderBottom: "1px solid #3a3a2a" }}>
                   <span style={{ color: "#FFF", fontSize: 10.5 }}>{row.label}</span>
-                  <span style={{ color: "#00E5FF", fontSize: 10, whiteSpace: "nowrap" }}>{row.odds}</span>
+                  <span style={{ color: "#63C7B2", fontSize: 10, whiteSpace: "nowrap" }}>{row.odds}</span>
                 </div>
               ))}
               <button
@@ -2887,7 +2887,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               </button>
               <button
                 onClick={() => setCasketPrompt(null)}
-                style={{ width: "100%", marginTop: 6, padding: "8px 0", background: "#2a2a1a", border: "1px solid #4a3a2a", color: "#AAA", fontSize: 11, cursor: "pointer", borderRadius: 4 }}>
+                style={{ width: "100%", marginTop: 6, padding: "8px 0", background: "#2a2a1a", border: "1px solid #263B30", color: "#AAA", fontSize: 11, cursor: "pointer", borderRadius: 4 }}>
                 Keep it for later
               </button>
             </div>
@@ -2927,8 +2927,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
 const invSlotStyle: React.CSSProperties = {
   width: "100%", aspectRatio: "1", minHeight: 44,
-  background: "linear-gradient(160deg, rgba(40,30,20,0.95) 0%, rgba(16,12,8,0.95) 100%)",
-  border: "1px solid #4E3D2A", borderRadius: 4,
+  background: "linear-gradient(160deg, rgba(20,32,26,0.95) 0%, rgba(8,12,10,0.95) 100%)",
+  border: "1px solid #283E33", borderRadius: 4,
   boxShadow: "inset 0 1px 0 rgba(255,235,190,0.07), inset 0 -6px 10px rgba(0,0,0,0.35)",
   display: "flex", alignItems: "center", justifyContent: "center",
   position: "relative", cursor: "pointer",
@@ -2936,15 +2936,15 @@ const invSlotStyle: React.CSSProperties = {
 
 const equipSlotStyle: React.CSSProperties = {
   width: "100%", aspectRatio: "1", minHeight: 44,
-  background: "linear-gradient(160deg, rgba(46,34,22,0.95) 0%, rgba(18,13,9,0.95) 100%)",
-  border: "1px solid #6B5535", borderRadius: 4,
+  background: "linear-gradient(160deg, rgba(23,36,30,0.95) 0%, rgba(9,14,11,0.95) 100%)",
+  border: "1px solid #375546", borderRadius: 4,
   boxShadow: "inset 0 1px 0 rgba(255,225,160,0.10), inset 0 -6px 10px rgba(0,0,0,0.38)",
   display: "flex", alignItems: "center", justifyContent: "center",
   cursor: "pointer",
 };
 
 const stackCountStyle: React.CSSProperties = {
-  position: "absolute", top: 1, left: 2, color: "#FFD700",
+  position: "absolute", top: 1, left: 2, color: "#E0A458",
   fontSize: 9, fontWeight: "bold", textShadow: "1px 1px 2px #000",
   background: "rgba(0,0,0,0.6)", padding: "0 2px", borderRadius: 3,
 };
