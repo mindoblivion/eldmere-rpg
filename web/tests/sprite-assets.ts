@@ -74,10 +74,18 @@ const spriteMarkup = renderToStaticMarkup(createElement(Fragment, null,
   createElement(ProceduralSprite, { id: "iron_sword", size: 32 }),
   createElement(ProceduralSprite, { id: "dragon", kind: "creature", size: 48 }),
   createElement(ProceduralSprite, { id: "steel_armor", kind: "armor", size: 64 }),
+  createElement(ProceduralSprite, { id: "iron_ore", size: 32 }),
+  createElement(ProceduralSprite, { id: "treasure_map", size: 32 }),
+  createElement(ProceduralSprite, { id: "blue_gem", size: 32 }),
 ));
 const gradientIds = [...spriteMarkup.matchAll(/id="(eldmere-(?:metal|glow)-[^"]+)"/g)].map(match => match[1]);
 assert.equal(gradientIds.length, 6, "each procedural sprite defines two SVG gradients");
 assert.equal(new Set(gradientIds).size, gradientIds.length, "procedural sprite gradient IDs are unique per instance");
-assert.equal((spriteMarkup.match(/<svg/g) || []).length, 3, "item, creature and armor fallback sprites render");
+assert.equal((spriteMarkup.match(/<svg/g) || []).length, 6, "all procedural glyph categories render");
+// Every SVG paint-server reference must resolve to a gradient defined by that
+// same server-rendered sprite collection; this catches stale hard-coded IDs.
+const gradientRefs = [...spriteMarkup.matchAll(/url\(#([^)]*)\)/g)].map(match => match[1]);
+assert.ok(gradientRefs.length >= 6, "procedural glyphs reference their generated gradients");
+assert.ok(gradientRefs.every(id => gradientIds.includes(id)), "all SVG gradient references resolve to defined unique IDs");
 
 console.log("PASS  sprite asset path mappings, aliases, casing and unknown-ID fallbacks");
