@@ -19,6 +19,7 @@ import { ZONES } from "../src/data/zones";
 import { STORY_QUESTS } from "../src/storyEngine";
 import { PETS_DATABASE, SLAYER_BOUNTY_OPTIONS, SKILLS } from "../src/data/gameConfig";
 import { createInitialState } from "../src/engine";
+import { CHANGELOG } from "../src/changelog";
 
 const ROOT = join(import.meta.dirname ?? ".", "..", "..");
 const LISTING = readFileSync(join(ROOT, "LISTING.md"), "utf8");
@@ -225,6 +226,24 @@ check("no stray title art outside web/src/assets",
   !existsSync(join(ROOT, "app", "src", "main", "res", "drawable",
     "title_bg_1797028771441.jpg")) &&
   existsSync(join(ROOT, "web", "src", "assets", "title_bg.jpg")));
+
+// Changelog: the HUD More drawer shows the newest entry, so versions must
+// stay newest-first and every line must fit a phone-width drawer.
+const versionKey = (v: string) => v.split(".").map(n => Number(n) || 0);
+const newestFirst = CHANGELOG.every((entry, i) => {
+  if (i === 0) return true;
+  const a = versionKey(CHANGELOG[i - 1].version), b = versionKey(entry.version);
+  for (let j = 0; j < Math.max(a.length, b.length); j++) {
+    if ((a[j] ?? 0) !== (b[j] ?? 0)) return (a[j] ?? 0) > (b[j] ?? 0);
+  }
+  return false;
+});
+check("changelog versions are newest-first", newestFirst,
+  CHANGELOG.map(e => e.version).join(" > "));
+check("changelog lines fit the More drawer",
+  CHANGELOG.every(e => e.lines.length >= 1 && e.lines.length <= 4 &&
+    e.lines.every(l => l.length <= 80)),
+  `newest ${CHANGELOG[0]?.version} has ${CHANGELOG[0]?.lines.length} lines`);
 
 console.log(failures === 0 ? "\nRelease gate passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

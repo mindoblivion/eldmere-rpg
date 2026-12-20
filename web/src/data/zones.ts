@@ -96,6 +96,13 @@ function createStarterIsle(): ZoneDefinition {
     { id: "blender_crystal_cluster", tileX: 16, tileY: 5 },
     { id: "blender_mushroom_cluster", tileX: 3, tileY: 12 },
     { id: "blender_fishing_rack", tileX: 8, tileY: 17 },
+    // Blender wave3 dressing (Dec 19): lantern keeper greeting by the
+    // dock path, rune gate on the north grass, alembic still by the
+    // cooking area, rowboat moored by the departure dock.
+    { id: "blender_lantern_keeper", tileX: 9, tileY: 16 },
+    { id: "blender_rune_gate", tileX: 5, tileY: 4 },
+    { id: "blender_alembic_still", tileX: 11, tileY: 8 },
+    { id: "blender_rowboat", tileX: 10, tileY: 17 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -305,6 +312,13 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "blender_mushroom_cluster", tileX: 13, tileY: 7 },
     { id: "blender_beehive", tileX: 9, tileY: 33 },
     { id: "blender_fishing_rack", tileX: 29, tileY: 13 },
+    // Blender wave3 dressing (Dec 19): lantern keeper east of the
+    // plaza, rune gate north-west, alembic still west of the market,
+    // rowboat below the dock rack.
+    { id: "blender_lantern_keeper", tileX: 26, tileY: 13 },
+    { id: "blender_rune_gate", tileX: 15, tileY: 6 },
+    { id: "blender_alembic_still", tileX: 15, tileY: 15 },
+    { id: "blender_rowboat", tileX: 28, tileY: 14 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
