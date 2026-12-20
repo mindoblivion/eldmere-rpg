@@ -1121,7 +1121,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {(compact || short) && (
             <button
               onClick={() => setShowMoreActions(v => !v)}
-              style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, cursor: "pointer" }}
+              aria-expanded={showMoreActions}
+              aria-haspopup="true"
+              aria-label="More actions"
+              style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
               title="More actions"
             >
               ⋯ More
@@ -1172,6 +1175,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <button onClick={() => { setShowGuild(true); setShowMoreActions(false); }} style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
             <button onClick={() => { setShowThorns(true); setShowMoreActions(false); }} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
             <button onClick={() => { setShowCrypts(true); setShowMoreActions(false); }} style={{ background: "#203128", border: "1px solid #ECE0C8", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
+            <button onClick={() => { setShowWorkshopDialog(true); setShowMoreActions(false); }} style={{ background: "#283E33", border: "1px solid #E0B498", color: "#ECD9B8", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Artisan Crafting & Fletching">🛠️ Craft</button>
             <button onClick={() => { setShowRecords(true); setShowMoreActions(false); }} style={{ background: "#1E4A3E", border: "1px solid #4FAE9D", color: "#63C7B2", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
           </div>
         )}
@@ -2398,6 +2402,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <button
                 key={tab.id}
                 className="hud-tab-btn"
+                aria-pressed={isActive}
+                aria-label={t(tab.label)}
                 onClick={() => toggleTab(tab.id)}
                 style={{
                   background: isActive ? "linear-gradient(180deg, #375546 0%, #17241D 100%)" : "transparent",
