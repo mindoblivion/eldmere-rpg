@@ -1146,7 +1146,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {/* On wider screens keep the secondary actions inline. */}
           {!(compact || short) && (
             <>
-              <button onClick={() => setShowMarket(true)} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
+              <button onClick={() => setShowMarket(true)} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#ECE0C8", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
               <button onClick={() => setShowHonours(true)} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#1A0D00", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
               <button onClick={() => setShowAlbum(true)} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
               <button onClick={() => setShowGuild(true)} style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
@@ -1166,7 +1166,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             minWidth: 176, maxHeight: "calc(100vh - 72px)", overflowY: "auto",
             maxWidth: "calc(100vw - 140px)",
           }}>
-            <button onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
+            <button onClick={() => { setShowMarket(true); setShowMoreActions(false); }} style={{ background: "#1B5E20", border: "1px solid #4CAF50", color: "#ECE0C8", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Brindle Grand Market">⚖️ Market</button>
             <button onClick={() => { setShowHonours(true); setShowMoreActions(false); }} style={{ background: "#E65100", border: "1px solid #FF9800", color: "#1A0D00", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Battle Honours">🏆 Honours</button>
             <button onClick={() => { setShowAlbum(true); setShowMoreActions(false); }} style={{ background: "#4A148C", border: "1px solid #AB47BC", color: "#EA80FC", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Treasure Album">📖 Log</button>
             <button onClick={() => { setShowGuild(true); setShowMoreActions(false); }} style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
