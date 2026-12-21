@@ -173,3 +173,9 @@ and screenshots. Read the screenshots first: they show the HUD at 640x360 and
 - Ported the smoked-oak / aged-brass landscape HUD treatment and the compact 560–699px landscape target/toast lane to a clean branch based on current main, rather than merging the diverged historical feature branch.
 - Added sprite-path and procedural-render regression coverage to `npm run test:all`, and extended browser smoke viewports to include 560×360 and 699×420.
 - Validation is pending on the new clean branch. No real-phone touch/safe-area acceptance or production-signed AAB is claimed.
+
+## 2026-12-20 — procedural sprites and landscape HUD merged
+
+PR #21 merged to main as `b888aaff99a44ed82eaf375eab25d7d8d7304363`. Missing item, creature and armor artwork now has offline procedural SVG fallbacks; the original WebP sprite archive is optional. The mobile-landscape HUD refinements and regression coverage are included.
+
+Post-merge CI: run `50697197809` passed production build, full tests, Chromium landscape smoke and performance. Android run `50697197746` passed debug APK, release rehearsal packaging, signature/R8 bridge checks and emulator launch. The release rehearsal uses a throwaway key and is not a Play upload. Production signing was skipped because no owner upload key was provided. Remaining gates: physical Android landscape/touch/device acceptance and production-signed AAB using the confirmed upload key.
