@@ -32,6 +32,8 @@
       }
       body {
         font-family: system-ui, Roboto, 'Segoe UI', Tahoma, sans-serif;
+        --font-display: 'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;
+        --font-body: system-ui,Roboto,'Segoe UI',Tahoma,sans-serif;
         -webkit-tap-highlight-color: transparent;
         touch-action: manipulation;
         background: radial-gradient(120% 90% at 50% 10%, #2A1A10 0%, #140E0A 55%, #0B0705 100%);
@@ -76,6 +78,11 @@
          readers announce its label; it is not itself a control, so it
          gets no ring (its first Tab stop does). */
       [role="dialog"]:focus { outline: none; }
+      button { transition: filter 120ms ease, transform 120ms ease; font-variant-numeric: tabular-nums; }
+      button:active { filter: brightness(1.18); transform: translateY(1px) scale(.985); }
+      h1,h2,h3 { font-family: var(--font-display); letter-spacing: .02em; }
+      ::selection { background: rgba(224,164,88,.45); }
+      * { scrollbar-width: thin; scrollbar-color: #7d9684 #0b1713; }
       @media (forced-colors: active) {
         button:focus-visible, input:focus-visible, [tabindex]:focus-visible,
         [role="button"]:focus-visible { outline-color: Highlight !important; box-shadow: none !important; }
