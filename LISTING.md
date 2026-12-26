@@ -1,4 +1,4 @@
-# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-15)
+# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-26)
 
 Title (23/30): Eldmere: The Ninth Oath
 Short description (75/80): Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
@@ -24,10 +24,13 @@ out and the dead are restless.
   the Lantern Watch to Grandmaster of Eldmere, build your own hero's cottage,
   found a solo guild hall, collect pets and fill your Treasure Album
 • Trade with Brindle's market merchants and gear up at your own pace
+• Carry a lantern into the dark places: set it down where you need the
+  light, relight it when it goes out, and relight Brindle's nine lanterns
+  quest by quest
 
 The world: 16 regions, 292 items, 24 skills + 3 oath skills, 8 story quests + 13 side quests
 (21 quests, 40 quest points in all), 7 bounties, 8 pets, 13 Boss Codex bosses
-and 26 lore codex entries.
+and 27 lore codex entries.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
 There are no accounts, no ads, and no in-app purchases. Your hero and progress

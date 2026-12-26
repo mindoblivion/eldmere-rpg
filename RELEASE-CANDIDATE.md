@@ -28,7 +28,7 @@ it says so with a date.
   (8 story + 13 side), **40 quest points** (27 story + 13 side),
   **13 Boss Codex bosses** (`web/src/data/bossCodex.ts`; Magmaw is a
   further boss stat block outside the Codex, so always say "Boss Codex
-  bosses", never "13 bosses" flat), **26 lore codex entries**,
+  bosses", never "13 bosses" flat), **27 lore codex entries**,
   24 skills + 3 oath skills, 16 regions, 292 items, 7 bounties, 8 pets.
 - [x] `npm run test:release` now checks total/side quests, QP, Boss
   Codex and lore codex counts and the store-promo captions, not just
