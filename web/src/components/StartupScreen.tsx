@@ -9,7 +9,7 @@ import { t, setLanguage } from "../i18n";
 import { particleCount } from "../mobile";
 import { readErrorLog, errorLogText } from "../errorLog";
 import titleBg from "../assets/title_bg.jpg";
-import { soundEngine } from "../audio";
+import { soundEngine, applyAudioSettings } from "../audio";
 import { DEFAULT_STARTUP_APPEARANCE, sanitizeStartupAppearance, type StartupAppearance } from "../startupCharacter";
 import { HeroFigure, CrestGlyph } from "./HeroFigure";
 
@@ -218,6 +218,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
   const handleSettingsChanged = (newSettings: GameSettings) => {
     setLanguage(newSettings.language);
     setSettings(newSettings);
+    applyAudioSettings(newSettings); // title music obeys Options at once
   };
 
   const handlePlayNow = useCallback(() => {
@@ -784,7 +785,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               DISPLAY: <strong style={{ color: "#4CAF50" }}>{settings.videoQuality.toUpperCase()}</strong>
             </span>
             <span style={{ fontSize: 9, color: "#A1887F" }}>
-              AUDIO: <strong style={{ color: "#FFD54F" }}>{settings.volumeMusic > 0 ? t("ENABLED") : t("MUTED")}</strong>
+              AUDIO: <strong style={{ color: "#FFD54F" }}>{!settings.muted && settings.volumeMusic > 0 ? t("ENABLED") : t("MUTED")}</strong>
             </span>
             <span style={{ fontSize: 9, color: "#A1887F" }}>
               FILTER: <strong style={{ color: "#81D4FA" }}>{settings.screenFilter.toUpperCase()}</strong>

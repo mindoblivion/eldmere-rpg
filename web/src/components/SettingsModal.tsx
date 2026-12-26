@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings } from "../settings";
 import { t, setLanguage } from "../i18n";
-import { deleteSave, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile } from "../saveSlots";
+import { deleteSave, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile, suspendAutosave } from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
 
 interface SettingsModalProps {
@@ -258,8 +258,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   <button
                     onClick={() => {
                       if (confirm(t("Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!"))) {
-                        localStorage.removeItem("dungeon_quest_player_save");
-                        window.location.reload();
+                        // deleteSave clears main + backup + quarantine and
+                        // verifies. Suspend autosave before reloading, or the
+                        // pagehide autosave writes the in-memory hero straight
+                        // back and the wipe silently undoes itself.
+                        if (deleteSave()) { suspendAutosave(); window.location.reload(); }
+                        else alert(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
                       }
                     }}
                     style={{
@@ -313,6 +317,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
                 <div style={{ ...sliderContainerStyle, marginTop: 16 }}>
                   <label style={{ display: "flex", justifyContent: "space-between", color: "#FFF", fontSize: 11, cursor: "pointer" }}>
+                    <span>🔇 {t("Mute all sound")}</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.muted}
+                      onChange={(e) => updateSetting(s => { s.muted = e.target.checked; })}
+                    />
+                  </label>
+                </div>
+
+                <div style={{ ...sliderContainerStyle, marginTop: 16 }}>
+                  <label style={{ display: "flex", justifyContent: "space-between", color: "#FFF", fontSize: 11, cursor: "pointer" }}>
                     <span>🗣️ {t("NPC Voices")}</span>
                     <input
                       type="checkbox"
@@ -323,7 +338,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <p style={{ fontSize: 9, color: "#9E8F80", marginTop: 16 }}>
-                  {t("🔊 Rest assured that ambient noises and battle hit markers scale directly with SFX options.")}
+                  {t("Music, effects, ambience and NPC voices follow these controls. Mute is remembered between sessions.")}
+                </p>
+                <p style={{ fontSize: 9, color: "#9E8F80", marginTop: 8 }}>
+                  {t("Language: English only.")}
                 </p>
               </div>
             )}
@@ -355,6 +373,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                           input.value = "";
                           return;
                         }
+                        // Suspend first: the reload's pagehide autosave would
+                        // otherwise overwrite the imported hero with the
+                        // in-memory one.
+                        suspendAutosave();
                         location.reload();
                       }).catch(() => {
                         setFileMsg(t("That file could not be read. Your hero is unchanged."));
@@ -370,16 +392,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   {hasSaveBackup() && (
                     <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227" }} onClick={() => {
                       if (confirm(t("Restore the last backup? Your current save is kept as the new backup."))) {
-                        if (restoreSaveBackup()) location.reload();
+                        if (restoreSaveBackup()) { suspendAutosave(); location.reload(); }
                         else alert(t("There is no backup to restore."));
                       }
                     }}>↩️ {t("Restore last backup")}</button>
                   )}
                   <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                     if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
-                      // Clear and verify every save copy before reloading (after the core save-flow repair).
-                      // On failure, keep autosave suspended and leave the player informed.
-                      if (deleteSave()) location.reload();
+                      // Clear and verify every save copy before reloading.
+                      // deleteSave resumes autosave on success (a fresh hero
+                      // in the same session must be able to save), so suspend
+                      // it again here: the reload's pagehide autosave would
+                      // otherwise resurrect the deleted hero. On failure,
+                      // autosave stays suspended and the player is informed.
+                      if (deleteSave()) { suspendAutosave(); location.reload(); }
                       else alert(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
                     }
                   }}>🗑️ {t("Delete save")}</button>
