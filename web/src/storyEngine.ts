@@ -4,7 +4,7 @@
 // separate Embermaw step machine were removed; every quest, its objectives,
 // rewards, gating and the HUD tracker live here.
 import type { GameState, PlayerState } from "./engine";
-import { addChat, addToInventory, addXp, countItem, removeFromInventory, markLanternReveal, refillOathFlask, ensureOathModes, noteLedger } from "./engine";
+import { addChat, addToInventory, addXp, countItem, removeFromInventory, markLanternReveal, refillOathFlask, ensureOathModes, noteLedger, noteQuestDimming } from "./engine";
 import { recordStoryCompletion, badgeDef, FINAL_MAIN_QUEST_ID } from "./oathModes";
 import { DEEPENING_RULES_TEXT } from "./deepening";
 import { KINDLED_RULES_TEXT, DIFFICULTY_RULES_TEXT } from "./kindled";
@@ -140,19 +140,19 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 1,
     title: "The Unlit Hearth",
     main: true,
-    summary: "The town hearth in Brindle is growing dim. Head Cook Bram needs prime ingredients to fuel the tavern fire and feed the incoming refugees.",
+    summary: "Brindle's hearth-lantern has gone cold and the refugee queue is hungry. Head Cook Bram will bake ember loaves to relight it — if you fetch what the ovens need.",
     intro: [
-      "Head Cook: 'The hearth is down to its last embers, and the refugees queue at the door.'",
-      "'Three things will feed this fire: flour from the mill bin, an egg from the roost, and milk from the meadow cow.'",
+      "Head Cook: 'No ember loaves, no hearth-lantern — and that queue has not eaten since the road closed.'",
+      "'Fetch stone-milled flour from the bakery bin, a warm egg from the roost, and a pail of morning milk from the pasture. The ovens do the rest.'",
     ],
     completeText: [
-      "Head Cook: 'Flour, egg and milk — the hearth burns bright again!'",
+      "Head Cook: 'Ember loaves in the oven and the hearth-lantern lit. The queue eats tonight.'",
     ],
     giverNpc: "npc_cook",
     objectives: [
-      { text: "Collect Top-quality Flour from the mill bin", kind: "item", target: "top_quality_flour", countNeeded: 1, hint: "North-West Bakery" },
-      { text: "Collect a Super-fresh Egg from the roost", kind: "item", target: "super_fresh_egg", countNeeded: 1, hint: "South-East Chicken coop" },
-      { text: "Collect Fresh Milk from the meadow cow", kind: "item", target: "fresh_milk", countNeeded: 1, hint: "South-West Pasture" },
+      { text: "Collect Stone-milled Hearth Flour from the bakery bin", kind: "item", target: "top_quality_flour", countNeeded: 1, hint: "North-West Bakery" },
+      { text: "Collect a Warm Roost Egg", kind: "item", target: "super_fresh_egg", countNeeded: 1, hint: "South-East Chicken coop" },
+      { text: "Collect a Pail of Morning Milk from the pasture cow", kind: "item", target: "fresh_milk", countNeeded: 1, hint: "South-West Pasture" },
     ],
     rewardCoins: 500,
     rewardXpSkill: "cooking",
@@ -167,20 +167,20 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 1,
     title: "Whispers in the Crypt",
     main: true,
-    summary: "Father Joshua warns that the Restless Spirit of Warden Sella wanders the graveyard because her burial skull was plundered by Crypt Reavers.",
+    summary: "Warden Sella's watch never ended: crypt reavers stole the oath medallion she must present to close it. Recover it, and let her stand down.",
     intro: [
-      "Father Joshua: 'Warden Sella cannot rest. Her burial skull was taken into the crypt.'",
-      "'Wear the Ghostspeak Amulet so she can hear you, then return what was stolen.'",
+      "Father Joshua: 'Sella still walks her old watch. Reavers took her oath medallion into the crypt, and without it she cannot be relieved.'",
+      "'Wear the Warden's Listening Charm so her oath-words reach you, then bring the medallion back to her.'",
     ],
     completeText: [
-      "Father Joshua: 'The wailing has stopped. Sella rests at last.'",
+      "Father Joshua: 'Her watch is closed and the graveyard is quiet. Well relieved, oathsworn.'",
     ],
     giverNpc: "npc_priest",
     turnInNpc: "npc_ghost",
     giveOnStart: ["ghostspeak_amulet"],
     objectives: [
-      { text: "Retrieve the Golden Skull from the Graveyard Crypt", kind: "item", target: "golden_skull", countNeeded: 1, hint: "Graveyard Crypt" },
-      { text: "Wear the Ghostspeak Amulet and speak with Sella", kind: "talk", target: "npc_ghost", countNeeded: 1, hint: "North Graveyard", requiresEquipped: "ghostspeak_amulet" },
+      { text: "Retrieve Sella's Oath Medallion from the Graveyard Crypt", kind: "item", target: "golden_skull", countNeeded: 1, hint: "Graveyard Crypt" },
+      { text: "Wear the Warden's Listening Charm and relieve Sella of her watch", kind: "talk", target: "npc_ghost", countNeeded: 1, hint: "North Graveyard", requiresEquipped: "ghostspeak_amulet" },
     ],
     rewardCoins: 1200,
     rewardXpSkill: "prayer",
@@ -225,10 +225,10 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 2,
     title: "The Sea Wraith's Call",
     main: true,
-    summary: "Captain Bram's coastal cutter was battered by volcanic storm winds. Bring planks and nails to make her seaworthy.",
+    summary: "Storm winds split the hull of Bram's lantern ferry. Bring oak strakes and hull nails so the crossing to Cindervale can resume.",
     intro: [
-      "Captain Bram: 'She'll not sail to Cindervale with a split hull.'",
-      "'Oak planks and steel nails, and I'll have her floating by dusk.'",
+      "Captain Bram: 'The lantern ferry took the storm broadside. Her hull is split along the strakes.'",
+      "'Three oak strake planks and ten hull nails, and she crosses to Cindervale again by dusk.'",
     ],
     completeText: [
       "Captain Bram: 'She floats true again. Board when you are ready.'",
@@ -236,8 +236,8 @@ export const STORY_QUESTS: StoryQuest[] = [
     giverNpc: "npc_captain_bram",
     requires: "act1_blade_of_the_oath",
     objectives: [
-      { text: "Supply 3 Oak Planks to Captain Bram", kind: "item", target: "plank_oak", countNeeded: 3, hint: "Brindle General Store" },
-      { text: "Supply 10 Steel Nails to Captain Bram", kind: "item", target: "steel_nails", countNeeded: 10, hint: "Brindle General Store" },
+      { text: "Supply 3 Oak Strake Planks to Captain Bram", kind: "item", target: "plank_oak", countNeeded: 3, hint: "Brindle General Store" },
+      { text: "Supply 10 Hull Nails to Captain Bram", kind: "item", target: "steel_nails", countNeeded: 10, hint: "Brindle General Store" },
     ],
     rewardCoins: 2500,
     rewardXpSkill: "construction",
@@ -252,13 +252,13 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 2,
     title: "Embermaw's Caldera",
     main: true,
-    summary: "Sail across the boiling strait to Cindervale Isle and face the fire-breathing Cinderwyrm Embermaw to reclaim the Second Lantern.",
+    summary: "Cross the strait to Cindervale and drive the Cinderwyrm Embermaw from the Second Lantern it has claimed as a nest.",
     intro: [
-      "Captain Bram: 'The strait boils, but the ship is ready.'",
-      "'Take the Cindervale ship from the eastern dock. Do not sail without that shield.'",
+      "Captain Bram: 'The ferry is sound and the strait is calm enough. Embermaw nests around the Second Lantern, so its breath guards the flame.'",
+      "'Take the lantern ferry from the eastern dock, and keep that emberward shield raised when the wyrm breathes.'",
     ],
     completeText: [
-      "Captain Bram: 'The wyrm is dead and the second lantern burns.'",
+      "Captain Bram: 'The nest is broken and the Second Lantern burns over the strait again.'",
     ],
     giverNpc: "npc_captain_bram",
     requires: "act2_rebuilding_the_sea_cutter",
@@ -563,13 +563,13 @@ export const STORY_QUESTS: StoryQuest[] = [
     summary: "Wren, the agility master, only trains runners who can earn their marks. Prove your feet on the Brindle course.",
     intro: [
       "Wren: 'Featherstep cloth is wasted on heavy feet.'",
-      "'Earn ten Marks of Grace on the course and I will call you a runner.'",
+      "'Earn ten Rooftop Tokens on the course and I will call you a runner.'",
     ],
     completeText: ["Wren: 'Light feet, quick heart. The rooftops know you now.'"],
     giverNpc: "npc_grace",
     requires: "act1_blade_of_the_oath",
     objectives: [
-      { text: "Bring 10 Marks of Grace to Wren", kind: "item", target: "mark_of_grace", countNeeded: 10, hint: "Brindle agility course" },
+      { text: "Bring 10 Rooftop Tokens to Wren", kind: "item", target: "mark_of_grace", countNeeded: 10, hint: "Brindle agility course" },
     ],
     rewardCoins: 4000,
     rewardXpSkill: "agility",
@@ -584,16 +584,16 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 4,
     title: "Blood in the Crypt",
     main: false,
-    summary: "Mutated bloodfiends nest in the Slayer Crypt and grow bolder by the night. Slayer Master Vannor wants two of them put down.",
+    summary: "Crypt sump-leeches nest in the Slayer Crypt and grow bolder by the night. Slayer Master Vannor wants two of them put down.",
     intro: [
-      "Slayer Master Vannor: 'Bloodfiends in my crypt. Bold ones, too.'",
+      "Slayer Master Vannor: 'Sump-leeches in my crypt. Bold ones, too.'",
       "'Put down two and the slayers can work in peace.'",
     ],
     completeText: ["Slayer Master Vannor: 'Clean work. The crypt breathes easier.'"],
     giverNpc: "npc_slayer_master",
     requires: "act4_sigil_of_the_wild",
     objectives: [
-      { text: "Defeat 2 Mutated Bloodfiends in the Slayer Crypt", kind: "kill", target: "bloodfiend", countNeeded: 2, hint: "Slayer Crypt" },
+      { text: "Defeat 2 Crypt Sump-Leeches in the Slayer Crypt", kind: "kill", target: "bloodfiend", countNeeded: 2, hint: "Slayer Crypt" },
     ],
     rewardCoins: 20000,
     rewardXpSkill: "slayer",
@@ -601,7 +601,7 @@ export const STORY_QUESTS: StoryQuest[] = [
     rewardXp2Skill: "hunting",
     rewardXp2Amount: 6000,
     rewardItem: "super_combat_potion",
-    rewardTitle: "Bloodfiend Bane",
+    rewardTitle: "Sump-Leech Bane",
     qp: 1,
   },
   {
@@ -636,13 +636,13 @@ export const STORY_QUESTS: StoryQuest[] = [
     summary: "Father Joshua tends the chapel graves, but restless bones keep turning up in the churchyard. He asks for them to be gathered and laid to rest properly.",
     intro: [
       "Father Joshua: 'The churchyard gives up its dead too easily these days.'",
-      "'Gather ten big bones and I will see them rested with prayer.'",
+      "'Gather ten heavy chapel bones and I will see them rested with prayer.'",
     ],
     completeText: ["Father Joshua: 'They rest now. The chapel is quieter for your kindness.'"],
     giverNpc: "npc_priest",
     requires: "act1_the_unlit_hearth",
     objectives: [
-      { text: "Bring 10 Big Bones to Father Joshua", kind: "item", target: "big_bones", countNeeded: 10, hint: "Giants and crypt beasts drop them" },
+      { text: "Bring 10 Heavy Chapel Bones to Father Joshua", kind: "item", target: "big_bones", countNeeded: 10, hint: "Giants and crypt beasts drop them" },
     ],
     rewardCoins: 2500,
     rewardXpSkill: "prayer",
@@ -681,16 +681,16 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 4,
     title: "The Beast Below",
     main: false,
-    summary: "A dark beast prowls the Slayer Crypt, and even the Restless Spirit fears its tread. Put it down so the dead can rest.",
+    summary: "The Hollowhorn prowls the Slayer Crypt, and even Sella's shade fears its tread. Put it down so the dead can rest.",
     intro: [
-      "Restless Spirit: 'Something below hunts even the dead. I hear its hooves.'",
-      "'Slay the dark beast in the crypt, and we shall all sleep.'",
+      "Sella, Unquiet Warden: 'Something below hunts even the dead. I hear its hooves on the deep floor.'",
+      "'Slay the Hollowhorn in the crypt, and we shall all sleep.'",
     ],
-    completeText: ["Restless Spirit: 'The hooves are silent. Rest, at last, for all of us.'"],
+    completeText: ["Sella, Unquiet Warden: 'The hooves are silent. Rest, at last, for all of us.'"],
     giverNpc: "npc_ghost",
     requires: "act4_sigil_of_the_wild",
     objectives: [
-      { text: "Defeat the Dark Beast in the Slayer Crypt", kind: "kill", target: "dark_beast", countNeeded: 1, hint: "Slayer Crypt, deep floor" },
+      { text: "Defeat the Hollowhorn in the Slayer Crypt", kind: "kill", target: "dark_beast", countNeeded: 1, hint: "Slayer Crypt, deep floor" },
     ],
     rewardCoins: 25000,
     rewardXpSkill: "slayer",
@@ -727,20 +727,20 @@ export const CODEX_ENTRIES = [
   // Bestiary
   { id: "codex_grimjaw", title: "Grimjaw, the Goblin Warlord", category: "Bestiary", body: "A goblin chief with a crown of stolen spoons. He raids grain wagons south of Brindle and calls it a tax. He keeps his best loot in the lair behind the southern wall." },
   { id: "codex_embermaw", title: "Embermaw the Cinderwyrm", category: "Bestiary", body: "A green wyrm that sleeps in the caldera of Cindervale. Its breath melts stone, and its scales shrug off common steel. The old ferrymen say it wakes when the mountain hums." },
-  { id: "codex_malakor", title: "Malakor the Deathless", category: "Bestiary", body: "A warlord who lost a war and refused the grave. His bones guard the graveyard crypt and the altar that holds Warden Sella's skull. Magic cuts him deeper than steel — his magic defence is his weakest." },
+  { id: "codex_malakor", title: "Malakor the Deathless", category: "Bestiary", body: "A warlord who lost a war and refused the grave. His bones guard the graveyard crypt and the altar where the reavers left Warden Sella's oath medallion. Magic cuts him deeper than steel — his magic defence is his weakest." },
 
   // History
   { id: "codex_wardens", title: "The Warden Order", category: "History", body: "The first keepers of the Brindle graves. Each warden swore to guard one name and one stone. Their sigils still mark the chapel floor, and their spirits still ask for their due." },
-  { id: "codex_cindervale_ferry", title: "The Cindervale Ferry", category: "History", body: "A small ship that crosses the strait to the volcanic isle. Captain Bram will not sail a leaky hull, so he asks for oak planks and steel nails first. The crossing takes one tide." },
+  { id: "codex_cindervale_ferry", title: "The Cindervale Ferry", category: "History", body: "A small ship that crosses the strait to the volcanic isle. Captain Bram will not sail a leaky hull, so he asks for oak strakes and hull nails first. The crossing takes one tide." },
   { id: "codex_grand_market", title: "The Grand Market", category: "History", body: "A trading board run by the market clerk beside the Brindle bank. Prices move with what heroes bring back from the wilds. The clerk keeps every offer in a ledger, and the ledger never sleeps." },
 
   // Magic and lore
   { id: "codex_ninth_lantern", title: "The Ninth Lantern", category: "Magic", body: "The lantern that has no city. It is lit only when a lone hero carries a spark into a place with no light. When it burns, the eight city lanterns burn a little brighter. The ninth keeper is never named in advance." },
   { id: "codex_slayer_crypt", title: "The Slayer Crypt", category: "Geography", body: "A dungeon under the hill where Brindle's slayers earn their name. Cave bats roost in its rafters and worse things pace its floors. Father Joshua can hear the bats from his chapel." },
   { id: "codex_ashreading", title: "Ashreading", category: "Lore", body: "Kolvar's art: reading the names of the fallen in cooled ash. He says ash remembers everyone it has touched, and that a kind reader is remembered kindly in return." },
-  { id: "codex_bloodfiends", title: "Mutated Bloodfiends", category: "Bestiary", body: "Bloated beasts that nest in the Slayer Crypt and feed on whatever the dark provides. Slayers cull them before they grow bold enough to hunt the chapel road." },
-  { id: "codex_marks_of_grace", title: "Marks of Grace", category: "Lore", body: "Small tokens Wren awards for clean laps of the Brindle agility course. Runners trade them for Featherstep cloth, light enough to cross a rooftop without waking the tiles." },
-  { id: "codex_dark_beast", title: "The Dark Beast", category: "Bestiary", body: "A ferocious predator from the underworld that prowls the deep floor of the Slayer Crypt. Even the restless dead keep clear of its hooves. Slayers who face it bring prayer and their best steel." },
+  { id: "codex_bloodfiends", title: "Crypt Sump-Leeches", category: "Bestiary", body: "Bloated sump-dwellers that nest in the Slayer Crypt and feed on whatever the dark provides. Slayers cull them before they grow bold enough to hunt the chapel road." },
+  { id: "codex_marks_of_grace", title: "Rooftop Tokens", category: "Lore", body: "Small tokens Wren awards for clean laps of the Brindle agility course. Runners trade them for Featherstep cloth, light enough to cross a rooftop without waking the tiles." },
+  { id: "codex_dark_beast", title: "The Hollowhorn", category: "Bestiary", body: "A horned predator of the deep dark that prowls the lowest floor of the Slayer Crypt. Even the restless dead keep clear of its hooves. Slayers who face it bring prayer and their best steel." },
   { id: "codex_ember_tokens", title: "Ember Tokens", category: "Lore", body: "Volcanic tokens paid out in the Ember Caves, where the Emberkin Champion keeps the count of every wave. Fifty tokens is the price of being known by name in the caves." },
   { id: "codex_lantern_oath", title: "The Lantern Oath", category: "Magic", body: "Every oathsworn hero carries a lantern, kindled by the Starter Isle Guide. Lit, it lights 4 tiles around you. The gloom grove on Starter Isle, the Restless Graveyard Crypt, the Slayer Crypt and the Sunken Crypts are dark: beyond your light, creatures and loot stay hidden. You may set down up to 3 lanterns (Lantern controls in the Oaths tab); each lights 3 tiles where it stands until you stand beside it and pick it back up. A placed lantern — not carried light alone — burns away gloom gates and reveals the hidden path behind them for good. Four lantern-gate secrets wait behind those gates; step onto one to claim its coins and Oathkeeping XP. Thirteen lantern shrines stand near zone entrances (none in the Ember Caves, Chambers of the Deep or Theatre of Thorns expeditions): relight one with your lit lantern to rest there, travel shrine to shrine, and wake there after death instead of Brindle Plaza. Shrine travel is blocked in the Gloom, in combat and during boss fights; resting steps you out of the Gloom and resets its pressure, and dying resets pressure too. " + GLOOM_RULES_TEXT + " " + KINDLED_RULES_TEXT + " " + DIFFICULTY_RULES_TEXT + " " + DEEPENING_RULES_TEXT },
   { id: "codex_wisp_notes", title: "Wisp Notes", category: "Magic", body: "Little lights left by the Lantern Keepers of old wait near secrets, bosses, shrines and gloom gates. Tap a wisp to read it: most hint true about what waits nearby, but a giggling trickster wisp may mislead, and its card says so plainly. No hero wrote these notes for you and none can answer them — they are old lights, kept offline, and your journal counts the ones you have read. The first read of each note restores 5% of max HP, once per note and never mid-boss-fight. Unread wisps burn brighter than read ones, and gold tutorial wisps never lie, so the world itself shows what is left to find and what to trust." },
@@ -942,7 +942,7 @@ export function ensureQuestItems(state: GameState, quest: StoryQuest): void {
   }
 }
 
-/** True while an active quest still needs this item (milk, skull, planks...). */
+/** True while an active quest still needs this item (milk, medallion, planks...). */
 export function needsItemForActiveQuest(player: PlayerState, itemId: string): boolean {
   for (const quest of STORY_QUESTS) {
     const prog = player.storyQuests?.[quest.id];
@@ -1112,6 +1112,7 @@ export function completeQuest(state: GameState, questId: string): boolean {
   const alignedFaction = factionForQuest(questId);
   const repBefore = alignedFaction ? factionRepFor(player, alignedFaction.id) : 0;
   player.storyQuests[questId].done = true;
+  noteQuestDimming(state);
   // The HUD pin must not outlive the quest: a stale tracked id left the
   // journal claiming a finished quest was still tracked on the HUD.
   if (player.storyTrackedQuestId === questId) player.storyTrackedQuestId = null;
@@ -1337,7 +1338,7 @@ function npcBaseDialogueLines(npcId: string, npcType?: string): string[] {
     case "npc_cook":
       return [
         "Welcome to the Warm Hearth Tavern, traveller!",
-        "The fires burn cold without flour, eggs and fresh milk.",
+        "No ember loaves without flour, eggs and morning milk — and no lit hearth-lantern without loaves.",
         "Keep your blade close; the mists beyond Brindle carry strange wails.",
       ];
     case "npc_priest":
@@ -1349,7 +1350,7 @@ function npcBaseDialogueLines(npcId: string, npcType?: string): string[] {
     case "npc_captain_bram":
       return [
         "Ahoy, landlubber! The sea strait to Cindervale is treacherous as a serpent.",
-        "We'll need sturdy oak planks and steel nails before my vessel braves the boiling waves.",
+        "We'll need oak strakes and hull nails before the lantern ferry braves the strait again.",
       ];
     case "npc_shopkeeper_weapons":
       return [
@@ -1532,7 +1533,7 @@ const NPC_ENTITIES: Record<string, string> = {
 const NPC_NAMES: Record<string, string> = {
   npc_cook: "Head Cook",
   npc_priest: "Father Joshua",
-  npc_ghost: "the Restless Spirit",
+  npc_ghost: "Sella, the Unquiet Warden",
   npc_shopkeeper_weapons: "Guildmaster Brian",
   npc_captain_bram: "Captain Bram",
   npc_slayer_master: "Slayer Master Vannor",

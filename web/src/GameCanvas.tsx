@@ -125,6 +125,13 @@ import blenderAgilityCourseUrl from "./assets/props/blender_agility_course.webp"
 import blenderCaveEntranceUrl from "./assets/props/blender_cave_entrance.webp";
 import blenderFerryShipUrl from "./assets/props/blender_ferry_ship.webp";
 import blenderGemStallUrl from "./assets/props/blender_gem_stall.webp";
+import blenderMuseumPedestalUrl from "./assets/props/blender_museum_pedestal.webp";
+import blenderDeedBoardUrl from "./assets/props/blender_deed_board.webp";
+import blenderDimmingShrineUrl from "./assets/props/blender_dimming_lantern_shrine.webp";
+import blenderGloomSightEyeUrl from "./assets/props/blender_gloom_sight_eye.webp";
+import blenderTreePatchUrl from "./assets/props/blender_tree_patch.webp";
+import blenderGloomGateUrl from "./assets/props/blender_gloom_gate.webp";
+
 
 
 
@@ -219,6 +226,12 @@ const PROP_DEFS: Record<string, PropDef> = {
   blender_cave_entrance: { url: blenderCaveEntranceUrl, anchorX: 0.4875, anchorY: 0.8234, drawWidthTiles: 1.3 },
   blender_ferry_ship: { url: blenderFerryShipUrl, anchorX: 0.5, anchorY: 0.9047, drawWidthTiles: 1.6 },
   blender_gem_stall: { url: blenderGemStallUrl, anchorX: 0.5, anchorY: 0.9547, drawWidthTiles: 1.25 },
+  blender_museum_pedestal: { url: blenderMuseumPedestalUrl, anchorX: 0.4977, anchorY: 0.9812, drawWidthTiles: 1.05 },
+  blender_deed_board: { url: blenderDeedBoardUrl, anchorX: 0.4973, anchorY: 0.9812, drawWidthTiles: 1.35, glow: 0.55 },
+  blender_dimming_lantern_shrine: { url: blenderDimmingShrineUrl, anchorX: 0.498, anchorY: 0.9812, drawWidthTiles: 1.45 },
+  blender_gloom_sight_eye: { url: blenderGloomSightEyeUrl, anchorX: 0.5, anchorY: 0.9844, drawWidthTiles: 1.1, glow: 0.5 },
+  blender_tree_patch: { url: blenderTreePatchUrl, anchorX: 0.5, anchorY: 0.9799, drawWidthTiles: 1.45 },
+  blender_gloom_gate: { url: blenderGloomGateUrl, anchorX: 0.5021, anchorY: 0.9812, drawWidthTiles: 1.4, glow: 0.45 },
 };
 const ENTITY_PROP_SPRITES: Record<string,string> = { boss_ursalor:"blender_boss_ursalor",boss_venomara:"blender_boss_venomara",boss_tekton:"blender_boss_tekton",boss_mutadile:"blender_boss_mutadile",boss_ulm:"blender_boss_ulm",boss_verza:"blender_boss_verza",boss_graardor:"blender_boss_graardor",boss_zilyana:"blender_boss_zilyana",bloodfiend:"blender_bloodfiend",fountain:"blender_fountain",farming_herb_patch:"blender_herb_patch",farming_allotment_patch:"blender_herb_patch",egg_nest:"blender_egg_nest" };
 Object.assign(ENTITY_PROP_SPRITES, {
@@ -230,7 +243,7 @@ Object.assign(ENTITY_PROP_SPRITES, {
   gem_stall:"blender_gem_stall",anvil:"anvil",guild_banner:"blender_banner_stand",poh_dummy:"dummy",
   crypt_altar:"blender_dark_altar",poh_altar:"blender_dark_altar",guild_exit:"blender_rune_gate",
   emberwilds_boundary:"lantern_signpost",emberwilds_return_boundary:"lantern_signpost",
-  compost_bin:"barrel",flour_bin:"crate_wooden",poh_menagerie_bed:"cc0_bed",
+  farming_tree_patch:"blender_tree_patch",compost_bin:"barrel",flour_bin:"crate_wooden",poh_menagerie_bed:"cc0_bed",
 });
 
 const propImages = new Map<string, HTMLImageElement>();

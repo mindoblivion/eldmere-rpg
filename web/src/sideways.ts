@@ -227,7 +227,7 @@ export const GLOOM_SECRETS: GloomSecret[] = [
     pocket: [{ x: 24, y: 1 }, { x: 23, y: 1 }, { x: 24, y: 2 }, { x: 23, y: 2 }],
     stones: [{ x: 22, y: 1 }, { x: 22, y: 2 }, { x: 22, y: 3 }, { x: 23, y: 3 }, { x: 24, y: 3 }],
     exit: { x: 21, y: 2 }, coins: 750, xp: 125,
-    lore: "A larder the dark beast never found. Slayers stock for the hunt they might not finish.",
+    lore: "A larder the Hollowhorn never found. Slayers stock for the hunt they might not finish.",
   },
   {
     id: "gloom_secret_hero_cottage", zoneId: "hero_cottage", x: 22, y: 22,

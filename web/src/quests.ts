@@ -28,7 +28,12 @@ export function talkTutorialNpc(state: GameState, npc: TutorialNpc): void {
     else if (step === 1 && countItem(p, "logs") > 0) p.tutorialStep = 2;
   } else if (npc === "npc_fishing_tutor") {
     if (step === 2 && countItem(p, "shrimps") > 0) p.tutorialStep = 3;
-  } else if (npc === "npc_mining_tutor" || npc === "npc_combat_tutor") {
+  } else if (npc === "npc_combat_tutor") {
+    // Step 5 is "report to the Combat Instructor": the Mining Tutor's
+    // step-5 line sends the hero to him, so talking to the Mining Tutor
+    // must not mark that report done and skip the equip/rat briefing.
     if (step === 5) p.tutorialStep = 6;
   }
+  // npc_mining_tutor advances nothing: smelting (3->4) and forging
+  // (4->5) advance in tick.ts, and his dialogue only points onward.
 }

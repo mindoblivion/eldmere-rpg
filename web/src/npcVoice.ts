@@ -26,7 +26,7 @@ export const NPC_VOICE_SLUGS: Record<string, string> = {
   npc_grace: "wren",
   npc_seed_master: "martin",
   npc_kolvar: "kolvar",
-  npc_ghost: "sella", // Sella the Restless Spirit
+  npc_ghost: "sella", // Sella, Unquiet Warden
 };
 
 export function npcVoiceUrl(entityType: string, kind: NpcVoiceKind): string | null {

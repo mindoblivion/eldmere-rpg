@@ -51,6 +51,9 @@ export type { DeepeningState } from "./deepening";
 import { defaultOathModes, sanitizeOathModes, canUseGrandMarket, marketRefusalText, clampDifficultyForMode, scaleEnemyStats, recordOrdinaryDeath, planAshenDeath, appendMemorial, sanitizeMemorialHall, MEMORIAL_HALL_KEY, canEnterSecondOath, applySecondOath, verifySecondOathTransform, type OathModesState } from "./oathModes";
 export type { OathModesState } from "./oathModes";
 import { defaultLedgerState, sanitizeLedgerState, recordLedgerDeed, recordLedgerVisit, claimLedgerTier, ledgerViewModel, LEDGER_TIER_LABEL, type LedgerState, type LedgerDeed, type LedgerTierId } from "./ledgers";
+import { defaultDimmingState, sanitizeDimmingState, applyDimmingDeed, earnSight, spendSight, type DimmingState } from "./dimming";
+import { defaultHearthState, sanitizeHearthState, autoFillDisplay, setDisplaySlot, type HearthState, type DisplayKind } from "./hearth";
+export type { DimmingState } from "./dimming"; export type { HearthState } from "./hearth";
 export type { LedgerState } from "./ledgers";
 import {
   SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave, resumeAutosave,
@@ -197,6 +200,8 @@ export interface PlayerState {
   deepening?: DeepeningState;
   oathModes?: OathModesState;
   ledgers?: LedgerState;
+  dimming?: DimmingState;
+  hearth?: HearthState;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
@@ -383,7 +388,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
   "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
   "dailyOathTalkedTo", "dailyOathObjectiveId",
-  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers",
+  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers", "dimming", "hearth",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -481,6 +486,8 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       deepening: bankRunTicks(state.player.deepening ?? defaultDeepening(), state.tick),
       oathModes: sanitizeOathModes(state.player.oathModes),
       ledgers: state.player.ledgers ?? defaultLedgerState(),
+      dimming: state.player.dimming ?? defaultDimmingState(),
+      hearth: state.player.hearth ?? defaultHearthState(),
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -872,6 +879,8 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.deepening = sanitizeDeepening(p.deepening, p.defeatedBosses);
   p.oathModes = sanitizeOathModes(p.oathModes, { heroName: p.name, heroClass: p.class });
   p.ledgers = sanitizeLedgerState(p.ledgers);
+  p.dimming = sanitizeDimmingState(p.dimming);
+  p.hearth = sanitizeHearthState(p.hearth, p);
   p.difficulty = clampDifficultyForMode(p.oathModes.mode, difficultyFor(p.difficulty).id) as DifficultyId;
   p.oathFlaskCharges = int(p.oathFlaskCharges, flaskMaxFor(p.defeatedBosses.length), 0, flaskMaxFor(p.defeatedBosses.length));
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
@@ -1254,6 +1263,8 @@ export function createInitialState(): GameState {
     deepening: saved?.deepening ?? defaultDeepening(),
     oathModes: saved?.oathModes,
     ledgers: saved?.ledgers ?? defaultLedgerState(),
+    dimming: saved?.dimming ?? defaultDimmingState(),
+    hearth: saved?.hearth ?? defaultHearthState(),
     bounties: saved?.bounties ?? {},
     storyTrackedQuestId: saved?.storyTrackedQuestId ?? null,
     dailyBlessingOn: saved?.dailyBlessingOn ?? undefined,
@@ -3179,6 +3190,7 @@ export function recordBossDefeat(state: GameState, bossType: string): boolean {
   if (!Array.isArray(player.defeatedBosses)) player.defeatedBosses = [];
   if (player.defeatedBosses.includes(entry.id)) return false;
   player.defeatedBosses.push(entry.id);
+  player.dimming = earnSight(applyDimmingDeed(player.dimming ?? defaultDimmingState(), state.zoneId, "boss_defeated").state, "boss_first", entry.id).state;
   if (!Array.isArray(player.codexUnlocked)) player.codexUnlocked = [];
   const codexKey = `boss:${entry.id}`;
   if (!player.codexUnlocked.includes(codexKey)) player.codexUnlocked.push(codexKey);
@@ -3219,6 +3231,7 @@ export const QUEST_ITEMS = new Set([
 ]);
 
 export function handlePlayerDeath(state: GameState) {
+  state.player.dimming = applyDimmingDeed(state.player.dimming ?? defaultDimmingState(), state.zoneId, "death").state;
   state.player.deepening = recordExpeditionDeath(ensureDeepening(state));
   { const oath=ensureOathModes(state.player);
     if(oath.mode==="ashen"&&oath.status!=="fallen"){ ashenDeath(state); return; }
@@ -3654,6 +3667,7 @@ export function consumeItem(state: GameState, slotIndex: number) {
   }
 
   if (def.isConsumable) {
+    if (!def.healAmount && !def.prayerRestore && !def.boostStat) { addChat(state, `You can't use the ${def.name} that way. It stays in your pack.`, "#FF9800"); return; }
     if (def.healAmount) {
       player.hp = Math.min(player.maxHp, player.hp + def.healAmount);
       soundEngine.playEatFood();
@@ -4583,7 +4597,7 @@ export function openRewardCasket(state: GameState, casketId: string) {
 }
 
 // ============================================================================
-// 4. ROOFTOP AGILITY & MARKS OF GRACE
+// 4. ROOFTOP AGILITY & ROOFTOP TOKENS
 // ============================================================================
 
 // Action locks cap repeatable XP fountains near the progression design
@@ -4971,3 +4985,26 @@ export function updatePlayerAppearance(state: GameState, appearance: Partial<Pla
 
 
 
+
+// Hearth & Dimming actions (add-only saves; printed numbers in dimming.ts/hearth.ts)
+export function spendGloomSight(state: GameState, upgradeId: string): boolean {
+  const r = spendSight(state.player.dimming ?? defaultDimmingState(), upgradeId);
+  state.player.dimming = r.state;
+  addChat(state, r.ok ? `👁️ Gloom Sight spent: ${upgradeId.replace(/_/g," ")}.` : `👁️ ${r.reason}`, r.ok ? "#B39DDB" : "#FF9800");
+  if (r.ok) saveGameState(state);
+  return r.ok;
+}
+export function autoFillCottageMuseum(state: GameState): void {
+  const r = autoFillDisplay(state.player.hearth ?? defaultHearthState(), state.player as any);
+  state.player.hearth = r.state; state.player.displayedTrophy = r.mirrorDisplayedTrophy;
+  addChat(state, `🏠 Cottage museum: ${r.filled} new piece(s) on show.`, "#FFD98A");
+  saveGameState(state);
+}
+export function setCottageDisplay(state: GameState, kind: DisplayKind, slot: number, id: string | null): boolean {
+  const r = setDisplaySlot(state.player.hearth ?? defaultHearthState(), state.player as any, kind, slot, id);
+  state.player.hearth = r.state; if (r.ok) state.player.displayedTrophy = r.mirrorDisplayedTrophy ?? null;
+  if (!r.ok) addChat(state, `🏠 ${r.reason}`, "#FF9800"); else saveGameState(state);
+  return r.ok;
+}
+
+export function noteQuestDimming(state: GameState): void { state.player.dimming = applyDimmingDeed(state.player.dimming ?? defaultDimmingState(), state.zoneId, "quest_complete").state; }

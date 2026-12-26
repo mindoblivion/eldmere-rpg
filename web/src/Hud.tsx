@@ -341,7 +341,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   });
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
   const [showJournal, setShowJournal] = useState(false);
-  const [journalInitialTab, setJournalInitialTab] = useState<"quests"|"codex"|"deepening"|"ledgers"|undefined>(undefined);
+  const [journalInitialTab, setJournalInitialTab] = useState<"quests"|"codex"|"deepening"|"ledgers"|"hearth"|undefined>(undefined);
   const [showBounties, setShowBounties] = useState(false);
   const [showCharacter, setShowCharacter] = useState(false);
   const [showLoot, setShowLoot] = useState(false);
@@ -706,7 +706,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   };
 
   const weaponDef = player.equipment.WEAPON ? getItem(player.equipment.WEAPON) : null;
-  const hasFood = player.inventory.some(sl => { const it = sl ? getItem(sl.itemId) : null; return !!it && !!(it.isConsumable || it.healAmount) && !it.isPotion; });
+  const hasFood = player.inventory.some(sl => { const it = sl ? getItem(sl.itemId) : null; return !!it && (it.healAmount ?? 0) > 0; });
   const hasPotion = player.inventory.some(sl => { const it = sl ? getItem(sl.itemId) : null; return !!it && (!!it.isPotion || sl!.itemId.includes("potion") || sl!.itemId.includes("brew")); });
   const hasSpecial = !!weaponDef?.specialAttackCost;
   // One quest list for the HUD tab and the Journal dialog.
@@ -1419,6 +1419,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <button onClick={() => { setJournalInitialTab("codex"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Boss Codex: defeated bosses, lore and tactics">🏆 Boss Codex</button>
             <button onClick={() => { setJournalInitialTab("deepening"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Deepening keys, boss remnants and your oath">🗝️ Deepening</button>
             <button onClick={() => { setJournalInitialTab("ledgers"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Lantern Ledgers: region diaries and printed perks">📒 Ledgers</button>
+            <button onClick={() => { setJournalInitialTab("hearth"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Hearth: cottage museum, town memory, Realm Dimming, Gloom Sight">🏠 Hearth</button>
             <button onClick={() => { setShowHouseBuilder(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Hero's Cottage (player-owned house)">🏠 Cottage</button>
             <button onClick={() => { setShowExpeditionDialog(true); setShowMoreActions(false); }} style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F3E5F5", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Chambers of the Deep — raid (CoX)">🐉 Deep Raid</button>
             {UTILITY_TABS.map(tab => (
@@ -2485,7 +2486,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               const idx = player.inventory.findIndex(s => {
                 if (!s) return false;
                 const it = getItem(s.itemId);
-                return it && (it.isConsumable || it.healAmount) && !it.isPotion;
+                return it && (it.healAmount ?? 0) > 0;
               });
               if (idx >= 0) {
                 setState(s => { consumeItem(s, idx); });

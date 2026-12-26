@@ -926,7 +926,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     return;
   }
 
-  // Quest Gathering Objects: Milk, Eggs, Flour, Golden Skull
+  // Quest gathering objects: milk, eggs, flour, oath medallion
   if (target.type === "cow") {
     const hadBucket = countItemInInventory(player, "bucket") > 0;
     if (!addToInventory(player, "fresh_milk", 1)) {
@@ -934,8 +934,8 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     } else {
       if (hadBucket) removeFromInventory(player, "bucket", 1);
       addChat(state, hadBucket
-        ? "🥛 You milk the cow and obtain a bucket of Fresh Milk!"
-        : "🥛 You milk the dairy cow and obtain Fresh Milk for the Chef!", "#00E5FF");
+        ? "🥛 You draw a pail of morning milk."
+        : "🥛 You draw a pail of morning milk for Bram's ember loaves.", "#00E5FF");
     }
     state.skillingTargetId = null;
     return;
@@ -943,7 +943,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
 
   if (target.type === "egg_nest") {
     if (addToInventory(player, "super_fresh_egg", 1)) {
-      addChat(state, "🥚 You collected a Super-fresh Egg from the nest!", "#FFD700");
+      addChat(state, "🥚 You collected a warm roost egg.", "#FFD700");
     } else {
       addChat(state, "Your inventory is full!", "#FF4444");
     }
@@ -956,7 +956,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       addChat(state, "Your inventory is full!", "#FF4444");
     } else {
       if (countItemInInventory(player, "pot") > 0) removeFromInventory(player, "pot", 1);
-      addChat(state, "🌾 You collected Top-quality Flour in a pot!", "#FFD700");
+      addChat(state, "🌾 You collected stone-milled hearth flour.", "#FFD700");
     }
     state.skillingTargetId = null;
     return;
@@ -965,7 +965,7 @@ function handleSkilling(state: GameState, target: WorldEntity) {
   if (target.type === "crypt_altar") {
     if (needsItemForActiveQuest(player, "golden_skull")) {
       addToInventory(player, "golden_skull", 1);
-      addChat(state, "💀 You retrieved the sacred Golden Skull! Return it to the Restless Spirit.", "#FFD700");
+      addChat(state, "🏅 You retrieved Sella's oath medallion. Return it to her in the graveyard.", "#FFD700");
     } else {
       addChat(state, "An ancient dark altar. Whispers echo through the chamber.", "#8C8070");
     }

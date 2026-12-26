@@ -8,11 +8,13 @@ import {
   createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice, pickpocketTarget,
   relightShrine, restAtShrine, travelToShrine, setRespawnShrine, shrineBlocker,
   abandonRun, chooseBossRemnant, setRemnantAttuned, claimLedgerPerk, ledgerSnapshot,
-  swearSecondOath, startExpeditionRun
+  swearSecondOath, startExpeditionRun, spendGloomSight, autoFillCottageMuseum
 } from "./engine";
 import { defaultDeepening, DEEPENING_RULES_TEXT, deepeningSummaryLines, remnantChoiceLines, remnantsForBoss, remnantById, expeditionKeyLines, EXPEDITIONS, type ExpeditionId } from "./deepening";
 import { defaultOathModes, oathSummary, badgeView, canEnterSecondOath, SECOND_OATH_RULES_TEXT, canUseGrandMarket, marketRefusalText, IRON_RULES_TEXT } from "./oathModes";
 import { defaultLedgerState, ledgerViewModel } from "./ledgers";
+import { defaultDimmingState, dimmingViewModel, SIGHT_UPGRADES, hasSightUpgrade, DIMMING_RULES_TEXT, SIGHT_RULES_TEXT } from "./dimming";
+import { defaultHearthState, hearthView } from "./hearth";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
@@ -58,7 +60,7 @@ import { PANEL_BACKGROUND, CARD_BACKGROUND } from "./theme";
 const NPC_DISPLAY: Record<string, string> = {
   npc_cook: "the Head Cook",
   npc_priest: "Father Joshua",
-  npc_ghost: "the Restless Spirit",
+  npc_ghost: "Sella, the Unquiet Warden",
   npc_shopkeeper_weapons: "Guildmaster Brian",
   npc_captain_bram: "Captain Bram",
 };
@@ -629,8 +631,8 @@ export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forc
   );
 };
 
-export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" | "codex" | "deepening" | "ledgers" }> = ({ state, setState, forceUpdate, onClose, initialTab }) => {
-  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles" | "deepening" | "ledgers">(initialTab ?? "quests");
+export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" | "codex" | "deepening" | "ledgers" | "hearth" }> = ({ state, setState, forceUpdate, onClose, initialTab }) => {
+  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles" | "deepening" | "ledgers" | "hearth">(initialTab ?? "quests");
   const vm = journalViewModel(state);
   const act = (fn: (s: GameState) => void) => { setState(fn); forceUpdate(); };
   const statusColor = (st: string) =>
@@ -695,9 +697,9 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 6, flexWrap: "wrap" }}>
-          {(["quests", "codex", "deepening", "ledgers", "factions", "titles"] as const).map(tabKey => (
-            <button key={tabKey} aria-pressed={tab === tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "deepening" ? t("Expedition keys, boss remnants and your oath") : tabKey === "ledgers" ? t("Region diaries: tasks, tiers and printed perks") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
-              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "deepening" ? t("🗝️ Deepening") : tabKey === "ledgers" ? t("📒 Ledgers") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
+          {(["quests", "codex", "deepening", "ledgers", "hearth", "factions", "titles"] as const).map(tabKey => (
+            <button key={tabKey} aria-pressed={tab === tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "deepening" ? t("Expedition keys, boss remnants and your oath") : tabKey === "ledgers" ? t("Region diaries: tasks, tiers and printed perks") : tabKey === "hearth" ? t("Cottage museum, town memory, Realm Dimming and Gloom Sight") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
+              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "deepening" ? t("🗝️ Deepening") : tabKey === "ledgers" ? t("📒 Ledgers") : tabKey === "hearth" ? t("🏠 Hearth") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
             </button>
           ))}
         </div>
@@ -849,6 +851,25 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                   ))}
                 </div>
               ))}
+            </>);
+          })()}
+{tab === "hearth" && (() => {
+            const hv = hearthView(state.player.hearth ?? defaultHearthState(), state.player as any);
+            const dim = state.player.dimming ?? defaultDimmingState();
+            const dv = dimmingViewModel(dim, state.player as any);
+            return (<>
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>🏠 {t("Hearth & Dimming")}</div>
+              <div style={{ color: "#ECD3A0", fontSize: 10, lineHeight: 1.5 }}>{hv.summary}</div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "4px 0" }}>{hv.rules} {hv.cottageLine}</div>
+              {hv.plaque.map((l,i)=><div key={i} style={{color:"#FFD98A",fontSize:10}}>🪧 {l}</div>)}
+              <button style={{ ...tabBtn, minHeight: 44, margin: "6px 0" }} onClick={() => act(s => { autoFillCottageMuseum(s); })}>🏠 {t("Fill empty museum slots")}</button>
+              {hv.slots.map(slot=><div key={slot.kind+slot.index} style={cardStyle}><b style={{color:"#FFF",fontSize:10}}>{slot.label}: {slot.name}</b><div style={{color:"#AAA",fontSize:9.5}}>{slot.detail} · {slot.eligibleCount} {t("earned")}</div></div>)}
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>🌗 {t("Realm Dimming")}</div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, whiteSpace: "pre-line" }}>{DIMMING_RULES_TEXT}</div>
+              {dv.map((r)=><div key={r.region.id} style={cardStyle}><b style={{color:"#FFF",fontSize:10}}>{r.region.name}: {r.tier.label} ({r.meter})</b><div style={{color:"#AAA",fontSize:9.5}}>{r.effectsText} {r.howToBrighten}</div></div>)}
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>👁️ {t("Gloom Sight")}: {dim.sight}</div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, whiteSpace: "pre-line" }}>{SIGHT_RULES_TEXT}</div>
+              {SIGHT_UPGRADES.map(u=>{const owned=hasSightUpgrade(dim,u.id); return <div key={u.id} style={{...cardStyle,display:"flex",justifyContent:"space-between",gap:6,alignItems:"center"}}><span style={{color:"#DDD",fontSize:10}}>👁️ <b>{u.name}</b> ({u.cost}) — {u.text}</span><button disabled={owned} style={{...tabBtn,minHeight:44,color:owned?"#8FBC6A":"#E0A458"}} onClick={()=>act(s=>{spendGloomSight(s,u.id);})}>{owned?t("Owned ✓"):t("Spend")}</button></div>;})}
             </>);
           })()}
 {tab === "factions" && (
@@ -1307,20 +1328,20 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
   // === MAINLAND QUEST NPCS ===
   else {
     if (entity.type === "npc_cook") {
-      lines.push("👨‍🍳 Head Cook: 'The hearth needs feeding, and the refugees are already at the door.'");
-      lines.push("🎯 Bring flour, an egg and fresh milk. The quest card below tracks each one.");
+      lines.push("👨‍🍳 Head Cook: 'Ember loaves for the queue, and a lit hearth-lantern to eat by — that is the job.'");
+      lines.push("🎯 Bring stone-milled flour, a warm roost egg and a pail of morning milk. The quest card below tracks each one.");
     }
 
     else if (entity.type === "npc_priest") {
-      lines.push("👴 Father Joshua: 'Warden Sella still walks the graveyard. Her burial skull was stolen.'");
-      lines.push("🎯 Take the Ghostspeak Amulet, recover the skull, then speak with her.");
+      lines.push("👴 Father Joshua: 'Warden Sella still walks her watch. Reavers stole the oath medallion that would relieve her.'");
+      lines.push("🎯 Take the Warden's Listening Charm, recover the medallion, then relieve her of the watch.");
     }
 
     else if (entity.type === "npc_ghost") {
       const wearing = player.equipment.AMULET === "ghostspeak_amulet";
       lines.push(wearing
-        ? "👻 Restless Spirit: 'You hear me, oathsworn. Bring back what the reavers stole.'"
-        : "👻 Restless Spirit: 'Wooooo... wooo woooo!' (You cannot understand the ghost without wearing the Ghostspeak Amulet.)");
+        ? "👻 Sella, Unquiet Warden: 'You hear me, oathsworn. Bring back the medallion the reavers stole, and my watch can end.'"
+        : "👻 Sella, Unquiet Warden: '...the watch... the medallion...' (Her oath-words are too faint to follow without the Warden's Listening Charm.)");
     }
 
     else if (entity.type === "npc_shopkeeper_weapons") {
@@ -2572,7 +2593,7 @@ const ZONE_CONNECTIONS: Record<string, string> = {
   grimjaw_lair: "Cave dungeon · Enter from Brindle Goblin Cave",
   skeleton_crypt: "Crypt dungeon · Enter from Brindle Graveyard Gate",
   dragon_crypt: "Volcanic cavern · Sail on Brindle East Expedition Ship",
-  cindervale_isle: "Volcanic island · Requires Anti-Dragon Shield (Ship or Volcano Portal)",
+  cindervale_isle: "Volcanic island · Requires an Emberward Shield (ferry or volcano portal)",
   ember_caves: "10-wave survival arena · Enter via Brindle Southeast Arena Portal",
   slayer_crypt: "Slayer dungeon · Enter from Slayer Master's Crypt Gate",
   deep_emberwilds: "High-risk frontier · Cross North Boundary in Brindle",

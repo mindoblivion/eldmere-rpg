@@ -55,7 +55,7 @@ export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; m
     if (!hasShield && countItem(p, "anti_dragon_shield") === 0 && countItem(p, "dragonscale_shield") === 0) {
       return {
         ok: false,
-        message: "⚠️ Scorching dragonfire fills Cindervale! You must possess an Anti-Dragon or Dragonscale Shield to survive.",
+        message: "⚠️ Embermaw's breath fills Cindervale! You must carry an Emberward or Dragonscale Shield to survive.",
       };
     }
   }
