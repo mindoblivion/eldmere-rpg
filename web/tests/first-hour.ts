@@ -149,11 +149,11 @@ check("the Town Guard offers the arc",
   questsForNpc(s, "brindle_town_guard", "npc_town_guard").available.some(q => q.id === ARC));
 check("printed reward is complete and true",
   printed.includes("1000 coins") && printed.includes("1500 strength XP")
-  && printed.includes("1000 defence XP") && printed.includes("iron scimitar")
+  && printed.includes("1000 defence XP") && printed.includes("Iron scimitar")
   && printed.includes('title "Tollbreaker"')
   && printed.includes("Boss Codex: Snagtooth, the Toll-Taker")
   && printed.includes('cottage trophy "Snagtooth\'s Toll Bell"')
-  && printed.includes("1 OP"),
+  && printed.includes("1 Oath Points"),
   printed);
 check("Walk-to-Goal reaches the Town Guard", walkToGoal());
 startQuest(s, ARC);

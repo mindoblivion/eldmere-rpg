@@ -89,8 +89,15 @@ reset();
 {
   const s = createInitialState();
   s.player.name = "Roundtrip";
-  s.player.questPoints = 17;
-  s.player.storyQuests = { act1_the_unlit_hearth: { stage: 2, progress: [1], done: true } };
+  // Oath points are derived from handed-in quests on load (lane C):
+  // 1 + 5 + 6 + 8 = 20 for the four done quests below.
+  s.player.questPoints = 20;
+  s.player.storyQuests = {
+    act1_the_unlit_hearth: { stage: 2, progress: [1], done: true },
+    act3_the_ninth_lantern: { stage: 2, progress: [5, 1], done: true, choiceId: "relight_with_prayer" },
+    act4_sigil_of_the_wild: { stage: 2, progress: [1, 1, 7], done: true },
+    act5_the_ninth_oath: { stage: 2, progress: [1, 1, 1], done: true },
+  };
   s.player.activeRiddle = {
     itemId: "riddle_scroll_easy", tier: "EASY", stepNumber: 2, totalSteps: 2,
     currentStep: { id: "step_x", tier: "EASY", type: "RIDDLE", riddleText: "?", targetZone: "brindle_mainland", hint: "h" },
@@ -104,7 +111,7 @@ reset();
   const parsed = JSON.parse(text);
   check("save is versioned + timestamped", parsed.saveVersion === SAVE_VERSION && typeof parsed.savedAt === "number");
   const r = createInitialState();
-  check("roundtrip name/oath points", r.player.name === "Roundtrip" && r.player.questPoints === 17);
+  check("roundtrip name/oath points", r.player.name === "Roundtrip" && r.player.questPoints === 20);
   check("roundtrip story", r.player.storyQuests.act1_the_unlit_hearth?.done === true);
   check("roundtrip riddle trail", r.player.activeRiddle?.stepNumber === 2 && r.player.completedRiddles?.EASY === 3);
   check("roundtrip raid", r.player.raidState?.currentRoom === 2 && r.player.raidState?.bossHp === 90);

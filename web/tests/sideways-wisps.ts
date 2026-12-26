@@ -131,7 +131,7 @@ const ROOT = join(process.cwd(), "..");
   check("default sideways shape is exact",
     JSON.stringify(defaultSidewaysState()) === JSON.stringify({
       taught: false, inGloom: false, gloomTicks: 0, shrinesLit: [],
-      respawnShrine: null, wispsRead: [], gloomSecretsClaimed: [],
+      respawnShrine: null, wispsRead: [], wispsHealed: [], gloomSecretsClaimed: [],
     }));
   check("old save (no field) loads as default",
     JSON.stringify(sanitizeSideways(undefined)) === JSON.stringify(defaultSidewaysState()));
@@ -175,7 +175,7 @@ const ROOT = join(process.cwd(), "..");
   s.player.sideways = {
     taught: true, inGloom: false, gloomTicks: 12,
     shrinesLit: ["shrine_brindle"], respawnShrine: "shrine_brindle",
-    wispsRead: ["wisp_starter_grove"], gloomSecretsClaimed: ["gloom_secret_starter_isle"],
+    wispsRead: ["wisp_starter_grove"], wispsHealed: ["wisp_starter_grove"], gloomSecretsClaimed: ["gloom_secret_starter_isle"],
   };
   check("save writes", saveGameState(s) === true);
   const reloaded = createInitialState();
@@ -203,9 +203,16 @@ const ROOT = join(process.cwd(), "..");
   check("first read thank-heals 5% of max HP, printed",
     first !== null && first.healed >= 0
     && s.chatLogs.some(c => c.message.includes("once per note")));
+  // B10: the first read above was at full HP, so the thank-heal was
+  // NOT spent — re-reading while hurt claims it, exactly once.
   s.player.hp = 1;
   const again = readWispNote(s, grove.id);
-  check("re-read never heals again", again?.healed === 0 && s.player.hp === 1);
+  check("re-read claims the unspent thank-heal (full-HP read did not consume it)",
+    again !== null && again.healed === Math.ceil(s.player.maxHp * 0.05)
+    && s.player.hp === 1 + again.healed);
+  s.player.hp = 1;
+  const third = readWispNote(s, grove.id);
+  check("thank-heal never pays twice", third?.healed === 0 && s.player.hp === 1);
   check("re-reading is free and never double-counts",
     again?.firstRead === false && wispReadCount(s.player.sideways) === 1);
   // Thank-heal is real HP, once per note, and never mid-boss-fight.
@@ -223,6 +230,10 @@ const ROOT = join(process.cwd(), "..");
   check("no thank-heal mid-boss-fight",
     bossRead !== null && bossRead.healed === 0 && s.player.hp === 1);
   s.combatTargetId = null;
+  const bossReRead = readWispNote(s, "wisp_starter_guide");
+  check("boss-fight read did not consume the thank-heal (B10)",
+    bossReRead !== null && bossReRead.healed === Math.ceil(s.player.maxHp * 0.05)
+    && s.player.hp === 1 + bossReRead.healed);
 
   s.player.tileX = 18; s.player.tileY = 18;
   check("out of reach refuses with a hint",

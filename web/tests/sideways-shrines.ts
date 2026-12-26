@@ -387,7 +387,7 @@ function taughtHero() {
     taught: true, inGloom: false, gloomTicks: 12,
     shrinesLit: ["shrine_brindle", "shrine_grimjaw"],
     respawnShrine: "shrine_grimjaw",
-    wispsRead: ["wisp_starter_grove"], gloomSecretsClaimed: ["gloom_secret_starter_isle"],
+    wispsRead: ["wisp_starter_grove"], wispsHealed: ["wisp_starter_grove"], gloomSecretsClaimed: ["gloom_secret_starter_isle"],
   };
   check("save writes", saveGameState(s) === true);
   const raw = JSON.parse(store["dungeon_quest_player_save"]);

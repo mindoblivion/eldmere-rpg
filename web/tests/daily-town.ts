@@ -138,9 +138,17 @@ const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12, 0, 0)
     dailyOathObjectiveOn: localDayKey(errandDay),
     dailyOathObjectiveId: "oath_talk_town", dailyOathObjectiveProgress: 2,
   };
-  check("talk progress does not fill the errand deed after reaching town",
-    dailyOathView(swapped, errandDay).objectiveProgress === 0
-    && recordDailyDeed(swapped, "errand", errandDay) === 1);
+  // Playfix lane A: a deed with progress today is pinned all day. The
+  // Starter-Isle talk swap must not swap back in Brindle and eat a
+  // finished deed; it stays visible and claimable there.
+  const pinnedView = dailyOathView(swapped, errandDay);
+  check("finished talk deed stays pinned after reaching town",
+    pinnedView.objective.id === "oath_talk_town"
+    && pinnedView.objectiveProgress === 2
+    && pinnedView.objectiveClaimable);
+  check("pinned deed does not also count the errand deed",
+    recordDailyDeed(swapped, "errand", errandDay) === null
+    && swapped.dailyOathObjectiveId === "oath_talk_town");
   check("unfinished deed cannot be claimed", (() => {
     const s2 = createInitialState();
     return !claimDailyObjective(s2, today);

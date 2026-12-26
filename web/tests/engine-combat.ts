@@ -15,7 +15,7 @@ import {
   equipItem, unequipItem, calcHitChance, calcMaxHit, playerAttackNpc,
   npcAttackPlayer, castSpell, handlePlayerDeath, reclaimGravestone,
   addXp, changeZone, pickpocketTarget, addHitsplat, findPath, addDangerTile,
-  recalcCombatLevel, sawPlankAtWorkbench, dropInventoryItem, pickupGroundItem,
+  recalcCombatLevel, findPathBeside, equipTutorialDagger, sawPlankAtWorkbench, dropInventoryItem, pickupGroundItem,
   homeTeleport, consumeItem, type GameState,
 } from "../src/engine";
 import { gameTick } from "../src/tick";
@@ -471,6 +471,53 @@ function restoreRandom() { Math.random = realRandom; }
   s.tick = p.combatBoost!.expiresTick;
   gameTick(s);
   check("combatBoost expires cleanly after duration", p.combatBoost === null);
+}
+
+
+// ---- Playfix lane A: Walk targets beside NPCs, tutorial equip, Combat Lv.
+{
+  const s = fresh(); mainland(s);
+  const cook = s.entities.find(e => e.id === "brindle_cook")!;
+  s.player.tileX = cook.tileX + 6; s.player.tileY = cook.tileY;
+  const path = findPathBeside(s, s.player.tileX, s.player.tileY, cook.tileX, cook.tileY);
+  const last = path[path.length - 1];
+  check("Walk-to-Goal ends beside the cook, not on his tile",
+    path.length > 0 && Math.max(Math.abs(last.x - cook.tileX), Math.abs(last.y - cook.tileY)) === 1,
+    JSON.stringify(last));
+  check("Walk while on the NPC tile is an immediate act (empty path)",
+    findPathBeside(s, cook.tileX, cook.tileY, cook.tileX, cook.tileY).length === 0);
+  check("Walk while beside the NPC is an immediate act (empty path)",
+    findPathBeside(s, cook.tileX + 1, cook.tileY, cook.tileX, cook.tileY).length === 0);
+}
+{
+  const s = fresh(); const p = s.player;
+  p.tutorialStep = 5;
+  addToInventory(p, "bronze_dagger", 1);
+  addToInventory(p, "bronze_scimitar", 1);
+  const scim = p.inventory.findIndex(x => x?.itemId === "bronze_scimitar");
+  equipItem(s, scim);
+  check("tutorial Walk equips the Bronze Dagger at step 5",
+    equipTutorialDagger(s) && p.equipment.WEAPON === "bronze_dagger"
+    && countItem(p, "bronze_scimitar") === 1);
+  check("tutorial equip is idempotent once worn", !equipTutorialDagger(s));
+  // Step 6: fill an empty hand, never override a deliberate weapon.
+  delete p.equipment.WEAPON;
+  p.tutorialStep = 6;
+  addToInventory(p, "bronze_dagger", 1);
+  check("tutorial Walk arms an empty hand at step 6",
+    equipTutorialDagger(s) && p.equipment.WEAPON === "bronze_dagger");
+  p.tutorialStep = 4;
+  delete p.equipment.WEAPON;
+  addToInventory(p, "bronze_dagger", 1);
+  check("tutorial equip does not fire before the equip step", !equipTutorialDagger(s));
+}
+{
+  // Class bonus (attack/ranged/magic 3) makes a fresh hero Combat Lv 4;
+  // recalc on entry keeps spawn/Welcome-Back/reload in agreement.
+  const s = fresh(); const p = s.player;
+  p.skills["attack"].level = 3; p.skills["attack"].xp = 175;
+  recalcCombatLevel(p);
+  check("fresh class-bonus hero is Combat Lv 4 after recalc", p.combatLevel === 4, `${p.combatLevel}`);
 }
 
 console.log(failures === 0 ? "\nAll engine/combat checks passed." : `\n${failures} check(s) failed.`);
