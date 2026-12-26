@@ -142,17 +142,20 @@ try {
     await cont.waitFor({ state: "visible", timeout: 20_000 });
     await cont.click();
 
-    // GameCanvas publishes __eldmerePerf after 120 frames, then every 30.
-    // The first publication still contains chunk-load/decode frames, so
-    // settle to a later publication (~2 s on) before reading p95.
+    // GameCanvas publishes __eldmerePerf after 120 frames, then every 30,
+    // from a rolling 120-frame buffer. The first publication still contains
+    // chunk-load/decode frames, and on a slow machine 120 frames spans many
+    // seconds, so a fixed 2 s settle does not flush them out. Wait until
+    // 150 further frames have been drawn: the buffer then holds only
+    // post-settle frames, whatever the frame rate.
     const first = await page.waitForFunction(
       () => window.__eldmerePerf || null,
       null, { timeout: 60_000, polling: 250 },
     ).then((h) => h.jsonValue()).catch(() => null);
     const stats = first ? await page.waitForFunction(
-      (after) => (window.__eldmerePerf && window.__eldmerePerf.at > after
+      (afterFrames) => (window.__eldmerePerf && window.__eldmerePerf.frames >= afterFrames
         ? window.__eldmerePerf : null),
-      first.at + 2000, { timeout: 60_000, polling: 250 },
+      (first.frames ?? 0) + 150, { timeout: 90_000, polling: 250 },
     ).then((h) => h.jsonValue()).catch(() => first) : null;
 
     // Proof the hero really landed in the target zone (the loader sends

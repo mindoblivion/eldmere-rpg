@@ -258,6 +258,23 @@ function restoreRandom() { Math.random = realRandom; }
     s.dangerTiles.some(d => d.label === "Chaos Vortex"), `${s.zoneId} tick${s.tick} hp${p.hp} p${p.tileX},${p.tileY} w${wisp.tileX},${wisp.tileY} dead${wisp.isDead} frozen${wisp.frozenTicks} ` + s.dangerTiles.map(d => d.label).join(","));
 }
 
+// ---- Malakor's Bone Spikes always threaten the hero's own tile.
+{
+  const s = fresh(); const p = s.player;
+  p.tutorialStep = 7; p.combatLevel = 99; // crypt gate is Combat 10+
+  changeZone(s, "skeleton_crypt");
+  const malakor = s.entities.find(e => e.type === "boss_malakor")!;
+  p.hp = p.maxHp = 99;
+  // Stand at ranged distance: the old pattern scattered around Malakor and
+  // could never mark a hero standing away from him.
+  p.tileX = malakor.tileX; p.tileY = malakor.tileY + 4;
+  s.tick = 12; // next tick is a multiple of 13
+  gameTick(s);
+  check("Bone Spikes mark the hero's tile even at range",
+    s.dangerTiles.some(d => d.label === "Bone Spikes" && d.x === p.tileX && d.y === p.tileY),
+    s.dangerTiles.map(d => `${d.label}@${d.x},${d.y}`).join(" "));
+}
+
 // ---- Death keeps the most valuable STACKS; expired stones stay lost.
 {
   const s = fresh(); const p = s.player;

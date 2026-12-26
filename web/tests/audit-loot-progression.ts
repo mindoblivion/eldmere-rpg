@@ -289,10 +289,11 @@ check("verza/graalor/zilvara have combat configs",
   }
   const s = fresh();
   s.player.skills.farming = { xp: 13_034_431, level: 99 };
-  give(s, "seed_dibber"); give(s, "moon_grass_seed"); give(s, "ranarr_seed", 2);
+  give(s, "seed_dibber"); give(s, "logs"); give(s, "ranarr_seed", 2);
   const patch = s.player.farmingPatches.find(x => x.patchType === "HERB")!;
+  // Moon Grass is the mapped starter seed now (wave3); a non-seed is refused.
   check("unmapped seed refused without consumption",
-    !plantSeed(s, patch.id, "moon_grass_seed") && countItem(s.player, "moon_grass_seed") === 1
+    !plantSeed(s, patch.id, "logs") && countItem(s.player, "logs") === 1
     && patch.stage === 0);
   check("planting over a growing patch refused",
     plantSeed(s, patch.id, "ranarr_seed") && !plantSeed(s, patch.id, "ranarr_seed")

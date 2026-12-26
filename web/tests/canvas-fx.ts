@@ -6,6 +6,8 @@ import {
   drawSoftShadow, drawPropGrounding, drawGlowPool, drawEdgeShade,
   drawWaterSparkle, drawVignette, drawAtmosphere, gradientCacheSize,
   telegraphCue, drawTelegraphPattern,
+  darkenColour, lightenColour, parseColour, groundCachePlan, staticTileLists,
+  GROUND_CACHE_MARGIN_CSS,
 } from "../src/canvasFx";
 
 let failures = 0;
@@ -122,6 +124,12 @@ check("indoor day paints no atmosphere", s.calls.length === 0);
   check("telegraph families have distinct patterns",
     new Set([slam.pattern, fire.pattern, voidCue.pattern, bolt.pattern]).size === 4,
     [slam.pattern, fire.pattern, voidCue.pattern, bolt.pattern].join(","));
+  check("water, toxic web and bone spikes read as their own families",
+    telegraphCue("Water Surge", 2, 2).icon === "💧"
+    && telegraphCue("Toxic Web", 2, 2).icon === "🕸️"
+    && telegraphCue("Toxic Web", 2, 2).stroke !== slam.stroke
+    && telegraphCue("Bone Spikes", 3, 3).icon === "💀"
+    && telegraphCue("Dawnlight Lightning", 2, 2).icon === "⚡");
   check("countdown shows ticks left, urgent on last tick",
     slam.countdown === "3" && !slam.urgent
     && telegraphCue("Toll Slam", 1, 3).urgent
@@ -151,6 +159,61 @@ check("indoor day paints no atmosphere", s.calls.length === 0);
       drawTelegraphPattern(ctx, 50, 25, 96, 48, pt, "#FFF", 1) > 0));
 }
 
+
+
+// Colour shading: 3-digit hex and rgb() inputs must not become NaN. The old
+// hex-only parser made tilePalette's water/elevated shades "rgb(NaN,NaN,NaN)"
+// (invalid fillStyle, silently ignored) and did the same to every 3-digit
+// TILE_COLORS entry ("#aaa", "#555", "#ddd", "#eef").
+{
+  check("parseColour #rrggbb", JSON.stringify(parseColour("#3a5a2a")) === "[58,90,42]");
+  check("parseColour #rgb expands", JSON.stringify(parseColour("#aaa")) === "[170,170,170]");
+  check("parseColour rgb()", JSON.stringify(parseColour("rgb(58,90,42)")) === "[58,90,42]");
+  check("parseColour rejects junk", parseColour("banana") === null);
+  const shaded = lightenColour("#3a5a2a", 0.04);
+  check("darken of a shaded rgb() is a real colour",
+    /^rgb\(\d+,\d+,\d+\)$/.test(darkenColour(shaded, 0.15)), darkenColour(shaded, 0.15));
+  check("darken #aaa is grey, not NaN", darkenColour("#aaa", 0.5) === "rgb(85,85,85)", darkenColour("#aaa", 0.5));
+  check("lighten #555 is a real colour",
+    /^rgb\(\d+,\d+,\d+\)$/.test(lightenColour("#555", 0.04)), lightenColour("#555", 0.04));
+  check("darken 0 / lighten 0 are identity-ish",
+    darkenColour("#3a5a2a", 0) === "rgb(58,90,42)" && lightenColour("#3a5a2a", 0) === "rgb(58,90,42)");
+}
+
+// Ground cache geometry: margin covers a few tile steps, blit is a 1:1
+// device-pixel copy, and leaving the margin reports not-covered.
+{
+  const plan = groundCachePlan(1720, 800, 2, 0, 0);
+  check("cache margin is whole device px", plan.marginDev === GROUND_CACHE_MARGIN_CSS * 2);
+  check("cache size = canvas + 2 margins",
+    plan.cacheWDev === 1720 + plan.marginDev * 2 && plan.cacheHDev === 800 + plan.marginDev * 2);
+  check("blit size maps 1:1 to device px",
+    plan.blitW * 2 === plan.cacheWDev && plan.blitH * 2 === plan.cacheHDev);
+  check("fresh cache covers and blits at -margin",
+    plan.covers && plan.blitX === -GROUND_CACHE_MARGIN_CSS && plan.blitY === -GROUND_CACHE_MARGIN_CSS);
+  // One tile step at zoom 1.8 shifts the world 86.4 x 43.2 CSS px; two
+  // steps still covered, three diagonal steps leave the 192px margin.
+  check("two tile steps still covered", groundCachePlan(1720, 800, 2, -172.8, -86.4).covers);
+  check("three tile steps leave the margin", !groundCachePlan(1720, 800, 2, -259.2, -129.6).covers);
+  // Fractional camera (86.4) snaps to whole device pixels: blit offset in
+  // device px is an integer, so no bilinear resampling of the cached layer.
+  const frac = groundCachePlan(516, 240, 0.6, 86.4, 43.2);
+  check("blit offset snaps to device px",
+    Number.isInteger(Math.round(frac.blitX * 0.6)) && Math.abs(frac.blitX * 0.6 - Math.round(frac.blitX * 0.6)) < 1e-9,
+    `blitX ${frac.blitX}`);
+  check("bad dpr falls back to 1", groundCachePlan(860, 400, 0, 0, 0).marginDev === GROUND_CACHE_MARGIN_CSS);
+}
+
+// Static tile lists: animated/elevated split, scan order preserved.
+{
+  const map = new Map([["1,0", "WATER"], ["2,0", "WALL_STONE"], ["0,1", "LAVA"], ["3,1", "FENCE"]]);
+  const lists = staticTileLists(4, 2, (tx, ty) => map.get(`${tx},${ty}`) ?? "GRASS",
+    new Set(["WATER", "OCEAN_WATER", "LAVA"]), new Set(["WALL_STONE", "WALL_WOOD", "FENCE"]));
+  check("animated list = water + lava in scan order",
+    JSON.stringify(lists.animated.map(t => t.type)) === '["WATER","LAVA"]');
+  check("elevated list = wall + fence in scan order",
+    JSON.stringify(lists.elevated.map(t => t.type)) === '["WALL_STONE","FENCE"]');
+}
 
 console.log(failures === 0 ? "\nCanvas-FX checks passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

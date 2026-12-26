@@ -217,5 +217,26 @@ check("a refused save warns in chat",
     R8.includes("void ready") && R8.includes("exitToDesktop"));
 }
 
+
+// ---- Delete/wipe/import/restore must survive their own reload.
+// deleteSave/importSaveText/restoreSaveBackup resume autosave on success
+// (a fresh hero in the same session must save), and GameApp autosaves on
+// pagehide. A reload straight after therefore rewrote the in-memory hero
+// over the deleted/imported/restored save — verified headless 2026-12-26:
+// remove the save keys, fire pagehide, the hero is back. Every reload in
+// SettingsModal must suspend autosave first, and WIPE must go through
+// deleteSave (main + backup + quarantine), not a raw main-key removeItem
+// that leaves a full hero copy in the rollback slot.
+{
+  const SETTINGS = readFileSync(join(ROOT, "web", "src", "components", "SettingsModal.tsx"), "utf8");
+  const reloads = SETTINGS.match(/location\.reload\(\)/g) ?? [];
+  const suspends = SETTINGS.match(/suspendAutosave\(\);?\s*(window\.)?location\.reload\(\)/g) ?? [];
+  check("every Settings reload suspends autosave first",
+    reloads.length > 0 && suspends.length === reloads.length,
+    `${suspends.length}/${reloads.length} reloads guarded`);
+  check("WIPE uses deleteSave, not a raw main-key removeItem",
+    !SETTINGS.includes('localStorage.removeItem("dungeon_quest_player_save")'));
+}
+
 console.log(failures === 0 ? "\nGuard passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);
