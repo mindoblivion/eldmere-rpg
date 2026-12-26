@@ -3,7 +3,7 @@
 // One add-only save field, `player.oathModes`, carries three things:
 //   * Second Oath: after the story ends, swear it again. The hero,
 //     skills, gear, bank, house and every collection carry over; the
-//     story (quests, quest points, faction standing, bounties) resets
+//     story (quests, oath points, faction standing, bounties) resets
 //     and every creature grows stronger by the printed scaling below.
 //   * Iron Oath: chosen at hero creation, permanent. The Grand Market
 //     is closed to you — everything you own, you earned or made.
@@ -159,7 +159,7 @@ export const SECOND_OATH_RULES_TEXT =
   `Second Oath: when every main quest is done, swear the oath again. You keep your ` +
   `hero, skills, gear, pack, bank, house, pets and every collection (codex, treasure ` +
   `album, boss trophies, titles, battle honours). The story starts over — quests, ` +
-  `quest points, faction standing and bounties reset, and quest rewards can be earned ` +
+  `oath points, faction standing and bounties reset, and quest rewards can be earned ` +
   `again. Creatures grow stronger each cycle (up to cycle ${MAX_OATH_CYCLE}): per cycle, ` +
   `HP +${NG_HP_PER_CYCLE * 100}%, max hit +${NG_MAXHIT_PER_CYCLE * 100}%, combat level ` +
   `+${NG_COMBAT_LEVEL_PER_CYCLE}, fighting levels +${NG_STAT_LEVEL_PER_CYCLE}, coin drops ` +
@@ -485,7 +485,7 @@ export function verifySecondOathTransform(
     "equipment", "equipmentAffixes", "bank", "house", "activePet",
     "treasureAlbum", "codexUnlocked", "defeatedBosses", "displayedTrophy",
     "battleHonours", "completedRiddles", "activeSigils", "guild",
-    "farmingPatches", "gravestone", "difficulty", "tutorialStep",
+    "farmingPatches", "gravestone", "difficulty", "tutorialStep", "sigilArts",
   ];
   for (const key of kept) {
     if (key in before && !deepEqualJson(before[key], after[key])) {
@@ -618,7 +618,7 @@ export function memorialLines(m: MemorialRecord): string[] {
   const def = oathModeDef(m.mode);
   const lines = [
     `🕯️ ${m.heroName}, ${m.heroClass} of the ${def.name}, has fallen.`,
-    `Combat ${m.combatLevel} · Total level ${m.totalLevel} · ${m.questPoints} quest points`,
+    `Combat ${m.combatLevel} · Total level ${m.totalLevel} · ${m.questPoints} oath points`,
     `Main quests finished: ${m.mainQuestsDone}/${MAIN_QUEST_COUNT}` +
       (m.cycle > 0 ? ` · fell in ${oathCycleName(m.cycle)} (cycle ${m.cycle})` : ""),
     m.cause,

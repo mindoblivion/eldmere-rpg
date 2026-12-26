@@ -8,8 +8,9 @@ import {
   createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice, pickpocketTarget,
   relightShrine, restAtShrine, travelToShrine, setRespawnShrine, shrineBlocker,
   abandonRun, chooseBossRemnant, setRemnantAttuned, claimLedgerPerk, ledgerSnapshot,
-  swearSecondOath, startExpeditionRun, spendGloomSight, autoFillCottageMuseum
+  swearSecondOath, startExpeditionRun, spendGloomSight, autoFillCottageMuseum, setSigilArt
 } from "./engine";
+import { SIGIL_ARTS, SIGIL_ARTS_RULES_TEXT, defaultSigilArts, sigilArtById, sigilArtForBoss } from "./sigilArts";
 import { defaultDeepening, DEEPENING_RULES_TEXT, deepeningSummaryLines, remnantChoiceLines, remnantsForBoss, remnantById, expeditionKeyLines, EXPEDITIONS, type ExpeditionId } from "./deepening";
 import { defaultOathModes, oathSummary, badgeView, canEnterSecondOath, SECOND_OATH_RULES_TEXT, canUseGrandMarket, marketRefusalText, IRON_RULES_TEXT } from "./oathModes";
 import { defaultLedgerState, ledgerViewModel } from "./ledgers";
@@ -154,6 +155,60 @@ const statusPill = (color: string): React.CSSProperties => ({
   fontSize: 9, fontWeight: "bold", whiteSpace: "nowrap",
   background: "rgba(0,0,0,0.35)",
 });
+
+
+/**
+ * Sigil Arts (weapon skills) list — one shared surface for the shrine
+ * dialog, the cottage dialog and the read-only journal section, so the
+ * printed numbers (all from sigilArts.ts) cannot drift. Slot buttons
+ * render only when `act` is given; the engine re-checks the location
+ * either way (setSigilArt), the disabled state here is just honesty.
+ */
+const SigilArtList: React.FC<{
+  state: GameState;
+  act?: (fn: (s: GameState) => boolean) => void;
+  canSlot: boolean;
+  where?: { shrineId: string } | { cottage: true };
+  disabledReason?: string;
+}> = ({ state, act, canSlot, where, disabledReason }) => {
+  const arts = state.player.sigilArts ?? defaultSigilArts();
+  const slotted = sigilArtById(arts.slotted);
+  return (
+    <div data-sigil-arts="list">
+      <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>
+        ✨ {t("Sigil Arts (weapon skills)")} {arts.unlocked.length}/{SIGIL_ARTS.length}
+        <span style={{ color: "#8FBC6A", fontSize: 10 }}> · {t("slotted")}: {slotted ? `${slotted.emoji} ${slotted.name}` : t("none")}</span>
+      </div>
+      <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, marginBottom: 7 }}>{SIGIL_ARTS_RULES_TEXT}</div>
+      {!canSlot && disabledReason && (
+        <div role="status" style={{ color: "#FF9800", fontSize: 10, lineHeight: 1.4, marginBottom: 7 }}>⚠️ {disabledReason}</div>
+      )}
+      {SIGIL_ARTS.map(art => {
+        const unlocked = arts.unlocked.includes(art.id);
+        const isSlotted = arts.slotted === art.id;
+        return (
+          <div key={art.id} style={{ ...cardStyle, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6, opacity: unlocked ? 1 : 0.65 }}>
+            <span style={{ color: "#DDD", fontSize: 10, lineHeight: 1.45, minWidth: 0 }}>
+              {unlocked ? art.emoji : "🔒"} <b>{art.name}</b> — {art.printed}
+              {!unlocked && <span style={{ display: "block", color: "#FFD98A" }}>{t("Earn")}: {art.earn.label}.</span>}
+              {isSlotted && <span style={{ display: "block", color: "#8FBC6A", fontWeight: "bold" }}>{t("Slotted ✓ — tap ART (key R) in combat to arm it.")}</span>}
+            </span>
+            {act && where && unlocked && (
+              <button
+                disabled={!canSlot}
+                aria-pressed={isSlotted}
+                aria-label={isSlotted ? `Unslot Sigil Art ${art.name}` : `Slot Sigil Art ${art.name}: ${art.printed}`}
+                style={{ ...tabBtn, minHeight: 44, color: isSlotted ? "#8FBC6A" : "#E0A458", opacity: canSlot ? 1 : 0.55, cursor: canSlot ? "pointer" : "not-allowed" }}
+                onClick={() => act(st => setSigilArt(st, isSlotted ? null : art.id, where))}>
+                {isSlotted ? t("Unslot") : t("Slot")}
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
 
 export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state, setState, forceUpdate, onClose, shopType }) => {
   const [mode, setMode] = useState<"buy" | "sell">("buy");
@@ -691,7 +746,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
       <div role="dialog" aria-modal="true" aria-label="Quest Journal" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 440px)" }}>
         <div style={dialogHeader}>
           <h2 style={dialogTitle}>
-            📜 {t("Quest Journal")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} {t("Quest Points")}</span>
+            📜 {t("Quest Journal")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} {t("Oath Points")}</span>
             {vm.guild.current && <span style={{ color: "#E040FB", fontSize: 10 }}> · {rankName(vm.guild.current)}</span>}
           </h2>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -758,7 +813,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                         {defeated ? (
                           <>
                             <div style={{ color: "#CCC", fontSize: 10, marginTop: 4, lineHeight: 1.5 }}>{boss.lore}</div>
-                            <div style={{ color: "#FF9800", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}</div>
+                            <div style={{ color: "#FF9800", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}{(() => { const art = sigilArtForBoss(boss.id); return art ? ` ✨ ${t("First defeat teaches the Sigil Art (weapon skill)")}: ${art.emoji} ${art.name}.` : ""; })()}</div>
                             <button style={{ ...tabBtn, marginTop: 6, padding: "5px 10px", fontSize: 10, color: displayed ? "#8FBC6A" : "#E0A458" }}
                               onClick={() => act(st => { setDisplayedTrophy(st, displayed ? null : boss.id); })}>
                               {displayed ? `🏆 ${t("Displayed in cottage — tap to clear")}` : `🏆 ${t("Display")} ${boss.trophyName} ${t("in cottage")}`}
@@ -772,6 +827,8 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                   </div>
                 );
               })}
+              <SigilArtList state={state} canSlot={false}
+                disabledReason={t("Read-only here — slot Sigil Arts (weapon skills) at a lit shrine or while standing in your cottage.")} />
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>📖 {t("Lore Codex")}</div>
               <div style={{ color: "#FFD98A", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>🏮 {vm.lantern}</div>
               <div style={{ color: "#CE93D8", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>{vm.sideways}</div>
@@ -952,8 +1009,8 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               <div style={{ background: "#0E1612", border: "1px solid #263B30", borderRadius: 6, padding: 8 }}>
                 <div style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{t("⚔️ Adventurers' Guild Rank")}</div>
                 <div style={{ color: "#AAA", fontSize: 10, marginTop: 4 }}>
-                  {vm.guild.current ? `${rankName(vm.guild.current)} — ${state.player.questPoints ?? 0} Quest Points` : "Unranked"}
-                  {vm.guild.next ? ` · ${t("Next")}: ${rankName(vm.guild.next)} at ${vm.guild.next.questPoints} Quest Points` : ` · ${t("Highest rank reached")}`}
+                  {vm.guild.current ? `${rankName(vm.guild.current)} — ${state.player.questPoints ?? 0} Oath Points` : "Unranked"}
+                  {vm.guild.next ? ` · ${t("Next")}: ${rankName(vm.guild.next)} at ${vm.guild.next.questPoints} Oath Points` : ` · ${t("Highest rank reached")}`}
                 </div>
               </div>
             </>
@@ -1076,7 +1133,14 @@ export const ShrineDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ 
                   </button>
                 );
               })}
+              <SigilArtList state={state} act={act} canSlot={!blocker}
+                where={{ shrineId: shrine.id }}
+                disabledReason={blocker ?? undefined} />
             </>
+          )}
+          {!lit && (
+            <SigilArtList state={state} canSlot={false}
+              disabledReason={t("This shrine is unlit — relight it before slotting a Sigil Art (weapon skill).")} />
           )}
         </div>
       </div>
@@ -1214,7 +1278,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
 
   // (renamed for originality; see POLICY notes)
   else if (entity.type === "npc_slayer_master") {
-    lines.push("🗡️ Slayer Master Vannor: 'Greetings warrior. I assign combat bounties to slay the realm's dangerous beasts!'");
+    lines.push("🗡️ Beastwarden Vannor: 'Greetings warrior. I assign combat bounties to slay the realm's dangerous beasts!'");
     if (player.slayerTask) {
       lines.push(`🎯 ACTIVE BOUNTY: Slay ${player.slayerTask.countRemaining}/${player.slayerTask.totalCount} ${player.slayerTask.monsterName}!`);
       lines.push(`Reward: +${player.slayerTask.pointsReward} Slayer Points & +${player.slayerTask.xpReward} Slayer XP.`);
@@ -1726,6 +1790,15 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
         </div>
 
         <div style={listStyle}>
+          <SigilArtList state={state}
+            act={(fn) => { setState(s => { fn(s); }); forceUpdate(); }}
+            canSlot={state.zoneId === "hero_cottage" && !state.player.sideways?.inGloom}
+            where={{ cottage: true }}
+            disabledReason={state.zoneId !== "hero_cottage"
+              ? t("Slot Sigil Arts (weapon skills) at a lit shrine, or here while standing in your cottage.")
+              : state.player.sideways?.inGloom
+                ? t("The Gloom holds you here — step back into the light before slotting a Sigil Art (weapon skill).")
+                : undefined} />
           {tab === "rooms" ? (
             availableRooms.map(r => {
               const alreadyBuilt = player.house.rooms.some(rm => rm.type === r.type);
@@ -2485,7 +2558,7 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
     [t("Combat level"), String(player.combatLevel)],
     [t(`Total level (${Object.keys(player.skills).length} skills)`), String(totalLevel)],
     [t("Total XP"), totalXp.toLocaleString()],
-    [t("Quest points"), String(player.questPoints ?? 0)],
+    [t("Oath points"), String(player.questPoints ?? 0)],
     [t("Crypt chests looted"), String(player.cryptState?.chestsLooted ?? 0)],
     [t("Rooftop tokens"), String(player.rooftopTokens ?? 0)],
   ];
@@ -2595,7 +2668,7 @@ const ZONE_CONNECTIONS: Record<string, string> = {
   dragon_crypt: "Volcanic cavern · Sail on Brindle East Expedition Ship",
   cindervale_isle: "Volcanic island · Requires an Emberward Shield (ferry or volcano portal)",
   ember_caves: "10-wave survival arena · Enter via Brindle Southeast Arena Portal",
-  slayer_crypt: "Slayer dungeon · Enter from Slayer Master's Crypt Gate",
+  slayer_crypt: "Slayer dungeon · Enter from Beastwarden's Crypt Gate",
   deep_emberwilds: "High-risk frontier · Cross North Boundary in Brindle",
   chambers_of_the_deep: "3-boss expedition · Mount Quillmere Raid Portal",
   farming_guild: "Herb & crop sanctuary · North Farming Gate",

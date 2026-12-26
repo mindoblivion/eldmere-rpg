@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, armParry, drinkOathFlask, type GameState, type WorldEntity } from "./engine";
+import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, armParry, drinkOathFlask, armSigilArt, type GameState, type WorldEntity } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";
@@ -259,10 +259,12 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         forceUpdate();
         return;
       }
-      if (e.key === "f" || e.key === "F" || e.key === "q" || e.key === "Q") {
+      if (e.key === "f" || e.key === "F" || e.key === "q" || e.key === "Q" || e.key === "r" || e.key === "R") {
         if (dialogEntity || exitPrompt || activeTab) return;
         e.preventDefault();
-        if (e.key.toLowerCase() === "f") armParry(stateRef.current, loadSettings().parryWindow === "wide");
+        const key = e.key.toLowerCase();
+        if (key === "f") armParry(stateRef.current, loadSettings().parryWindow === "wide");
+        else if (key === "r") armSigilArt(stateRef.current);
         else drinkOathFlask(stateRef.current);
         forceUpdate(); return;
       }

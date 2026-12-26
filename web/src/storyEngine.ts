@@ -4,7 +4,7 @@
 // separate Embermaw step machine were removed; every quest, its objectives,
 // rewards, gating and the HUD tracker live here.
 import type { GameState, PlayerState } from "./engine";
-import { addChat, addToInventory, addXp, countItem, removeFromInventory, markLanternReveal, refillOathFlask, ensureOathModes, noteLedger, noteQuestDimming } from "./engine";
+import { addChat, addToInventory, addXp, countItem, removeFromInventory, markLanternReveal, refillOathFlask, ensureOathModes, noteLedger, noteQuestDimming, noteQuestSigilArt } from "./engine";
 import { recordStoryCompletion, badgeDef, FINAL_MAIN_QUEST_ID } from "./oathModes";
 import { DEEPENING_RULES_TEXT } from "./deepening";
 import { KINDLED_RULES_TEXT, DIFFICULTY_RULES_TEXT } from "./kindled";
@@ -342,11 +342,11 @@ export const STORY_QUESTS: StoryQuest[] = [
     main: true,
     summary: "The wild sigil did not fall to a beast. Grimjaw's band carried the first half out of the cinders, and the second half only wakes in the heat of the Ember Caves.",
     intro: [
-      "Slayer Master Vannor: 'Grimjaw's band looted the wild sigil and ran. The first half sits in his lair, south of Brindle.'",
+      "Beastwarden Vannor: 'Grimjaw's band looted the wild sigil and ran. The first half sits in his lair, south of Brindle.'",
       "'Cross the north boundary into the Deep Emberwilds first, so the wild knows your scent. The second half still sleeps in the Ember Caves arena — it wakes at Wave 7.'",
     ],
     completeText: [
-      "Slayer Master Vannor: 'Grimjaw's hoard gave up the first half, and the cinders gave up the second. The wild sigil burns whole.'",
+      "Beastwarden Vannor: 'Grimjaw's hoard gave up the first half, and the cinders gave up the second. The wild sigil burns whole.'",
     ],
     giverNpc: "npc_slayer_master",
     requires: "act3_the_ninth_lantern",
@@ -408,7 +408,7 @@ export const STORY_QUESTS: StoryQuest[] = [
     qp: 8,
   },
   // SIDE QUESTS (main: false) — optional work from Brindle's people.
-  // They grant quest points like any quest, but storyComplete/endgame only
+  // They grant oath points like any quest, but storyComplete/endgame only
   // wait on the eight main quests.
   {
     id: "side_bats_in_the_belfry",
@@ -584,12 +584,12 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 4,
     title: "Blood in the Crypt",
     main: false,
-    summary: "Crypt sump-leeches nest in the Slayer Crypt and grow bolder by the night. Slayer Master Vannor wants two of them put down.",
+    summary: "Crypt sump-leeches nest in the Slayer Crypt and grow bolder by the night. Beastwarden Vannor wants two of them put down.",
     intro: [
-      "Slayer Master Vannor: 'Sump-leeches in my crypt. Bold ones, too.'",
+      "Beastwarden Vannor: 'Sump-leeches in my crypt. Bold ones, too.'",
       "'Put down two and the slayers can work in peace.'",
     ],
-    completeText: ["Slayer Master Vannor: 'Clean work. The crypt breathes easier.'"],
+    completeText: ["Beastwarden Vannor: 'Clean work. The crypt breathes easier.'"],
     giverNpc: "npc_slayer_master",
     requires: "act4_sigil_of_the_wild",
     objectives: [
@@ -747,7 +747,7 @@ export const CODEX_ENTRIES = [
   { id: "codex_oathsworn", title: "The Oathsworn", category: "Lore", body: "A hero who has lit the ninth lantern and kept the oath. No king gives this title; the eight lanterns accept it on their own. Oathsworn heroes are welcome in every hall and feared in every crypt." },
 ];
 
-/** The four oldest entries: any save with quest points has seen them. */
+/** The four oldest entries: any save with oath points has seen them. */
 export const LEGACY_CODEX_IDS = ["codex_ninth_oath", "codex_brindle", "codex_cindervale", "codex_sigils"];
 
 // Codex unlocks from play: first visit, a named kill, a finished chapter.
@@ -955,8 +955,8 @@ export function needsItemForActiveQuest(player: PlayerState, itemId: string): bo
 }
 
 export function worldFlavor(state: GameState): { label: string } {
-  // Derived from handed-in quests (lanternWorld), never from quest points:
-  // the old QP tiers claimed lanterns were lit (or still dark) that the
+  // Derived from handed-in quests (lanternWorld), never from oath points:
+  // the old OP tiers claimed lanterns were lit (or still dark) that the
   // player's actual story progress did not support.
   const lanterns = lanternState(state.player);
   if (lanterns.litCount >= lanterns.total) {
@@ -1158,7 +1158,7 @@ export function completeQuest(state: GameState, questId: string): boolean {
   };
 
   soundEngine.playLevelUpJingle();
-  addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} QP)`, "#00FF80");
+  addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} OP)`, "#00FF80");
   // Relighting, in the open: this hand-in lights one of the nine lanterns
   // in the world (Brindle's lamps, the cottage pair, arena braziers).
   const litLantern = lanternForQuest(questId);
@@ -1193,6 +1193,8 @@ export function completeQuest(state: GameState, questId: string): boolean {
     for (const id of done.newBadges) addChat(state, `🏅 BADGE EARNED: ${badgeDef(id)?.emoji} ${badgeDef(id)?.name} — ${badgeDef(id)?.description}`, "#E040FB");
     addChat(state, "🏮 The Second Oath is open in Journal → Deepening: swear it again, keep everything, face stronger creatures.", "#FFD700");
   }
+  // Sigil Art (weapon skill) the quest teaches, after rewards are paid.
+  noteQuestSigilArt(state, questId);
   return true;
 }
 
@@ -1536,7 +1538,7 @@ const NPC_NAMES: Record<string, string> = {
   npc_ghost: "Sella, the Unquiet Warden",
   npc_shopkeeper_weapons: "Guildmaster Brian",
   npc_captain_bram: "Captain Bram",
-  npc_slayer_master: "Slayer Master Vannor",
+  npc_slayer_master: "Beastwarden Vannor",
   npc_seed_master: "Seed Master Martin",
   npc_town_guard: "the Town Guard",
   npc_kolvar: "Kolvar",
@@ -1685,7 +1687,7 @@ export function journalViewModel(state: GameState) {
   }
 
   // Entries unlock from play. Old saves unlocked the four starter entries with
-  // their first quest point, so those four keep that rule and nothing is lost.
+  // their first oath point, so those four keep that rule and nothing is lost.
   const codex = CODEX_ENTRIES.map(entry => ({
     entry,
     unlocked: (p.codexUnlocked ?? []).includes(entry.id)
@@ -1775,7 +1777,7 @@ export function rewardLine(q: StoryQuest): string {
   }
   const aligned = factionForQuest(q.id);
   if (aligned) parts.push(`${aligned.name} +${FACTION_QUEST_REP} reputation`);
-  parts.push(`${q.qp} QP`);
+  parts.push(`${q.qp} OP`);
   return parts.join(" · ");
 }
 
@@ -1875,7 +1877,7 @@ export const ENDGAME_GOALS: EndgameGoal[] = [
   { id: "oath_hunter", title: "Bane of the Deep", description: "Defeat 50 named monsters and bosses.", unit: "kills", target: 50, progress: namedKills },
   { id: "oath_relics", title: "Keeper of Relics", description: "Collect 20 different treasures for the album.", unit: "relics", target: 20, progress: albumCount },
   { id: "oath_fortune", title: "Oathsworn Fortune", description: "Hold 100,000 coins at once.", unit: "coins", target: 100000, progress: coinTotal },
-  { id: "oath_huntmaster", title: "Huntmaster of the Nine", description: "Earn 100 slayer points from the Slayer Master.", unit: "points", target: 100, progress: p => p.slayerPoints ?? 0 },
+  { id: "oath_huntmaster", title: "Huntmaster of the Nine", description: "Earn 100 slayer points from the Beastwarden.", unit: "points", target: 100, progress: p => p.slayerPoints ?? 0 },
   { id: "oath_lorekeeper", title: "Keeper of the Codex", description: `Unlock all ${CODEX_ENTRIES.length} codex entries.`, unit: "entries", target: CODEX_ENTRIES.length, progress: codexTotal },
 ];
 
@@ -2004,7 +2006,7 @@ export function completeTownErrand(
   return true;
 }
 
-/** Town-life context for dialogue: phase from the world clock, QP, seed. */
+/** Town-life context for dialogue: phase from the world clock, OP, seed. */
 export function townLineContext(state: GameState, now: Date = new Date()): TownLineContext {
   return {
     phase: phaseForTick(state.tick, state.player.clockOffsetTicks ?? 0),

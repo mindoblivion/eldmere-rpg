@@ -6,7 +6,7 @@
 // verified against the merged tree (bossCodex.ts 13 bosses,
 // deepening.ts 26 remnants, gameConfig.ts Treasure Album 20 items in
 // 3 categories + 13 furniture recipes, storyEngine.ts 21 quests worth
-// 40 QP, ledgers.ts 7 regions x 4 tiers, townLife.ts 13 town NPCs);
+// 40 OP, ledgers.ts 7 regions x 4 tiers, townLife.ts 13 town NPCs);
 // a rename in the game must fail a cross-check test rather than
 // silently emptying a shelf. Existing systems are untouched:
 // displayedTrophy still works (it seeds trophy slot 1, see below),
@@ -488,7 +488,7 @@ export function cottageComfort(state: HearthState, player: HearthPlayerLike): Co
 
 // ---- Deed memory ------------------------------------------------------------
 
-/** Printed deed weights: a quest counts its quest points, a boss 3,
+/** Printed deed weights: a quest counts its oath points, a boss 3,
  *  a claimed (or complete) ledger tier 2. Max 40 + 39 + 56 = 135. */
 export const DEED_POINTS = { boss: 3, ledgerTier: 2 } as const;
 export const MAX_DEED_SCORE =

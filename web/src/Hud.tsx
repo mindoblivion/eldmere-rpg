@@ -10,8 +10,9 @@ import { weakestDefenceStyle, SKILL_GUIDE } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways, armParry, drinkOathFlask, setDifficulty } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways, armParry, drinkOathFlask, setDifficulty, armSigilArt, toggleSpecialAttack } from "./engine";
 import { difficultyFor, flaskMaxFor, flaskHealFor } from "./kindled";
+import { sigilArtById, ART_TICK_SECONDS } from "./sigilArts";
 import { lanternSummary, tileDist, MAX_PLACED } from "./lantern";
 import { sidewaysSummary, nextEchoAtTicks } from "./sideways";
 import { shrineSummary } from "./shrines";
@@ -46,7 +47,7 @@ interface Props {
 }
 
 // Plain labels first (Bag/Gear/Magic/Oaths/Skills/Quests); the OSRS-style
-// names (Inv, Sigils, QP...) live in tooltips, not as minute-one jargon.
+// names (Inv, Sigils, OP...) live in tooltips, not as minute-one jargon.
 const MAIN_TABS = [
   { id: "inventory", icon: "🎒", label: "Bag", title: "Bag — your inventory" },
   { id: "worn_equipment", icon: "🛡️", label: "Gear", title: "Gear — equipment you are wearing" },
@@ -54,7 +55,7 @@ const MAIN_TABS = [
   { id: "magic_spellbook", icon: "🧙", label: "Magic", title: "Magic — spells and Home Teleport" },
   { id: "prayer", icon: "🕯️", label: "Oaths", title: "Lantern Sigils (Oaths) — buffs powered by Radiance" },
   { id: "skills", icon: "📊", label: "Skills", title: "Skills — levels and XP" },
-  { id: "quest_journal", icon: "📜", label: "Quests", title: "Quests — journal and quest points" },
+  { id: "quest_journal", icon: "📜", label: "Quests", title: "Quests — journal and oath points" },
 ];
 
 const UTILITY_TABS = [
@@ -144,7 +145,7 @@ const QuestToast: React.FC<{
     )}
     <div style={{ display: "flex", gap: tight ? 2 : (compact || short ? 3 : 6), justifyContent: "center", flexWrap: "wrap", marginTop: tight ? 0 : (compact || short ? 3 : 4) }}>
       {typeof toast.qp === "number" && (
-        <span style={{ background: "rgba(143,188,106,0.12)", border: "1px solid #8FBC6A", color: "#8FBC6A", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} quest pts</span>
+        <span style={{ background: "rgba(143,188,106,0.12)", border: "1px solid #8FBC6A", color: "#8FBC6A", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} oath pts</span>
       )}
       {!!toast.coins && (
         <span style={{ background: "rgba(224,164,88,0.12)", border: "1px solid #E0A458", color: "#E0A458", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
@@ -165,6 +166,7 @@ const QuestToast: React.FC<{
 
 export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, setActiveTab, settings, onSettingsChanged }) => {
   const player = state.player;
+  const slottedArt = sigilArtById(player.sigilArts?.slotted);
   const isMainTabOpen = MAIN_TABS.some(t => t.id === activeTab);
   const isUtilityTabOpen = UTILITY_TABS.some(t => t.id === activeTab);
   const [showAdvanced, setShowAdvanced] = useState(false);
@@ -1280,7 +1282,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <span style={{ color: "#FFF", fontSize: 9, textShadow: "1px 1px 1px #000", overflow: "hidden", textOverflow: "ellipsis" }}>{state.zone.name}</span>
           <span title="Coins in your bag" style={{ color: "#E0A458", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>🪙 {countCoins(player)}</span>
           <span title="Combat Level — your overall fighting level" style={{ color: "#63C7B2", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>Combat Lv {player.combatLevel}</span>
-          <span title="Quest Points — earned by finishing quests" style={{ color: "#8FBC6A", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>⭐ Quest pts {player.questPoints ?? 0}</span>
+          <span title="Oath Points — earned by finishing quests" style={{ color: "#8FBC6A", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>⭐ Oath pts {player.questPoints ?? 0}</span>
           {/* Lantern count (Lane B): derived from hand-ins, shown even on
               compact phones where the flavour line is hidden. */}
           <span title={`Lanterns lit — ${worldLanternSummary(lanternState(player))}`} style={{ color: "#FFD54F", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>🕯️ {lanternState(player).litCount}/9</span>
@@ -1540,7 +1542,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               isActive={player.specActive}
               tooltip="Special attack energy (tap to arm your weapon's special attack)"
               onClick={() => {
-                setState(s => { s.player.specActive = !s.player.specActive; });
+                setState(s => { toggleSpecialAttack(s); });
                 forceUpdate();
               }}
             />
@@ -2091,7 +2093,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   {weaponDef?.specialAttackCost ? (
                     <button
                       onClick={() => {
-                        setState(s => { s.player.specActive = !s.player.specActive; });
+                        setState(s => { toggleSpecialAttack(s); });
                         forceUpdate();
                       }}
                       style={{
@@ -2108,9 +2110,23 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     >
                       {player.specActive ? `⚡ SPECIAL ACTIVE: ${weaponDef.specialAttackName}` : `Arm special attack (${weaponDef.specialAttackCost}% energy)`}
                     </button>
+                  ) : slottedArt ? (
+                    <div style={{ color: "#9DB8A6", fontSize: 9, textAlign: "center" }}>
+                      No weapon special — your Sigil Art (weapon skill) below spends this energy instead.
+                    </div>
                   ) : (
                     <div style={{ color: "#888", fontSize: 9, textAlign: "center" }}>
                       Equip Dragon weaponry or Godblade for special attacks!
+                    </div>
+                  )}
+                  {slottedArt && (
+                    <div style={{ marginTop: 4, color: "#ECD3A0", fontSize: 9, lineHeight: 1.4 }}>
+                      ✨ Sigil Art (weapon skill): {slottedArt.emoji} <b>{slottedArt.name}</b> — {slottedArt.printed}{" "}
+                      {state.kindled?.artArmed
+                        ? "ARMED for your next attack."
+                        : state.tick < (state.kindled?.artReadyTick ?? 0)
+                          ? `Cooling down (${Math.ceil(((state.kindled?.artReadyTick ?? 0) - state.tick) * ART_TICK_SECONDS)}s).`
+                          : "Tap ART (key R) to arm it."}
                     </div>
                   )}
                 </div>
@@ -2268,6 +2284,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   <span style={{ color: "#AAA", fontSize: 9 }}>
                     Active: {(player.activeSigils ?? []).length}
                   </span>
+                </div>
+                <div style={{ color: "#9DB8A6", fontSize: 9, lineHeight: 1.35 }}>
+                  Lantern Sigils below are Radiance toggles. Sigil Arts (weapon skills) are
+                  different: active skills earned from bosses/quests, slotted at a lit shrine
+                  or your cottage (Journal → Boss Codex lists them).
                 </div>
                 {/* Lantern Oath controls: carried light + placed lanterns.
                     Lives here (not only the quick belt) so compact phones,
@@ -2435,7 +2456,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                   <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>📜 Quests</span>
-                  <span style={{ color: "#8FBC6A", fontSize: 9, fontWeight: "bold" }}>⭐ {player.questPoints ?? 0} QP</span>
+                  <span style={{ color: "#8FBC6A", fontSize: 9, fontWeight: "bold" }}>⭐ {player.questPoints ?? 0} OP</span>
                   <button
                     onClick={() => setShowJournal(true)}
                     style={{ background: "#263B30", border: "1px solid #E0A458", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "2px 6px", borderRadius: 3, cursor: "pointer" }}>
@@ -2561,7 +2582,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           {hasSpecial && (
           <button
             onClick={() => {
-              setState(s => { s.player.specActive = !s.player.specActive; });
+              setState(s => { toggleSpecialAttack(s); });
               if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15);
               forceUpdate();
             }}
@@ -3187,8 +3208,16 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       )}
 
       {/* Kindled combat cluster: big thumb buttons, right-middle on phones */}
-      {player.lantern?.taught && !activeTab && (
+      {(player.lantern?.taught || slottedArt) && !activeTab && (
         <div data-hud="kindled" style={{position:"fixed",right:"calc(14px + env(safe-area-inset-right))",bottom:172,zIndex:30,display:"flex",alignItems:"flex-end",gap:8}}>
+          {slottedArt && (
+          <button data-hud="sigil-art" aria-label={`Sigil Art (weapon skill): ${slottedArt.name}. ${slottedArt.printed} ${state.kindled?.artArmed ? "Armed for your next attack; tap to disarm." : state.tick < (state.kindled?.artReadyTick ?? 0) ? `Cooling down, ready in ${Math.ceil(((state.kindled?.artReadyTick ?? 0) - state.tick) * ART_TICK_SECONDS)} seconds.` : "Tap to arm it for your next attack."} Key R.`}
+            aria-pressed={!!state.kindled?.artArmed}
+            onPointerDown={(e)=>{e.preventDefault();setState(st=>{armSigilArt(st);});if(settings.haptics&&navigator.vibrate)navigator.vibrate(15);forceUpdate();}}
+            style={{width:56,height:56,borderRadius:"50%",background:state.kindled?.artArmed?"#6D4C00":"#241A38",border:state.kindled?.artArmed?"3px solid #FFF":"2px solid #B39DDB",color:"#EDE7F6",fontWeight:"bold",fontSize:10,touchAction:"none"}}>
+            {slottedArt.emoji}<br/>{state.kindled?.artArmed?"ARMED":state.tick<(state.kindled?.artReadyTick??0)?`ART ${Math.ceil(((state.kindled?.artReadyTick??0)-state.tick)*ART_TICK_SECONDS)}s`:`ART ${slottedArt.cost}%`}
+          </button>
+          )}
           <button aria-label={`Oath Flask: ${player.oathFlaskCharges ?? flaskMaxFor((player.defeatedBosses??[]).length)} of ${flaskMaxFor((player.defeatedBosses??[]).length)} charges, heals 40% (${flaskHealFor(player.maxHp)} HP). Key Q.`}
             onPointerDown={(e)=>{e.preventDefault();setState(st=>{drinkOathFlask(st);});if(settings.haptics&&navigator.vibrate)navigator.vibrate(15);forceUpdate();}}
             style={{width:56,height:56,borderRadius:"50%",background:"#17351F",border:"2px solid #81C784",color:"#E8F5E9",fontWeight:"bold",fontSize:10,touchAction:"none"}}>

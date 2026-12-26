@@ -126,7 +126,7 @@ export interface TownNpcProfile {
   schedule: Record<DayPhase, string>;
   /** Idle lines by phase; at least one each, picked deterministically. */
   idle: Record<DayPhase, string[]>;
-  /** Lines that replace idle chatter as the hero's quest points grow. */
+  /** Lines that replace idle chatter as the hero's oath points grow. */
   progression?: { minQuestPoints: number; line: string }[];
   topics: { id: string; label: string; lines: string[] }[];
 }
@@ -219,7 +219,7 @@ export const TOWN_NPCS: Record<string, TownNpcProfile> = {
       dusk: ["Racks counted, edges oiled. A guildhall sleeps ready."],
       night: ["Maps again. Old roads, older mistakes."],
     },
-    [{ id: "brian_guild", label: "Ask about the guild", lines: ["Quest points earn rank here. Rank earns respect. Both are slow, both are real."] }],
+    [{ id: "brian_guild", label: "Ask about the guild", lines: ["Oath points earn rank here. Rank earns respect. Both are slow, both are real."] }],
     [
       { minQuestPoints: 5, line: "Knight of the Lantern Watch. The squires stand straighter when you pass." },
       { minQuestPoints: 27, line: "Ninth Oathsworn. I have no drill for what you are now." },

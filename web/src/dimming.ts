@@ -29,7 +29,7 @@
 //    Bright is safer and cheaper; dim is richer and more dangerous.
 //    Neither is "wrong" — dim is a farming choice, bright is a
 //    comfort choice, and the journal always says how to brighten.
-//  * New heroes are protected: until 10 Quest Points the meter can
+//  * New heroes are protected: until 10 Oath Points the meter can
 //    never fall into Dim, and Starter Isle can never dim at all.
 //  * Difficulty-aware: on Story difficulty every dim penalty is
 //    halved (prices move halfway back to normal, elite chance is
@@ -127,7 +127,7 @@ export const DIMMING_TIERS: DimmingTier[] = [
 
 export const DIMMING_MIN = -100;
 export const DIMMING_MAX = 100;
-/** Until this many Quest Points, no region can fall below Steady. */
+/** Until this many Oath Points, no region can fall below Steady. */
 export const DIMMING_EARLY_QP = 10;
 export const DIMMING_EARLY_FLOOR = -24;
 
@@ -300,7 +300,7 @@ export function sanitizeDimmingState(raw: unknown): DimmingState {
 /**
  * One region's meter: derived points + recorded drift, clamped, with
  * the new-hero floors applied (Starter Isle never dims; before
- * DIMMING_EARLY_QP Quest Points nothing falls below Steady).
+ * DIMMING_EARLY_QP Oath Points nothing falls below Steady).
  */
 export function dimmingMeter(
   state: DimmingState | undefined,
@@ -572,7 +572,7 @@ export const DIMMING_RULES_TEXT =
   + "Dying there (-6), dark choices (-10) and staying in the Gloom until an Echo hunts you (-4) dim it. "
   + "Dim regions pay richer loot but spawn Hollow elites (+40% HP, +20% max hit, +4 combat level, bonus coins of half their base HP, minimum 5) and their shops charge more; "
   + "bright regions are cheaper and safer. Neither is wrong — dim is a farming choice, bright is a comfort choice. "
-  + `New heroes are protected: before ${DIMMING_EARLY_QP} Quest Points no region can fall below Steady, and Starter Isle never dims. `
+  + `New heroes are protected: before ${DIMMING_EARLY_QP} Oath Points no region can fall below Steady, and Starter Isle never dims. `
   + "On Story difficulty dim penalties are halved and bright benefits are never reduced. "
   + "Dimming never locks a quest, area or ending, and bosses are never Hollow elites.";
 

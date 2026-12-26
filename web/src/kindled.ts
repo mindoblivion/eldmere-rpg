@@ -7,8 +7,8 @@ export const RALLY_WINDOW_TICKS=6;
 export const POISE_KNEEL_TICKS=4, POISE_GRACE_TICKS=8, POISE_DECAY_AFTER=12, POISE_MAX_BREAKS=3;
 export const FLASK_BASE_CHARGES=3, FLASK_HEAL_FRACTION=0.4, FLASK_COOLDOWN_TICKS=3;
 export const FLASK_UPGRADES=[{bosses:4,charges:4},{bosses:9,charges:5}] as const;
-export interface KindledState{parryArmedUntilTick:number;parryArmedTick:number;parryReadyTick:number;kindledUntilTick:number;rallyPool:number;rallyUntilTick:number;flaskReadyTick:number;flashUntilMs:number}
-export const freshKindled=():KindledState=>({parryArmedUntilTick:-1,parryArmedTick:-1,parryReadyTick:0,kindledUntilTick:-1,rallyPool:0,rallyUntilTick:-1,flaskReadyTick:0,flashUntilMs:0});
+export interface KindledState{parryArmedUntilTick:number;parryArmedTick:number;parryReadyTick:number;kindledUntilTick:number;rallyPool:number;rallyUntilTick:number;flaskReadyTick:number;flashUntilMs:number;/** Sigil Art runtime (never saved): armed for next attack, cooldown ready tick. */artArmed:boolean;artReadyTick:number}
+export const freshKindled=():KindledState=>({parryArmedUntilTick:-1,parryArmedTick:-1,parryReadyTick:0,kindledUntilTick:-1,rallyPool:0,rallyUntilTick:-1,flaskReadyTick:0,flashUntilMs:0,artArmed:false,artReadyTick:0});
 export const poisePoolFor=(maxHp:number)=>Math.max(12,Math.min(120,Math.round(maxHp*0.35)));
 export const poiseGainFor=(speed:number,applied:number,spec=false,kindled=false,spell=false)=>{
  const base=spell?6:(speed<=3?4:speed===4?6:speed===5?9:12);

@@ -53,6 +53,8 @@ export type { OathModesState } from "./oathModes";
 import { defaultLedgerState, sanitizeLedgerState, recordLedgerDeed, recordLedgerVisit, claimLedgerTier, ledgerViewModel, LEDGER_TIER_LABEL, type LedgerState, type LedgerDeed, type LedgerTierId } from "./ledgers";
 import { defaultDimmingState, sanitizeDimmingState, applyDimmingDeed, earnSight, spendSight, type DimmingState } from "./dimming";
 import { defaultHearthState, sanitizeHearthState, autoFillDisplay, setDisplaySlot, type HearthState, type DisplayKind } from "./hearth";
+import { defaultSigilArts, sanitizeSigilArts, sigilArtById, sigilArtForBoss, sigilArtForQuest, ART_WEAPON_ACC_CAP, ART_SPELL_ACC_CAP, ART_TICK_SECONDS, type SigilArtDef, type SigilArtsState } from "./sigilArts";
+export type { SigilArtDef, SigilArtsState } from "./sigilArts";
 export type { DimmingState } from "./dimming"; export type { HearthState } from "./hearth";
 export type { LedgerState } from "./ledgers";
 import {
@@ -198,6 +200,9 @@ export interface PlayerState {
   oathFlaskCharges?: number;
   difficulty?: DifficultyId;
   deepening?: DeepeningState;
+  // Sigil Arts (weapon skills; add-only, sanitized in ensureStoryState).
+  // Distinct from activeSigils (Lantern Sigil Oath buffs) — never merge.
+  sigilArts?: SigilArtsState;
   oathModes?: OathModesState;
   ledgers?: LedgerState;
   dimming?: DimmingState;
@@ -388,7 +393,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
   "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
   "dailyOathTalkedTo", "dailyOathObjectiveId",
-  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers", "dimming", "hearth",
+  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers", "dimming", "hearth", "sigilArts",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -488,6 +493,7 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       ledgers: state.player.ledgers ?? defaultLedgerState(),
       dimming: state.player.dimming ?? defaultDimmingState(),
       hearth: state.player.hearth ?? defaultHearthState(),
+      sigilArts: state.player.sigilArts ?? defaultSigilArts(),
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -877,6 +883,13 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.sideways = sanitizeSideways(p.sideways,
     !!p.lantern?.taught || (p.tutorialStep ?? 0) > 0);
   p.deepening = sanitizeDeepening(p.deepening, p.defeatedBosses);
+  // Sigil Arts: derivation from defeated bosses / done quests is the
+  // retroactive unlock for pre-wave heroes; stored unlocks never drop
+  // (Second Oath resets quests while keeping collections).
+  p.sigilArts = sanitizeSigilArts(p.sigilArts, {
+    defeatedBosses: p.defeatedBosses,
+    doneQuests: Object.keys(p.storyQuests).filter(id => p.storyQuests[id]?.done),
+  });
   p.oathModes = sanitizeOathModes(p.oathModes, { heroName: p.name, heroClass: p.class });
   p.ledgers = sanitizeLedgerState(p.ledgers);
   p.dimming = sanitizeDimmingState(p.dimming);
@@ -1261,6 +1274,7 @@ export function createInitialState(): GameState {
     defeatedBosses: saved?.defeatedBosses ?? [],
     displayedTrophy: saved?.displayedTrophy ?? null,
     deepening: saved?.deepening ?? defaultDeepening(),
+    sigilArts: saved?.sigilArts ?? defaultSigilArts(),
     oathModes: saved?.oathModes,
     ledgers: saved?.ledgers ?? defaultLedgerState(),
     dimming: saved?.dimming ?? defaultDimmingState(),
@@ -2636,8 +2650,21 @@ export function setDifficulty(state:GameState,id:DifficultyId):boolean{
  addChat(state,`⚙️ Difficulty: ${d.name} — damage taken ×${d.damageTaken}, dealt ×${d.damageDealt}, loot ×${d.loot}, XP ×${d.xp}. Applies from the next hit.`,"#FFD98A");
  saveGameState(state); return true;
 }
-export function ensureKindled(state:GameState):KindledState{ if(!state.kindled) state.kindled=freshKindled(); return state.kindled; }
+export function ensureKindled(state:GameState):KindledState{ if(!state.kindled) state.kindled=freshKindled();
+  if(state.kindled.artArmed===undefined) state.kindled.artArmed=false;
+  if(state.kindled.artReadyTick===undefined) state.kindled.artReadyTick=0;
+  return state.kindled; }
 export function ensureDeepening(state:GameState):DeepeningState{ state.player.deepening=sanitizeDeepening(state.player.deepening,state.player.defeatedBosses??[]); return state.player.deepening; }
+/** Sanitize + return the Sigil Arts state (derivation included, so an
+ *  action entry point can never see a stale pre-wave hero). */
+export function ensureSigilArts(state:GameState):SigilArtsState{
+  const p=state.player;
+  p.sigilArts=sanitizeSigilArts(p.sigilArts,{
+    defeatedBosses:p.defeatedBosses??[],
+    doneQuests:Object.keys(p.storyQuests??{}).filter(id=>p.storyQuests[id]?.done),
+  });
+  return p.sigilArts;
+}
 export function ensureOathModes(player:PlayerState):OathModesState{ player.oathModes=sanitizeOathModes(player.oathModes,{heroName:player.name,heroClass:player.class}); return player.oathModes; }
 export function noteLedger(state:GameState,deed:LedgerDeed){ const r=recordLedgerDeed(state.player.ledgers??defaultLedgerState(),deed,state.zoneId); if(r.recorded) state.player.ledgers=r.state; }
 export function noteLedgerVisit(state:GameState,zoneId:string){ const r=recordLedgerVisit(state.player.ledgers??defaultLedgerState(),zoneId); if(r.recorded) state.player.ledgers=r.state; }
@@ -2768,6 +2795,174 @@ export function drinkOathFlask(state:GameState):boolean{
  addChat(state,`🧪 Oath Flask +${heal} HP (${p.oathFlaskCharges}/${max} charges left).`,"#A5D6A7");
  soundEngine.playPickup(); return true;
 }
+
+// ---- Sigil Arts (weapon skills; defs/rules in sigilArts.ts) --------------
+// One slotted art, armed for the next attack, paid from the Special Attack
+// pool on the swing. Armed/cooldown are runtime-only (KindledState), never
+// saved. The art hit cannot crit and does not consume a Kindled bonus;
+// difficulty damage-dealt applies exactly once (see playerAttackNpc).
+
+/** Learn an art (idempotent). First art auto-slots so the ART button
+ *  teaches itself; later grants never steal the slot. */
+export function grantSigilArt(state:GameState,artId:string):boolean{
+ const art=sigilArtById(artId); if(!art) return false;
+ const arts=ensureSigilArts(state);
+ if(arts.unlocked.includes(art.id)) return false;
+ arts.unlocked.push(art.id);
+ const autoSlotted=!arts.slotted;
+ if(autoSlotted) arts.slotted=art.id;
+ addChat(state,`✨ Sigil Art (weapon skill) learned: ${art.emoji} ${art.name} — ${art.printed} ${autoSlotted?"It is slotted: tap ART (key R) to arm it for your next attack.":"Slot it at a lit shrine or in your Hero's Cottage."}`,"#FFD700");
+ // No immediate save: this fires mid boss-death / quest hand-in, and the
+ // unlock is re-derivable from defeatedBosses/doneQuests on load anyway.
+ return true;
+}
+
+/** Quest-completion hook (storyEngine.completeQuest): learn the art the
+ *  quest teaches, if any. Idempotent via grantSigilArt. */
+export function noteQuestSigilArt(state:GameState,questId:string):boolean{
+ const art=sigilArtForQuest(questId);
+ return art?grantSigilArt(state,art.id):false;
+}
+
+/**
+ * Slot/unslot an art. Engine-enforced location: beside a LIT shrine with
+ * no shrineBlocker (Gloom/combat/boss/expedition refuse; rest's Gloom
+ * exception does not apply), or standing in the Hero's Cottage zone —
+ * re-checked here because the cottage dialog opens from the HUD anywhere.
+ * Slotting clears armed; the cooldown is kept across swaps.
+ */
+export function setSigilArt(state:GameState,artId:string|null,where:{shrineId:string}|{cottage:true}):boolean{
+ const arts=ensureSigilArts(state);
+ const art=artId===null?null:sigilArtById(artId);
+ if(artId!==null&&!art){ addChat(state,"✨ Unknown Sigil Art (weapon skill).","#FF9800"); return false; }
+ if(art&&!arts.unlocked.includes(art.id)){
+   addChat(state,`✨ Sigil Art (weapon skill) not learned yet: ${art.emoji} ${art.name} — ${art.earn.label}.`,"#FF9800");
+   return false;
+ }
+ if("cottage" in where){
+   if(state.zoneId!=="hero_cottage"){
+     addChat(state,"✨ Slot Sigil Arts (weapon skills) at a lit shrine, or here while standing in your cottage.","#FF9800");
+     return false;
+   }
+   if(state.player.sideways?.inGloom){
+     addChat(state,"✨ The Gloom holds you here — step back into the light before slotting a Sigil Art (weapon skill).","#FF9800");
+     return false;
+   }
+ } else {
+   const shrine=shrineById(where.shrineId);
+   if(!shrine||!besideShrine(state,where.shrineId)){
+     addChat(state,`✨ Stand beside ${shrine?`the ${shrine.name}`:"a lit shrine"} to slot a Sigil Art (weapon skill).`,"#FF9800");
+     return false;
+   }
+   if(!isShrineLit(ensureSideways(state.player),shrine.id)){
+     addChat(state,`✨ The ${shrine.name} is unlit — relight it before slotting a Sigil Art (weapon skill).`,"#FF9800");
+     return false;
+   }
+   const blocker=shrineBlocker(state);
+   if(blocker){ addChat(state,`✨ ${blocker}`,"#FF9800"); return false; }
+ }
+ arts.slotted=art?art.id:null;
+ ensureKindled(state).artArmed=false;
+ addChat(state,art
+   ?`✨ Sigil Art (weapon skill) slotted: ${art.emoji} ${art.name} — ${art.printed} Tap ART (key R) to arm it.`
+   :"✨ Sigil Art (weapon skill) unslotted — the ART button is hidden until you slot one at a lit shrine or your cottage.","#FFD98A");
+ saveGameState(state);
+ return true;
+}
+
+/** Arm/disarm the slotted art (free; cost is paid on the swing). Arming
+ *  disarms a weapon special — the two never stack. */
+export function armSigilArt(state:GameState):boolean{
+ const k=ensureKindled(state),p=state.player;
+ if(k.artArmed){ k.artArmed=false; addChat(state,"✨ Sigil Art (weapon skill) disarmed — nothing spent.","#FFD98A"); return true; }
+ const arts=ensureSigilArts(state);
+ const art=sigilArtById(arts.slotted);
+ if(!art){
+   addChat(state,"✨ No Sigil Art (weapon skill) slotted — learn one from a boss or quest, then slot it at a lit shrine or your cottage.","#FF9800");
+   return false;
+ }
+ if(p.hp<=0||(p.frozenTicks??0)>0){
+   addChat(state,`✨ You cannot arm ${art.name} right now.`,"#FF9800"); return false;
+ }
+ if(state.tick<k.artReadyTick){
+   const secs=Math.ceil((k.artReadyTick-state.tick)*ART_TICK_SECONDS);
+   addChat(state,`✨ ${art.name} is cooling down — ready in ${secs}s.`,"#FF9800"); return false;
+ }
+ p.specActive=false;
+ k.artArmed=true;
+ addChat(state,`✨ ${art.emoji} ${art.name} armed — your next attack pays ${art.cost}% Special Attack energy and starts its ${art.cooldownTicks}-tick cooldown.`,"#FFD700");
+ return true;
+}
+
+/** Toggle the weapon special attack. Arming it disarms a Sigil Art, so
+ *  the mutual exclusion holds from both directions (one chokepoint for
+ *  every HUD spec button). Returns the new armed state. */
+export function toggleSpecialAttack(state:GameState):boolean{
+ const p=state.player;
+ p.specActive=!p.specActive;
+ if(p.specActive&&ensureKindled(state).artArmed){
+   ensureKindled(state).artArmed=false;
+   addChat(state,"✨ Weapon special armed — Sigil Art (weapon skill) disarmed; they cannot both be armed.","#FFD98A");
+ }
+ return p.specActive;
+}
+
+const isDummyTarget=(target:WorldEntity)=>target.type==="practice_dummy"||target.type==="poh_dummy";
+
+/** Consume the armed art for one swing/cast. Practice dummies never
+ *  trigger it (stays armed, nothing spent). Insufficient energy disarms
+ *  and spends nothing. On success: pay, start cooldown, return the def. */
+function consumeArmedArt(state:GameState,target:WorldEntity):SigilArtDef|null{
+ const k=ensureKindled(state);
+ if(!k.artArmed||isDummyTarget(target)) return null;
+ k.artArmed=false;
+ const art=sigilArtById(ensureSigilArts(state).slotted);
+ if(!art) return null;
+ const p=state.player;
+ if((p.specEnergy??0)<art.cost){
+   addChat(state,`✨ Not enough Special Attack energy for ${art.name} (needs ${art.cost}%, you have ${Math.floor(p.specEnergy??0)}%) — art disarmed, nothing spent.`,"#FF9800");
+   return null;
+ }
+ p.specEnergy-=art.cost;
+ k.artReadyTick=state.tick+art.cooldownTicks;
+ addChat(state,`✨ Sigil Art (weapon skill): ${art.emoji} ${art.name}!`,"#FFD700");
+ return art;
+}
+
+/** Landed-hit riders (totalDamage > 0, non-dummy). Amounts printed are
+ *  the amounts actually applied. */
+function applyArtOnLanded(state:GameState,art:SigilArtDef,target:WorldEntity,totalDamage:number):void{
+ const p=state.player,k=ensureKindled(state);
+ if(art.healFraction){
+   const heal=Math.min(Math.floor(totalDamage*art.healFraction),Math.max(0,p.maxHp-p.hp));
+   if(heal>0){ p.hp+=heal; addHitMarker(state,p.tileX,p.tileY,heal,true,false,undefined,"heal");
+     addChat(state,`✨ ${art.name} healed you for ${heal} HP.`,"#A5D6A7"); }
+ }
+ if(target.currentHp>0&&!target.isDead){
+   if(target.isBoss&&art.bossPoise){
+     const eligible=(target.poiseBreaks??0)<POISE_MAX_BREAKS
+       &&(target.frozenTicks??0)<=0&&state.tick>=(target.poiseGraceUntilTick??0);
+     if(eligible){ gainPoise(state,target,art.bossPoise,false);
+       addChat(state,`✨ ${art.name}: +${art.bossPoise} poise on ${target.name}.`,"#FFD98A"); }
+     else addChat(state,`✨ ${art.name}: ${target.name} is in poise grace — no poise gained.`,"#FF9800");
+   } else if(!target.isBoss&&art.staggerTicks){
+     target.frozenTicks=Math.max(target.frozenTicks??0,art.staggerTicks);
+     addChat(state,`✨ ${art.name} staggered ${target.name} for ${art.staggerTicks} ticks.`,"#FFD98A");
+   }
+ }
+ if(art.grantsKindled){
+   // Set after this hit resolved, so Kindled boosts the NEXT hit only.
+   k.kindledUntilTick=state.tick+KINDLED_EXPIRY_TICKS;
+   addChat(state,`🔥 ${art.name}: you are Kindled — your next landed hit within ${KINDLED_EXPIRY_TICKS} ticks deals +50%.`,"#FFD700");
+ }
+ if(art.refundSpec||art.refundRun){
+   const specBefore=p.specEnergy??0,runBefore=p.runEnergy??0;
+   if(art.refundSpec) p.specEnergy=Math.min(100,specBefore+art.refundSpec);
+   if(art.refundRun) p.runEnergy=Math.min(100,runBefore+art.refundRun);
+   addChat(state,`✨ ${art.name} refunded +${Math.floor((p.specEnergy??0)-specBefore)}% Special Attack energy and +${Math.floor((p.runEnergy??0)-runBefore)} Run Energy.`,"#A5D6A7");
+ }
+}
+
 /** Central combat damage to hero: parry -> rally record -> hp -> death. Returns applied. */
 export function damagePlayer(state:GameState,dmg:number,source?:WorldEntity|null,label?:string,cap?:number):number{
  const p=state.player,k=ensureKindled(state);
@@ -2809,9 +3004,13 @@ export function gainPoise(state:GameState,target:WorldEntity,gain:number,fromPar
  }
  return false;
 }
+/** Difficulty damage-dealt, applied exactly once to a landed hit. */
+function difficultyDealt(state:GameState,damage:number):number{
+ return damage>0?Math.max(1,Math.round(damage*difficultyFor(state.player.difficulty).damageDealt)):damage;
+}
 function kindledBoost(state:GameState,damage:number):{damage:number;used:boolean}{
  const k=ensureKindled(state);
- if(damage>0)damage=Math.max(1,Math.round(damage*difficultyFor(state.player.difficulty).damageDealt));
+ damage=difficultyDealt(state,damage);
  if(damage>0&&state.tick<=k.kindledUntilTick){k.kindledUntilTick=-1;return{damage:Math.ceil(damage*KINDLED_BONUS),used:true};}
  return{damage,used:false};
 }
@@ -2839,6 +3038,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
   let accuracyMult = 1.0;
   let damageMult = 1.0;
   let isSpecHit = false;
+  let art: SigilArtDef | null = null;
 
   // Execute Special Attack
   if (player.specActive && weapon?.specialAttackCost) {
@@ -2858,12 +3058,17 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
       addChat(state, "You don't have enough Special Attack energy!", "#FF4444");
       player.specActive = false;
     }
+  } else {
+    // Sigil Art: mutual exclusion means a weapon special never shares
+    // this swing; the art folds into the same multipliers.
+    art = consumeArmedArt(state, target);
+    if (art) { damageMult = art.dmgMult; accuracyMult = art.accMult; }
   }
 
   const baseMaxHit = calcMaxHit(player, target);
   const maxHit = Math.floor(baseMaxHit * damageMult);
   const baseHitChance = calcHitChance(player, target);
-  const hitChance = Math.min(0.98, baseHitChance * accuracyMult);
+  const hitChance = Math.min(ART_WEAPON_ACC_CAP, baseHitChance * accuracyMult);
 
   let totalDamage = 0;
   for (let i = 0; i < hitCount; i++) {
@@ -2874,9 +3079,12 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     if (!missed) {
       damage = Math.floor(Math.random() * (maxHit + 1));
     }
-    const crit = applyPlayerCrit(player, damage);
+    // Art hits cannot crit and do not consume Kindled (no double-dip);
+    // difficulty damage-dealt still applies, exactly once.
+    const crit = art ? { damage, crit: false } : applyPlayerCrit(player, damage);
     damage = crit.damage;
-    const kb = kindledBoost(state, damage); damage = kb.damage; if(kb.used) addChat(state,"🔥 Kindled hit +50%!","#FFD700"); (state as any)._kindledUsed=(state as any)._kindledUsed||kb.used;
+    if (art) damage = difficultyDealt(state, damage);
+    else { const kb = kindledBoost(state, damage); damage = kb.damage; if(kb.used) addChat(state,"🔥 Kindled hit +50%!","#FFD700"); (state as any)._kindledUsed=(state as any)._kindledUsed||kb.used; }
     if (crit.crit) addChat(state, `💥 Critical hit on ${target.name} for ${damage}!`, "#FFEE33");
     // XP/healing count damage actually dealt, not overkill on a corpse,
     // and later spec hits do not strike a target already dead.
@@ -2884,7 +3092,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     target.currentHp -= applied;
     totalDamage += applied;
     damage = applied;
-    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit, missed ? "MISS" : crit.crit&&damage>0?"CRIT":undefined, crit.crit&&damage>0?"crit":isSpecHit?"spec":missed?"miss":"hit");
+    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit, missed ? "MISS" : crit.crit&&damage>0?"CRIT":art&&damage>0?`${art.emoji} ${damage}`:undefined, crit.crit&&damage>0?"crit":isSpecHit||art?"spec":missed?"miss":"hit");
 
     // Special attacks that drain life or run energy.
     const specFx = isSpecHit && weapon ? SPECIAL_ATTACKS[weapon.id] : undefined;
@@ -2901,10 +3109,16 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     if (target.currentHp <= 0) break;
   }
 
-  { const isDummyT=target.type==="practice_dummy"||target.type==="poh_dummy";
-    if(totalDamage>0&&!isDummyT){ gainPoise(state,target,poiseGainFor(weapon?.attackSpeedTicks??4,totalDamage,isSpecHit,!!(state as any)._kindledUsed)); rallyOnLandedHit(state,totalDamage,false); }
+  { const isDummyT=isDummyTarget(target);
+    if(totalDamage>0&&!isDummyT){
+      // Art hits gain no ordinary poise: Tolling Bell's printed +poise
+      // replaces it, so the per-cast poise cap is the printed number.
+      if(!art) gainPoise(state,target,poiseGainFor(weapon?.attackSpeedTicks??4,totalDamage,isSpecHit,!!(state as any)._kindledUsed));
+      if(art) applyArtOnLanded(state,art,target,totalDamage);
+      rallyOnLandedHit(state,totalDamage,false);
+    }
     (state as any)._kindledUsed=false; }
-  soundEngine.playAttackSound(isSpecHit ? "spec" : (weapon?.attackRanged ? "ranged" : "melee"));
+  soundEngine.playAttackSound(isSpecHit||art ? "spec" : (weapon?.attackRanged ? "ranged" : "melee"));
   if (totalDamage > 0) {
     soundEngine.playHitSound(isSpecHit, false);
     const style = player.combatStyle;
@@ -2964,16 +3178,26 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
   // Spells can splash: magic level + gear vs the target's magic defence.
   // (Before, every cast hit and Glacial Barrage froze even on a 0.)
   const magicDef = target.defenceLevel + Math.floor((target.magicDefBonus ?? target.defBonus ?? 0) / 2);
-  const hitChance = Math.max(0.4, Math.min(0.95, 0.75 + (magLevel + magicBonus - magicDef) * 0.003));
+  let hitChance = Math.max(0.4, Math.min(ART_SPELL_ACC_CAP, 0.75 + (magLevel + magicBonus - magicDef) * 0.003));
   let maxDamage = spell.baseMax + Math.floor(magLevel / spell.perLevels) + Math.floor(magicBonus / 10);
   // Astral Surge promises +25% magical surge in the sigil panel.
   if (player.activeSigils?.includes("sigil_astral_surge")) maxDamage = Math.floor(maxDamage * 1.25);
+  // Sigil Art consumes only after the rune check above, so a rune-short
+  // cast never eats the art. Same no-crit/no-Kindled rule as weapon hits.
+  const art = consumeArmedArt(state, target);
+  if (art) {
+    hitChance = Math.min(ART_SPELL_ACC_CAP, hitChance * art.accMult);
+    maxDamage = Math.floor(maxDamage * art.dmgMult);
+  }
   let damage = 0;
   const hit = Math.random() < hitChance;
   if (hit) {
     damage = Math.floor(Math.random() * (maxDamage + 1));
-    damage = applyPlayerCrit(player, damage).damage;
-    damage = kindledBoost(state, damage).damage;
+    if (art) damage = difficultyDealt(state, damage);
+    else {
+      damage = applyPlayerCrit(player, damage).damage;
+      damage = kindledBoost(state, damage).damage;
+    }
     damage = Math.min(damage, Math.max(0, target.currentHp));
   }
   target.currentHp -= damage;
@@ -2983,8 +3207,12 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
     target.frozenTicks = target.isBoss ? Math.min(3, spell.freezeTicks) : spell.freezeTicks;
   }
   soundEngine.playMagicCast(spell.sound);
-  addHitMarker(state, target.tileX, target.tileY, damage, false, false, hit ? undefined : "MISS", hit?"hit":"miss");
-  if(damage>0&&!(target.type==="practice_dummy"||target.type==="poh_dummy")){gainPoise(state,target,poiseGainFor(5,damage,false,false,true));rallyOnLandedHit(state,damage,false);}
+  addHitMarker(state, target.tileX, target.tileY, damage, false, false, hit ? (art&&damage>0?`${art.emoji} ${damage}`:undefined) : "MISS", hit?(art?"spec":"hit"):"miss");
+  if(damage>0&&!isDummyTarget(target)){
+    if(!art) gainPoise(state,target,poiseGainFor(5,damage,false,false,true));
+    if(art) applyArtOnLanded(state,art,target,damage);
+    rallyOnLandedHit(state,damage,false);
+  }
   const isDummy = target.type === "practice_dummy" || target.type === "poh_dummy";
   if (!isDummy) {
     addXp(player, "magic", damage * 4 + spell.baseXp);
@@ -3196,6 +3424,8 @@ export function recordBossDefeat(state: GameState, bossType: string): boolean {
   if (!player.codexUnlocked.includes(codexKey)) player.codexUnlocked.push(codexKey);
   { const n=player.defeatedBosses.length; if(n===4||n===9){ const before=player.oathFlaskCharges??flaskMaxFor(n-1); player.oathFlaskCharges=Math.min(flaskMaxFor(n),before+1); addChat(state,`🧪 Oath Flask upgraded: ${flaskMaxFor(n)} charges (new charge filled).`,"#A5D6A7"); } }
   addChat(state, `📖 Boss Codex unlocked: ${entry.name}. Display ${entry.trophyName} in your Hero's Cottage Trophy Hall.`, "#FFD700");
+  const art=sigilArtForBoss(entry.id);
+  if(art) grantSigilArt(state,art.id);
   return true;
 }
 
@@ -3231,6 +3461,10 @@ export const QUEST_ITEMS = new Set([
 ]);
 
 export function handlePlayerDeath(state: GameState) {
+  // Sigil Art: armed clears on death (no energy was spent yet); the
+  // cooldown keeps ticking and survives the Kindled reset below.
+  const artReadyTick=ensureKindled(state).artReadyTick;
+  ensureKindled(state).artArmed=false;
   state.player.dimming = applyDimmingDeed(state.player.dimming ?? defaultDimmingState(), state.zoneId, "death").state;
   state.player.deepening = recordExpeditionDeath(ensureDeepening(state));
   { const oath=ensureOathModes(state.player);
@@ -3256,7 +3490,7 @@ export function handlePlayerDeath(state: GameState) {
       : "Oh dear, you have died! Respawning in Brindle Plaza...", "#FF4444");
   player.hp = player.maxHp;
   player.prayer = player.maxPrayer;
-  refillOathFlask(state); state.kindled=freshKindled();
+  refillOathFlask(state); state.kindled=freshKindled(); state.kindled.artReadyTick=artReadyTick;
   if (onTutorial) {
     player.tileX = state.zone.spawnTileX;
     player.tileY = state.zone.spawnTileY;
@@ -3651,7 +3885,7 @@ export function consumeItem(state: GameState, slotIndex: number) {
     // Reusable status check, as printed; it used to be eaten for nothing.
     addChat(state, player.slayerTask
       ? `💎 Slayer bounty: ${player.slayerTask.countRemaining}/${player.slayerTask.totalCount} ${player.slayerTask.monsterName} left (+${player.slayerTask.pointsReward} pts, +${player.slayerTask.xpReward} Slayer XP).`
-      : "💎 No active Slayer bounty. Ask Slayer Master Vannor in Brindle for one.", "#E040FB");
+      : "💎 No active Slayer bounty. Ask Beastwarden Vannor in Brindle for one.", "#E040FB");
     return;
   }
   if (slot.itemId === "slayer_ring") {
@@ -3661,7 +3895,7 @@ export function consumeItem(state: GameState, slotIndex: number) {
     }
     if (changeZone(state, "brindle_mainland")) {
       removeFromInventory(player, slot.itemId, 1);
-      addChat(state, "💍 The Slayer Ring carries you to Brindle, near Slayer Master Vannor.", "#E040FB");
+      addChat(state, "💍 The Slayer Ring carries you to Brindle, near Beastwarden Vannor.", "#E040FB");
     }
     return;
   }
@@ -4050,7 +4284,7 @@ export function carveYewBow(state: GameState, slotIndex: number): boolean {
   return true;
 }
 
-// === SLAYER MASTER & BOUNTIES ===
+// === BEASTWARDEN & BOUNTIES ===
 export function assignSlayerTask(state: GameState): SlayerTask {
   const player = state.player;
   const cbLvl = player.combatLevel;
@@ -4069,7 +4303,7 @@ export function assignSlayerTask(state: GameState): SlayerTask {
 
   player.slayerTask = task;
   soundEngine.playQuestCompleteFanfare();
-  addChat(state, `🗡️ Slayer Master Vannor assigned: Slay ${count}x ${choice.monsterName}!`, "#FFD700");
+  addChat(state, `🗡️ Beastwarden Vannor assigned: Slay ${count}x ${choice.monsterName}!`, "#FFD700");
   return task;
 }
 
