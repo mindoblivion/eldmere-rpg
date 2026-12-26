@@ -14,6 +14,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Four more side quests: timber, bones, embers and a beast below.",
       "Two new codex entries to discover.",
       "New sights: a lantern keeper, a rune gate, an alembic still, a rowboat.",
+      "First boss Snagtooth; Daily Oath streaks; Brindle errands.",
     ],
   },
   {

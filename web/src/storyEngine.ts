@@ -4,9 +4,24 @@
 // separate Embermaw step machine were removed; every quest, its objectives,
 // rewards, gating and the HUD tracker live here.
 import type { GameState, PlayerState } from "./engine";
-import { addChat, addToInventory, addXp, countItem } from "./engine";
+import { addChat, addToInventory, addXp, countItem, removeFromInventory } from "./engine";
 import { soundEngine } from "./audio";
 import { getItem } from "./data/items";
+import { bossCodexEntry } from "./data/bossCodex";
+import {
+  dailyBlessingDueOn, dailyObjectiveFor, dailyOathView, localDayKey,
+  nextStreak, recordDailyDeed, dailyOathCoinsForStreak,
+  type DailyObjectiveKind,
+} from "./dailyOath";
+import {
+  errandAvailable, errandForNpc, phaseForTick, townIdleLine, townProfile,
+  type TownErrand, type TownLineContext,
+} from "./townLife";
+
+export { dailyOathView, dailyObjectiveFor, localDayKey, dailyOathCoinsForStreak };
+export type { DailyOathView, DailyObjective } from "./dailyOath";
+export { errandForNpc, phaseForTick, townIdleLine, townScheduleLine } from "./townLife";
+export type { TownErrand, TownLineContext } from "./townLife";
 
 export const INN_REST_COST = 10;
 
@@ -65,6 +80,44 @@ export interface StoryQuest {
 }
 
 export const STORY_QUESTS: StoryQuest[] = [
+  // FIRST-HOUR ARC (2026-12-25): listed first on purpose — activeObjective
+  // offers quests in array order, so once The Unlit Hearth is done the gold
+  // objective bar points here before Whispers/Blade. It is a side quest
+  // with no gate on anything else: existing heroes may ignore it forever,
+  // and heroes mid-quest keep their active objective (active beats offered).
+  // It ends in the game's first boss, teaching telegraphs/dodging, and its
+  // Strength/Defence XP bridges the Combat 10 crypt gate that otherwise
+  // leaves a fresh hero grinding goblins after the hearth.
+  {
+    id: "side_the_toll_takers_bell",
+    act: 1,
+    title: "The Toll-Taker's Bell",
+    main: false,
+    summary: "Snagtooth the goblin toll-taker is shaking down Brindle's south road. Clear his scouts, face him, and learn the first boss lesson: when the ground turns red, step off it.",
+    intro: [
+      "Town Guard: 'You fed the hearth, so you can hold a blade. Snagtooth's gang is taxing my south road.'",
+      "'Clear three of his goblin scouts, then face Snagtooth himself. When he winds up, the ground turns red — step off the red tiles, then hit him.'",
+      "'Bring bread. Win, and his toll bell is yours for your cottage trophy hall.'",
+    ],
+    completeText: [
+      "Town Guard: 'The road is ours again, and you stepped like a duellist. The bell suits your cottage.'",
+    ],
+    giverNpc: "npc_town_guard",
+    requires: "act1_the_unlit_hearth",
+    objectives: [
+      { text: "Defeat 3 Goblin scouts on the south road", kind: "kill", target: "goblin", countNeeded: 3, hint: "South road, past the Town Guard — eat bread if hurt" },
+      { text: "Defeat Snagtooth, the Toll-Taker — step off the red tiles when he winds up!", kind: "boss", targetId: "boss_snagtooth", countNeeded: 1, hint: "South road toll post, past the Town Guard" },
+      { text: "Visit your Hero's Cottage — Snagtooth's Toll Bell can be displayed there", kind: "visit", target: "hero_cottage", countNeeded: 1, hint: "House Portal, west Brindle" },
+    ],
+    rewardCoins: 1000,
+    rewardXpSkill: "strength",
+    rewardXpAmount: 1500,
+    rewardXp2Skill: "defence",
+    rewardXp2Amount: 1000,
+    rewardItem: "iron_scimitar",
+    rewardTitle: "Tollbreaker",
+    qp: 1,
+  },
   // ACT 1: The Cold Hearth of Brindle
   {
     id: "act1_the_unlit_hearth",
@@ -1055,7 +1108,17 @@ export function objectiveRows(
   });
 }
 
-export function npcDialogueLines(npcId: string, npcType?: string): string[] {
+export function npcDialogueLines(
+  npcId: string,
+  npcType?: string,
+  ctx?: TownLineContext,
+): string[] {
+  const living = ctx ? townIdleLine(npcType ?? npcId, ctx) : null;
+  const base = npcBaseDialogueLines(npcId, npcType);
+  return living && !base.includes(living) ? [living, ...base] : base;
+}
+
+function npcBaseDialogueLines(npcId: string, npcType?: string): string[] {
   switch (npcType ?? npcId) {
     case "npc_cook":
       return [
@@ -1087,17 +1150,38 @@ export function npcDialogueLines(npcId: string, npcType?: string): string[] {
   }
 }
 
-export function npcDialogueTopics(npcId: string, npcType?: string): { id: string; label: string; lines: string[] }[] {
-  void npcId;
-  void npcType;
-  return [
+export function npcDialogueTopics(
+  npcId: string,
+  npcType?: string,
+  _ctx?: TownLineContext,
+): { id: string; label: string; lines: string[] }[] {
+  const profile = townProfile(npcType ?? npcId);
+  const generic = [
     { id: "rumors", label: "Hear local rumors", lines: ["They say a great green wyrm sleeps atop Cindervale caldera.", "Bandits in the deep woods fear the Ninth Oath."] },
     { id: "advice", label: "Ask for adventure advice", lines: ["Cook your catches on a roaring fire to restore hitpoints.", "Equip shields that counter elemental damage."] },
   ];
+  // A person with their own topics leads with them; the shared rumours stay
+  // as the last word instead of every NPC reciting the same two lines.
+  return profile ? [...profile.topics, generic[0]] : generic;
+}
+
+/** Count one deed toward today's Daily Oath objective, once per deed. */
+function recordDeed(state: GameState, kind: DailyObjectiveKind, distinctKey?: string): void {
+  const opts = { errandReachable: state.zoneId !== "starter_isle" };
+  const progress = recordDailyDeed(state.player, kind, new Date(), distinctKey, opts);
+  if (progress === null) return;
+  const objective = dailyObjectiveFor(new Date(), opts);
+  if (progress >= objective.needed) {
+    addChat(state,
+      `🕯️ Daily Oath deed done: ${objective.text}. Claim +${objective.rewardCoins} coins from the Daily Oath card.`,
+      "#FFD700");
+  }
 }
 
 export function storyOnTalk(state: GameState, npcIdOrType: string, npcType?: string): void {
   const player = state.player;
+  const talkType = npcType ?? npcIdOrType;
+  if (talkType.startsWith("npc_")) recordDeed(state, "talk", talkType);
   const keys = [npcIdOrType, npcType].filter((k): k is string => !!k);
 
   for (const q of STORY_QUESTS) {
@@ -1119,6 +1203,7 @@ export function storyOnTalk(state: GameState, npcIdOrType: string, npcType?: str
 
 export function storyOnKill(state: GameState, npcType: string, _npcId?: string): void {
   const player = state.player;
+  recordDeed(state, "kill");
 
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
@@ -1173,6 +1258,7 @@ export function storyOnWave(state: GameState, wave: number): void {
 
 export function storyOnVisit(state: GameState, zoneId: string): void {
   const player = state.player;
+  recordDeed(state, "visit");
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
     if (!prog || prog.done) continue;
@@ -1235,6 +1321,7 @@ function npcLabel(npcId: string): string {
 }
 
 const ZONE_GATES: Record<string, string> = {
+  hero_cottage: "house_portal_mainland",
   dragon_crypt: "cindervale_ferry_dock",
   ember_caves: "emberkin_master",
   deep_emberwilds: "emberwilds_boundary",
@@ -1275,7 +1362,11 @@ export function activeObjective(state: GameState): TrackedObjective | null {
         questId: quest.id,
         questTitle: quest.title,
         text: `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
-        hint: "Quest ready",
+        // From inside the cottage the hand-in NPC is in another zone, so
+        // the hint names the way out instead of leaving a dead Walk button.
+        hint: state.zoneId === "hero_cottage"
+          ? "Quest ready — leave by the south portal, then find them in Brindle"
+          : "Quest ready",
         targetEntityId: NPC_ENTITIES[npc] ?? null,
       };
     }
@@ -1390,14 +1481,22 @@ export function journalViewModel(state: GameState) {
   };
 }
 
-/** One-line reward summary for the journal. */
-function rewardLine(q: StoryQuest): string {
+/** One-line reward summary for the journal and the quest card. */
+export function rewardLine(q: StoryQuest): string {
   const parts: string[] = [];
   if (q.rewardCoins) parts.push(`${q.rewardCoins} coins`);
   if (q.rewardXpSkill && q.rewardXpAmount) parts.push(`${q.rewardXpAmount} ${q.rewardXpSkill} XP`);
   if (q.rewardXp2Skill && q.rewardXp2Amount) parts.push(`${q.rewardXp2Amount} ${q.rewardXp2Skill} XP`);
   if (q.rewardItem) parts.push(q.rewardItem.replace(/_/g, " "));
   if (q.rewardTitle) parts.push(`title "${q.rewardTitle}"`);
+  // A catalogued boss objective also unlocks its Boss Codex entry and
+  // cottage trophy on the kill — printed here so the reward is never a
+  // surprise the journal forgot to mention.
+  for (const obj of q.objectives) {
+    if (obj.kind !== "boss") continue;
+    const entry = bossCodexEntry(obj.targetId ?? obj.target ?? "");
+    if (entry) parts.push(`Boss Codex: ${entry.name} + cottage trophy "${entry.trophyName}"`);
+  }
   parts.push(`${q.qp} QP`);
   return parts.join(" · ");
 }
@@ -1514,28 +1613,124 @@ export function nextEndgameGoal(player: PlayerState): { goal: EndgameGoal; progr
   return next ? { goal: next.goal, progress: next.progress } : null;
 }
 
-// === Daily oath ============================================================
-// One small reward per local day. It gives a finished or mid-story player a
-// reason to open the game again. The date is stored, so a clock change cannot
-// stack rewards, and the claim needs no network.
+// === Daily Oath ============================================================
+// The old daily blessing (+250 once a day, HUD button) grown into the
+// retention spine: a streak that pays a printed bonus, one rotating deed a
+// day with its own printed reward, and town errands feeding both. Local
+// date only, no network. Date/streak rules live in dailyOath.ts; the claim
+// day is persisted by engine.ts (it once lived only in memory and the
+// blessing re-armed on every reload).
 
-function localDayKey(now: Date): string {
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${m}-${d}`;
+/** Pay coins to the pack, or the bank when the pack cannot take them. */
+function payCoins(state: GameState, coins: number, what: string): void {
+  const p = state.player;
+  if (!addToInventory(p, "coins", coins)) {
+    p.bank["coins"] = (p.bank["coins"] ?? 0) + coins;
+    addChat(state, `Your pack was full: ${coins} coins from ${what} went to your bank.`, "#FFD700");
+  }
 }
 
 export function dailyBlessingDue(player: PlayerState, now: Date = new Date()): boolean {
-  return (player.dailyBlessingOn ?? "") !== localDayKey(now);
+  return dailyBlessingDueOn(player, now);
 }
 
-/** Grant today's coins once. Returns false when it was already claimed. */
+/**
+ * Claim today's blessing once. Day 1 pays the original 250 coins; each
+ * consecutive day adds a printed +25 up to +150. Returns false when today
+ * is already claimed or the clock sits before the last claim day.
+ */
 export function claimDailyBlessing(state: GameState, now: Date = new Date()): boolean {
   const p = state.player;
   if (!dailyBlessingDue(p, now)) return false;
+  const streak = nextStreak(p, now);
+  const coins = dailyOathCoinsForStreak(streak);
   p.dailyBlessingOn = localDayKey(now);
-  addToInventory(p, "coins", 250);
+  p.dailyOathStreak = streak;
+  p.dailyOathBestStreak = Math.max(p.dailyOathBestStreak ?? 0, streak);
+  p.dailyOathTotalClaims = (p.dailyOathTotalClaims ?? 0) + 1;
+  payCoins(state, coins, "the Daily Oath");
   soundEngine.playLevelUpJingle();
-  addChat(state, "🕯️ Daily oath kept: +250 coins. Return tomorrow for another.", "#00FF80");
+  addChat(state,
+    streak > 1
+      ? `🕯️ Daily Oath kept: +${coins} coins. Day ${streak} of your streak — return tomorrow to keep it burning.`
+      : `🕯️ Daily Oath kept: +${coins} coins. Return tomorrow to start a streak.`,
+    "#00FF80");
   return true;
+}
+
+/** Claim today's finished deed bonus once. False until the deed is done. */
+export function claimDailyObjective(state: GameState, now: Date = new Date()): boolean {
+  const p = state.player;
+  const view = dailyOathView(p, now, { errandReachable: state.zoneId !== "starter_isle" });
+  if (!view.objectiveClaimable) return false;
+  p.dailyOathObjectiveClaimedOn = view.dayKey;
+  payCoins(state, view.objective.rewardCoins, "the Daily Oath deed");
+  soundEngine.playLevelUpJingle();
+  addChat(state,
+    `🕯️ ${view.objective.title} rewarded: +${view.objective.rewardCoins} coins. A new deed waits tomorrow.`,
+    "#00FF80");
+  return true;
+}
+
+// === Town errands ==========================================================
+// One small favour per dialog NPC per local day (townLife.TOWN_ERRANDS).
+// Errands never gate a shop, bank or quest: they sit under the dialogue as
+// an optional button, and the printed pay is the exact pay.
+
+export interface TownErrandView {
+  errand: TownErrand;
+  have: number;
+  /** Offered today (not already finished today / clock not wound back). */
+  available: boolean;
+  canFinish: boolean;
+}
+
+export function townErrandView(
+  state: GameState,
+  npcType: string,
+  now: Date = new Date(),
+): TownErrandView | null {
+  const errand = errandForNpc(npcType);
+  if (!errand) return null;
+  const have = countItem(state.player, errand.itemId);
+  const available = errandAvailable(state.player.townErrandsDone, errand.id, localDayKey(now));
+  return { errand, have, available, canFinish: available && have >= errand.count };
+}
+
+/**
+ * Hand in an errand: consume the items, pay the printed coins, stamp the
+ * day, and count it toward today's deed when the deed asks for one.
+ */
+export function completeTownErrand(
+  state: GameState,
+  npcType: string,
+  now: Date = new Date(),
+): boolean {
+  const view = townErrandView(state, npcType, now);
+  if (!view || !view.canFinish) return false;
+  const { errand } = view;
+  if (!removeFromInventory(state.player, errand.itemId, errand.count)) return false;
+  if (!state.player.townErrandsDone) state.player.townErrandsDone = {};
+  state.player.townErrandsDone[errand.id] = localDayKey(now);
+  payCoins(state, errand.rewardCoins, "the errand");
+  soundEngine.playLevelUpJingle();
+  addChat(state, `🤝 Errand done: +${errand.rewardCoins} coins. "${errand.thanks}"`, "#00FF80");
+  const progress = recordDailyDeed(state.player, "errand", now);
+  if (progress !== null && progress >= dailyObjectiveFor(now).needed) {
+    const objective = dailyObjectiveFor(now);
+    addChat(state,
+      `🕯️ Daily Oath deed done: ${objective.text}. Claim +${objective.rewardCoins} coins from the Daily Oath card.`,
+      "#FFD700");
+  }
+  return true;
+}
+
+/** Town-life context for dialogue: phase from the world clock, QP, seed. */
+export function townLineContext(state: GameState, now: Date = new Date()): TownLineContext {
+  return {
+    phase: phaseForTick(state.tick, state.player.clockOffsetTicks ?? 0),
+    questPoints: state.player.questPoints ?? 0,
+    // One seed per local day: lines feel daily, never flicker mid-talk.
+    seed: Math.floor(now.getTime() / 86_400_000),
+  };
 }

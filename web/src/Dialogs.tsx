@@ -38,7 +38,8 @@ import {
   questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt,
   objectiveRows, canComplete, npcDialogueLines, npcDialogueTopics, storyOnTalk, journalViewModel,
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
-  rankName, isQuestDone, endgameGoalsFor, activeObjective, questCompleteLines, type StoryQuest,
+  townLineContext, townScheduleLine, townIdleLine, townErrandView, completeTownErrand,
+  rankName, isQuestDone, endgameGoalsFor, activeObjective, questCompleteLines, rewardLine, type StoryQuest,
 } from "./storyEngine";
 import { playNpcVoice, stopNpcVoice } from "./npcVoice";
 import { isUniqueItem } from "./lootEngine";
@@ -125,7 +126,7 @@ const listItemStyle: React.CSSProperties = {
 };
 
 const buyBtn: React.CSSProperties = {
-  padding: "5px 12px", minHeight: 44, background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
+  padding: "5px 12px", minHeight: 44, background: "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)",
   border: "1px solid #81C784", color: "#FFF", fontSize: 10.5, fontWeight: "bold",
   cursor: "pointer", borderRadius: 6, boxShadow: "0 1px 0 rgba(0,0,0,0.4)",
 };
@@ -171,17 +172,17 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
 
   return (
     <div style={overlayStyle}>
-      <div style={dialogStyle}>
+      <div role="dialog" aria-modal="true" aria-label={isEmberToken ? "Emberkin Ember Tokens Exchange" : isSlayer ? "Slayer Rewards Vault" : "Merchant Shop"} tabIndex={-1} autoFocus style={dialogStyle}>
         <div style={dialogHeader}>
-          <span style={dialogTitle}>
+          <h2 style={dialogTitle}>
             {isEmberToken ? t("🌋 Emberkin Ember Tokens Exchange") : isSlayer ? t("💀 Slayer Rewards Vault") : t("🏪 Merchant Shop")}
-          </span>
+          </h2>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 6, padding: "6px 8px", borderBottom: "1px solid #1A2821" }}>
-          <button onClick={() => setMode("buy")} style={mode === "buy" ? activeTabBtn : tabBtn}>{t("Buy")}</button>
+          <button aria-pressed={mode === "buy"} onClick={() => setMode("buy")} style={mode === "buy" ? activeTabBtn : tabBtn}>{t("Buy")}</button>
           {!isEmberToken && !isSlayer && (
-            <button onClick={() => setMode("sell")} style={mode === "sell" ? activeTabBtn : tabBtn}>{t("Sell")}</button>
+            <button aria-pressed={mode === "sell"} onClick={() => setMode("sell")} style={mode === "sell" ? activeTabBtn : tabBtn}>{t("Sell")}</button>
           )}
           <span style={{ color: "#E0A458", fontSize: 11, marginLeft: "auto", alignSelf: "center", fontWeight: "bold", background: "rgba(0,0,0,0.35)", border: "1px solid #2E483B", borderRadius: 999, padding: "2px 10px" }}>
             {getCurrencyLabel()}
@@ -255,9 +256,9 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(96vw, 480px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Bank Vault" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(96vw, 480px)" }}>
         <div style={dialogHeader}>
-          <span style={dialogTitle}>{t("🏦 Bank Vault")}</span>
+          <h2 style={dialogTitle}>{t("🏦 Bank Vault")}</h2>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
@@ -270,6 +271,7 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
             type="text"
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
+            aria-label="Search bank or pack"
             placeholder="🔍 Search bank or pack..."
             style={{
               flex: "1 1 120px", minWidth: 100, background: "#131D18",
@@ -281,6 +283,7 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
             {([1, 5, 10, "all"] as const).map(mode => (
               <button
                 key={String(mode)}
+                aria-pressed={qtyMode === mode}
                 onClick={() => setQtyMode(mode)}
                 style={{
                   ...(qtyMode === mode ? activeTabBtn : tabBtn),
@@ -379,15 +382,15 @@ export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceU
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Herbalism Laboratory" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#63C7B2", fontWeight: "bold", fontSize: 12 }}>{t("🧪 Herbalism Laboratory")}</span>
           <span style={{ color: "#E8C47A", fontSize: 10, marginLeft: 8 }}>Lvl: {herbLvl}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 4 }}>
-          <button onClick={() => setTab("potions")} style={tab === "potions" ? activeTabBtn : tabBtn}>{t("Brew Potions ⚗️")}</button>
-          <button onClick={() => setTab("clean")} style={tab === "clean" ? activeTabBtn : tabBtn}>{t("Clean Herbs 🌿")}</button>
+          <button aria-pressed={tab === "potions"} onClick={() => setTab("potions")} style={tab === "potions" ? activeTabBtn : tabBtn}>{t("Brew Potions ⚗️")}</button>
+          <button aria-pressed={tab === "clean"} onClick={() => setTab("clean")} style={tab === "clean" ? activeTabBtn : tabBtn}>{t("Clean Herbs 🌿")}</button>
         </div>
         <div style={listStyle}>
           {tab === "potions" ? (
@@ -493,6 +496,7 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
         {mode === "available" && quest.intro.map((line, i) => (
           <p key={i} style={{ color: "#FFF", fontSize: 11, margin: "6px 0", lineHeight: 1.4 }}>{line}</p>
         ))}
+        <div style={{ color: "#E0A458", fontSize: 10, margin: "6px 0 0" }}>🎁 {t("Rewards")}: {rewardLine(quest)}</div>
         {mode === "ready" && questCompleteLines(state, quest).map((line, i) => (
           <p key={i} style={{ color: "#E0D7FF", fontSize: 11, margin: "6px 0", lineHeight: 1.4 }}>{line}</p>
         ))}
@@ -564,9 +568,9 @@ export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forc
   const act = (fn: (s: GameState) => void) => { setState(fn); forceUpdate(); };
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 420px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Bounty Board" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 420px)" }}>
         <div style={dialogHeader}>
-          <span style={dialogTitle}>{t("🏹 Bounty Board")}</span>
+          <h2 style={dialogTitle}>{t("🏹 Bounty Board")}</h2>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ ...listStyle, maxHeight: "70vh", padding: 8 }}>
@@ -666,17 +670,17 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
   const acts = [...new Set(vm.main.map(r => String(r.quest.act)))];
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 440px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Quest Journal" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 440px)" }}>
         <div style={dialogHeader}>
-          <span style={dialogTitle}>
+          <h2 style={dialogTitle}>
             📜 {t("Quest Journal")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} {t("Quest Points")}</span>
             {vm.guild.current && <span style={{ color: "#E040FB", fontSize: 10 }}> · {rankName(vm.guild.current)}</span>}
-          </span>
+          </h2>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 6, flexWrap: "wrap" }}>
           {(["quests", "codex", "factions", "titles"] as const).map(tabKey => (
-            <button key={tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
+            <button key={tabKey} aria-pressed={tab === tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
               {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
             </button>
           ))}
@@ -830,9 +834,9 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
     const bonuses = getCottageBonuses(state.player);
     return (
       <div style={overlayStyle}>
-        <div style={{ ...dialogStyle, width: "min(94vw, 360px)" }}>
+        <div role="dialog" aria-modal="true" aria-label="Cottage Nexus Portal" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 360px)" }}>
           <div style={dialogHeader}>
-            <span style={dialogTitle}>{t("🌀 Cottage Nexus Portal")}</span>
+            <h2 style={dialogTitle}>{t("🌀 Cottage Nexus Portal")}</h2>
             <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
           </div>
           <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
@@ -1065,6 +1069,10 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
 
     else if (isTownGuard) {
       lines.push("💂 Town Guard: 'Keep your blade sheathed in Brindle, traveller. The bounty board is mine to mind — honest coin for dishonest creatures.'");
+      if (!isQuestDone(state.player, "side_the_toll_takers_bell")
+          && isQuestDone(state.player, "act1_the_unlit_hearth")) {
+        lines.push("🎯 Snagtooth's toll gang is on my south road. The quest card below is the job — and mind the red tiles when he winds up.");
+      }
       lines.push("🛏️ The inn across the plaza will rest you properly, if the road has worn you down.");
     }
 
@@ -1073,16 +1081,27 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
       if (dialogue.length > 0) {
         lines.push(...dialogue);
       } else if (entity.chatterLines.length > 0) {
-        lines.push(entity.chatterLines[Math.floor(Math.random() * entity.chatterLines.length)]);
+        const seed = Math.floor(Date.now() / 86_400_000);
+        lines.push(entity.chatterLines[seed % entity.chatterLines.length]);
       } else {
         lines.push(entity.examineText);
       }
     }
   }
 
+  // Town life: what this person is doing at this hour, and a line that
+  // knows the phase and how far the hero has come. Added under the
+  // quest/shop dialogue, never instead of it.
+  const townCtx = townLineContext(state);
+  const idleLine = townIdleLine(entity.type, townCtx);
+  if (idleLine && !lines.some(l => l.includes(idleLine))) lines.push(idleLine);
+  const scheduleLine = townScheduleLine(entity.type, townCtx.phase);
+  if (scheduleLine) lines.push(scheduleLine);
+  const errandView = townErrandView(state, entity.type);
+
   return (
     <div style={overlayStyle}>
-      <div style={dialogStyle}>
+      <div role="dialog" aria-modal="true" aria-label={entity.name} tabIndex={-1} autoFocus style={dialogStyle}>
         <div style={dialogHeader}>
           <span style={{ fontSize: 18 }}>{entity.emoji}</span>
           <span style={{ color: "#E0A458", fontWeight: "bold", flex: 1, marginLeft: 6 }}>{entity.name}</span>
@@ -1095,7 +1114,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
             </p>
           ))}
 
-          {npcDialogueTopics(entity.id, entity.type).map((topic, i) => (
+          {npcDialogueTopics(entity.id, entity.type, townCtx).map((topic, i) => (
             <div key={i} style={{ marginTop: 4 }}>
               <button
                 onClick={() => setOpenTopic(openTopic === i ? null : i)}
@@ -1256,6 +1275,32 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
               </button>
             )}
 
+            {errandView && (
+              <div style={{ background: "#0E1612", border: "1px solid #2E483B", borderRadius: 6, padding: 8 }}>
+                <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold" }}>
+                  🤝 Town errand · +{errandView.errand.rewardCoins} coins
+                </div>
+                <p style={{ color: "#ECE0C8", fontSize: 11, lineHeight: 1.4, margin: "4px 0" }}>
+                  {errandView.errand.ask}
+                </p>
+                <button
+                  disabled={!errandView.canFinish}
+                  onClick={() => { setState(s => { completeTownErrand(s, entity.type); }); forceUpdate(); }}
+                  style={{
+                    ...buyBtn, width: "100%", padding: "6px 0", textAlign: "center",
+                    opacity: errandView.canFinish ? 1 : 0.55,
+                    cursor: errandView.canFinish ? "pointer" : "not-allowed",
+                  }}
+                >
+                  {!errandView.available
+                    ? "Errand done today — back tomorrow"
+                    : errandView.canFinish
+                      ? `Bring ${errandView.errand.count}× ${errandView.errand.itemName} (have ${errandView.have}) — +${errandView.errand.rewardCoins} coins`
+                      : `Needs ${errandView.errand.count}× ${errandView.errand.itemName} (have ${errandView.have}) — +${errandView.errand.rewardCoins} coins`}
+                </button>
+              </div>
+            )}
+
             <button onClick={onClose} style={{ ...buyBtn, padding: "6px 0", textAlign: "center" }}>
               {t("Continue")}
             </button>
@@ -1276,7 +1321,7 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 340px)", background: "linear-gradient(180deg, #E6D7AE 0%, #C9A874 100%)", border: "2px solid #7D9684", color: "#203128" }}>
+      <div role="dialog" aria-modal="true" aria-label="Riddle Scroll" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 340px)", background: "linear-gradient(180deg, #E6D7AE 0%, #C9A874 100%)", border: "2px solid #7D9684", color: "#203128" }}>
         <div style={{ ...dialogHeader, background: "#7D9684" }}>
           <span style={{ color: "#FFF", fontWeight: "bold", fontSize: 11 }}>{t("📜 Riddle Scroll")} ({clue.tier})</span>
           <span style={{ color: "#ECD3A0", fontSize: 9.5, marginLeft: 8 }}>{t("Step")} {clue.stepNumber}/{clue.totalSteps}</span>
@@ -1308,7 +1353,7 @@ export const RiddleScrollDialog: React.FC<DialogProps> = ({ state, setState, for
             }}
             style={{
               ...buyBtn,
-              background: isNearTarget ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "linear-gradient(180deg, #FF9800 0%, #F57C00 100%)",
+              background: isNearTarget ? "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)" : "linear-gradient(180deg, #FF9800 0%, #F57C00 100%)",
               fontSize: 10,
               padding: "8px 0",
               textAlign: "center",
@@ -1340,7 +1385,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Hero's Cottage — Build & Furnish" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 12 }}>{t("🏠 Hero's Cottage — Build & Furnish")}</span>
           <span style={{ color: "#63C7B2", fontSize: 10, marginLeft: 8 }} title={t("Your Construction skill level")}>{t("Construction level")}: {conLevel}</span>
@@ -1351,9 +1396,9 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
           {t("Your own house (the 🏠 POH button): build rooms and furniture here for lasting bonuses, then visit it in the world.")}
         </div>
         <div style={{ display: "flex", gap: 4, padding: 4, flexWrap: "wrap" }}>
-          <button onClick={() => setTab("rooms")} style={tab === "rooms" ? activeTabBtn : tabBtn}>{t("Build Rooms 🏛️")}</button>
-          <button onClick={() => setTab("furniture")} style={tab === "furniture" ? activeTabBtn : tabBtn}>{t("Craft Furniture 🪚")}</button>
-          <button onClick={() => setTab("workshop")} style={tab === "workshop" ? activeTabBtn : tabBtn}>{t("Workshop & Portals 🌀")}</button>
+          <button aria-pressed={tab === "rooms"} onClick={() => setTab("rooms")} style={tab === "rooms" ? activeTabBtn : tabBtn}>{t("Build Rooms 🏛️")}</button>
+          <button aria-pressed={tab === "furniture"} onClick={() => setTab("furniture")} style={tab === "furniture" ? activeTabBtn : tabBtn}>{t("Craft Furniture 🪚")}</button>
+          <button aria-pressed={tab === "workshop"} onClick={() => setTab("workshop")} style={tab === "workshop" ? activeTabBtn : tabBtn}>{t("Workshop & Portals 🌀")}</button>
         </div>
 
         <div style={listStyle}>
@@ -1379,7 +1424,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                     }}
                     style={{
                       ...buyBtn,
-                      background: alreadyBuilt ? "#333" : canBuild ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#22342B",
+                      background: alreadyBuilt ? "#333" : canBuild ? "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)" : "#22342B",
                       fontSize: 9,
                       cursor: canBuild ? "pointer" : "not-allowed",
                     }}
@@ -1413,7 +1458,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                     }}
                     style={{
                       ...buyBtn,
-                      background: alreadyBuilt ? "#333" : canBuild ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#22342B",
+                      background: alreadyBuilt ? "#333" : canBuild ? "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)" : "#22342B",
                       fontSize: 9,
                       cursor: canBuild ? "pointer" : "not-allowed",
                     }}
@@ -1509,7 +1554,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                           style={{
                             ...buyBtn,
                             fontSize: 9,
-                            background: canSaw ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#22342B",
+                            background: canSaw ? "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)" : "#22342B",
                             cursor: canSaw ? "pointer" : "not-allowed",
                           }}
                         >
@@ -1606,7 +1651,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 380px)", border: "2px solid #E040FB" }}>
+      <div role="dialog" aria-modal="true" aria-label="Chambers of the Deep Expedition" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 380px)", border: "2px solid #E040FB" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #4A148C 0%, #1A0033 100%)" }}>
           <span style={{ color: "#E040FB", fontWeight: "bold", fontSize: 12 }}>{t("🐉 Chambers of the Deep Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1680,7 +1725,7 @@ export const PetMenagerieDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 360px)", border: "2px solid #4FAE9D" }}>
+      <div role="dialog" aria-modal="true" aria-label="Pet Menagerie & Companions" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 360px)", border: "2px solid #4FAE9D" }}>
         <div style={{ ...dialogHeader, background: "linear-gradient(180deg, #2A5F57 0%, #122622 100%)" }}>
           <span style={{ color: "#63C7B2", fontWeight: "bold", fontSize: 12 }}>{t("🐾 Pet Menagerie & Companions")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1777,7 +1822,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Brindle Grand Market" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚖️ Brindle Grand Market")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1799,9 +1844,10 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: 6, background: "#0C130F", padding: 10, borderRadius: 6, border: "1px solid #1E2E26" }}>
-            <label style={{ color: "#AAA", fontSize: 9 }}>{t("Item ID:")}</label>
+            <label htmlFor="eld-market-item" style={{ color: "#AAA", fontSize: 9 }}>{t("Item ID:")}</label>
             <input
               type="text"
+              id="eld-market-item"
               value={selectedItemId}
               onChange={e => setSelectedItemId(e.target.value.toLowerCase().replace(/\s+/g, "_"))}
               style={{ background: "#131D18", border: "1px solid #2E483B", color: "#E0A458", padding: "4px 8px", borderRadius: 4, fontSize: 10 }}
@@ -1809,18 +1855,20 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
 
             <div style={{ display: "flex", gap: 8 }}>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <label style={{ color: "#AAA", fontSize: 9 }}>{t("Price per Item (Coins):")}</label>
+                <label htmlFor="eld-market-price" style={{ color: "#AAA", fontSize: 9 }}>{t("Price per Item (Coins):")}</label>
                 <input
                   type="number"
+                  id="eld-market-price"
                   value={price}
                   onChange={e => setPrice(Math.max(1, parseInt(e.target.value) || 1))}
                   style={{ background: "#131D18", border: "1px solid #2E483B", color: "#FFF", padding: "4px 8px", borderRadius: 4, fontSize: 10 }}
                 />
               </div>
               <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 2 }}>
-                <label style={{ color: "#AAA", fontSize: 9 }}>{t("Quantity:")}</label>
+                <label htmlFor="eld-market-qty" style={{ color: "#AAA", fontSize: 9 }}>{t("Quantity:")}</label>
                 <input
                   type="number"
+                  id="eld-market-qty"
                   value={quantity}
                   onChange={e => setQuantity(Math.max(1, parseInt(e.target.value) || 1))}
                   style={{ background: "#131D18", border: "1px solid #2E483B", color: "#FFF", padding: "4px 8px", borderRadius: 4, fontSize: 10 }}
@@ -1838,7 +1886,7 @@ export const GrandMarketDialog: React.FC<DialogProps> = ({ state, setState, forc
                 forceUpdate();
               }}
               style={{
-                background: isBuy ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "linear-gradient(180deg, #E53935 0%, #C62828 100%)",
+                background: isBuy ? "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)" : "linear-gradient(180deg, #E53935 0%, #C62828 100%)",
                 border: "none", color: "#FFF", fontWeight: "bold", padding: "6px 0", borderRadius: 4, cursor: "pointer", fontSize: 10,
               }}
             >
@@ -1871,7 +1919,7 @@ export const BattleHonoursDialog: React.FC<DialogProps> = ({ state, onClose }) =
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Battle Honours" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🏆 Battle Honours")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1915,7 +1963,7 @@ export const TreasureAlbumDialog: React.FC<DialogProps> = ({ state, onClose }) =
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 420px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Treasure Album" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 420px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("📖 Treasure Album")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1963,7 +2011,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Guild Hall & Registrar" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🚩 Guild Hall & Registrar")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -1984,7 +2032,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
                   setState(s => { changeZone(s, "guild_hall"); });
                   onClose();
                 }}
-                style={{ background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)", border: "none", color: "#FFF", fontWeight: "bold", padding: "6px 0", borderRadius: 4, cursor: "pointer", fontSize: 9.5 }}
+                style={{ background: "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)", border: "none", color: "#FFF", fontWeight: "bold", padding: "6px 0", borderRadius: 4, cursor: "pointer", fontSize: 9.5 }}
               >
                 🚪 {t("Enter Guild Hall")}
               </button>
@@ -1994,6 +2042,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
               <span style={{ color: "#E0A458", fontSize: 10, fontWeight: "bold" }}>{t("📜 Found a New Guild:")}</span>
               <input
                 type="text"
+                aria-label="New guild name"
                 value={guildNameInput}
                 onChange={e => setGuildNameInput(e.target.value)}
                 style={{ background: "#131D18", border: "1px solid #2E483B", color: "#E0A458", padding: "4px 8px", borderRadius: 4, fontSize: 10 }}
@@ -2021,7 +2070,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Sunken Crypts Mound" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("⚰️ Sunken Crypts Mound")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -2037,7 +2086,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
               setState(s => { openCryptChest(s); });
               forceUpdate();
             }}
-            style={{ background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)", border: "none", color: "#FFF", fontWeight: "bold", padding: "8px 0", borderRadius: 4, cursor: "pointer", fontSize: 10 }}
+            style={{ background: "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)", border: "none", color: "#FFF", fontWeight: "bold", padding: "8px 0", borderRadius: 4, cursor: "pointer", fontSize: 10 }}
           >
             ⚰️ {t("Search Sunken Crypt Rewards Chest")}
           </button>
@@ -2051,7 +2100,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
 export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Theatre of Thorns Expedition" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🩸 Theatre of Thorns Expedition")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -2093,7 +2142,7 @@ export const YourRecordsDialog: React.FC<DialogProps> = ({ state, onClose }) => 
   ];
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 360px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Your Records" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 360px)" }}>
         <div style={dialogHeader}>
           <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("🥇 Your Records")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
@@ -2122,9 +2171,9 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
+      <div role="dialog" aria-modal="true" aria-label="Artisan Crafting & Fletching" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
-          <span style={dialogTitle}>{t("🛠️ Artisan Crafting & Fletching")}</span>
+          <h2 style={dialogTitle}>{t("🛠️ Artisan Crafting & Fletching")}</h2>
           <span style={{ color: "#63C7B2", fontSize: 9.5 }}>
             Craft {craftLvl} · Fletch {fletchLvl}
           </span>
@@ -2133,7 +2182,7 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
 
         <div style={{ display: "flex", gap: 4, padding: 6, borderBottom: "1px solid #1E2E26", flexWrap: "wrap" }}>
           {(["all", "Crafting", "Fletching"] as const).map(f => (
-            <button key={f} onClick={() => setFilter(f)} style={filter === f ? activeTabBtn : tabBtn}>
+            <button key={f} aria-pressed={filter === f} onClick={() => setFilter(f)} style={filter === f ? activeTabBtn : tabBtn}>
               {f === "all" ? t("All Recipes") : f === "Crafting" ? "🧵 Crafting" : "🏹 Fletching"}
             </button>
           ))}
@@ -2169,7 +2218,7 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
                   style={{
                     ...buyBtn,
                     fontSize: 9.5,
-                    background: canCraft ? "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)" : "#22342B",
+                    background: canCraft ? "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)" : "#22342B",
                     cursor: canCraft ? "pointer" : "not-allowed",
                   }}
                 >
@@ -2240,17 +2289,17 @@ export const ZoneMapDialog: React.FC<DialogProps> = ({ state, setState, forceUpd
 
   return (
     <div style={overlayStyle}>
-      <div style={{ ...dialogStyle, width: "min(96vw, 460px)" }}>
+      <div role="dialog" aria-modal="true" aria-label={`Map: ${zone.name}`} tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(96vw, 460px)" }}>
         <div style={dialogHeader}>
-          <span style={dialogTitle}>🗺️ {zone.name}</span>
+          <h2 style={dialogTitle}>🗺️ {zone.name}</h2>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
         <div style={{ display: "flex", gap: 4, padding: 6, borderBottom: "1px solid #1E2E26", flexWrap: "wrap" }}>
-          <button onClick={() => setTab("zone")} style={tab === "zone" ? activeTabBtn : tabBtn}>
+          <button aria-pressed={tab === "zone"} onClick={() => setTab("zone")} style={tab === "zone" ? activeTabBtn : tabBtn}>
             📍 {t("Zone Map")}
           </button>
-          <button onClick={() => setTab("atlas")} style={tab === "atlas" ? activeTabBtn : tabBtn}>
+          <button aria-pressed={tab === "atlas"} onClick={() => setTab("atlas")} style={tab === "atlas" ? activeTabBtn : tabBtn}>
             🌍 {t("World Atlas")} ({allZones.length})
           </button>
         </div>

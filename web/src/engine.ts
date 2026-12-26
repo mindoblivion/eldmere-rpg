@@ -17,6 +17,8 @@ import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave } from "./storyEngi
 import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage, getCottageBonuses } from "./characterStats";
 import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
 import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem } from "./lootEngine";
+import { sanitizeDailyOathFields } from "./dailyOath";
+import { sanitizeTownErrands, type TownErrandsDone } from "./townLife";
 import {
   SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave,
   readSaveText, suspendAutosave, validateSaveText, writeSaveText,
@@ -138,6 +140,16 @@ export interface PlayerState {
   clockOffsetTicks?: number; // inn rest shifts the cosmetic day/night clock
   storyToast?: { title: string; at: number; qp?: number; coins?: number; item?: string; titleUnlocked?: string } | null; // transient, not saved
   dailyBlessingOn?: string; // local day key of last daily oath claim
+  // Daily Oath + town errands (add-only; sanitized in ensureStoryState).
+  dailyOathStreak?: number;
+  dailyOathBestStreak?: number;
+  dailyOathTotalClaims?: number;
+  dailyOathObjectiveOn?: string;
+  dailyOathObjectiveProgress?: number;
+  dailyOathObjectiveClaimedOn?: string;
+  dailyOathTalkedTo?: string[];
+  dailyOathObjectiveId?: string;
+  townErrandsDone?: TownErrandsDone;
   gravestone?: Gravestone | null; // death penalty: reclaimable lost items
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
@@ -306,6 +318,10 @@ const KNOWN_SAVE_FIELDS = new Set([
   "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount",
   "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
   "activeRiddle", "completedRiddles", "raidState", "thornsRaidState", "appearance",
+  "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
+  "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
+  "dailyOathTalkedTo", "dailyOathObjectiveId",
+  "townErrandsDone",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -382,6 +398,19 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       completedRiddles: state.player.completedRiddles ?? {},
       raidState: state.player.raidState ?? null,
       thornsRaidState: state.player.thornsRaidState ?? null,
+      // The daily oath claim day used to live only in memory, so the
+      // blessing re-armed on every reload. Persist it and its add-only
+      // streak/objective/errand companions.
+      dailyBlessingOn: state.player.dailyBlessingOn ?? null,
+      dailyOathStreak: state.player.dailyOathStreak ?? 0,
+      dailyOathBestStreak: state.player.dailyOathBestStreak ?? 0,
+      dailyOathTotalClaims: state.player.dailyOathTotalClaims ?? 0,
+      dailyOathObjectiveOn: state.player.dailyOathObjectiveOn ?? null,
+      dailyOathObjectiveProgress: state.player.dailyOathObjectiveProgress ?? 0,
+      dailyOathObjectiveClaimedOn: state.player.dailyOathObjectiveClaimedOn ?? null,
+      dailyOathTalkedTo: state.player.dailyOathTalkedTo ?? [],
+      dailyOathObjectiveId: state.player.dailyOathObjectiveId ?? null,
+      townErrandsDone: state.player.townErrandsDone ?? {},
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -665,6 +694,8 @@ export function ensureStoryState(player: PlayerState): PlayerState {
     if (typeof v.claimed !== "boolean") delete v.claimed;
   }
   p.storyTrackedQuestId = strOrNull(p.storyTrackedQuestId);
+  sanitizeDailyOathFields(p);
+  p.townErrandsDone = sanitizeTownErrands(p.townErrandsDone);
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
   p.gravestone = sanitizeGravestone(p.gravestone);
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
@@ -1000,6 +1031,16 @@ export function createInitialState(): GameState {
     displayedTrophy: saved?.displayedTrophy ?? null,
     bounties: saved?.bounties ?? {},
     storyTrackedQuestId: saved?.storyTrackedQuestId ?? null,
+    dailyBlessingOn: saved?.dailyBlessingOn ?? undefined,
+    dailyOathStreak: saved?.dailyOathStreak ?? 0,
+    dailyOathBestStreak: saved?.dailyOathBestStreak ?? 0,
+    dailyOathTotalClaims: saved?.dailyOathTotalClaims ?? 0,
+    dailyOathObjectiveOn: saved?.dailyOathObjectiveOn ?? undefined,
+    dailyOathObjectiveProgress: saved?.dailyOathObjectiveProgress ?? 0,
+    dailyOathObjectiveClaimedOn: saved?.dailyOathObjectiveClaimedOn ?? undefined,
+    dailyOathTalkedTo: saved?.dailyOathTalkedTo ?? [],
+    dailyOathObjectiveId: saved?.dailyOathObjectiveId ?? undefined,
+    townErrandsDone: saved?.townErrandsDone ?? {},
     clockOffsetTicks: saved?.clockOffsetTicks ?? 0,
     storyToast: null,
     gravestone: saved?.gravestone ?? null,

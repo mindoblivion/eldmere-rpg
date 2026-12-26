@@ -1728,11 +1728,12 @@ function drawMonster(
     return true;
   }
 
-  if (type === "goblin" || type === "goblin_bruiser" || type === "boss_grimjaw") {
-    // Green goblin warrior, bruiser minion, or massive Grimjaw warlord
+  if (type === "goblin" || type === "goblin_bruiser" || type === "boss_grimjaw" || type === "boss_snagtooth") {
+    // Green goblin warrior, bruiser minion, massive Grimjaw warlord, or
+    // Snagtooth the first-hour mini-boss (bigger than a scout, no horns).
     const isGrim = type === "boss_grimjaw";
     const isBruiser = type === "goblin_bruiser";
-    const sc = isGrim ? 1.45 : isBruiser ? 1.18 : 1.0;
+    const sc = isGrim ? 1.45 : type === "boss_snagtooth" ? 1.22 : isBruiser ? 1.18 : 1.0;
     ctx.save();
     drawShadow(ctx, cx, cy + 2 * u, (isGrim ? 15 : 9) * u, (isGrim ? 7 : 4) * u);
     // Grimjaw battle rage aura ring
@@ -2754,7 +2755,9 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
     // Day/night atmosphere for this frame (gradient lighting, canvasFx.ts);
     // computed once here so the sky, overlay and vignette agree.
-    const cycleTick = state.tick % 300;
+    // Inn rest shifts the cosmetic clock (clockOffsetTicks); the sky and
+    // town schedules read the same shifted tick so they never disagree.
+    const cycleTick = (state.tick + (state.player.clockOffsetTicks ?? 0)) % 300;
     const atm = atmosphereFor(cycleTick, OUTDOOR_ZONES.has(state.zoneId));
     // Sky/void background, tinted by phase; gradient is cached per size.
     drawSkyBackground(ctx, W, H, atm.phase);

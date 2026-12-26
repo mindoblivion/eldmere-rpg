@@ -8,6 +8,7 @@ import {
   handlePlayerDeath, mitigatePlayerDamage, eatBestFood
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
+import { phaseForTick, villagerAnchor } from "./townLife";
 import { getCottageBonuses } from "./characterStats";
 import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, PETS_DATABASE } from "./data/gameConfig";
 import { getItem } from "./data/items";
@@ -265,7 +266,34 @@ export function gameTick(state: GameState): string | null {
       boss_chaos_wisp: "boss_chaos_elemental", boss_venomara: "boss_venenatis",
       boss_ursalor: "boss_callisto",
     } as Record<string, string>)[npc.type] ?? npc.type;
-    if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
+    if (bossType === "boss_snagtooth" && player.hp > 0 && bossNear
+        // Open-world mini-boss: he only winds up for a hero who picked the
+        // fight (or stands toe-to-toe), never for passers-by on the road.
+        && (state.combatTargetId === npc.id
+          || dist(player.tileX, player.tileY, npc.tileX, npc.tileY) <= 2)) {
+      // The first boss lesson, in two steps: a single red tile, then below
+      // half health a red cross that teaches the diagonal step. Three
+      // ticks of wind-up (1.8 s) is time to read it and move.
+      if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+        (npc as any).phase2Triggered = true;
+        addChat(state, `⚠️ ${npc.name} is furious — his Toll Slam now strikes a cross! Step diagonally off the red tiles!`, "#FF3D00");
+        soundEngine.playBossPhaseChange();
+      }
+      if (state.tick % 10 === 0) {
+        const cross = !!(npc as any).phase2Triggered;
+        addChat(state, cross
+          ? `⚠️ ${npc.name} winds up a Toll Slam cross! Step diagonally off the red tiles!`
+          : `⚠️ ${npc.name} winds up a Toll Slam! Step off the red tile!`, "#FF9800");
+        soundEngine.playDangerWarning("seismic");
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name);
+        if (cross) {
+          addDangerTile(state, player.tileX + 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name);
+          addDangerTile(state, player.tileX - 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name);
+          addDangerTile(state, player.tileX, player.tileY + 1, state.tick + 3, 6, "Toll Slam", npc.name);
+          addDangerTile(state, player.tileX, player.tileY - 1, state.tick + 3, 6, "Toll Slam", npc.name);
+        }
+      }
+    } else if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
       // Multi-Phase Boss: Enrage and call bruiser reinforcements at 50% HP
       if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
         (npc as any).phase2Triggered = true;
@@ -516,6 +544,23 @@ export function gameTick(state: GameState): string | null {
           if (i !== 0) addDangerTile(state, player.tileX, player.tileY + i, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
         }
       }
+    }
+
+    // Town life: plaza villagers drift to their schedule anchor (well at
+    // dawn, market by day, fountain at dusk, inn side at night). They sell
+    // nothing and give no quest, so moving them can never block a shop.
+    // Every other town NPC keeps their post; their schedule is dialogue.
+    if (npc.type === "npc_villager" && state.tick % 8 === 0) {
+      const anchor = villagerAnchor(npc.id, phaseForTick(state.tick, player.clockOffsetTicks ?? 0));
+      const dx = Math.sign(anchor.x - npc.tileX);
+      const dy = Math.sign(anchor.y - npc.tileY);
+      const steps = [[dx, dy], [dx, 0], [0, dy]].filter(([x, y]) => x !== 0 || y !== 0);
+      for (const [sx, sy] of steps) {
+        const nx = npc.tileX + sx, ny = npc.tileY + sy;
+        if (nx === player.tileX && ny === player.tileY) continue;
+        if (!isBlocked(state, nx, ny)) { npc.tileX = nx; npc.tileY = ny; break; }
+      }
+      continue;
     }
 
     if (!npc.npcId || !COMBAT_NPCS[npc.npcId]) continue;

@@ -133,6 +133,11 @@ interface BossAdvice {
 }
 
 const BOSS_ADVICE: Record<string, BossAdvice> = {
+  boss_snagtooth: {
+    advised: 8,
+    weakness: "Slash attacks; step off the red tiles",
+    tips: "Step off red tiles. Bring bread.",
+  },
   boss_grimjaw: {
     advised: 40,
     weakness: "Magic spells & Slash attacks",

@@ -583,6 +583,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
             gap: 4,
             boxShadow: "0 2px 6px rgba(0,0,0,0.6)",
           }}
+          aria-pressed={showJoystick}
           title="Toggle On-screen Movement Thumbstick"
         >
           <span>🕹️</span>
@@ -626,15 +627,15 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
             padding: 10,
           }}
         >
-          <div style={{
+          <div role="alertdialog" aria-modal="true" aria-label="Leave Eldmere?" tabIndex={-1} autoFocus style={{
             width: "min(320px, calc(100vw - 24px))",
             background: "#1E1813", border: "2px solid #C9A227", borderRadius: 8,
             padding: "12px 14px", color: "#FFF",
             fontFamily: "monospace, sans-serif", boxShadow: "0 10px 25px rgba(0,0,0,0.8)",
           }}>
-            <div style={{ color: "#FFD700", fontSize: 13, fontWeight: "bold", marginBottom: 4 }}>
+            <h2 style={{ color: "#FFD700", fontSize: 13, fontWeight: "bold", marginBottom: 4 }}>
               Leave Eldmere?
-            </div>
+            </h2>
             <p style={{ color: "#C0B29F", fontSize: 10, margin: "0 0 10px" }}>
               Your hero is saved on this device.
             </p>

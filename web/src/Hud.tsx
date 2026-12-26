@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import type { GameState } from "./engine";
-import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, dailyBlessingDue } from "./storyEngine";
+import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, claimDailyObjective, dailyOathView, dailyOathCoinsForStreak } from "./storyEngine";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { ItemSprite } from "./components/ItemSprite";
 import { LootUI } from "./components/LootUI";
@@ -102,7 +102,7 @@ const QuestToast: React.FC<{
   // badge row, so it covers no button and no chat line.
   const tight = rightAlign;
   return (
-  <div data-hud="toast" style={{
+  <div data-hud="toast" role="status" style={{
     position: "absolute",
     // Under the banner, and under the target panel when a fight is on.
     top: tight ? undefined : top,
@@ -189,11 +189,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // Below 400px wide the banner already runs close to the minimap column, so
   // the largest step is capped there.
   const textChoice = (settings as any).textScale as "normal" | "large" | "xlarge" | undefined;
-  // A 360px-tall screen has no spare line: the banner, the enemy panel, the
-  // toast and the tab bar already touch. Keep normal sizes there.
+  // A 360-390px-tall screen has little spare line, so the largest step is
+  // capped there — but Large/Biggest must still do something at 844x390,
+  // the shipped phone shape, instead of being silently ignored.
   const noRoomForText = vh < 420;
-  const textMul = noRoomForText ? 1
-    : textChoice === "xlarge" ? (vw < 400 || short ? 1.15 : 1.3)
+  const textMul = textChoice === "xlarge" ? (noRoomForText || vw < 400 || short ? 1.15 : 1.3)
     : textChoice === "large" ? (vw < 400 || short ? 1.1 : 1.15)
     : 1;
   // Whole sizes only, and never under the 9px floor the HUD already keeps.
@@ -319,6 +319,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       ro?.disconnect();
     };
   }, []);
+  const [showDailyOath, setShowDailyOath] = useState(false);
   const [showGuide, setShowGuide] = useState<boolean>(() => {
     // Only a brand-new hero sees the guide. An older save already knows how to
     // play, so the card must not cover the world on the first load after an
@@ -436,6 +437,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   }, [settings.volumeMusic, settings.volumeSfx]);
 
   // Determine current active objective and target entity
+  const oath = dailyOathView(player, new Date(), { errandReachable: state.zoneId !== "starter_isle" });
   let currentGoalText = "Explore the realm of Eldmere!";
   let targetEntityId: string | null = null;
   let targetLocationHint = "";
@@ -793,16 +795,16 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           display: "flex", alignItems: "center", justifyContent: "center",
           padding: 12,
         }}>
-          <div style={{
+          <div role="dialog" aria-modal="true" aria-label="Welcome to Eldmere" tabIndex={-1} autoFocus style={{
             width: "min(420px, 94vw)", maxHeight: "92vh", overflowY: "auto",
             background: "linear-gradient(180deg, #15211B 0%, #0A100D 100%)",
             border: "2px solid #B98A4E", borderRadius: 14,
             boxShadow: "0 18px 48px rgba(0,0,0,0.8), 0 0 26px rgba(224,164,88,0.25)",
             padding: "16px 16px 14px", color: "#ECE0C8",
           }}>
-            <div style={{ color: "#E0A458", fontSize: 15, fontWeight: 900, letterSpacing: 0.5, textAlign: "center" }}>
+            <h2 style={{ color: "#E0A458", fontSize: 15, fontWeight: 900, letterSpacing: 0.5, textAlign: "center" }}>
               ⚔️ Welcome to Eldmere
-            </div>
+            </h2>
             <div style={{ color: "#CBBFA3", fontSize: 10, textAlign: "center", margin: "4px 0 12px" }}>
               Three things and you are playing.
             </div>
@@ -835,7 +837,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>
       )}
       {/* === TOP-CENTER: Direct On-Boarding & Active Goal Banner === */}
-      <div ref={bannerRef} data-hud="banner" style={{
+      <div ref={bannerRef} data-hud="banner" role="region" aria-label="Current objective" style={{
         position: "absolute",
         // Below the top-left toolbar: at top:6 this banner covered the quick
         // tabs (Honours, Log, ...) and swallowed their clicks.
@@ -940,21 +942,94 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {short && !compact ? "Walk 🧭" : "Walk to Goal 🧭"}
           </button>
         )}
-        {dailyBlessingDue(player) && (
-          <button
-            onClick={() => { if (claimDailyBlessing(state)) forceUpdate(); }}
-            title="Daily Oath blessing: claim +250 coins, once a day"
-            style={{
-              background: "linear-gradient(180deg, #ECD3A0 0%, #A8743A 100%)",
-              border: "1px solid #F6EAD0", color: "#211406", fontWeight: 900,
-              fontSize: fs(9), padding: "3px 7px", minHeight: 44, borderRadius: 3, cursor: "pointer",
-              whiteSpace: "nowrap",
-            }}
-          >
-            🪙 Daily +250
-          </button>
-        )}
+        <button
+          data-hud="daily-oath"
+          onClick={() => {
+            // One tap still claims the blessing; the card opens so the
+            // streak and today's deed are never hidden behind it.
+            if (oath.due) claimDailyBlessing(state);
+            setShowDailyOath(open => oath.due ? true : !open);
+            forceUpdate();
+          }}
+          title={oath.due
+            ? `Daily Oath: claim +${oath.claimCoins} coins (day ${oath.claimStreak} streak), once a day`
+            : `Daily Oath: ${oath.objective.text} (${oath.objectiveProgress}/${oath.objective.needed}) for +${oath.objective.rewardCoins} coins`}
+          aria-expanded={showDailyOath}
+          style={{
+            background: oath.due || oath.objectiveClaimable
+              ? "linear-gradient(180deg, #ECD3A0 0%, #A8743A 100%)"
+              : "rgba(32,49,40, 0.94)",
+            border: `1px solid ${oath.due || oath.objectiveClaimable ? "#F6EAD0" : "#4A6B58"}`,
+            color: oath.due || oath.objectiveClaimable ? "#211406" : "#CBBFA3",
+            fontWeight: 900,
+            fontSize: fs(9), padding: "3px 7px", minHeight: 44, borderRadius: 3, cursor: "pointer",
+            whiteSpace: "nowrap",
+          }}
+        >
+          🕯️ {short || compact ? "Oath" : "Daily Oath"}
+          {oath.due ? ` +${oath.claimCoins}` : oath.objectiveClaimable ? ` +${oath.objective.rewardCoins}` : oath.streak > 0 ? ` 🔥${oath.streak}` : ""}
+        </button>
       </div>
+      {showDailyOath && (
+        <div data-hud="daily-oath-card" style={{
+          position: "absolute",
+          top: bannerBottom + 6,
+          left: phone ? "calc(8px + env(safe-area-inset-left))" : "50%",
+          transform: phone ? "none" : "translateX(-50%)",
+          zIndex: 40,
+          width: "min(340px, calc(100vw - 16px))",
+          maxHeight: `calc(100dvh - ${bannerBottom + 84}px)`,
+          overflowY: "auto",
+          background: "linear-gradient(180deg, rgba(30,42,34,0.98) 0%, rgba(10,16,12,0.99) 100%)",
+          border: "1px solid #B98A4E", borderRadius: 8,
+          boxShadow: "0 10px 28px rgba(0,0,0,0.85)",
+          padding: "8px 10px", color: "#ECE0C8",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+            <span style={{ color: "#E0A458", fontSize: fs(11), fontWeight: 900, flex: 1 }}>
+              🕯️ Daily Oath{oath.streak > 0 ? ` · 🔥 ${oath.streak}-day streak` : ""}
+            </span>
+            <button onClick={() => setShowDailyOath(false)} aria-label="Close Daily Oath"
+              style={{ width: 44, height: 44, flex: "0 0 auto", background: "transparent", border: "1px solid #4A6B58", borderRadius: 6, color: "#CBBFA3", cursor: "pointer", fontSize: 13 }}>
+              ✕
+            </button>
+          </div>
+          <div style={{ fontSize: fs(10), lineHeight: 1.45, color: "#CBBFA3" }}>
+            {oath.due
+              ? <>Blessing ready: <b style={{ color: "#ECD3A0" }}>+{oath.claimCoins} coins</b> for day {oath.claimStreak} of your streak.</>
+              : oath.clockAhead
+                ? <>Today's blessing is already claimed on a later date. It returns the day after that date.</>
+                : <>Blessing claimed. Come back tomorrow{oath.streak > 0 ? <> to reach day {oath.streak + 1} and <b style={{ color: "#ECD3A0" }}>+{dailyOathCoinsForStreak(oath.streak + 1)} coins</b></> : ""}.</>}
+            {oath.bestStreak > 0 && <> Best streak {oath.bestStreak} · {oath.totalClaims} claims.</>}
+          </div>
+          <div style={{ marginTop: 6, padding: "6px 8px", background: "rgba(0,0,0,0.28)", border: "1px solid #2E483B", borderRadius: 6 }}>
+            <div style={{ fontSize: fs(10), fontWeight: 900, color: "#E0A458" }}>
+              Today's deed — {oath.objective.title}
+            </div>
+            <div style={{ fontSize: fs(10), lineHeight: 1.45, marginTop: 2 }}>
+              {oath.objective.text} ({oath.objectiveProgress}/{oath.objective.needed})
+              {" "}· reward <b style={{ color: "#ECD3A0" }}>+{oath.objective.rewardCoins} coins</b>
+              {oath.objectiveClaimed ? " · claimed ✓" : ""}
+            </div>
+            {oath.objectiveClaimable && (
+              <button
+                onClick={() => { if (claimDailyObjective(state)) forceUpdate(); }}
+                style={{
+                  width: "100%", marginTop: 6, minHeight: 44,
+                  background: "linear-gradient(180deg, #ECD3A0 0%, #A8743A 100%)",
+                  border: "1px solid #F6EAD0", borderRadius: 6,
+                  color: "#211406", fontWeight: 900, fontSize: fs(11), cursor: "pointer",
+                }}
+              >
+                Claim deed +{oath.objective.rewardCoins} coins
+              </button>
+            )}
+          </div>
+          <div style={{ fontSize: fs(9), color: "#8FA89A", marginTop: 6, lineHeight: 1.4 }}>
+            A new deed and blessing arrive each local day. No account, no network — the oath is kept on this device.
+          </div>
+        </div>
+      )}
       {/* === ACTIVE BUFF STRIP (Oaths, Potions, Dragonfire Ward, Autocast) === */}
       {(() => {
         const buffs: { key: string; icon: string; label: string; color: string; bg: string; onClick?: () => void }[] = [];
@@ -1035,6 +1110,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   <button
                     key={b.key}
                     type="button"
+                    disabled={!b.onClick}
+                    aria-label={b.onClick ? `${b.label} (tap to open)` : b.label}
                     onClick={b.onClick}
                     style={{
                       display: "inline-flex",
@@ -1059,7 +1136,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               </div>
             )}
             {targetView && (
-              <div data-hud="target" style={{
+              <div data-hud="target" role="region" aria-label={`Enemy: ${targetView.name}, level ${targetView.level}, ${targetView.hp} of ${targetView.max} hitpoints. ${targetView.weakness}`} style={{
                 position: "absolute",
                 top: bannerBottom + (compact ? 12 : compactLandscapeLane ? 4 : 6) + (buffs.length > 0 ? 24 : 0),
                 left: compact || compactLandscapeLane ? 8 : "50%",
@@ -1116,7 +1193,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       )}
 
       {/* === TOP-LEFT: Status strip & Utility Toolbar === */}
-      <div ref={toolbarRef} style={{
+      <div ref={toolbarRef} role="navigation" aria-label="Game actions" style={{
         // Safe-area insets keep the strip clear of a notch or rounded corner.
         // Above the banner (25): on a 320px screen the More drawer opens over
         // the banner, and the banner was swallowing the taps on its first rows.
@@ -1520,7 +1597,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       )}
 
       {/* === BOTTOM-RIGHT: Unified Non-Overlapping HUD Panel & Tab Bar === */}
-      <div ref={tabbarRef} data-hud="tabbar" style={{
+      <div ref={tabbarRef} data-hud="tabbar" role="navigation" aria-label="Game menus" style={{
         position: "absolute",
         // Clear of the screen edge: at bottom 6 the tab labels were clipped.
         bottom: "calc(10px + env(safe-area-inset-bottom))",
@@ -2503,7 +2580,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 title={tab.title}
               >
                 <span style={{ fontSize: 13 }}>{tab.icon}</span>
-                <span style={{ color: isActive ? "#E0A458" : "#AAA", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap" }}>{t(tab.label)}</span>
+                <span style={{ color: isActive ? "#E0A458" : "#AAA", fontSize: fs(9), fontWeight: "bold", whiteSpace: "nowrap", borderBottom: isActive ? "2px solid #E0A458" : "2px solid transparent", paddingBottom: 1 }}>{t(tab.label)}</span>
               </button>
             );
           })}
@@ -2534,7 +2611,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>
               {UTILITY_TABS.find(tab => tab.id === activeTab)?.icon} {t(UTILITY_TABS.find(tab => tab.id === activeTab)?.label ?? "")}
             </span>
-            <button aria-label="Close" onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF4444", cursor: "pointer", fontSize: 10, fontWeight: "bold" }}>✕</button>
+            <button aria-label="Close panel" onClick={() => setActiveTab("")} style={{ background: "none", border: "none", color: "#FF8A80", cursor: "pointer", fontSize: 12, fontWeight: "bold", minWidth: 44, minHeight: 44 }}>✕</button>
           </div>
 
           {activeTab === "music_player" && (
@@ -2900,7 +2977,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               ))}
               <button
                 onClick={() => { setState(s => { openCasketItem(s, casketPrompt); }); setCasketPrompt(null); forceUpdate(); }}
-                style={{ width: "100%", marginTop: 10, padding: "8px 0", background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)", border: "1px solid #81C784", color: "#FFF", fontSize: 12, fontWeight: "bold", cursor: "pointer", borderRadius: 4 }}>
+                style={{ width: "100%", marginTop: 10, padding: "8px 0", background: "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)", border: "1px solid #81C784", color: "#FFF", fontSize: 12, fontWeight: "bold", cursor: "pointer", borderRadius: 4 }}>
                 🎁 Open casket
               </button>
               <button
