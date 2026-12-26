@@ -240,7 +240,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
                   <div style={{ color: "#00FF80", fontSize: 14, fontWeight: 900 }}>{player.combatLevel ?? 3}</div>
                 </div>
                 <div>
-                  <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("QUEST PTS")}</div>
+                  <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("OATH PTS")}</div>
                   <div style={{ color: "#FFD700", fontSize: 14, fontWeight: 900 }}>{player.questPoints ?? 0}</div>
                 </div>
                 <div>
