@@ -145,20 +145,20 @@ const QuestToast: React.FC<{
     )}
     <div style={{ display: "flex", gap: tight ? 2 : (compact || short ? 3 : 6), justifyContent: "center", flexWrap: "wrap", marginTop: tight ? 0 : (compact || short ? 3 : 4) }}>
       {typeof toast.qp === "number" && (
-        <span style={{ background: "rgba(143,188,106,0.12)", border: "1px solid #8FBC6A", color: "#8FBC6A", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} oath pts</span>
+        <span style={{ background: "rgba(143,188,106,0.12)", border: "1px solid #8FBC6A", color: "#8FBC6A", fontSize: fs(tight ? 9 : (compact || short ? 10 : 11)), lineHeight: tight ? "11px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>⭐ +{toast.qp} oath pts</span>
       )}
       {!!toast.coins && (
-        <span style={{ background: "rgba(224,164,88,0.12)", border: "1px solid #E0A458", color: "#E0A458", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
+        <span style={{ background: "rgba(224,164,88,0.12)", border: "1px solid #E0A458", color: "#E0A458", fontSize: fs(tight ? 9 : (compact || short ? 10 : 11)), lineHeight: tight ? "11px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🪙 +{toast.coins}</span>
       )}
       {toast.item && (
-        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#E040FB", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
+        <span style={{ background: "rgba(224,64,251,0.12)", border: "1px solid #E040FB", color: "#63C7B2", fontSize: fs(tight ? 9 : (compact || short ? 10 : 11)), lineHeight: tight ? "11px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>🎁 {toast.item}</span>
       )}
       {toast.titleUnlocked && (
-        <span style={{ background: "rgba(224,164,88,0.12)", border: "1px solid #E0A458", color: "#E0A458", fontSize: fs(tight ? 7 : (compact || short ? 9 : 10)), lineHeight: tight ? "7px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
+        <span style={{ background: "rgba(224,164,88,0.12)", border: "1px solid #E0A458", color: "#E0A458", fontSize: fs(tight ? 9 : (compact || short ? 10 : 11)), lineHeight: tight ? "11px" : undefined, fontWeight: "bold", padding: tight ? "0px 3px" : "1px 6px", borderRadius: 10 }}>👑 {toast.titleUnlocked}</span>
       )}
     </div>
     {guildLabel && !tight && (
-      <div style={{ color: "#E040FB", fontSize: fs(9), marginTop: compact || short ? 2 : 4 }}>Guild rank: {guildLabel}</div>
+      <div style={{ color: "#63C7B2", fontSize: fs(9), marginTop: compact || short ? 2 : 4 }}>Guild rank: {guildLabel}</div>
     )}
   </div>
   );
@@ -979,7 +979,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             onClick={handleWalkToGoal}
             title="Auto-walk directly to active goal"
             style={{
-              background: "linear-gradient(180deg, #E0A458 0%, #E65100 100%)",
+              background: "linear-gradient(180deg, #E0A458 0%, #A8743A 100%)",
               border: "1px solid #ECD3A0",
               color: "#211406",
               fontWeight: 900,
@@ -1287,7 +1287,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               compact phones where the flavour line is hidden. */}
           <span title={`Lanterns lit — ${worldLanternSummary(lanternState(player))}`} style={{ color: "#FFD54F", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>🕯️ {lanternState(player).litCount}/9</span>
           {player.slayerPoints > 0 && (
-            <span style={{ color: "#E040FB", fontSize: 9, textShadow: "1px 1px 1px #000" }}>💀 Pts: {player.slayerPoints}</span>
+            <span style={{ color: "#63C7B2", fontSize: 9, textShadow: "1px 1px 1px #000" }}>💀 Pts: {player.slayerPoints}</span>
           )}
           {player.activeTitle && (
             <span style={{ color: "#E0A458", fontSize: 9, textShadow: "1px 1px 1px #000" }}>👑 {player.activeTitle}</span>
@@ -1631,13 +1631,11 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             display: "flex", alignItems: "center", gap: 5,
             background: "rgba(14,21,17,0.92)", border: "1px solid #3d5546",
             borderRadius: 999, padding: "4px 12px", cursor: "pointer",
-            color: "#ece0c8", fontSize: 9, fontWeight: "bold",
+            color: "#ece0c8", fontSize: 10, fontWeight: "bold",
             whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
           }}
         >
-          💬 {state.chatLogs.length > 0
-            ? String(state.chatLogs[state.chatLogs.length - 1]?.message ?? "Chat").slice(0, 24) + "…"
-            : "Chat"}
+          💬 {(() => { const msgs = state.chatLogs.map(l => String(l?.message ?? "")).filter(m => m && !/Auto-save/i.test(m)); const last = msgs[msgs.length - 1]; return last ? (last.length > 34 ? last.slice(0, 34) + "…" : last) : "Chat"; })()}
         </button>
       ) : (
       <div style={{
@@ -2134,7 +2132,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                 {/* Slayer Active Bounty Banner */}
                 {player.slayerTask && (
                   <div style={{ marginBottom: 4, background: "rgba(224,64,251,0.12)", border: "1px solid #AB47BC", padding: 4, borderRadius: 3 }}>
-                    <div style={{ color: "#E040FB", fontSize: 9, fontWeight: "bold" }}>🗡️ Slayer Bounty</div>
+                    <div style={{ color: "#63C7B2", fontSize: 9, fontWeight: "bold" }}>🗡️ Slayer Bounty</div>
                     <div style={{ color: "#FFF", fontSize: 9 }}>
                       {player.slayerTask.countRemaining}/{player.slayerTask.totalCount} {player.slayerTask.monsterName}
                     </div>
@@ -2319,7 +2317,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                   <div style={{ color: "#CE93D8", fontSize: 9, lineHeight: 1.35 }}>{sidewaysSummary(player.sideways)}</div>
                   <button
                     onClick={() => { setState(st => { stepSideways(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20); forceUpdate(); }}
-                    style={{ width: "100%", minHeight: 44, background: player.sideways?.inGloom ? "linear-gradient(180deg, #4A2A6B 0%, #2A1745 100%)" : "linear-gradient(180deg, #241A38 0%, #140E24 100%)", border: "1.5px solid #9B6BD6", color: "#EBDFFF", borderRadius: 4, fontSize: 11, fontWeight: "bold", cursor: "pointer" }}
+                    style={{ width: "100%", minHeight: 44, background: player.sideways?.inGloom ? "linear-gradient(180deg, #4A2A6B 0%, #2A1745 100%)" : "linear-gradient(180deg, #241A38 0%, #140E24 100%)", border: "1.5px solid #7E5CA8", color: "#EBDFFF", borderRadius: 4, fontSize: 11, fontWeight: "bold", cursor: "pointer" }}
                     title={player.sideways?.inGloom
                       ? "Step back into the waking world. Always safe — Hollow Echoes cannot follow."
                       : "Step sideways into the Gloom (lit lantern required; G key). Stronger, richer creatures; a Hollow Echo hunts after 250 ticks (2.5 min). Boss arenas refuse the step."}>
@@ -2715,7 +2713,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               background: player.sideways?.inGloom
                 ? "linear-gradient(180deg, #4A2A6B 0%, #2A1745 100%)"
                 : "linear-gradient(180deg, #241A38 0%, #140E24 100%)",
-              border: "1.5px solid #9B6BD6",
+              border: "1.5px solid #7E5CA8",
               color: "#EBDFFF",
               boxShadow: player.sideways?.inGloom ? "0 0 8px rgba(155,107,214,0.55)" : "none",
               borderRadius: 4, padding: "4px 8px", minHeight: 44, cursor: "pointer",

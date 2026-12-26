@@ -26,3 +26,8 @@ export const WOVEN_PATTERN =
 
 export const PANEL_BACKGROUND = `${WOVEN_PATTERN}, linear-gradient(180deg, ${THEME.panel} 0%, ${THEME.panelDeep} 100%)`;
 export const CARD_BACKGROUND = `${WOVEN_PATTERN}, linear-gradient(180deg, ${THEME.panelRaised} 0%, ${THEME.panelDeep} 100%)`;
+
+export const FONT_DISPLAY = "'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif";
+export const FONT_BODY = "system-ui,Roboto,'Segoe UI',Tahoma,sans-serif";
+export const RADIUS = { chip: 999, btn: 6, card: 8, panel: 12 } as const;
+export const TYPE = { caption: 10, label: 11, body: 12.5, emphasis: 14, heading: 17, display: 24 } as const;

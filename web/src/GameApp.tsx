@@ -630,10 +630,10 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
             boxShadow: "0 2px 6px rgba(0,0,0,0.6)",
           }}
           aria-pressed={showJoystick}
-          title="Toggle On-screen Movement Thumbstick"
+          title="Toggle On-screen Movement Thumbstick" aria-label={showJoystick ? "Thumbstick ON — tap to hide" : "Thumbstick OFF — tap to show"}
         >
           <span>🕹️</span>
-          <span>{showJoystick ? "Thumbstick ON" : "Thumbstick OFF"}</span>
+          <span aria-hidden="true">{showJoystick ? "ON" : "OFF"}</span>
         </button>
       </div>
       {dialogEntity && dialogEntity.type === "lantern_shrine" ? (

@@ -181,7 +181,7 @@ const SigilArtList: React.FC<{
       </div>
       <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, marginBottom: 7 }}>{SIGIL_ARTS_RULES_TEXT}</div>
       {!canSlot && disabledReason && (
-        <div role="status" style={{ color: "#FF9800", fontSize: 10, lineHeight: 1.4, marginBottom: 7 }}>⚠️ {disabledReason}</div>
+        <div role="status" style={{ color: "#E0A458", fontSize: 10, lineHeight: 1.4, marginBottom: 7 }}>⚠️ {disabledReason}</div>
       )}
       {SIGIL_ARTS.map(art => {
         const unlocked = arts.unlocked.includes(art.id);
@@ -595,7 +595,7 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
           </button>
         )}
         {mode === "ready" && !needsChoice && !canHandInHere && (
-          <p style={{ color: "#FF9800", fontSize: 10.5, margin: "6px 0 0" }}>
+          <p style={{ color: "#E0A458", fontSize: 10.5, margin: "6px 0 0" }}>
             ⏳ {t("Hand this quest in to")} {npcName(handInNpc)}.
           </p>
         )}
@@ -703,7 +703,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
       </div>
       <div style={{ color: "#AAA", fontSize: 10, margin: "4px 0", lineHeight: 1.4 }}>{row.quest.summary}</div>
       {row.lockedByTitle && (
-        <div style={{ color: "#FF9800", fontSize: 10, margin: "2px 0" }}>🔒 Complete “{row.lockedByTitle}” first to unlock this quest.</div>
+        <div style={{ color: "#E0A458", fontSize: 10, margin: "2px 0" }}>🔒 Complete “{row.lockedByTitle}” first to unlock this quest.</div>
       )}
       {row.startHint && (
         <div style={{ color: "#63C7B2", fontSize: 10, margin: "2px 0" }}>🧭 {row.startHint}</div>
@@ -724,7 +724,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
       {row.objectives.filter(o => o.objective.kind === "boss").map((o, i) => {
         const rec = bossRecommendation(o.objective.targetId ?? o.objective.target ?? "");
         return rec ? (
-          <div key={i} style={{ color: "#FF9800", fontSize: 9.5, marginTop: 2 }}>
+          <div key={i} style={{ color: "#E0A458", fontSize: 9.5, marginTop: 2 }}>
             🐲 {rec.name} (Combat {rec.recommendedCombatLevel}+): {rec.tips}
           </div>
         ) : null;
@@ -795,7 +795,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>
                 {t("The catalogued bosses of Eldmere. Defeat one to unlock its lore, its tactic, and a trophy for your Hero's Cottage. Arena bosses like Magmaw are fought in the Ember Caves and are not catalogued here. (Rare drops live in the Treasure Album — the 📖 Album button.)")}
               </div>
-              {BOSS_CODEX.map(boss => {
+              {[...BOSS_CODEX].sort((a,b)=>a.combatLevel-b.combatLevel).map(boss => {
                 const defeated = (state.player.defeatedBosses ?? []).includes(boss.id);
                 const displayed = state.player.displayedTrophy === boss.id;
                 return (
@@ -813,7 +813,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                         {defeated ? (
                           <>
                             <div style={{ color: "#CCC", fontSize: 10, marginTop: 4, lineHeight: 1.5 }}>{boss.lore}</div>
-                            <div style={{ color: "#FF9800", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}{(() => { const art = sigilArtForBoss(boss.id); return art ? ` ✨ ${t("First defeat teaches the Sigil Art (weapon skill)")}: ${art.emoji} ${art.name}.` : ""; })()}</div>
+                            <div style={{ color: "#E0A458", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}{(() => { const art = sigilArtForBoss(boss.id); return art ? ` ✨ ${t("First defeat teaches the Sigil Art (weapon skill)")}: ${art.emoji} ${art.name}.` : ""; })()}</div>
                             <button style={{ ...tabBtn, marginTop: 6, padding: "5px 10px", fontSize: 10, color: displayed ? "#8FBC6A" : "#E0A458" }}
                               onClick={() => act(st => { setDisplayedTrophy(st, displayed ? null : boss.id); })}>
                               {displayed ? `🏆 ${t("Displayed in cottage — tap to clear")}` : `🏆 ${t("Display")} ${boss.trophyName} ${t("in cottage")}`}
@@ -1072,7 +1072,7 @@ export const ShrineDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ 
           <div style={{ color: "#ECD3A0", fontSize: 10.5, lineHeight: 1.45 }}>{shrine.lore}</div>
           <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45 }}>{SHRINE_RULES}</div>
           {blocker && (
-            <div role="status" style={{ color: "#FF9800", fontSize: 10, lineHeight: 1.4 }}>⚠️ {blocker}</div>
+            <div role="status" style={{ color: "#E0A458", fontSize: 10, lineHeight: 1.4 }}>⚠️ {blocker}</div>
           )}
           {!lit && (
             <button
@@ -1993,7 +1993,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                       const shown = player.displayedTrophy ? bossCodexEntry(player.displayedTrophy) : undefined;
                       return shown ? (
                         <div style={{ display: "flex", gap: 8, alignItems: "center", background: "rgba(0,0,0,.25)", border: "1px solid #B98A4E", borderRadius: 6, padding: 6 }}>
-                          <ProceduralSprite id="blender_trophy_cup" size={40} />
+                          <CreatureSprite creatureId="blender_trophy_cup" size={40} />
                           <CreatureSprite creatureId={shown.id} size={40} />
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ color: "#FFD700", fontSize: 10.5, fontWeight: "bold" }}>{shown.trophyName}</div>
@@ -2002,7 +2002,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                         </div>
                       ) : (
                         <div style={{ display: "flex", gap: 8, alignItems: "center", color: "#888", fontSize: 9.5 }}>
-                          <ProceduralSprite id="blender_trophy_cup" size={32} style={{ opacity: 0.35, filter: "grayscale(1)" }} />
+                          <CreatureSprite creatureId="blender_trophy_cup" size={32} style={{ opacity: 0.35, filter: "grayscale(1)" }} />
                           <span>{t("The plinth stands empty. Defeat a boss, then display its trophy here.")}</span>
                         </div>
                       );
@@ -2054,7 +2054,7 @@ export const DepthPicker: React.FC<{ state: GameState; id: ExpeditionId; depth: 
         ))}
       </div>
       {expeditionKeyLines(d, id, depth).map((l, i) => <div key={i} style={{ color: "#DDD", fontSize: 9.5, lineHeight: 1.5 }}>{l}</div>)}
-      {d.activeRun && <div style={{ color: "#FF9800", fontSize: 9.5, marginTop: 4 }}>🗝️ {t("A run is already open — finish or abandon it in Journal → Deepening.")}</div>}
+      {d.activeRun && <div style={{ color: "#E0A458", fontSize: 9.5, marginTop: 4 }}>🗝️ {t("A run is already open — finish or abandon it in Journal → Deepening.")}</div>}
     </div>
   );
 };

@@ -2024,7 +2024,7 @@ function drawMonster(
       ctx.fill();
     }
     // Glowing cyan soulfire eyes
-    ctx.fillStyle = "#00E5FF";
+    ctx.fillStyle = "#BFE8DC";
     ctx.beginPath();
     ctx.arc(cx - 1.6 * u * sc, base - 23 * u * sc, 1.1 * u * sc, 0, Math.PI * 2);
     ctx.arc(cx + 1.6 * u * sc, base - 23 * u * sc, 1.1 * u * sc, 0, Math.PI * 2);
@@ -2485,7 +2485,7 @@ function drawPetCompanion(
     ctx.fill();
     ctx.fillRect(cx - 1.5 * u, base - 4 * u, 3 * u, 4 * u);
     // Glowing cyan eyes
-    ctx.fillStyle = "#00E5FF";
+    ctx.fillStyle = "#BFE8DC";
     ctx.beginPath();
     ctx.arc(cx - 1.2 * u, base - 7 * u, 0.9 * u, 0, Math.PI * 2);
     ctx.arc(cx + 1.2 * u, base - 7 * u, 0.9 * u, 0, Math.PI * 2);
@@ -3728,11 +3728,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.font = `bold ${nameSize}px sans-serif`;
           ctx.fillStyle = isGoalTarget ? "#FFD700" : "#FFF";
           ctx.textAlign = "center";
-          const name = e.name.length > 19 ? e.name.substring(0, 17) + ".." : e.name;
+          const name = e.name.length > 26 ? e.name.substring(0, 24) + "…" : e.name;
           // A dark halo keeps names readable over grass, sand and lava.
           ctx.shadowColor = "rgba(0,0,0,0.9)";
           ctx.shadowBlur = settings.videoQuality === "low" || settings.videoQuality === "medium" ? 0 : Math.max(2, Math.round(3 * zoom));
           const nameY = placeLabelY(ctx, name, cx, cy - TILE_H / 2 - 12 * zoom, placedLabels, nameSize);
+          ctx.strokeStyle = "rgba(5,10,8,0.92)"; ctx.lineWidth = 3; ctx.strokeText(name, cx, nameY);
           ctx.fillText(name, cx, nameY);
 
           //  Riddle Helper Highlight Overlay
@@ -3791,11 +3792,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
         const heroNameSize = Math.min(14, Math.max(11, Math.round(13 * zoom)));
         ctx.font = `bold ${heroNameSize}px sans-serif`;
-        ctx.fillStyle = "#00E5FF";
+        ctx.fillStyle = "#BFE8DC";
         ctx.textAlign = "center";
         ctx.shadowColor = "rgba(0,0,0,0.9)";
         ctx.shadowBlur = settings.videoQuality === "low" || settings.videoQuality === "medium" ? 0 : Math.max(2, Math.round(3 * zoom));
         const heroNameY = placeLabelY(ctx, state.player.name, cx, cy - TILE_H / 2 - 14 * zoom, placedLabels, heroNameSize);
+        ctx.strokeStyle = "rgba(5,10,8,0.92)"; ctx.lineWidth = 3; ctx.strokeText(state.player.name, cx, heroNameY);
         ctx.fillText(state.player.name, cx, heroNameY);
         ctx.shadowBlur = 0;
 
@@ -4231,13 +4233,16 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     // === PASS 5: Epic Boss Health Bar Overlay ===
-    const activeBoss = state.entities.find(e => e.isBoss && !e.isDead);
+    const bossCandidate = state.entities.find(e => e.isBoss && !e.isDead);
+    // Visual polish: no boss bar in a safe plaza. Show only when targeted,
+    // damaged, or within aggro sight (6 tiles) — novelty when fight starts.
+    const activeBoss = bossCandidate && (state.combatTargetId === bossCandidate.id || bossCandidate.currentHp < bossCandidate.maxHp || Math.max(Math.abs(bossCandidate.tileX-player.tileX),Math.abs(bossCandidate.tileY-player.tileY)) <= 6) ? bossCandidate : undefined;
     if (activeBoss) {
-      const barW = Math.min(320, W * 0.6);
-      const barH = 14;
+      const barW = Math.min(H <= 420 ? 280 : 320, W * (H <= 420 ? 0.44 : 0.6));
+      const barH = H <= 420 ? 10 : 14;
       const barX = (W - barW) / 2;
       // Low on the screen: at the top it covered the objective banner.
-      const barY = H - 150;
+      const barY = H - (H <= 420 ? 122 : 150);
 
       ctx.fillStyle = "rgba(20, 14, 10, 0.95)";
       ctx.fillRect(barX - 6, barY - 16, barW + 12, barH + 24);
@@ -4245,10 +4250,10 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.lineWidth = 1.5;
       ctx.strokeRect(barX - 6, barY - 16, barW + 12, barH + 24);
 
-      ctx.font = "bold 11px sans-serif";
-      ctx.fillStyle = "#FFD700";
+      ctx.font = "bold 11px Georgia, serif";
+      ctx.fillStyle = "#ECE0C8";
       ctx.textAlign = "center";
-      ctx.fillText(`👑 ${activeBoss.name} (Lv.${activeBoss.combatLevel})`, W / 2, barY - 4);
+      ctx.fillText(`${activeBoss.name} (Lv.${activeBoss.combatLevel})`, W / 2, barY - 4);
 
       // HP bar background
       ctx.fillStyle = "#220000";
@@ -4256,8 +4261,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       // HP bar fill
       const hpPct = Math.max(0, activeBoss.currentHp / activeBoss.maxHp);
       const hpGrad = ctx.createLinearGradient(barX, 0, barX + barW, 0);
-      hpGrad.addColorStop(0, "#FF1744");
-      hpGrad.addColorStop(1, "#FF5252");
+      hpGrad.addColorStop(0, "#B03030");
+      hpGrad.addColorStop(1, "#D64545");
       ctx.fillStyle = hpGrad;
       ctx.fillRect(barX, barY, barW * hpPct, barH);
 
@@ -4265,7 +4270,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       // there, so mark it with a notch + label, not colour alone.
       ctx.fillStyle = "#FFF";
       ctx.fillRect(barX + barW / 2 - 1, barY - 2, 2, barH + 4);
-      ctx.font = "bold 10px monospace";
+      ctx.font = "bold 10px system-ui, sans-serif";
       ctx.fillStyle = "#FFF";
       ctx.strokeStyle = "rgba(0,0,0,0.85)";
       ctx.lineWidth = 3;
@@ -4277,7 +4282,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       const poise = Math.min(poiseMax, activeBoss.poise ?? 0);
       ctx.fillStyle = "#1A1206"; ctx.fillRect(barX, barY + barH + 3, barW, 7);
       ctx.fillStyle = "#FFC107"; ctx.fillRect(barX, barY + barH + 3, barW * (poise / poiseMax), 7);
-      ctx.font = "bold 8px monospace"; ctx.fillStyle = "#FFE082";
+      ctx.font = "bold 9px system-ui, sans-serif"; ctx.fillStyle = "#FFE082";
       ctx.fillText((activeBoss.poiseBreaks ?? 0) >= 3 ? "Poise: Unbreakable" : `Poise ${Math.round(poise)}/${poiseMax}`, W / 2, barY + barH + 9);
     }
 
@@ -4714,7 +4719,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           title="Reset Zoom"
           style={{
             color: "#D7CCC8",
-            fontSize: 9,
+            fontSize: 11,
             fontWeight: "bold",
             minWidth: 44,
             minHeight: 44,
