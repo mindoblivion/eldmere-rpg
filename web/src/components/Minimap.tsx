@@ -1,6 +1,7 @@
 import React, { useId } from "react";
 import type { GameState } from "../engine";
 import { activeObjective } from "../storyEngine";
+import { isTileLit } from "../lantern";
 
 interface Props {
   state: GameState;
@@ -56,7 +57,8 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
           <line x1={2} y1={r} x2={size - 2} y2={r} stroke="rgba(0,255,0,0.12)" strokeWidth={1} />
 
           {/* Entity dots: enemies warm, nodes green, people pale */}
-          {state.entities.filter(e => !e.isDead).map(e => {
+          {state.entities.filter(e => !e.isDead
+            && isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, e.tileX, e.tileY)).map(e => {
             const ex = 4 + e.tileX * scale;
             const ey = 4 + e.tileY * scale;
             const isCombat = e.combatLevel > 0;
@@ -85,8 +87,14 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
           })()}
 
           {/* Ground items */}
-          {state.groundItems.map(g => (
+          {state.groundItems.filter(g =>
+            isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, g.tileX, g.tileY)).map(g => (
             <circle key={g.id} cx={4 + g.tileX * scale} cy={4 + g.tileY * scale} r={1.1} fill="#FF6B6B" opacity={0.9} />
+          ))}
+
+          {/* Placed lanterns: amber dots where your light stands */}
+          {(state.player.lantern?.placed ?? []).filter(pl => pl.zoneId === state.zoneId).map((pl, i) => (
+            <circle key={`lantern-${i}`} cx={4 + pl.x * scale} cy={4 + pl.y * scale} r={2} fill="#FFD98A" stroke="#8A6A34" strokeWidth={0.8} opacity={0.95} />
           ))}
 
           {/* Player: bright core with a soft halo */}
