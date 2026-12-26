@@ -337,7 +337,7 @@ function stubCtx() {
   check("listing states the true shrine/secret/wisp counts",
     listing.includes("13 lantern shrines") && listing.includes("10 gloom secrets")
     && listing.includes(`${WISP_NOTES.length} authored wisp notes`)
-    && listing.includes("21 quests") && listing.includes("40 quest points"));
+    && listing.includes("21 quests") && listing.includes("40 oath points"));
   check("listing/README/RC state the true codex count",
     listing.includes(`${CODEX_ENTRIES.length} lore codex entries`)
     && readme.includes(`${CODEX_ENTRIES.length} lore codex entries`)

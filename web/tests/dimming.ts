@@ -101,10 +101,10 @@ const fresh = defaultDimmingState();
 check("fresh hero: every region Steady at 0",
   DIMMING_REGIONS.every(r => dimmingMeter(fresh, { questPoints: 0 }, r.id) === 0));
 const dimmed = { ...fresh, drift: { brindle: -80, starter_isle: -80 } };
-check("early floor: before 10 QP nothing falls below Steady (-24)",
+check("early floor: before 10 OP nothing falls below Steady (-24)",
   dimmingMeter(dimmed, { questPoints: 9 }, "brindle") === -24
   && dimmingTierForMeter(dimmingMeter(dimmed, { questPoints: 9 }, "brindle")).id === "steady");
-check("after 10 QP dimming bites; Starter Isle never dims",
+check("after 10 OP dimming bites; Starter Isle never dims",
   dimmingMeter(dimmed, { questPoints: 10 }, "brindle") === -80
   && dimmingMeter(dimmed, { questPoints: 40 }, "starter_isle") === 0);
 check("derived + drift combine and clamp",

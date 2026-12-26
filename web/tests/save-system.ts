@@ -104,7 +104,7 @@ reset();
   const parsed = JSON.parse(text);
   check("save is versioned + timestamped", parsed.saveVersion === SAVE_VERSION && typeof parsed.savedAt === "number");
   const r = createInitialState();
-  check("roundtrip name/quest points", r.player.name === "Roundtrip" && r.player.questPoints === 17);
+  check("roundtrip name/oath points", r.player.name === "Roundtrip" && r.player.questPoints === 17);
   check("roundtrip story", r.player.storyQuests.act1_the_unlit_hearth?.done === true);
   check("roundtrip riddle trail", r.player.activeRiddle?.stepNumber === 2 && r.player.completedRiddles?.EASY === 3);
   check("roundtrip raid", r.player.raidState?.currentRoom === 2 && r.player.raidState?.bossHp === 90);
@@ -317,7 +317,7 @@ store[SAVE_KEY] = JSON.stringify({
   check("gravestone merged + expiry granted", s.player.gravestone?.items.length === 1
     && s.player.gravestone.items[0].amount === 505 && (s.player.gravestone.expiresAt ?? 0) > Date.now());
   check("titles deduped strings", JSON.stringify(s.player.titles) === JSON.stringify(["Knight"]));
-  check("combat style + quest points defaulted", s.player.combatStyle === "ACCURATE" && s.player.questPoints === 0);
+  check("combat style + oath points defaulted", s.player.combatStyle === "ACCURATE" && s.player.questPoints === 0);
 }
 
 // ---- Gravestone reclaim: fee once, full pack pays nothing, stacks split.

@@ -52,7 +52,7 @@ check("every remnant names a catalogued boss, 2 per boss",
 check("album categories are 7/7/6",
   ["raids_deep", "bosses_eldmere", "emberwilds"]
     .map(c => HEARTH_ALBUM.filter(a => a.categoryId === c).length).join("/") === "7/7/6");
-check("quests worth 40 QP, deed max 135 = 40 + 39 + 56",
+check("quests worth 40 OP, deed max 135 = 40 + 39 + 56",
   HEARTH_QUESTS.reduce((s, q) => s + q.qp, 0) === 40 && MAX_DEED_SCORE === 135);
 check("13 furniture ids, 7 ledger regions x 4 tiers",
   HEARTH_FURNITURE_IDS.length === 13 && HEARTH_LEDGER_REGIONS.length === 7

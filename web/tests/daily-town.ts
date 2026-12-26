@@ -230,7 +230,7 @@ const day = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12, 0, 0)
   check("idle line is deterministic for a seed",
     townIdleLine("npc_cook", { phase: "day", seed: 42 })
     === townIdleLine("npc_cook", { phase: "day", seed: 42 }));
-  check("progression line replaces chatter as QP grows",
+  check("progression line replaces chatter as OP grows",
     townIdleLine("npc_cook", { phase: "day", questPoints: 0, seed: 1 })
     !== townIdleLine("npc_cook", { phase: "day", questPoints: 10, seed: 1 }));
   check("schedule line names the phase and activity",

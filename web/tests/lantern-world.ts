@@ -59,9 +59,9 @@ check("milestones cover all eight main quests",
     worldFlavor(s).label);
   check("summary names the next quest",
     lanternSummary(ls).includes("The Unlit Hearth"), lanternSummary(ls));
-  // Quest points alone must never claim lanterns (the old worldFlavor bug).
+  // Oath points alone must never claim lanterns (the old worldFlavor bug).
   s.player.questPoints = 27;
-  check("quest points do not light lanterns",
+  check("oath points do not light lanterns",
     lanternState(s.player).litCount === 0
     && worldFlavor(s).label.includes("0/9"), worldFlavor(s).label);
 }

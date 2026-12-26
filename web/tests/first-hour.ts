@@ -153,7 +153,7 @@ check("printed reward is complete and true",
   && printed.includes('title "Tollbreaker"')
   && printed.includes("Boss Codex: Snagtooth, the Toll-Taker")
   && printed.includes('cottage trophy "Snagtooth\'s Toll Bell"')
-  && printed.includes("1 QP"),
+  && printed.includes("1 OP"),
   printed);
 check("Walk-to-Goal reaches the Town Guard", walkToGoal());
 startQuest(s, ARC);
@@ -232,7 +232,7 @@ check("hand-in pays the printed reward",
   && p.skills.defence.xp >= defXpBefore + 1000
   && countItem(p, "iron_scimitar") === scimitarsBefore + 1
   && p.titles.includes("Tollbreaker"),
-  `coins ${coinsBefore}->${countItem(p, "coins")}, QP ${qpBefore}->${p.questPoints}`);
+  `coins ${coinsBefore}->${countItem(p, "coins")}, OP ${qpBefore}->${p.questPoints}`);
 check("the reward is granted only once",
   completeQuest(s, ARC) === false && countItem(p, "coins") === coinsBefore + 1000);
 check("tracker moves on to the next story quest after the arc",

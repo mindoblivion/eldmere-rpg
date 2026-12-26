@@ -237,7 +237,7 @@ check("Act 3 can be handed in after the branch", canComplete(branch, "act3_the_n
 saveGameState(s);
 const reloaded = createInitialState();
 check("save keeps story progress", reloaded.player.storyQuests["act1_the_unlit_hearth"]?.done === true);
-check("save keeps quest points and titles", reloaded.player.questPoints === p.questPoints && reloaded.player.titles.includes("Hearthtender of Brindle"));
+check("save keeps oath points and titles", reloaded.player.questPoints === p.questPoints && reloaded.player.titles.includes("Hearthtender of Brindle"));
 
 // ---- Old saves with quest counters migrate into story quests.
 store["dungeon_quest_player_save"] = JSON.stringify({
@@ -450,16 +450,16 @@ check("every shop item exists", missingShopItems.length === 0, missingShopItems.
 // These read the data the page renders, so a broken entry fails here first.
 
 // Story shape: 8 main chapters in five acts + 13 side quests (the
-// first-hour Toll-Taker arc included), 40 quest points in all (27 from
+// first-hour Toll-Taker arc included), 40 oath points in all (27 from
 // the main story), one top rank.
 check("story has 8 main + 13 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 21, `${STORY_QUESTS.length}`);
 check("story quest ids are unique", new Set(STORY_QUESTS.map(q => q.id)).size === STORY_QUESTS.length);
 const storyActs = new Set(STORY_QUESTS.map(q => q.act));
 check("story covers acts 1 to 5", [1, 2, 3, 4, 5].every(a => storyActs.has(a)), [...storyActs].join(","));
 const totalQp = STORY_QUESTS.reduce((n, q) => n + q.qp, 0);
-check("quests offer 40 quest points", totalQp === 40, `${totalQp}`);
+check("quests offer 40 oath points", totalQp === 40, `${totalQp}`);
 const topRank = guildRank({ questPoints: 27 } as any);
-check("27 QP is the top rank", topRank.current.title === "Ninth Oathsworn" && topRank.next === null, topRank.current.title);
+check("27 OP is the top rank", topRank.current.title === "Ninth Oathsworn" && topRank.next === null, topRank.current.title);
 
 // Codex: 28 full entries (27 + Wisp Notes, Step Sideways lane C), and unlocks are quiet and idempotent.
 check("codex has 28 entries", CODEX_ENTRIES.length === 28, `${CODEX_ENTRIES.length}`);

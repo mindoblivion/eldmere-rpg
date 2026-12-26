@@ -492,7 +492,7 @@ function restoreRandom() { Math.random = realRandom; }
   startQuest(s2, "side_roads_of_brindle");
   s2.player.storyQuests["side_roads_of_brindle"].progress = [8];
   const qpBefore = s2.player.questPoints ?? 0;
-  check("side quest hands in for QP + title",
+  check("side quest hands in for OP + title",
     completeQuest(s2, "side_roads_of_brindle") === true
     && (s2.player.questPoints ?? 0) === qpBefore + 1
     && s2.player.titles.includes("Roadwarden"));

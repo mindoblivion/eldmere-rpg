@@ -66,7 +66,7 @@ for (const [name, value] of Object.entries(counts)) {
   check(`listing states "${value} ${name}"`, re.test(LISTING),
     LISTING.match(new RegExp(`\\d+\\s+(?:\\w+\\s+)?${name}`))?.[0] ?? "missing");
 }
-// Total/side quests, quest points, Boss Codex and lore codex counts were
+// Total/side quests, oath points, Boss Codex and lore codex counts were
 // stated in docs/promo art but never checked here, so they drifted (promo
 // captions said 20 quests / twelve bosses after the 21st quest and 13th
 // Codex boss landed). Derive every number from data and require the
@@ -85,8 +85,8 @@ check("listing states the true total quest count",
   LISTING.includes(`${questTotals.total} quests`), `${questTotals.total} quests`);
 check("listing states the true side quest count",
   LISTING.includes(`${questTotals.side} side quests`), `${questTotals.side} side quests`);
-check("listing states the true quest point total",
-  LISTING.includes(`${questTotals.qp} quest points`), `${questTotals.qp} quest points`);
+check("listing states the true oath point total",
+  LISTING.includes(`${questTotals.qp} oath points`), `${questTotals.qp} oath points`);
 check("listing states the true Boss Codex count",
   LISTING.includes(`${questTotals.bossCodex} Boss Codex bosses`),
   `${questTotals.bossCodex} Boss Codex bosses`);
