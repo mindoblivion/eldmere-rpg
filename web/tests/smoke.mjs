@@ -1,4 +1,4 @@
-// Browser smoke test: the built game boots, ENTER REALM starts it, a save
+// Browser smoke test: the built game boots, the stepped creator starts it, a save
 // is written, and nothing errors. It also checks the phone layouts: at
 // 640x360, 860x400 and 360x640 the objective banner, the enemy panel, the
 // quest toast, the chat and the tab bar must not overlap, the goal text must
@@ -80,6 +80,16 @@ const withTimeout = (p, ms, label) =>
   Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${label} timed out after ${ms}ms`)), ms))]);
 
 const { srv, url } = await serve(DIST);
+
+// Stepped creator: NEXT, NEXT, BEGIN THE OATH. A returning hero sees CONTINUE.
+async function enterRealm(page) {
+  const cont = page.getByText(/CONTINUE/i).first();
+  if (await cont.isVisible().catch(() => false)) { await cont.click(); return; }
+  await page.getByText(/NEXT/i).first().click();
+  await page.getByText(/NEXT/i).first().click();
+  await page.getByText(/BEGIN THE OATH/i).first().click();
+}
+
 const browser = await chromium.launch({
   args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
 });
@@ -101,9 +111,9 @@ try {
   check("page loads with HTTP 200", resp?.status() === 200, `${resp?.status()}`);
 
   // Wait for the actual start control, not for network quiescence.
-  const enter = page.getByText(/ENTER REALM/i).first();
+  const enter = page.getByText(/NEXT/i).first();
   await enter.waitFor({ state: "visible", timeout: 20_000 });
-  check("title screen shows ENTER REALM", await enter.isVisible());
+  check("title screen shows creator NEXT", await enter.isVisible());
 
   // Title screenshot: artifact only, never a gate (SwiftShader capture can hang).
   try {
@@ -116,7 +126,7 @@ try {
     console.log(`INFO  title screenshot skipped: ${e.message} (non-fatal)`);
   }
 
-  await enter.click();
+  await enterRealm(page);
 
   // In-game proof without a screenshot: the HUD/objective appears in the
   // DOM and the game writes its save. Poll the save key with a deadline.
@@ -127,7 +137,7 @@ try {
     ).then((h) => h.jsonValue()),
     25_000, "save write",
   ).catch(() => 0);
-  check("ENTER REALM writes a save", saveBytes > 100, `${saveBytes} bytes`);
+  check("BEGIN THE OATH writes a save", saveBytes > 100, `${saveBytes} bytes`);
 
   const bodyText = await withTimeout(
     page.evaluate(() => (document.body?.innerText || "").replace(/\s+/g, " ").slice(0, 2000)),
@@ -145,7 +155,9 @@ try {
   // The HUD stacks three cards: objective banner, enemy panel, quest toast.
   // "More > HUD test" shows the panel and the toast on demand. A fresh game
   // starts with the guide card, so the probe closes it first.
-  for (const [w, h] of [[640, 360], [860, 400], [360, 640]]) {
+  // 16:9, 20:9 and the Android-first 740x360 target from src/mobile.ts,
+  // plus a portrait shape. Issue #18: no card may collide at any of them.
+  for (const [w, h] of [[560, 360], [640, 360], [699, 420], [740, 360], [800, 360], [860, 400], [900, 405], [360, 640]]) {
     const label = `${w}x${h}`;
     const lc = await browser.newContext({
       viewport: { width: w, height: h },
@@ -164,7 +176,7 @@ try {
       const layoutUrl = new URL(url);
       layoutUrl.searchParams.set("hudTest", "1");
       await lp.goto(layoutUrl.toString(), { waitUntil: "domcontentloaded", timeout: 30_000 });
-      await lp.getByText(/ENTER REALM/i).first().click();
+      await enterRealm(lp);
       await lp.waitForSelector('[data-hud="banner"]', { timeout: 20_000 });
       const guide = lp.getByRole("button", { name: /Let's play/i });
       if (await guide.count()) await guide.first().click().catch(() => {});
@@ -194,6 +206,11 @@ try {
       });
       const missing = Object.entries(boxes).filter(([, b]) => !b).map(([k]) => k);
       check(`${label} HUD boxes found`, missing.length === 0, missing.join(", "));
+      for (const [name, box] of Object.entries(boxes)) {
+        check(`${label} ${name} inside the screen`,
+          !!box && box.x >= -1 && box.y >= -1 && box.right <= w + 1 && box.bottom <= h + 1,
+          box ? `${Math.round(box.x)},${Math.round(box.y)} to ${Math.round(box.right)},${Math.round(box.bottom)}` : "box missing");
+      }
 
       const ov = (a, b) =>
         !!a && !!b && a.x < b.right - 1 && b.x < a.right - 1 &&
@@ -202,12 +219,15 @@ try {
       check(`${label} enemy panel under banner`,
         !!boxes.banner && !!boxes.target && boxes.target.y >= boxes.banner.bottom - 1,
         `gap ${gap(boxes.banner, boxes.target)}px`);
-      check(`${label} toast under enemy panel`,
-        !!boxes.target && !!boxes.toast && boxes.toast.y >= boxes.target.bottom - 1,
-        `gap ${gap(boxes.target, boxes.toast)}px`);
+      check(`${label} toast clear of enemy panel`,
+        !!boxes.target && !!boxes.toast && !ov(boxes.target, boxes.toast),
+        boxes.target && boxes.toast
+          ? `target ${Math.round(boxes.target.x)}-${Math.round(boxes.target.right)}, toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}`
+          : "box missing");
+      const toastTabGap = gap(boxes.toast, boxes.tabbar);
       check(`${label} toast clear of the tab bar`,
-        !!boxes.toast && !!boxes.tabbar && boxes.toast.bottom <= boxes.tabbar.y + 1,
-        `gap ${gap(boxes.toast, boxes.tabbar)}px (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
+        !!boxes.toast && !!boxes.tabbar && toastTabGap >= 2,
+        `gap ${toastTabGap}px; require at least 2px clearance (toast y=${boxes.toast?.y}, bottom=${boxes.toast?.bottom}; tabs y=${boxes.tabbar?.y})`);
       check(`${label} toast clear of the chat`,
         !!boxes.toast && !ov(boxes.toast, boxes.chat),
         boxes.toast && boxes.chat ? `toast ${Math.round(boxes.toast.x)}-${Math.round(boxes.toast.right)}, chat ${Math.round(boxes.chat.x)}-${Math.round(boxes.chat.right)}` : "box missing");

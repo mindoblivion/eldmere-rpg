@@ -4,9 +4,40 @@
 // separate Embermaw step machine were removed; every quest, its objectives,
 // rewards, gating and the HUD tracker live here.
 import type { GameState, PlayerState } from "./engine";
-import { addChat, addToInventory, addXp, countItem } from "./engine";
+import { addChat, addToInventory, addXp, countItem, removeFromInventory, markLanternReveal, refillOathFlask, ensureOathModes, noteLedger } from "./engine";
+import { recordStoryCompletion, badgeDef, FINAL_MAIN_QUEST_ID } from "./oathModes";
+import { DEEPENING_RULES_TEXT } from "./deepening";
+import { KINDLED_RULES_TEXT, DIFFICULTY_RULES_TEXT } from "./kindled";
 import { soundEngine } from "./audio";
 import { getItem } from "./data/items";
+import { bossCodexEntry } from "./data/bossCodex";
+import {
+  dailyBlessingDueOn, dailyObjectiveFor, dailyOathView, localDayKey,
+  nextStreak, recordDailyDeed, dailyOathCoinsForStreak,
+  type DailyObjectiveKind,
+} from "./dailyOath";
+// Lane A carried-lantern summary vs lane B nine-lantern summary: same
+// name in their modules, aliased here so both survive integration.
+import { lanternSummary as carriedLanternSummary } from "./lantern";
+import { sidewaysSummary, GLOOM_RULES_TEXT } from "./sideways";
+import { LANTERN_SHRINES, isShrineLit, shrineSummary } from "./shrines";
+import { wispSummary } from "./wisps";
+import {
+  errandAvailable, errandForNpc, phaseForTick, townIdleLine, townProfile,
+  type TownErrand, type TownLineContext,
+} from "./townLife";
+
+export { dailyOathView, dailyObjectiveFor, localDayKey, dailyOathCoinsForStreak };
+export type { DailyOathView, DailyObjective } from "./dailyOath";
+export { errandForNpc, phaseForTick, townIdleLine, townScheduleLine } from "./townLife";
+export type { TownErrand, TownLineContext } from "./townLife";
+import {
+  lanternState, lanternForQuest, lanternSummary as worldLanternSummary, lanternTopicLines,
+  TOWN_LANTERN_PROPS,
+  flameForChoice, flameLabel, ARENA_LANTERN_RULE,
+} from "./lanternWorld";
+export { lanternState, lanternSummary, ARENA_LANTERN_RULE } from "./lanternWorld";
+export type { LanternState, LanternView } from "./lanternWorld";
 
 export const INN_REST_COST = 10;
 
@@ -65,6 +96,44 @@ export interface StoryQuest {
 }
 
 export const STORY_QUESTS: StoryQuest[] = [
+  // FIRST-HOUR ARC (2026-12-25): listed first on purpose — activeObjective
+  // offers quests in array order, so once The Unlit Hearth is done the gold
+  // objective bar points here before Whispers/Blade. It is a side quest
+  // with no gate on anything else: existing heroes may ignore it forever,
+  // and heroes mid-quest keep their active objective (active beats offered).
+  // It ends in the game's first boss, teaching telegraphs/dodging, and its
+  // Strength/Defence XP bridges the Combat 10 crypt gate that otherwise
+  // leaves a fresh hero grinding goblins after the hearth.
+  {
+    id: "side_the_toll_takers_bell",
+    act: 1,
+    title: "The Toll-Taker's Bell",
+    main: false,
+    summary: "Snagtooth the goblin toll-taker is shaking down Brindle's south road. Clear his scouts, face him, and learn the first boss lesson: when the ground turns red, step off it.",
+    intro: [
+      "Town Guard: 'You fed the hearth, so you can hold a blade. Snagtooth's gang is taxing my south road.'",
+      "'Clear three of his goblin scouts, then face Snagtooth himself. When he winds up, the ground turns red — step off the red tiles, then hit him.'",
+      "'Bring bread. Win, and his toll bell is yours for your cottage trophy hall.'",
+    ],
+    completeText: [
+      "Town Guard: 'The road is ours again, and you stepped like a duellist. The bell suits your cottage.'",
+    ],
+    giverNpc: "npc_town_guard",
+    requires: "act1_the_unlit_hearth",
+    objectives: [
+      { text: "Defeat 3 Goblin scouts on the south road", kind: "kill", target: "goblin", countNeeded: 3, hint: "South road, past the Town Guard — eat bread if hurt" },
+      { text: "Defeat Snagtooth, the Toll-Taker — step off the red tiles when he winds up!", kind: "boss", targetId: "boss_snagtooth", countNeeded: 1, hint: "South road toll post, past the Town Guard" },
+      { text: "Visit your Hero's Cottage — Snagtooth's Toll Bell can be displayed there", kind: "visit", target: "hero_cottage", countNeeded: 1, hint: "House Portal, west Brindle" },
+    ],
+    rewardCoins: 1000,
+    rewardXpSkill: "strength",
+    rewardXpAmount: 1500,
+    rewardXp2Skill: "defence",
+    rewardXp2Amount: 1000,
+    rewardItem: "iron_scimitar",
+    rewardTitle: "Tollbreaker",
+    qp: 1,
+  },
   // ACT 1: The Cold Hearth of Brindle
   {
     id: "act1_the_unlit_hearth",
@@ -214,7 +283,7 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 3,
     title: "The Ninth Lantern Ignited",
     main: true,
-    summary: "Conquer the Trials of the Deep in the Sunken Crypts and relight the Ninth Lantern of Eldmere.",
+    summary: "Reach Wave 5 in the Ember Caves, break Malakor in the Graveyard Crypt, and relight the Ninth Lantern of Eldmere. How you light it is remembered.",
     intro: [
       "Guildmaster Brian: 'The last lantern is cold. Only an oathsworn hero can light it.'",
       "'Prove yourself in the Ember Caves, then break the warlord in the deep crypt.'",
@@ -273,8 +342,8 @@ export const STORY_QUESTS: StoryQuest[] = [
     main: true,
     summary: "The wild sigil did not fall to a beast. Grimjaw's band carried the first half out of the cinders, and the second half only wakes in the heat of the Ember Caves.",
     intro: [
-      "Slayer Master Vannor: 'Grimjaw's band looted the wild sigil and ran. The first half sits in his lair.'",
-      "'The second half still sleeps in the arena. It wakes for those who stand in the cinders long enough.'",
+      "Slayer Master Vannor: 'Grimjaw's band looted the wild sigil and ran. The first half sits in his lair, south of Brindle.'",
+      "'Cross the north boundary into the Deep Emberwilds first, so the wild knows your scent. The second half still sleeps in the Ember Caves arena — it wakes at Wave 7.'",
     ],
     completeText: [
       "Slayer Master Vannor: 'Grimjaw's hoard gave up the first half, and the cinders gave up the second. The wild sigil burns whole.'",
@@ -305,7 +374,7 @@ export const STORY_QUESTS: StoryQuest[] = [
     summary: "Three oathbreakers broke their vows and the last sigil went cold. Wake it in the final cinder of the Ember Caves, then swear the Ninth Oath at their two broken halls.",
     intro: [
       "Guildmaster Brian: 'Three oathbreakers broke their vows, and the last sigil went cold with them.'",
-      "'Wake it in the last cinder of the arena. Then stand in their two broken halls and speak the oath. It will answer you.'",
+      "'Wake it in the last cinder of the arena — Magmaw, at Wave 10. Then enter their two broken halls: the Shattered Gods Dungeon by Brindle's west gate, and the Theatre of Thorns by the south gate. The oath will answer you.'",
     ],
     completeText: [
       "Guildmaster Brian: 'Nine lanterns burn, and the last one burns for you. The Ninth Oath is sworn.'",
@@ -338,7 +407,302 @@ export const STORY_QUESTS: StoryQuest[] = [
     rewardTitle: "Ninth Oathsworn",
     qp: 8,
   },
+  // SIDE QUESTS (main: false) — optional work from Brindle's people.
+  // They grant quest points like any quest, but storyComplete/endgame only
+  // wait on the eight main quests.
+  {
+    id: "side_bats_in_the_belfry",
+    act: 1,
+    title: "Bats in the Belfry",
+    main: false,
+    summary: "Cave bats roost in the Slayer Crypt and their screeching carries into the chapel. Father Joshua wants the roost thinned.",
+    intro: [
+      "Father Joshua: 'The bats under the hill scream through every prayer.'",
+      "'Thin the roost in the Slayer Crypt, and the chapel can hear itself think.'",
+    ],
+    completeText: ["Father Joshua: 'Quiet at last. The wardens thank you.'"],
+    giverNpc: "npc_priest",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Defeat 5 Cave Bats in the Slayer Crypt", kind: "kill", target: "cave_bat", countNeeded: 5, hint: "Slayer Crypt" },
+    ],
+    rewardCoins: 1500,
+    rewardXpSkill: "hunting",
+    rewardXpAmount: 1200,
+    rewardXp2Skill: "prayer",
+    rewardXp2Amount: 800,
+    rewardItem: "prayer_potion_4",
+    rewardTitle: "Batwarden of Brindle",
+    qp: 1,
+  },
+  {
+    id: "side_feathers_for_the_furrows",
+    act: 1,
+    title: "Feathers for the Furrows",
+    main: false,
+    summary: "Seed Master Martin lines his seed beds with feathers to keep the frost off. He needs a fresh bundle from Brindle's chickens.",
+    intro: [
+      "Seed Master Martin: 'Frost takes the young shoots first. Feathers keep them warm.'",
+      "'Bring me twenty feathers and I will teach you what the furrows know.'",
+    ],
+    completeText: ["Seed Master Martin: 'Warm beds, happy seeds. You have a farmer's patience.'"],
+    giverNpc: "npc_seed_master",
+    objectives: [
+      { text: "Bring 20 Feathers to Seed Master Martin", kind: "item", target: "feathers", countNeeded: 20, hint: "Chickens around Brindle" },
+    ],
+    rewardCoins: 2000,
+    rewardXpSkill: "farming",
+    rewardXpAmount: 1500,
+    rewardXp2Skill: "lore",
+    rewardXp2Amount: 1000,
+    rewardTitle: "Friend of the Furrows",
+    qp: 1,
+  },
+  {
+    id: "side_roads_of_brindle",
+    act: 2,
+    title: "Roads of Brindle",
+    main: false,
+    summary: "Goblin scouts south of Brindle are marking the grain road for a raid. The Town Guard wants the road cleared before the next wagon rolls.",
+    intro: [
+      "Town Guard: 'Scouts on the south road again, counting our wagons.'",
+      "'Clear eight of them and the grain rolls safe.'",
+    ],
+    completeText: ["Town Guard: 'Road is clear. Brindle eats because of you.'"],
+    giverNpc: "npc_town_guard",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Defeat 8 Goblins south of Brindle Village", kind: "kill", target: "goblin", countNeeded: 8, hint: "Southern Plains" },
+    ],
+    rewardCoins: 3000,
+    rewardXpSkill: "endurance",
+    rewardXpAmount: 2000,
+    rewardXp2Skill: "hunting",
+    rewardXp2Amount: 1500,
+    rewardTitle: "Roadwarden",
+    qp: 1,
+  },
+  {
+    id: "side_ashes_remember",
+    act: 4,
+    title: "Ashes Remember",
+    main: false,
+    summary: "Kolvar reads the names of the fallen in ash, but the crypt skeletons keep scattering his pages. Still them, and he will read yours kindly.",
+    intro: [
+      "Kolvar: 'The dead below keep turning my pages with their rattling.'",
+      "'Still six of the crypt skeletons, and I will teach you to read ash.'",
+    ],
+    completeText: ["Kolvar: 'The pages rest. Ash remembers you now, Ashreader.'"],
+    giverNpc: "npc_kolvar",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Defeat 6 Restless Skeletons in the Graveyard Crypt", kind: "kill", target: "skeleton", countNeeded: 6, hint: "Graveyard Crypt" },
+    ],
+    rewardCoins: 15000,
+    rewardXpSkill: "lore",
+    rewardXpAmount: 8000,
+    rewardXp2Skill: "endurance",
+    rewardXp2Amount: 4000,
+    rewardItem: "super_combat_potion",
+    rewardTitle: "Ashreader",
+    qp: 1,
+  },
+  {
+    id: "side_supper_for_the_refugees",
+    act: 1,
+    title: "Supper for the Refugees",
+    main: false,
+    summary: "The hearth burns again, but the refugee queue still grows. Head Cook Bram needs cooked trout for a proper supper.",
+    intro: [
+      "Head Cook: 'Bread keeps them standing. Trout makes them smile.'",
+      "'Bring me five cooked trout and supper is on the house.'",
+    ],
+    completeText: ["Head Cook: 'Five trout, still warm. You feed more than bellies, friend.'"],
+    giverNpc: "npc_cook",
+    requires: "act1_the_unlit_hearth",
+    objectives: [
+      { text: "Bring 5 cooked Trout to Head Cook Bram", kind: "item", target: "trout", countNeeded: 5, hint: "Fish and cook trout" },
+    ],
+    rewardCoins: 2500,
+    rewardXpSkill: "cooking",
+    rewardXpAmount: 1800,
+    rewardXp2Skill: "fishing",
+    rewardXp2Amount: 1200,
+    rewardTitle: "Friend of the Refugees",
+    qp: 1,
+  },
+  {
+    id: "side_iron_for_the_guard",
+    act: 2,
+    title: "Iron for the Guard",
+    main: false,
+    summary: "The Town Guard's spearheads are worn thin. The general storekeeper will pay for iron ore to have them reforged.",
+    intro: [
+      "General Storekeeper: 'The Guard cannot hold the road with blunt spears.'",
+      "'Five lumps of iron ore and the smith can make them sharp again.'",
+    ],
+    completeText: ["General Storekeeper: 'Good iron. The Guard will sleep easier tonight.'"],
+    giverNpc: "npc_shopkeeper_general",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Bring 5 Iron Ore to the General Store", kind: "item", target: "iron_ore", countNeeded: 5, hint: "Mine iron rocks" },
+    ],
+    rewardCoins: 3500,
+    rewardXpSkill: "mining",
+    rewardXpAmount: 2200,
+    rewardXp2Skill: "smithing",
+    rewardXp2Amount: 1500,
+    rewardTitle: "Quartermaster's Friend",
+    qp: 1,
+  },
+  {
+    id: "side_wrens_rooftop_run",
+    act: 2,
+    title: "Wren's Rooftop Run",
+    main: false,
+    summary: "Wren, the agility master, only trains runners who can earn their marks. Prove your feet on the Brindle course.",
+    intro: [
+      "Wren: 'Featherstep cloth is wasted on heavy feet.'",
+      "'Earn ten Marks of Grace on the course and I will call you a runner.'",
+    ],
+    completeText: ["Wren: 'Light feet, quick heart. The rooftops know you now.'"],
+    giverNpc: "npc_grace",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Bring 10 Marks of Grace to Wren", kind: "item", target: "mark_of_grace", countNeeded: 10, hint: "Brindle agility course" },
+    ],
+    rewardCoins: 4000,
+    rewardXpSkill: "agility",
+    rewardXpAmount: 3000,
+    rewardXp2Skill: "endurance",
+    rewardXp2Amount: 2000,
+    rewardTitle: "Rooftop Runner",
+    qp: 1,
+  },
+  {
+    id: "side_blood_in_the_crypt",
+    act: 4,
+    title: "Blood in the Crypt",
+    main: false,
+    summary: "Mutated bloodfiends nest in the Slayer Crypt and grow bolder by the night. Slayer Master Vannor wants two of them put down.",
+    intro: [
+      "Slayer Master Vannor: 'Bloodfiends in my crypt. Bold ones, too.'",
+      "'Put down two and the slayers can work in peace.'",
+    ],
+    completeText: ["Slayer Master Vannor: 'Clean work. The crypt breathes easier.'"],
+    giverNpc: "npc_slayer_master",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Defeat 2 Mutated Bloodfiends in the Slayer Crypt", kind: "kill", target: "bloodfiend", countNeeded: 2, hint: "Slayer Crypt" },
+    ],
+    rewardCoins: 20000,
+    rewardXpSkill: "slayer",
+    rewardXpAmount: 10000,
+    rewardXp2Skill: "hunting",
+    rewardXp2Amount: 6000,
+    rewardItem: "super_combat_potion",
+    rewardTitle: "Bloodfiend Bane",
+    qp: 1,
+  },
+  {
+    id: "side_timber_for_the_ferry",
+    act: 2,
+    title: "Timber for the Ferry",
+    main: false,
+    summary: "Captain Bram's ferry takes a beating on the Cindervale crossing. He needs sound oak timber for repairs before the next sailing.",
+    intro: [
+      "Captain Bram: 'She creaks like an old gate, and I will not sail a leaky hull.'",
+      "'Bring me ten oak logs and she will cross proud again.'",
+    ],
+    completeText: ["Captain Bram: 'Good oak, straight grain. The strait thanks you.'"],
+    giverNpc: "npc_captain_bram",
+    requires: "act1_blade_of_the_oath",
+    objectives: [
+      { text: "Bring 10 Oak Logs to Captain Bram", kind: "item", target: "oak_logs", countNeeded: 10, hint: "Chop oak trees" },
+    ],
+    rewardCoins: 4000,
+    rewardXpSkill: "woodcutting",
+    rewardXpAmount: 3000,
+    rewardXp2Skill: "construction",
+    rewardXp2Amount: 2000,
+    rewardTitle: "Ferry Friend",
+    qp: 1,
+  },
+  {
+    id: "side_bones_for_the_chapel",
+    act: 1,
+    title: "Bones for the Chapel",
+    main: false,
+    summary: "Father Joshua tends the chapel graves, but restless bones keep turning up in the churchyard. He asks for them to be gathered and laid to rest properly.",
+    intro: [
+      "Father Joshua: 'The churchyard gives up its dead too easily these days.'",
+      "'Gather ten big bones and I will see them rested with prayer.'",
+    ],
+    completeText: ["Father Joshua: 'They rest now. The chapel is quieter for your kindness.'"],
+    giverNpc: "npc_priest",
+    requires: "act1_the_unlit_hearth",
+    objectives: [
+      { text: "Bring 10 Big Bones to Father Joshua", kind: "item", target: "big_bones", countNeeded: 10, hint: "Giants and crypt beasts drop them" },
+    ],
+    rewardCoins: 2500,
+    rewardXpSkill: "prayer",
+    rewardXpAmount: 2500,
+    rewardXp2Skill: "lore",
+    rewardXp2Amount: 1500,
+    rewardTitle: "Chapel Keeper",
+    qp: 1,
+  },
+  {
+    id: "side_embers_for_the_champion",
+    act: 4,
+    title: "Embers for the Champion",
+    main: false,
+    summary: "The Emberkin Champion keeps the count in the Ember Caves, and the count is paid in ember tokens. Earn fifty and prove you belong in the caves.",
+    intro: [
+      "Emberkin Champion: 'Anyone can enter the caves. Few leave richer.'",
+      "'Bring me fifty ember tokens and I will know your name.'",
+    ],
+    completeText: ["Emberkin Champion: 'Fifty tokens. The caves respect you now.'"],
+    giverNpc: "npc_emberkin_master",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Bring 50 Ember Tokens to the Emberkin Champion", kind: "item", target: "ember_tokens", countNeeded: 50, hint: "Ember Caves waves" },
+    ],
+    rewardCoins: 15000,
+    rewardXpSkill: "firemaking",
+    rewardXpAmount: 8000,
+    rewardXp2Skill: "slayer",
+    rewardXp2Amount: 6000,
+    rewardTitle: "Emberfriend",
+    qp: 1,
+  },
+  {
+    id: "side_the_beast_below",
+    act: 4,
+    title: "The Beast Below",
+    main: false,
+    summary: "A dark beast prowls the Slayer Crypt, and even the Restless Spirit fears its tread. Put it down so the dead can rest.",
+    intro: [
+      "Restless Spirit: 'Something below hunts even the dead. I hear its hooves.'",
+      "'Slay the dark beast in the crypt, and we shall all sleep.'",
+    ],
+    completeText: ["Restless Spirit: 'The hooves are silent. Rest, at last, for all of us.'"],
+    giverNpc: "npc_ghost",
+    requires: "act4_sigil_of_the_wild",
+    objectives: [
+      { text: "Defeat the Dark Beast in the Slayer Crypt", kind: "kill", target: "dark_beast", countNeeded: 1, hint: "Slayer Crypt, deep floor" },
+    ],
+    rewardCoins: 25000,
+    rewardXpSkill: "slayer",
+    rewardXpAmount: 12000,
+    rewardXp2Skill: "prayer",
+    rewardXp2Amount: 6000,
+    rewardItem: "super_combat_potion",
+    rewardTitle: "Beastbane",
+    qp: 1,
+  },
 ];
+
 
 export const CODEX_ENTRIES = [
   // The four starter entries. Older saves unlocked them with the first quest
@@ -363,7 +727,7 @@ export const CODEX_ENTRIES = [
   // Bestiary
   { id: "codex_grimjaw", title: "Grimjaw, the Goblin Warlord", category: "Bestiary", body: "A goblin chief with a crown of stolen spoons. He raids grain wagons south of Brindle and calls it a tax. He keeps his best loot in the lair behind the southern wall." },
   { id: "codex_embermaw", title: "Embermaw the Cinderwyrm", category: "Bestiary", body: "A green wyrm that sleeps in the caldera of Cindervale. Its breath melts stone, and its scales shrug off common steel. The old ferrymen say it wakes when the mountain hums." },
-  { id: "codex_malakor", title: "Malakor the Deathless", category: "Bestiary", body: "A warlord who lost a war and refused the grave. His bones guard the graveyard crypt and the altar that holds Warden Sella's skull. Prayer cuts him deeper than steel." },
+  { id: "codex_malakor", title: "Malakor the Deathless", category: "Bestiary", body: "A warlord who lost a war and refused the grave. His bones guard the graveyard crypt and the altar that holds Warden Sella's skull. Magic cuts him deeper than steel — his magic defence is his weakest." },
 
   // History
   { id: "codex_wardens", title: "The Warden Order", category: "History", body: "The first keepers of the Brindle graves. Each warden swore to guard one name and one stone. Their sigils still mark the chapel floor, and their spirits still ask for their due." },
@@ -372,6 +736,14 @@ export const CODEX_ENTRIES = [
 
   // Magic and lore
   { id: "codex_ninth_lantern", title: "The Ninth Lantern", category: "Magic", body: "The lantern that has no city. It is lit only when a lone hero carries a spark into a place with no light. When it burns, the eight city lanterns burn a little brighter. The ninth keeper is never named in advance." },
+  { id: "codex_slayer_crypt", title: "The Slayer Crypt", category: "Geography", body: "A dungeon under the hill where Brindle's slayers earn their name. Cave bats roost in its rafters and worse things pace its floors. Father Joshua can hear the bats from his chapel." },
+  { id: "codex_ashreading", title: "Ashreading", category: "Lore", body: "Kolvar's art: reading the names of the fallen in cooled ash. He says ash remembers everyone it has touched, and that a kind reader is remembered kindly in return." },
+  { id: "codex_bloodfiends", title: "Mutated Bloodfiends", category: "Bestiary", body: "Bloated beasts that nest in the Slayer Crypt and feed on whatever the dark provides. Slayers cull them before they grow bold enough to hunt the chapel road." },
+  { id: "codex_marks_of_grace", title: "Marks of Grace", category: "Lore", body: "Small tokens Wren awards for clean laps of the Brindle agility course. Runners trade them for Featherstep cloth, light enough to cross a rooftop without waking the tiles." },
+  { id: "codex_dark_beast", title: "The Dark Beast", category: "Bestiary", body: "A ferocious predator from the underworld that prowls the deep floor of the Slayer Crypt. Even the restless dead keep clear of its hooves. Slayers who face it bring prayer and their best steel." },
+  { id: "codex_ember_tokens", title: "Ember Tokens", category: "Lore", body: "Volcanic tokens paid out in the Ember Caves, where the Emberkin Champion keeps the count of every wave. Fifty tokens is the price of being known by name in the caves." },
+  { id: "codex_lantern_oath", title: "The Lantern Oath", category: "Magic", body: "Every oathsworn hero carries a lantern, kindled by the Starter Isle Guide. Lit, it lights 4 tiles around you. The gloom grove on Starter Isle, the Restless Graveyard Crypt, the Slayer Crypt and the Sunken Crypts are dark: beyond your light, creatures and loot stay hidden. You may set down up to 3 lanterns (Lantern controls in the Oaths tab); each lights 3 tiles where it stands until you stand beside it and pick it back up. A placed lantern — not carried light alone — burns away gloom gates and reveals the hidden path behind them for good. Four lantern-gate secrets wait behind those gates; step onto one to claim its coins and Oathkeeping XP. Thirteen lantern shrines stand near zone entrances (none in the Ember Caves, Chambers of the Deep or Theatre of Thorns expeditions): relight one with your lit lantern to rest there, travel shrine to shrine, and wake there after death instead of Brindle Plaza. Shrine travel is blocked in the Gloom, in combat and during boss fights; resting steps you out of the Gloom and resets its pressure, and dying resets pressure too. " + GLOOM_RULES_TEXT + " " + KINDLED_RULES_TEXT + " " + DIFFICULTY_RULES_TEXT + " " + DEEPENING_RULES_TEXT },
+  { id: "codex_wisp_notes", title: "Wisp Notes", category: "Magic", body: "Little lights left by the Lantern Keepers of old wait near secrets, bosses, shrines and gloom gates. Tap a wisp to read it: most hint true about what waits nearby, but a giggling trickster wisp may mislead, and its card says so plainly. No hero wrote these notes for you and none can answer them — they are old lights, kept offline, and your journal counts the ones you have read. The first read of each note restores 5% of max HP, once per note and never mid-boss-fight. Unread wisps burn brighter than read ones, and gold tutorial wisps never lie, so the world itself shows what is left to find and what to trust." },
   { id: "codex_oathsworn", title: "The Oathsworn", category: "Lore", body: "A hero who has lit the ninth lantern and kept the oath. No king gives this title; the eight lanterns accept it on their own. Oathsworn heroes are welcome in every hall and feared in every crypt." },
 ];
 
@@ -414,6 +786,12 @@ const CODEX_QUEST_UNLOCKS: Record<string, string[]> = {
   act3_the_ninth_lantern: ["codex_ninth_lantern"],
   act4_sigil_of_the_wild: ["codex_sylvan_concord"],
   act5_the_ninth_oath: ["codex_oathsworn"],
+  side_bats_in_the_belfry: ["codex_slayer_crypt"],
+  side_ashes_remember: ["codex_ashreading"],
+  side_blood_in_the_crypt: ["codex_bloodfiends"],
+  side_the_beast_below: ["codex_dark_beast"],
+  side_embers_for_the_champion: ["codex_ember_tokens"],
+  side_wrens_rooftop_run: ["codex_marks_of_grace"],
 };
 
 /**
@@ -440,6 +818,94 @@ export const FACTIONS = [
   { id: "iron_vow", name: "The Iron Vow", emoji: "⚒️", description: "Guildmasters, smiths, and frontline knights sworn to forge unbreakable steel against the tide of shadow." },
   { id: "sylvan_concord", name: "The Sylvan Concord", emoji: "🌿", description: "Rangers and herbalists safeguarding the ancient whisperwoods and living beasts." },
 ];
+
+// Faction standing (Lane A audit, 2026-12-26). Every quest is aligned with
+// one faction — seven quests each — and pays the printed +50 on hand-in, so
+// all three standings can actually move. Before this, every quest silently
+// paid +150 to the Lantern Keepers only: the Iron Vow could reach Friendly
+// once via the Act 3 branch and the Sylvan Concord could never move at all,
+// while the journal showed tiers (Honored/Exalted) two factions could not
+// reach. Standing starts at 50 (Neutral); the Act 3 branch adds +100 to the
+// faction it aligns with. Finishing every quest therefore reaches
+// 50 + 7*50 = 400 with each faction, branch or no branch.
+export const FACTION_BASE_REP = 50;
+export const FACTION_QUEST_REP = 50;
+export const FACTION_TIERS = [
+  { tier: "Neutral", at: 0 },
+  { tier: "Friendly", at: 100 },
+  { tier: "Honored", at: 200 },
+  { tier: "Exalted", at: 350 },
+] as const;
+
+const QUEST_FACTION: Record<string, string> = {
+  // Lantern Keepers: hearth, chapel, lanterns, ash and bones.
+  act1_the_unlit_hearth: "lantern_keepers",
+  act1_whispers_in_the_crypt: "lantern_keepers",
+  act2_fall_of_embermaw: "lantern_keepers",
+  act3_the_ninth_lantern: "lantern_keepers",
+  act5_the_ninth_oath: "lantern_keepers",
+  side_ashes_remember: "lantern_keepers",
+  side_bones_for_the_chapel: "lantern_keepers",
+  // Iron Vow: roads, blades, hulls, guard iron and arena embers.
+  side_the_toll_takers_bell: "iron_vow",
+  act1_blade_of_the_oath: "iron_vow",
+  act2_rebuilding_the_sea_cutter: "iron_vow",
+  side_roads_of_brindle: "iron_vow",
+  side_iron_for_the_guard: "iron_vow",
+  side_blood_in_the_crypt: "iron_vow",
+  side_embers_for_the_champion: "iron_vow",
+  // Sylvan Concord: furrows, supper, rooftops, timber and wild beasts.
+  side_feathers_for_the_furrows: "sylvan_concord",
+  side_supper_for_the_refugees: "sylvan_concord",
+  side_wrens_rooftop_run: "sylvan_concord",
+  side_timber_for_the_ferry: "sylvan_concord",
+  act4_sigil_of_the_wild: "sylvan_concord",
+  side_bats_in_the_belfry: "sylvan_concord",
+  side_the_beast_below: "sylvan_concord",
+};
+
+/** The faction a quest's hand-in pays standing to, if any. */
+export function factionForQuest(questId: string): (typeof FACTIONS)[number] | undefined {
+  return FACTIONS.find(f => f.id === QUEST_FACTION[questId]);
+}
+
+/**
+ * Standing with one faction. Derived from finished aligned quests (plus the
+ * Act 3 branch) so a save from before aligned quests existed is credited
+ * for work already done instead of being locked out of the higher tiers;
+ * a larger stored value (the old +150-per-quest Lantern total) is kept.
+ */
+export function factionRepFor(player: PlayerState, factionId: string): number {
+  let derived = FACTION_BASE_REP;
+  for (const q of STORY_QUESTS) {
+    if (QUEST_FACTION[q.id] === factionId && player.storyQuests?.[q.id]?.done) {
+      derived += FACTION_QUEST_REP;
+    }
+  }
+  for (const q of STORY_QUESTS) {
+    const choiceId = player.storyQuests?.[q.id]?.choiceId;
+    const opt = q.choices?.find(c => c.id === choiceId);
+    if (opt?.factionId === factionId) derived += opt.rep ?? 50;
+  }
+  return Math.max(player.factionRep?.[factionId] ?? 0, derived);
+}
+
+export function factionTierFor(rep: number): {
+  tier: string;
+  nextTier: string | null;
+  nextAt: number | null;
+  toNext: number | null;
+} {
+  let current: (typeof FACTION_TIERS)[number] = FACTION_TIERS[0];
+  for (const t of FACTION_TIERS) if (rep >= t.at) current = t;
+  const next = FACTION_TIERS.find(t => t.at > rep) ?? null;
+  return {
+    tier: current.tier,
+    nextTier: next?.tier ?? null,
+    nextAt: next?.at ?? null,
+    toNext: next ? next.at - rep : null,
+  };
+}
 
 export const BOUNTIES = [
   { id: "bounty_goblins", title: "Curb the Goblin Scavengers", description: "Roving goblins are raiding grain wagons outside Brindle.", targetId: "goblin", needed: 10, rewardCoins: 800 },
@@ -489,12 +955,20 @@ export function needsItemForActiveQuest(player: PlayerState, itemId: string): bo
 }
 
 export function worldFlavor(state: GameState): { label: string } {
-  const qp = state.player.questPoints ?? 0;
-  if (qp >= 27) return { label: "👑 The Ninth Oath burns in your chest. All nine lanterns answer." };
-  if (qp >= 18) return { label: "🔥 The wild sigil smoulders, and two lanterns still wait in the dark." };
-  if (qp >= 5) return { label: "✨ The Ninth Lantern radiates warmly across Eldmere." };
-  if (qp >= 2) return { label: "🕯️ The Lantern of Brindle glows bright against the mist." };
-  return { label: "🌫️ A cool autumn wind whispers through Brindle Plaza." };
+  // Derived from handed-in quests (lanternWorld), never from quest points:
+  // the old QP tiers claimed lanterns were lit (or still dark) that the
+  // player's actual story progress did not support.
+  const lanterns = lanternState(state.player);
+  if (lanterns.litCount >= lanterns.total) {
+    return { label: `👑 All nine lanterns burn${lanterns.ninthFlame ? ` — the Ninth with a ${flameLabel(lanterns.ninthFlame)}` : ""}.` };
+  }
+  if (lanterns.ninthFlame) {
+    return { label: `🕯️ ${lanterns.litCount}/9 lanterns lit — the Ninth burns with a ${flameLabel(lanterns.ninthFlame)}.` };
+  }
+  if (lanterns.litCount > 0) {
+    return { label: `🕯️ ${lanterns.litCount}/9 lanterns lit. Next: the ${lanterns.next?.name}.` };
+  }
+  return { label: "🌫️ 0/9 lanterns lit. A cool autumn wind whispers through Brindle Plaza." };
 }
 
 export function guildRank(player: PlayerState): {
@@ -539,7 +1013,9 @@ export function guildRank(player: PlayerState): {
 
 /** True when every story quest is finished, so the endgame goals apply. */
 export function storyComplete(player: PlayerState): boolean {
-  return STORY_QUESTS.length > 0 && STORY_QUESTS.every(q => isQuestDone(player, q.id));
+  // Side quests are optional: the story ends when the main quests do.
+  const main = STORY_QUESTS.filter(q => q.main);
+  return main.length > 0 && main.every(q => isQuestDone(player, q.id));
 }
 
 export function rankName(rank: any): string {
@@ -633,7 +1109,12 @@ export function completeQuest(state: GameState, questId: string): boolean {
     }
   }
 
+  const alignedFaction = factionForQuest(questId);
+  const repBefore = alignedFaction ? factionRepFor(player, alignedFaction.id) : 0;
   player.storyQuests[questId].done = true;
+  // The HUD pin must not outlive the quest: a stale tracked id left the
+  // journal claiming a finished quest was still tracked on the HUD.
+  if (player.storyTrackedQuestId === questId) player.storyTrackedQuestId = null;
   player.questPoints = (player.questPoints ?? 0) + q.qp;
 
   // A full pack must not swallow a quest reward: send it to the bank instead.
@@ -654,8 +1135,17 @@ export function completeQuest(state: GameState, questId: string): boolean {
     addChat(state, `👑 NEW TITLE UNLOCKED: "${q.rewardTitle}"!`, "#E040FB");
   }
 
-  if (!player.factionRep) player.factionRep = {};
-  player.factionRep["lantern_keepers"] = (player.factionRep["lantern_keepers"] ?? 0) + 150;
+  // Aligned standing, paid in the open: the journal reward line prints it
+  // before accept and this line confirms it on hand-in. (It used to be a
+  // silent +150 to the Lantern Keepers for every quest, whoever it served.)
+  if (alignedFaction) {
+    if (!player.factionRep) player.factionRep = {};
+    const rep = repBefore + FACTION_QUEST_REP;
+    player.factionRep[alignedFaction.id] = rep;
+    addChat(state,
+      `🤝 ${alignedFaction.name} reputation +${FACTION_QUEST_REP} (${factionTierFor(rep).tier}, ${rep}).`,
+      "#E040FB");
+  }
 
   player.storyToast = {
     title: q.title,
@@ -668,6 +1158,23 @@ export function completeQuest(state: GameState, questId: string): boolean {
 
   soundEngine.playLevelUpJingle();
   addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} QP)`, "#00FF80");
+  // Relighting, in the open: this hand-in lights one of the nine lanterns
+  // in the world (Brindle's lamps, the cottage pair, arena braziers).
+  const litLantern = lanternForQuest(questId);
+  if (litLantern) {
+    const now = lanternState(player);
+    const flame = litLantern.id === "ninth" && now.ninthFlame
+      ? ` It burns with a ${flameLabel(now.ninthFlame)} — Brindle and your cottage show it.`
+      : "";
+    addChat(state,
+      `🕯️ The ${litLantern.name} is lit (${litLantern.where}). ${now.litCount}/9 lanterns burn in Eldmere.${flame}`,
+      "#FFD54F");
+    // Lane C juice at the relight moment: stinger + reveal sparkle on
+    // the physical lantern when it stands in this zone, else the hero.
+    soundEngine.playLanternStinger("relight");
+    const prop = TOWN_LANTERN_PROPS.find(t => t.zoneId === state.zoneId && t.lanternId === litLantern.id);
+    markLanternReveal(state, prop?.tileX ?? player.tileX, prop?.tileY ?? player.tileY);
+  }
   // A branch changes the closing lines of the quest, and of the story when
   // this is the last quest.
   const closing = questCompleteLines(state, q);
@@ -676,8 +1183,14 @@ export function completeQuest(state: GameState, questId: string): boolean {
   }
   unlockCodex(state, CODEX_QUEST_UNLOCKS[questId] ?? []);
   // The last main quest ends the story: point at the long-term goals once.
-  if (!STORY_QUESTS.some(other => !player.storyQuests[other.id]?.done)) {
+  if (!STORY_QUESTS.some(other => other.main && !player.storyQuests[other.id]?.done)) {
     addChat(state, "🏛️ The story is over. Your journal now lists long-term goals.", "#FFD700");
+  }
+  if (questId === FINAL_MAIN_QUEST_ID) {
+    const done = recordStoryCompletion(ensureOathModes(player));
+    player.oathModes = done.state;
+    for (const id of done.newBadges) addChat(state, `🏅 BADGE EARNED: ${badgeDef(id)?.emoji} ${badgeDef(id)?.name} — ${badgeDef(id)?.description}`, "#E040FB");
+    addChat(state, "🏮 The Second Oath is open in Journal → Deepening: swear it again, keep everything, face stronger creatures.", "#FFD700");
   }
   return true;
 }
@@ -708,20 +1221,75 @@ export function choicePrompt(quest: StoryQuest): string | null {
   return quest.choices[0].prompt ?? "Choose your path:";
 }
 
-/** Record the player's branch once. Applies faction reputation when set. */
+/**
+ * What a branch option will do, printed on its button before the player
+ * commits: the faction standing it pays and that the ending remembers it.
+ * No scene details — the consequence is previewed, the ending is not.
+ */
+export function choiceConsequence(opt: StoryChoice): string {
+  const faction = opt.factionId ? FACTIONS.find(f => f.id === opt.factionId) : undefined;
+  const parts: string[] = [];
+  if (faction) parts.push(`${faction.name} +${opt.rep ?? 50} reputation`);
+  const flame = flameForChoice(opt.id);
+  if (flame) {
+    parts.push(`lights the Ninth Lantern with a ${flameLabel(flame)} — Brindle, your cottage and the arena braziers will show it`);
+  }
+  parts.push("remembered in the final oath scene");
+  parts.push("cannot be changed");
+  return parts.join(" · ");
+}
+
+/**
+ * Journal note for the two quests the branch touches: Act 3 (where the
+ * choice is made) and Act 5 (whose closing scene it changes). Null for
+ * every other quest.
+ */
+export function branchNote(state: GameState, quest: StoryQuest): string | null {
+  const choiceId = state.player.storyQuests?.["act3_the_ninth_lantern"]?.choiceId;
+  const chosen = questById("act3_the_ninth_lantern")?.choices?.find(c => c.id === choiceId);
+  const faction = chosen?.factionId ? FACTIONS.find(f => f.id === chosen.factionId) : undefined;
+  if (quest.id === "act3_the_ninth_lantern") {
+    return chosen
+      ? `🧭 You chose: ${chosen.label}${faction ? ` (${faction.name})` : ""}. The final oath scene will remember it.`
+      : "🧭 At hand-in you will choose how to light the lantern. The choice pays faction reputation, cannot be changed, and changes the final oath scene.";
+  }
+  if (quest.id === BRANCH_ENDING_QUEST) {
+    return chosen
+      ? `🧭 Ending: how you lit the Ninth Lantern${faction ? ` with the ${faction.name}` : ""} decides this quest's closing scene. No other requirement — side quests never block the ending.`
+      : "🧭 Ending: this quest's closing scene depends on the choice you make in \"The Ninth Lantern Ignited\" (Act 3). Side quests never block the ending.";
+  }
+  return null;
+}
+
+/**
+ * Record the player's branch once. Applies faction reputation when set.
+ * A second call is refused: the choice sets the ending, so re-choosing
+ * must neither flip it nor pay the reputation again.
+ */
 export function chooseOption(state: GameState, questId: string, optId: string): boolean {
   const quest = questById(questId);
   const opt = quest?.choices?.find(c => c.id === optId);
   const prog = state.player.storyQuests?.[questId];
-  if (!quest || !opt || !prog) return false;
+  if (!quest || !opt || !prog || prog.done || prog.stage === 0 || prog.choiceId) return false;
+  const repBefore = opt.factionId ? factionRepFor(state.player, opt.factionId) : 0;
   prog.choiceId = optId;
   if (opt.factionId) {
     const rep = opt.rep ?? 50;
-    state.player.factionRep[opt.factionId] = (state.player.factionRep[opt.factionId] ?? 0) + rep;
+    if (!state.player.factionRep) state.player.factionRep = {};
+    const total = repBefore + rep;
+    state.player.factionRep[opt.factionId] = total;
     const faction = FACTIONS.find(f => f.id === opt.factionId);
-    addChat(state, `🤝 ${faction?.name ?? opt.factionId} reputation +${rep}.`, "#E040FB");
+    addChat(state,
+      `🤝 ${faction?.name ?? opt.factionId} reputation +${rep} (${factionTierFor(total).tier}, ${total}). This choice is remembered.`,
+      "#E040FB");
   }
   if (opt.lines?.length) addChat(state, opt.lines.join(" "), "#E0D7FF");
+  const flame = flameForChoice(optId);
+  if (flame) {
+    addChat(state,
+      `🕯️ Hand this in and the Ninth Lantern burns with a ${flameLabel(flame)} — the town will react to how you lit it.`,
+      "#FFD54F");
+  }
   return true;
 }
 
@@ -733,20 +1301,38 @@ export function objectiveProgress(state: GameState, questId: string, objIndex: n
   return state.player.storyQuests?.[questId]?.progress?.[objIndex] ?? 0;
 }
 
-/** Rows the quest UI renders: objective, done, current, needed. */
+/** Rows the quest UI renders: objective, done, current, needed, isNext. */
 export function objectiveRows(
   state: GameState,
   quest: StoryQuest,
-): { objective: StoryObjective; done: boolean; current: number; needed: number }[] {
+): { objective: StoryObjective; done: boolean; current: number; needed: number; isNext: boolean }[] {
   const prog = state.player.storyQuests?.[quest.id];
-  return quest.objectives.map((objective, i) => {
+  const rows = quest.objectives.map((objective, i) => {
     const needed = objective.countNeeded ?? 1;
     const current = objectiveProgress(state, quest.id, i);
-    return { objective, done: !!prog?.done || current >= needed, current: Math.min(current, needed), needed };
+    return { objective, done: !!prog?.done || current >= needed, current: Math.min(current, needed), needed, isNext: false };
   });
+  // The HUD banner always points at the first undone objective; mark that
+  // same row in the journal/NPC card so the two never disagree about what
+  // "next" is. Only for a started quest — an unstarted one has no next yet.
+  if (prog && !prog.done && prog.stage > 0) {
+    const next = rows.find(r => !r.done);
+    if (next) next.isNext = true;
+  }
+  return rows;
 }
 
-export function npcDialogueLines(npcId: string, npcType?: string): string[] {
+export function npcDialogueLines(
+  npcId: string,
+  npcType?: string,
+  ctx?: TownLineContext,
+): string[] {
+  const living = ctx ? townIdleLine(npcType ?? npcId, ctx) : null;
+  const base = npcBaseDialogueLines(npcId, npcType);
+  return living && !base.includes(living) ? [living, ...base] : base;
+}
+
+function npcBaseDialogueLines(npcId: string, npcType?: string): string[] {
   switch (npcType ?? npcId) {
     case "npc_cook":
       return [
@@ -778,17 +1364,49 @@ export function npcDialogueLines(npcId: string, npcType?: string): string[] {
   }
 }
 
-export function npcDialogueTopics(npcId: string, npcType?: string): { id: string; label: string; lines: string[] }[] {
-  void npcId;
-  void npcType;
-  return [
+export function npcDialogueTopics(
+  npcId: string,
+  npcType?: string,
+  ctx?: TownLineContext,
+): { id: string; label: string; lines: string[] }[] {
+  const profile = townProfile(npcType ?? npcId);
+  const generic = [
     { id: "rumors", label: "Hear local rumors", lines: ["They say a great green wyrm sleeps atop Cindervale caldera.", "Bandits in the deep woods fear the Ninth Oath."] },
     { id: "advice", label: "Ask for adventure advice", lines: ["Cook your catches on a roaring fire to restore hitpoints.", "Equip shields that counter elemental damage."] },
   ];
+  // Lantern topic (Lane B): every townsfolk can report the true count,
+  // the flame, and which lantern lights next — derived, never scripted.
+  const lanternTopic = ctx?.lantern
+    ? [{
+        id: "lanterns",
+        label: `Ask about the lanterns (${ctx.lantern.litCount}/9 lit)`,
+        lines: lanternTopicLines(ctx.lantern),
+      }]
+    : [];
+  // A person with their own topics leads with them; the shared rumours stay
+  // as the last word instead of every NPC reciting the same two lines.
+  return profile
+    ? [...profile.topics, ...lanternTopic, generic[0]]
+    : [...lanternTopic, ...generic];
+}
+
+/** Count one deed toward today's Daily Oath objective, once per deed. */
+function recordDeed(state: GameState, kind: DailyObjectiveKind, distinctKey?: string): void {
+  const opts = { errandReachable: state.zoneId !== "starter_isle" };
+  const progress = recordDailyDeed(state.player, kind, new Date(), distinctKey, opts);
+  if (progress === null) return;
+  const objective = dailyObjectiveFor(new Date(), opts);
+  if (progress >= objective.needed) {
+    addChat(state,
+      `🕯️ Daily Oath deed done: ${objective.text}. Claim +${objective.rewardCoins} coins from the Daily Oath card.`,
+      "#FFD700");
+  }
 }
 
 export function storyOnTalk(state: GameState, npcIdOrType: string, npcType?: string): void {
   const player = state.player;
+  const talkType = npcType ?? npcIdOrType;
+  if (talkType.startsWith("npc_")) recordDeed(state, "talk", talkType);
   const keys = [npcIdOrType, npcType].filter((k): k is string => !!k);
 
   for (const q of STORY_QUESTS) {
@@ -810,6 +1428,7 @@ export function storyOnTalk(state: GameState, npcIdOrType: string, npcType?: str
 
 export function storyOnKill(state: GameState, npcType: string, _npcId?: string): void {
   const player = state.player;
+  recordDeed(state, "kill");
 
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
@@ -864,6 +1483,7 @@ export function storyOnWave(state: GameState, wave: number): void {
 
 export function storyOnVisit(state: GameState, zoneId: string): void {
   const player = state.player;
+  recordDeed(state, "visit");
   for (const q of STORY_QUESTS) {
     const prog = player.storyQuests?.[q.id];
     if (!prog || prog.done) continue;
@@ -892,6 +1512,7 @@ const ITEM_SOURCES: Record<string, string> = {
   // could never finish the step, so "Walk to Goal" led nowhere.
   plank_oak: "brindle_general_shopkeeper",
   steel_nails: "brindle_general_shopkeeper",
+  feathers: "tut_chicken_1",
   dragonscale_shield: "brindle_weapon_shopkeeper",
 };
 
@@ -902,6 +1523,9 @@ const NPC_ENTITIES: Record<string, string> = {
   npc_shopkeeper_weapons: "brindle_weapon_shopkeeper",
   npc_captain_bram: "brindle_captain_bram",
   npc_slayer_master: "npc_slayer_master",
+  npc_seed_master: "brindle_seed_master",
+  npc_town_guard: "brindle_town_guard",
+  npc_kolvar: "emberwilds_sanctum_kolvar",
 };
 
 /** Display names used by the tracker when it points at a person. */
@@ -912,6 +1536,9 @@ const NPC_NAMES: Record<string, string> = {
   npc_shopkeeper_weapons: "Guildmaster Brian",
   npc_captain_bram: "Captain Bram",
   npc_slayer_master: "Slayer Master Vannor",
+  npc_seed_master: "Seed Master Martin",
+  npc_town_guard: "the Town Guard",
+  npc_kolvar: "Kolvar",
 };
 
 function npcLabel(npcId: string): string {
@@ -919,6 +1546,7 @@ function npcLabel(npcId: string): string {
 }
 
 const ZONE_GATES: Record<string, string> = {
+  hero_cottage: "house_portal_mainland",
   dragon_crypt: "cindervale_ferry_dock",
   ember_caves: "emberkin_master",
   deep_emberwilds: "emberwilds_boundary",
@@ -953,13 +1581,22 @@ export function activeObjective(state: GameState): TrackedObjective | null {
     const rows = objectiveRows(state, quest);
     const next = rows.find(r => !r.done);
     if (!next) {
-      // Nothing left to do: the only remaining step is the hand-in.
+      // Objectives done. A branch quest still needs its choice before the
+      // hand-in unlocks — saying only "hand in" sent the player to an NPC
+      // whose Complete button did not exist yet.
       const npc = quest.turnInNpc ?? quest.giverNpc;
+      const needsChoice = !!quest.choices?.length && !prog.choiceId;
       return {
         questId: quest.id,
         questTitle: quest.title,
-        text: `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
-        hint: "Quest ready",
+        text: needsChoice
+          ? `Return to ${npcLabel(npc)} and make your choice to finish "${quest.title}"`
+          : `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
+        // From inside the cottage the hand-in NPC is in another zone, so
+        // the hint names the way out instead of leaving a dead Walk button.
+        hint: state.zoneId === "hero_cottage"
+          ? "Quest ready — leave by the south portal, then find them in Brindle"
+          : needsChoice ? "Choice required" : "Quest ready",
         targetEntityId: NPC_ENTITIES[npc] ?? null,
       };
     }
@@ -1012,12 +1649,34 @@ export function journalViewModel(state: GameState) {
     else if (prog && prog.stage > 0) status = canComplete(state, q.id) ? "ready" : "active";
     else if (!questUnlocked(p, q)) status = "locked";
 
+    const objectives = objectiveRows(state, q);
+    // One explicit next step per row, worded like the HUD banner. A "ready"
+    // row used to show all-green objectives and a pill, but never named who
+    // takes the hand-in; an "active" row never said which objective is next.
+    const needsChoice = status === "active" && !!q.choices?.length && !prog?.choiceId
+      && objectives.every(o => o.done);
+    const nextStep = status === "ready"
+      ? `Return to ${npcLabel(q.turnInNpc ?? q.giverNpc)} to hand in "${q.title}"`
+      : needsChoice
+        ? `Return to ${npcLabel(q.turnInNpc ?? q.giverNpc)} and make your choice to finish "${q.title}"`
+        : status === "active"
+          ? (objectives.find(o => o.isNext)?.objective.text ?? null)
+          : null;
     const row = {
       quest: q,
       status,
-      tracked: p.storyTrackedQuestId === q.id,
+      // A pin on a done/unstarted quest is stale state, not a live track.
+      tracked: p.storyTrackedQuestId === q.id && (status === "active" || status === "ready"),
+      nextStep,
       rewards: rewardLine(q),
-      objectives: objectiveRows(state, q),
+      objectives,
+      // A "Locked" pill alone never said what unlocks it, and "Available"
+      // never said who starts it — both are the journal's whole job.
+      lockedByTitle: status === "locked" && q.requires
+        ? (questById(q.requires)?.title ?? null) : null,
+      startHint: status === "available"
+        ? `Speak with ${npcLabel(q.giverNpc)} to start this quest.` : null,
+      branchNote: branchNote(state, q),
     };
 
     if (q.main) main.push(row);
@@ -1033,12 +1692,18 @@ export function journalViewModel(state: GameState) {
   }));
 
   const factions = FACTIONS.map(faction => {
-    const rep = p.factionRep?.[faction.id] ?? 50;
-    let tier = "Neutral";
-    if (rep >= 500) tier = "Exalted";
-    else if (rep >= 250) tier = "Honored";
-    else if (rep >= 100) tier = "Friendly";
-    return { faction, rep, tier };
+    const rep = factionRepFor(p, faction.id);
+    const { tier, nextTier, nextAt, toNext } = factionTierFor(rep);
+    const alignedLeft = STORY_QUESTS.filter(
+      q => QUEST_FACTION[q.id] === faction.id && !p.storyQuests?.[q.id]?.done,
+    ).length;
+    return {
+      faction, rep, tier, nextTier, nextAt, toNext,
+      // How standing moves, in one line the Factions tab can print as-is.
+      howToEarn: alignedLeft > 0
+        ? `+${FACTION_QUEST_REP} for each aligned quest you hand in (${alignedLeft} left — the reward line on each quest names its faction).`
+        : "Every aligned quest is handed in; this standing is final.",
+    };
   });
 
   const bounties = BOUNTIES.map(b => {
@@ -1060,7 +1725,30 @@ export function journalViewModel(state: GameState) {
     main,
     side,
     codex,
+    // Lantern Oath state in one truthful line for the journal header.
+    lantern: carriedLanternSummary(p.lantern),
+    // Step Sideways state + printed risks/rewards for the journal.
+    sideways: sidewaysSummary(p.sideways),
+    // Wisp Notes read count + what wisps are, for the journal codex tab.
+    wisps: wispSummary(p.sideways),
     factions,
+    // The nine lanterns, derived from hand-ins (lanternWorld): the journal
+    // Factions tab prints lit/unlit, the flame, and what lights next.
+    lanterns: lanternState(p),
+    lanternSummary: worldLanternSummary(lanternState(p)),
+    // Lantern Shrines (shrines.ts): lit/unlit per shrine plus the wake
+    // choice, for the journal Factions tab list.
+    shrines: {
+      summary: shrineSummary(p.sideways),
+      litCount: p.sideways?.shrinesLit.length ?? 0,
+      total: LANTERN_SHRINES.length,
+      respawnShrine: p.sideways?.respawnShrine ?? null,
+      list: LANTERN_SHRINES.map(shrine => ({
+        shrine,
+        lit: isShrineLit(p.sideways, shrine.id),
+        wake: p.sideways?.respawnShrine === shrine.id,
+      })),
+    },
     guild: guildRank(p),
     titles: p.titles ?? ["Squire of the Ninth Oath"],
     activeTitle: p.activeTitle ?? "Squire of the Ninth Oath",
@@ -1068,14 +1756,24 @@ export function journalViewModel(state: GameState) {
   };
 }
 
-/** One-line reward summary for the journal. */
-function rewardLine(q: StoryQuest): string {
+/** One-line reward summary for the journal and the quest card. */
+export function rewardLine(q: StoryQuest): string {
   const parts: string[] = [];
   if (q.rewardCoins) parts.push(`${q.rewardCoins} coins`);
   if (q.rewardXpSkill && q.rewardXpAmount) parts.push(`${q.rewardXpAmount} ${q.rewardXpSkill} XP`);
   if (q.rewardXp2Skill && q.rewardXp2Amount) parts.push(`${q.rewardXp2Amount} ${q.rewardXp2Skill} XP`);
   if (q.rewardItem) parts.push(q.rewardItem.replace(/_/g, " "));
   if (q.rewardTitle) parts.push(`title "${q.rewardTitle}"`);
+  // A catalogued boss objective also unlocks its Boss Codex entry and
+  // cottage trophy on the kill — printed here so the reward is never a
+  // surprise the journal forgot to mention.
+  for (const obj of q.objectives) {
+    if (obj.kind !== "boss") continue;
+    const entry = bossCodexEntry(obj.targetId ?? obj.target ?? "");
+    if (entry) parts.push(`Boss Codex: ${entry.name} + cottage trophy "${entry.trophyName}"`);
+  }
+  const aligned = factionForQuest(q.id);
+  if (aligned) parts.push(`${aligned.name} +${FACTION_QUEST_REP} reputation`);
   parts.push(`${q.qp} QP`);
   return parts.join(" · ");
 }
@@ -1125,6 +1823,7 @@ export function restAtInn(state: GameState): void {
   player.hp = player.maxHp;
   player.prayer = player.maxPrayer;
   player.runEnergy = 100;
+  refillOathFlask(state); noteLedger(state, "inn_rest");
   player.clockOffsetTicks = (player.clockOffsetTicks ?? 0) + 500;
   soundEngine.playLevelUpJingle();
   addChat(state, "🛏️ You slept warmly by the hearth. Health, prayer, and stamina fully restored!", "#00FF80");
@@ -1192,28 +1891,125 @@ export function nextEndgameGoal(player: PlayerState): { goal: EndgameGoal; progr
   return next ? { goal: next.goal, progress: next.progress } : null;
 }
 
-// === Daily oath ============================================================
-// One small reward per local day. It gives a finished or mid-story player a
-// reason to open the game again. The date is stored, so a clock change cannot
-// stack rewards, and the claim needs no network.
+// === Daily Oath ============================================================
+// The old daily blessing (+250 once a day, HUD button) grown into the
+// retention spine: a streak that pays a printed bonus, one rotating deed a
+// day with its own printed reward, and town errands feeding both. Local
+// date only, no network. Date/streak rules live in dailyOath.ts; the claim
+// day is persisted by engine.ts (it once lived only in memory and the
+// blessing re-armed on every reload).
 
-function localDayKey(now: Date): string {
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${m}-${d}`;
+/** Pay coins to the pack, or the bank when the pack cannot take them. */
+function payCoins(state: GameState, coins: number, what: string): void {
+  const p = state.player;
+  if (!addToInventory(p, "coins", coins)) {
+    p.bank["coins"] = (p.bank["coins"] ?? 0) + coins;
+    addChat(state, `Your pack was full: ${coins} coins from ${what} went to your bank.`, "#FFD700");
+  }
 }
 
 export function dailyBlessingDue(player: PlayerState, now: Date = new Date()): boolean {
-  return (player.dailyBlessingOn ?? "") !== localDayKey(now);
+  return dailyBlessingDueOn(player, now);
 }
 
-/** Grant today's coins once. Returns false when it was already claimed. */
+/**
+ * Claim today's blessing once. Day 1 pays the original 250 coins; each
+ * consecutive day adds a printed +25 up to +150. Returns false when today
+ * is already claimed or the clock sits before the last claim day.
+ */
 export function claimDailyBlessing(state: GameState, now: Date = new Date()): boolean {
   const p = state.player;
   if (!dailyBlessingDue(p, now)) return false;
+  const streak = nextStreak(p, now);
+  const coins = dailyOathCoinsForStreak(streak);
   p.dailyBlessingOn = localDayKey(now);
-  addToInventory(p, "coins", 250);
+  p.dailyOathStreak = streak;
+  p.dailyOathBestStreak = Math.max(p.dailyOathBestStreak ?? 0, streak);
+  p.dailyOathTotalClaims = (p.dailyOathTotalClaims ?? 0) + 1;
+  payCoins(state, coins, "the Daily Oath");
   soundEngine.playLevelUpJingle();
-  addChat(state, "🕯️ Daily oath kept: +250 coins. Return tomorrow for another.", "#00FF80");
+  addChat(state,
+    streak > 1
+      ? `🕯️ Daily Oath kept: +${coins} coins. Day ${streak} of your streak — return tomorrow to keep it burning.`
+      : `🕯️ Daily Oath kept: +${coins} coins. Return tomorrow to start a streak.`,
+    "#00FF80");
   return true;
+}
+
+/** Claim today's finished deed bonus once. False until the deed is done. */
+export function claimDailyObjective(state: GameState, now: Date = new Date()): boolean {
+  const p = state.player;
+  const view = dailyOathView(p, now, { errandReachable: state.zoneId !== "starter_isle" });
+  if (!view.objectiveClaimable) return false;
+  p.dailyOathObjectiveClaimedOn = view.dayKey;
+  payCoins(state, view.objective.rewardCoins, "the Daily Oath deed");
+  soundEngine.playLevelUpJingle();
+  addChat(state,
+    `🕯️ ${view.objective.title} rewarded: +${view.objective.rewardCoins} coins. A new deed waits tomorrow.`,
+    "#00FF80");
+  return true;
+}
+
+// === Town errands ==========================================================
+// One small favour per dialog NPC per local day (townLife.TOWN_ERRANDS).
+// Errands never gate a shop, bank or quest: they sit under the dialogue as
+// an optional button, and the printed pay is the exact pay.
+
+export interface TownErrandView {
+  errand: TownErrand;
+  have: number;
+  /** Offered today (not already finished today / clock not wound back). */
+  available: boolean;
+  canFinish: boolean;
+}
+
+export function townErrandView(
+  state: GameState,
+  npcType: string,
+  now: Date = new Date(),
+): TownErrandView | null {
+  const errand = errandForNpc(npcType);
+  if (!errand) return null;
+  const have = countItem(state.player, errand.itemId);
+  const available = errandAvailable(state.player.townErrandsDone, errand.id, localDayKey(now));
+  return { errand, have, available, canFinish: available && have >= errand.count };
+}
+
+/**
+ * Hand in an errand: consume the items, pay the printed coins, stamp the
+ * day, and count it toward today's deed when the deed asks for one.
+ */
+export function completeTownErrand(
+  state: GameState,
+  npcType: string,
+  now: Date = new Date(),
+): boolean {
+  const view = townErrandView(state, npcType, now);
+  if (!view || !view.canFinish) return false;
+  const { errand } = view;
+  if (!removeFromInventory(state.player, errand.itemId, errand.count)) return false;
+  if (!state.player.townErrandsDone) state.player.townErrandsDone = {};
+  state.player.townErrandsDone[errand.id] = localDayKey(now);
+  payCoins(state, errand.rewardCoins, "the errand");
+  soundEngine.playLevelUpJingle();
+  addChat(state, `🤝 Errand done: +${errand.rewardCoins} coins. "${errand.thanks}"`, "#00FF80");
+  const progress = recordDailyDeed(state.player, "errand", now);
+  if (progress !== null && progress >= dailyObjectiveFor(now).needed) {
+    const objective = dailyObjectiveFor(now);
+    addChat(state,
+      `🕯️ Daily Oath deed done: ${objective.text}. Claim +${objective.rewardCoins} coins from the Daily Oath card.`,
+      "#FFD700");
+  }
+  return true;
+}
+
+/** Town-life context for dialogue: phase from the world clock, QP, seed. */
+export function townLineContext(state: GameState, now: Date = new Date()): TownLineContext {
+  return {
+    phase: phaseForTick(state.tick, state.player.clockOffsetTicks ?? 0),
+    questPoints: state.player.questPoints ?? 0,
+    // One seed per local day: lines feel daily, never flicker mid-talk.
+    seed: Math.floor(now.getTime() / 86_400_000),
+    lantern: lanternState(state.player),
+  };
 }

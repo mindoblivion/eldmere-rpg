@@ -1,7 +1,8 @@
 import React, { useState } from "react";
-import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings, type VideoQuality, type ScreenFilter } from "../settings";
+import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings } from "../settings";
 import { t, setLanguage } from "../i18n";
-import { deleteSave, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile } from "../saveSlots";
+import { DIFFICULTIES } from "../kindled";
+import { deleteSave, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile, suspendAutosave } from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
 
 interface SettingsModalProps {
@@ -37,10 +38,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
   return (
     <div style={overlayStyle}>
-      <div style={modalStyle}>
+      <div role="dialog" aria-modal="true" aria-label={t("Game Options")} tabIndex={-1} autoFocus style={modalStyle}>
         {/* Header */}
         <div style={headerStyle}>
-          <span style={{ fontSize: 18 }}>⚙️ {t("Game Options")}</span>
+          <h2 style={{ fontSize: 18 }}>⚙️ {t("Game Options")}</h2>
           <button style={closeButtonStyle} onClick={onClose} aria-label="Close">✕</button>
         </div>
 
@@ -51,6 +52,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
             {tabs.map(tab => (
               <button
                 key={tab.id}
+                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 style={{
                   ...tabButtonStyle,
@@ -74,8 +76,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
               <div>
                 <h3 style={sectionTitleStyle}>{t("Video & Quality Settings")}</h3>
                 <div style={controlRowStyle}>
-                  <label style={labelStyle}>{t("Player Display Name:")}</label>
+                  <label htmlFor="eld-settings-name" style={labelStyle}>{t("Player Display Name:")}</label>
                   <input
+                    id="eld-settings-name"
                     type="text"
                     value={settings.playerName}
                     onChange={(e) => updateSetting(s => { s.playerName = e.target.value; })}
@@ -85,7 +88,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={controlRowStyle}>
-                  <label style={labelStyle}>{t("Video Quality Level:")}</label>
+                  <div style={labelStyle}>{t("Video Quality Level:")}</div>
                   {/* A narrow pane wraps the row. Four squeezed buttons cut the
                       word ULTRA in half; a whole button on row two does not. */}
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -93,6 +96,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       <button
                         key={quality}
                         data-quality={quality}
+                        aria-pressed={settings.videoQuality === quality}
                         onClick={() => updateSetting(s => { s.videoQuality = quality; })}
                         style={{
                           ...buttonStyle,
@@ -109,7 +113,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Custom Screen Filter:")}</label>
+                  <div style={labelStyle}>{t("Custom Screen Filter:")}</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {([
                       { id: "none", name: "Normal (3D Dynamic)" },
@@ -119,6 +123,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     ] as const).map(filter => (
                       <button
                         key={filter.id}
+                        aria-pressed={settings.screenFilter === filter.id}
                         onClick={() => updateSetting(s => { s.screenFilter = filter.id; })}
                         style={{
                           ...buttonStyle,
@@ -133,10 +138,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Reduce Motion:")}</label>
+                  <div style={labelStyle}>{t("Reduce Motion:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.reduceMotion = true; })}
+                      aria-pressed={settings.reduceMotion} onClick={() => updateSetting(s => { s.reduceMotion = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.reduceMotion ? "#2E7D32" : "#2e251f",
@@ -146,7 +151,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.reduceMotion = false; })}
+                      aria-pressed={!settings.reduceMotion} onClick={() => updateSetting(s => { s.reduceMotion = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.reduceMotion ? "#1565C0" : "#2e251f",
@@ -162,10 +167,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Show FPS:")}</label>
+                  <div style={labelStyle}>{t("Show FPS:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.showFps = true; })}
+                      aria-pressed={settings.showFps} onClick={() => updateSetting(s => { s.showFps = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.showFps ? "#2E7D32" : "#2e251f",
@@ -175,7 +180,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.showFps = false; })}
+                      aria-pressed={!settings.showFps} onClick={() => updateSetting(s => { s.showFps = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.showFps ? "#1565C0" : "#2e251f",
@@ -191,11 +196,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Text size:")}</label>
+                  <div style={labelStyle}>{t("Text size:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     {TEXT_SCALES.map(scale => (
                       <button
                         key={scale}
+                        aria-pressed={settings.textScale === scale}
                         onClick={() => updateSetting(s => { s.textScale = scale; })}
                         style={{
                           ...buttonStyle,
@@ -213,10 +219,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Battery saver:")}</label>
+                  <div style={labelStyle}>{t("Battery saver:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.batterySaver = true; })}
+                      aria-pressed={settings.batterySaver} onClick={() => updateSetting(s => { s.batterySaver = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.batterySaver ? "#2E7D32" : "#2e251f",
@@ -226,7 +232,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.batterySaver = false; })}
+                      aria-pressed={!settings.batterySaver} onClick={() => updateSetting(s => { s.batterySaver = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.batterySaver ? "#1565C0" : "#2e251f",
@@ -246,15 +252,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </p>
 
                 <div style={{ marginTop: 24, borderTop: "1px solid #42372A", paddingTop: 12 }}>
-                  <label style={{ ...labelStyle, color: "#FF4444" }}>{t("⚠️ Reset Character State:")}</label>
+                  <div style={{ ...labelStyle, color: "#FF4444" }}>{t("⚠️ Reset Character State:")}</div>
                   <p style={{ fontSize: 9, color: "#9E8F80", margin: "2px 0 6px 0" }}>
                     {t("Permanently wipe your adventurer save, items, equipment, and levels to start fresh.")}
                   </p>
                   <button
                     onClick={() => {
                       if (confirm(t("Are you sure you want to completely reset your character? This will delete all skills, inventory items, bank slots, and positions permanently!"))) {
-                        localStorage.removeItem("dungeon_quest_player_save");
-                        window.location.reload();
+                        // deleteSave clears main + backup + quarantine and
+                        // verifies. Suspend autosave before reloading, or the
+                        // pagehide autosave writes the in-memory hero straight
+                        // back and the wipe silently undoes itself.
+                        if (deleteSave()) { suspendAutosave(); window.location.reload(); }
+                        else alert(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
                       }
                     }}
                     style={{
@@ -283,6 +293,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     type="range"
                     min="0"
                     max="100"
+                    aria-label={t("Music Volume")}
                     value={settings.volumeMusic}
                     onChange={(e) => updateSetting(s => { s.volumeMusic = parseInt(e.target.value); })}
                     style={sliderStyle}
@@ -298,10 +309,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     type="range"
                     min="0"
                     max="100"
+                    aria-label={t("SFX Volume")}
                     value={settings.volumeSfx}
                     onChange={(e) => updateSetting(s => { s.volumeSfx = parseInt(e.target.value); })}
                     style={sliderStyle}
                   />
+                </div>
+
+                <div style={{ ...sliderContainerStyle, marginTop: 16 }}>
+                  <label style={{ display: "flex", justifyContent: "space-between", color: "#FFF", fontSize: 11, cursor: "pointer" }}>
+                    <span>🔇 {t("Mute all sound")}</span>
+                    <input
+                      type="checkbox"
+                      checked={settings.muted}
+                      onChange={(e) => updateSetting(s => { s.muted = e.target.checked; })}
+                    />
+                  </label>
                 </div>
 
                 <div style={{ ...sliderContainerStyle, marginTop: 16 }}>
@@ -316,7 +339,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <p style={{ fontSize: 9, color: "#9E8F80", marginTop: 16 }}>
-                  {t("🔊 Rest assured that ambient noises and battle hit markers scale directly with SFX options.")}
+                  {t("Music, effects, ambience and NPC voices follow these controls. Mute is remembered between sessions.")}
+                </p>
+                <p style={{ fontSize: 9, color: "#9E8F80", marginTop: 8 }}>
+                  {t("Language: English only.")}
                 </p>
               </div>
             )}
@@ -348,6 +374,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                           input.value = "";
                           return;
                         }
+                        // Suspend first: the reload's pagehide autosave would
+                        // otherwise overwrite the imported hero with the
+                        // in-memory one.
+                        suspendAutosave();
                         location.reload();
                       }).catch(() => {
                         setFileMsg(t("That file could not be read. Your hero is unchanged."));
@@ -356,23 +386,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     }} />
                   </label>
                   {fileMsg && (
-                    <p style={{ fontSize: 10, color: fileMsg.startsWith(t("Save copied")) ? "#8BC34A" : "#FF8A80", margin: 0 }}>
-                      {fileMsg}
+                    <p role="status" style={{ fontSize: 10, color: fileMsg.startsWith(t("Save copied")) ? "#8BC34A" : "#FF8A80", margin: 0 }}>
+                      {fileMsg.startsWith(t("Save copied")) ? "✓ " : "⚠ "}{fileMsg}
                     </p>
                   )}
                   {hasSaveBackup() && (
                     <button style={{ ...socialLinkBtnStyle, borderColor: "#c9a227" }} onClick={() => {
                       if (confirm(t("Restore the last backup? Your current save is kept as the new backup."))) {
-                        if (restoreSaveBackup()) location.reload();
+                        if (restoreSaveBackup()) { suspendAutosave(); location.reload(); }
                         else alert(t("There is no backup to restore."));
                       }
                     }}>↩️ {t("Restore last backup")}</button>
                   )}
                   <button style={{ ...socialLinkBtnStyle, borderColor: "#a33" }} onClick={() => {
                     if (confirm(t("Delete your hero and all progress on this device? This cannot be undone."))) {
-                      // Clear and verify every save copy before reloading (after the core save-flow repair).
-                      // On failure, keep autosave suspended and leave the player informed.
-                      if (deleteSave()) location.reload();
+                      // Clear and verify every save copy before reloading.
+                      // deleteSave resumes autosave on success (a fresh hero
+                      // in the same session must be able to save), so suspend
+                      // it again here: the reload's pagehide autosave would
+                      // otherwise resurrect the deleted hero. On failure,
+                      // autosave stays suspended and the player is informed.
+                      if (deleteSave()) { suspendAutosave(); location.reload(); }
                       else alert(t("The save could not be fully deleted because device storage is unavailable. Your remaining data was not overwritten."));
                     }
                   }}>🗑️ {t("Delete save")}</button>
@@ -411,11 +445,27 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   {t("Customize your Eldmere experience.")}
                 </p>
 
+                <div style={{ marginBottom: 12 }}>
+                  <div style={labelStyle}>⚔️ Difficulty (change any time, applies next hit):</div>
+                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6, marginTop:6 }}>
+                    {DIFFICULTIES.map(d=>(
+                      <button key={d.id} aria-pressed={settings.difficulty===d.id}
+                        onClick={()=>updateSetting(s=>{s.difficulty=d.id;})}
+                        style={{...buttonStyle,minHeight:52,textAlign:"left",background:settings.difficulty===d.id?"#5A3A12":"#2e251f",borderColor:settings.difficulty===d.id?"#FFEE33":"#5a4a3a"}}>
+                        <b>{d.name}</b><br/><span style={{fontSize:9}}>{d.blurb} Taken ×{d.damageTaken} · Dealt ×{d.damageDealt} · Loot ×{d.loot} · XP ×{d.xp}</span>
+                      </button>))}
+                  </div>
+                  <p style={{fontSize:9,color:"#9E8F80"}}>Nothing is locked by difficulty. Story is relaxed; Nightmare is brutal with double loot/XP.</p>
+                  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                    <button aria-pressed={settings.parryWindow==="wide"} style={buttonStyle} onClick={()=>updateSetting(s=>{s.parryWindow=s.parryWindow==="wide"?"standard":"wide";})}>🛡️ Parry window: {settings.parryWindow==="wide"?"Wide (3 ticks)":"Standard (2 ticks)"}</button>
+                    <button aria-pressed={settings.haptics} style={buttonStyle} onClick={()=>updateSetting(s=>{s.haptics=!s.haptics;})}>📳 Haptics: {settings.haptics?"ON":"OFF"}</button>
+                  </div>
+                </div>
                 <div style={{ ...controlRowStyle, marginBottom: 10 }}>
-                  <label style={labelStyle}>{t("Auto-eat:")}</label>
+                  <div style={labelStyle}>{t("Auto-eat:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.autoEat = true; })}
+                      aria-pressed={settings.autoEat} onClick={() => updateSetting(s => { s.autoEat = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.autoEat ? "#2E7D32" : "#2e251f",
@@ -425,7 +475,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.autoEat = false; })}
+                      aria-pressed={!settings.autoEat} onClick={() => updateSetting(s => { s.autoEat = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.autoEat ? "#1565C0" : "#2e251f",
@@ -482,6 +532,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                         </div>
                         <div style={{ alignSelf: "center" }}>
                           <button
+                            aria-pressed={enabled}
+                            aria-label={`${t(plugin.title)}: ${enabled ? t("ACTIVE") : t("DISABLED")}`}
                             onClick={() => updateSetting(s => {
                               const key = plugin.id as keyof typeof settings.plugins;
                               s.plugins[key] = !enabled;
@@ -568,6 +620,7 @@ const sidebarStyle: React.CSSProperties = {
 };
 
 const tabButtonStyle: React.CSSProperties = {
+  minHeight: 44,
   border: "1px solid transparent",
   borderRadius: 4,
   padding: "8px 10px",
@@ -617,10 +670,10 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 4,
   fontSize: 11,
   fontFamily: "monospace",
-  outline: "none",
 };
 
 const buttonStyle: React.CSSProperties = {
+  minHeight: 44,
   border: "1.5px solid #5a4a3a",
   color: "#FFF",
   padding: "5px 10px",
@@ -628,7 +681,6 @@ const buttonStyle: React.CSSProperties = {
   fontSize: 10,
   fontWeight: "bold",
   cursor: "pointer",
-  outline: "none",
 };
 
 const sliderContainerStyle: React.CSSProperties = {
@@ -643,7 +695,6 @@ const sliderStyle: React.CSSProperties = {
   background: "#120D0A",
   height: 5,
   borderRadius: 3,
-  outline: "none",
   cursor: "pointer",
 };
 
@@ -666,6 +717,7 @@ const socialLinkBtnStyle: React.CSSProperties = {
   borderRadius: 4,
   cursor: "pointer",
   minWidth: 105,
+  minHeight: 44,
   textAlign: "center",
 };
 
@@ -687,6 +739,7 @@ const pluginToggleBtnStyle: React.CSSProperties = {
   borderRadius: 4,
   cursor: "pointer",
   minWidth: 70,
+  minHeight: 44,
   textAlign: "center",
 };
 
@@ -699,6 +752,7 @@ const footerStyle: React.CSSProperties = {
 };
 
 const saveButtonStyle: React.CSSProperties = {
+  minHeight: 44,
   background: "#5A4833",
   border: "1.5px solid #FFEE33",
   color: "#FFEE33",

@@ -6,14 +6,20 @@ export interface ChangelogEntry {
   lines: string[];
 }
 
+// Version numbers here must match the shipped versionName. Walter's call
+// 2026-12-26: keep versionName 1.1.0. The old 1.2/1.3/1.4 entries were
+// development milestones that never shipped as separate releases, so their
+// contents are folded into the single 1.1.0 entry below; the 1.0.x entries
+// stay as pre-release history. test:release guards the match.
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.1",
+    version: "1.1.0",
     date: "Dec 2026",
     lines: [
-      "A new panel shows the enemy name, level, health and weak spot.",
-      "A quest reward card shows the quest points, coins and title you win.",
-      "You can now save the game to a file and load it back.",
+      "Thirteen side quests from the people of Brindle and beyond.",
+      "First boss Snagtooth, Daily Oath streaks and Brindle errands.",
+      "New skills Endurance, Hunting and Lore; lanterns relight the dark.",
+      "Sideways wisps, parry, Deepening keys, remnants, ledgers.",
     ],
   },
   {

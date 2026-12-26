@@ -1,4 +1,4 @@
-# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-15)
+# Store listing — Eldmere: The Ninth Oath (single-player offline; accuracy-checked 2026-12-26)
 
 Title (23/30): Eldmere: The Ninth Oath
 Short description (75/80): Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
@@ -8,11 +8,12 @@ Create your hero — Warrior, Ranger, or Wizard — and train on friendly Starte
 Isle, then set out into the kingdom of Eldmere, where the lanterns are going
 out and the dead are restless.
 
-• A five-act story: eight story quests from a cold kitchen hearth in Brindle
+• A five-act story: eight story quests and thirteen side quests (21 quests in
+  all) from a cold kitchen hearth in Brindle
   to the Ninth Oath at the broken halls of the Emberwilds, with one real branch
   that sets your standing with three factions and changes the closing scene of
   the story
-• 21 skills to train at your own pace, plus three oath skills (Oathkeeping,
+• 24 skills to train at your own pace, plus three oath skills (Oathkeeping,
   Wardcraft, Cartography): combat, mining, fishing, cooking, smithing, farming,
   herbalism, thieving, agility, construction and more
 • Side content: seven repeatable bounties, riddle scrolls, treasure caskets,
@@ -23,9 +24,28 @@ out and the dead are restless.
   the Lantern Watch to Grandmaster of Eldmere, build your own hero's cottage,
   found a solo guild hall, collect pets and fill your Treasure Album
 • Trade with Brindle's market merchants and gear up at your own pace
+• Carry a lantern into the dark places: set it down where you need the
+  light, relight it when it goes out, and relight Brindle's nine lanterns
+  quest by quest; 13 lantern shrines wait by zone entrances — relight one
+  to rest there, travel shrine to shrine, and wake there after death
+• Kindled combat: Lantern Parry, Ember Rally, boss Poise Breaks and an
+  Oath Flask; four difficulty tiers (Story to Nightmare) with printed
+  damage/loot/XP multipliers, changeable any time
+• The Deepening: expedition keys to Depth 10 with printed affixes and
+  graded clears, 26 boss remnants to choose and attune, Lantern Ledgers
+  (7 region diaries, 109 tasks), Iron/Ashen oath modes for new heroes,
+  and the Second Oath (new-game-plus) after the story
+• Step sideways into the Gloom with your lantern lit: the same places
+  drained of colour, stronger and richer creatures, 10 gloom secrets
+  behind shadow stones, and Hollow Echo hunters if you stay too long.
+  37 authored wisp notes left by the Lantern Keepers of old wait near
+  secrets, bosses and gloom gates — most hint true, a few giggling
+  tricksters may mislead
 
-The world: 16 regions, 292 items, 21 skills + 3 oath skills, 8 story quests,
-7 bounties, 8 pets.
+The world: 16 regions, 292 items, 24 skills + 3 oath skills, 8 story quests + 13 side quests
+(21 quests, 40 quest points in all), 7 bounties, 8 pets, 13 Boss Codex bosses,
+13 lantern shrines, 10 gloom secrets, 37 wisp notes, 28 lore codex entries,
+26 boss remnants, 7 lantern ledgers (109 tasks) and expedition keys to Depth 10.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
 There are no accounts, no ads, and no in-app purchases. Your hero and progress

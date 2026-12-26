@@ -24,6 +24,13 @@ export const SKILLS: SkillDefinition[] = [
   { id: "cooking", name: "Cooking", iconEmoji: "🍳", defaultLevel: 1, defaultXp: 0 },
   { id: "smithing", name: "Smithing", iconEmoji: "⚒️", defaultLevel: 1, defaultXp: 0 },
   { id: "firemaking", name: "Firemaking", iconEmoji: "🔥", defaultLevel: 1, defaultXp: 0 },
+  // Promoted 2026-12-18: these three already trained as hidden companion
+  // skills (damage taken, kills, clue scrolls) but were invisible in the
+  // roster and their XP was dropped on reload. They are real skills now,
+  // each with a derived benefit in characterStats.deriveStats.
+  { id: "endurance", name: "Endurance", iconEmoji: "🏋️", defaultLevel: 1, defaultXp: 0 },
+  { id: "hunting", name: "Hunting", iconEmoji: "🐾", defaultLevel: 1, defaultXp: 0 },
+  { id: "lore", name: "Lore", iconEmoji: "📚", defaultLevel: 1, defaultXp: 0 },
 ];
 
 // XP table
@@ -130,6 +137,23 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
       { itemId: "prayer_potion_4", qtyMin: 1, qtyMax: 1, chance: 0.05 },
     ],
   },
+  // First-hour mini-boss (2026-12-25): the lowest catalogued boss before
+  // this was Malakor (Combat 22, 100 HP, plus two Combat 22 skeletons in a
+  // gated crypt) — a mid-game wall, not a teacher. Snagtooth sits on
+  // Brindle's south road, is non-aggressive so nobody is ambushed, and his
+  // Toll Slam telegraph (tick.ts) is the lesson: step off the red tiles.
+  boss_snagtooth: {
+    id: "boss_snagtooth", name: "Snagtooth, the Toll-Taker", combatLevel: 12, hp: 9, attackSpeed: 5, maxHit: 2,
+    attackLevel: 8, strengthLevel: 8, defenceLevel: 5, defBonus: 0, rangedDefBonus: 0, magicDefBonus: 0,
+    attackStyle: "MELEE", aggressive: false, aggroRange: 0, wanderRange: 1, respawnTicks: 60,
+    emoji: "👺", examineText: "A goblin toll-taker shaking down the south road. Watch his wind-up: step off the red tiles!",
+    isBoss: true, bossTitle: "Toll-Taker of the South Road",
+    alwaysDrops: ["bones"],
+    dropTable: [
+      { itemId: "coins", qtyMin: 100, qtyMax: 250, chance: 1.0 },
+      { itemId: "cooked_chicken", qtyMin: 1, qtyMax: 1, chance: 0.5 },
+    ],
+  },
   boss_grimjaw: {
     id: "boss_grimjaw", name: "Grimjaw, the Goblin Warlord", combatLevel: 45, hp: 160, attackSpeed: 5, maxHit: 14,
     attackLevel: 45, strengthLevel: 48, defenceLevel: 40, defBonus: 20, rangedDefBonus: 15, magicDefBonus: 10,
@@ -206,7 +230,7 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     id: "bloodveld", name: "Bloodveld", combatLevel: 76, hp: 120, attackSpeed: 4, maxHit: 12,
     attackLevel: 65, strengthLevel: 70, defenceLevel: 60, defBonus: 20, magicDefBonus: -20,
     attackStyle: "MELEE", aggressive: true, aggroRange: 4, wanderRange: 2, respawnTicks: 40,
-    emoji: "👅", examineText: "A disgusting mutated blood beast. Slayer level 50 required.",
+    emoji: "👅", examineText: "A disgusting mutated blood beast from the Slayer Crypt.",
     alwaysDrops: ["bones"],
     dropTable: [
       { itemId: "coins", qtyMin: 200, qtyMax: 1200, chance: 0.9 },
@@ -219,7 +243,7 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     id: "dark_beast", name: "Dark Beast", combatLevel: 182, hp: 220, attackSpeed: 4, maxHit: 22,
     attackLevel: 120, strengthLevel: 130, defenceLevel: 110, defBonus: 45,
     attackStyle: "MELEE", aggressive: true, aggroRange: 5, wanderRange: 3, respawnTicks: 50,
-    emoji: "🐂", examineText: "A ferocious predator from the underworld. Slayer level 90 required.",
+    emoji: "🐂", examineText: "A ferocious predator from the underworld, deep in the Slayer Crypt.",
     alwaysDrops: ["big_bones"],
     dropTable: [
       { itemId: "coins", qtyMin: 1500, qtyMax: 6000, chance: 1.0 },
@@ -429,6 +453,19 @@ COMBAT_NPCS.boss_zilyana = {
 
 export const HERBLORE_RECIPES = [
   {
+    // Starter brew (wave3 audit): the lowest recipe used to need Herblore
+    // 32, so the skill could never be trained from level 1. Sweetroot and
+    // vials are sold by the Tool Leprechaun; the output is a money sink.
+    id: "brew_plant_cure",
+    name: "Plant Cure",
+    herbId: "sweetroot_root",
+    secondaryId: "vial_of_water",
+    resultId: "plant_cure",
+    levelReq: 1,
+    xp: 25.0,
+    desc: "Brew Sweetroot in a vial of water into Plant Cure for diseased crops.",
+  },
+  {
     id: "clean_ranarr",
     name: "Clean Mistleaf",
     herbId: "grimy_ranarr",
@@ -531,6 +568,11 @@ export const RESOURCES: Record<string, ResourceNodeDefinition> = {
   copper_rock: { id: "copper_rock", skillName: "Mining", requiredLevel: 1, xpAwarded: 17.5, rewardedItem: "copper_ore", lowChance: 0.3, highChance: 0.85, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 4, actionName: "Mine" },
   tin_rock: { id: "tin_rock", skillName: "Mining", requiredLevel: 1, xpAwarded: 17.5, rewardedItem: "tin_ore", lowChance: 0.3, highChance: 0.85, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 4, actionName: "Mine" },
   iron_rock: { id: "iron_rock", skillName: "Mining", requiredLevel: 15, xpAwarded: 35, rewardedItem: "iron_ore", lowChance: 0.2, highChance: 0.6, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 6, actionName: "Mine" },
+  // Yew/coal nodes exist on the Brindle map (examine: 60 Woodcutting /
+  // 30 Mining) but had no resource config, so they were dead scenery and
+  // yew logs / coal (steel bars, yew bows) were unobtainable by gathering.
+  yew_tree: { id: "yew_tree", skillName: "Woodcutting", requiredLevel: 60, xpAwarded: 175, rewardedItem: "yew_logs", lowChance: 0.08, highChance: 0.35, baseIntervalTicks: 4, toolRequiredPrefix: "axe", depletionChance: 0.08, respawnTicks: 30, actionName: "Chop down" },
+  coal_rock: { id: "coal_rock", skillName: "Mining", requiredLevel: 30, xpAwarded: 50, rewardedItem: "coal_ore", lowChance: 0.2, highChance: 0.6, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 6, actionName: "Mine" },
 };
 
 export interface FishingSpotConfig {
@@ -616,7 +658,7 @@ export const FURNITURE_RECIPES: FurnitureRecipe[] = [
   { id: "pet_bed_cushion", name: "Luxury Pet Cushion", roomType: "MENAGERIE", slotName: "pet_bed", levelReq: 37, xp: 140, emoji: "🛋️", materials: [{ itemId: "plank_oak", qty: 2 }, { itemId: "bolt_of_cloth", qty: 4 }], bonusDescription: "Houses and feeds your pet companions in comfort." },
   { id: "combat_dummy", name: "Undead Combat Dummy", roomType: "GARDEN", slotName: "dummy", levelReq: 53, xp: 220, emoji: "🎯", materials: [{ itemId: "plank_oak", qty: 3 }, { itemId: "bones", qty: 5 }], bonusDescription: "Practice weapon special attacks with infinite spec energy!" },
   { id: "wardrobe_carved", name: "Carved Mahogany Wardrobe", roomType: "PARLOUR", slotName: "wardrobe", levelReq: 30, xp: 120, emoji: "🚪", materials: [{ itemId: "plank_oak", qty: 3 }, { itemId: "bolt_of_cloth", qty: 2 }], bonusDescription: "Vanity dressing wardrobe to style hair and outfit dyes." },
-  { id: "trophy_case_dragon", name: "Cinderwyrm Dragon Trophy", roomType: "PARLOUR", slotName: "trophy", levelReq: 40, xp: 210, emoji: "🐲", materials: [{ itemId: "plank_teak", qty: 3 }, { itemId: "gold_leaf", qty: 1 }], bonusDescription: "Displays vanquished dragon head and grants +5% slayer combat bonus!" },
+  { id: "trophy_case_dragon", name: "Cinderwyrm Dragon Trophy", roomType: "PARLOUR", slotName: "trophy", levelReq: 40, xp: 210, emoji: "🐲", materials: [{ itemId: "plank_teak", qty: 3 }, { itemId: "gold_leaf", qty: 1 }], bonusDescription: "Displays a vanquished dragon head: +5% Attack Power and +2% Critical Strike." },
 ];
 
 // === Treasure Trails Clue Steps Pool ===
@@ -735,7 +777,15 @@ export const THIEVING_TARGETS = [
 ];
 
 // === Production Recipes ===
+// Starter ladder (wave3 audit): Crafting's only recipe needed level 63 and
+// Fletching's only recipes needed 60, with no other XP source, so both
+// skills were dead from level 1. Inputs are repeatable (cow hides, farmed
+// flax, chopped logs, shop feathers); outputs already exist in items.ts.
 export const CRAFTING_RECIPES = [
+  { id: "craft_tan_hide", name: "Tan Cowhide", skillName: "Crafting" as const, reqLevel: 1, xp: 25, emoji: "📜", inputs: [{ itemId: "cowhide", qty: 1 }], outputItemId: "leather", outputQty: 1 },
+  { id: "craft_leather_gloves", name: "Leather Gloves", skillName: "Crafting" as const, reqLevel: 5, xp: 35, emoji: "🧤", inputs: [{ itemId: "leather", qty: 1 }], outputItemId: "leather_gloves", outputQty: 1 },
+  { id: "craft_spin_flax", name: "Spin Flax into Bowstring", skillName: "Crafting" as const, reqLevel: 10, xp: 30, emoji: "🧵", inputs: [{ itemId: "flax", qty: 1 }], outputItemId: "bow_string", outputQty: 1 },
+  { id: "craft_leather_body", name: "Leather Body", skillName: "Crafting" as const, reqLevel: 14, xp: 70, emoji: "🥋", inputs: [{ itemId: "leather", qty: 2 }], outputItemId: "leather_body", outputQty: 1 },
   { id: "craft_green_body", name: "Green D'hide Body", skillName: "Crafting" as const, reqLevel: 63, xp: 186, emoji: "🥋", inputs: [{ itemId: "green_dragonhide", qty: 3 }], outputItemId: "green_dhide_body", outputQty: 1 },
 ];
 
@@ -778,6 +828,11 @@ export const TREASURE_ALBUM_CATEGORIES: TreasureAlbumCategory[] = [
 
 export const RIDDLE_STEPS_DATABASE = CLUE_STEPS_DATABASE;
 export const FLETCHING_RECIPES = [
+  { id: "fletch_arrow_shafts", name: "Arrow Shafts (15)", skillName: "Fletching" as const, reqLevel: 1, xp: 15, emoji: "🥢", inputs: [{ itemId: "logs", qty: 1 }], outputItemId: "arrow_shaft", outputQty: 15 },
+  { id: "fletch_bronze_arrows", name: "Bronze Arrows (10)", skillName: "Fletching" as const, reqLevel: 5, xp: 25, emoji: "🎯", inputs: [{ itemId: "arrow_shaft", qty: 10 }, { itemId: "feathers", qty: 10 }], outputItemId: "bronze_arrow", outputQty: 10 },
+  { id: "fletch_oak_shafts", name: "Arrow Shafts from Oak (30)", skillName: "Fletching" as const, reqLevel: 15, xp: 35, emoji: "🥢", inputs: [{ itemId: "oak_logs", qty: 1 }], outputItemId: "arrow_shaft", outputQty: 30 },
+  { id: "fletch_iron_arrows", name: "Iron Arrows (10)", skillName: "Fletching" as const, reqLevel: 25, xp: 45, emoji: "🎯", inputs: [{ itemId: "arrow_shaft", qty: 10 }, { itemId: "feathers", qty: 10 }, { itemId: "iron_bar", qty: 1 }], outputItemId: "iron_arrow", outputQty: 10 },
+  { id: "fletch_willow_shafts", name: "Arrow Shafts from Willow (45)", skillName: "Fletching" as const, reqLevel: 30, xp: 55, emoji: "🥢", inputs: [{ itemId: "willow_logs", qty: 1 }], outputItemId: "arrow_shaft", outputQty: 45 },
   { id: "fletch_yew_shortbow", name: "Yew Shortbow", skillName: "Fletching" as const, reqLevel: 60, xp: 75, emoji: "🏹", inputs: [{ itemId: "unstrung_yew_bow", qty: 1 }, { itemId: "bow_string", qty: 1 }], outputItemId: "yew_shortbow", outputQty: 1 },
 ];
 export const HERBALISM_RECIPES = HERBLORE_RECIPES;

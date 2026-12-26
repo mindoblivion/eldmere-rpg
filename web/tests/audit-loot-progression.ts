@@ -15,9 +15,11 @@ import {
   openCryptChest, finishThornsRaid, finishRaidAndReward, progressRaid,
   startRaid, equipItem, pickupGroundItem, depositToBank, burnLog,
   craftProductionRecipe, carveYewBow, playerAttackNpc, changeZone,
-  handlePlayerDeath, type GameState,
+  handlePlayerDeath, plantSeed, harvestPatch, SEED_HARVEST,
+  buyFromEmberTokenShop, buySlayerReward, SHOP_INVENTORIES, type GameState,
 } from "../src/engine";
-import { COMBAT_NPCS } from "../src/data/gameConfig";
+import { COMBAT_NPCS, RESOURCES } from "../src/data/gameConfig";
+import { ITEMS, getItem } from "../src/data/items";
 import { casketOddsText, openCasketItem } from "../src/lootEngine";
 
 let failures = 0, total = 0;
@@ -201,7 +203,8 @@ check("verza/graalor/zilvara have combat configs",
   const slots = s.player.inventory.filter(x => x?.itemId === "steel_scimitar");
   check("affixed pickup gets own slot, plain copy untouched",
     slots.length === 2 && slots.filter(x => (x as any).affix).length === 1);
-  check("enchanting companion XP on affixed pickup", (s.player.skills.enchanting?.xp ?? 0) > 0);
+  check("no phantom companion skill is created", !("enchanting" in s.player.skills)
+    && Object.keys(s.player.skills).length === 27);
   depositToBank(s, "steel_scimitar", 2);
   check("bank refuses to destroy affix (only plain deposited or none)",
     (s.player.bank["steel_scimitar"] ?? 0) <= 1 &&
@@ -228,8 +231,8 @@ check("verza/graalor/zilvara have combat configs",
 // --- skill wiring
 {
   const s = fresh();
-  check("skill roster is exactly 24 (21 + 3 oath)",
-    Object.keys(s.player.skills).length === 24, String(Object.keys(s.player.skills).length));
+  check("skill roster is exactly 27 (24 + 3 oath)",
+    Object.keys(s.player.skills).length === 27, String(Object.keys(s.player.skills).length));
   const xp0 = s.player.skills.attack.xp;
   addXp(s.player, "attack", Number.NaN); addXp(s.player, "attack", -100);
   check("addXp guards NaN/negative", s.player.skills.attack.xp === xp0);
@@ -262,6 +265,81 @@ check("verza/graalor/zilvara have combat configs",
     `ranged ${s.player.skills.ranged.xp} attack ${s.player.skills.attack.xp}`);
 }
 
+
+
+// --- wave2 lane B: gathering nodes, farming loop, shop transactions
+{
+  check("yew and coal nodes have resource configs at their printed levels",
+    RESOURCES.yew_tree?.requiredLevel === 60 && RESOURCES.yew_tree?.rewardedItem === "yew_logs"
+    && RESOURCES.coal_rock?.requiredLevel === 30 && RESOURCES.coal_rock?.rewardedItem === "coal_ore");
+  check("every seed harvest is a registered item",
+    Object.values(SEED_HARVEST).every(c => c.harvestItemId in ITEMS));
+  // The herb-patch seeds the tick loop plants must complete the loop.
+  for (const seedId of ["ranarr_seed", "moonleaf_seed", "toadflax_seed", "frogflax_seed", "torstol_seed", "starwort_seed"]) {
+    const s = fresh();
+    s.player.skills.farming = { xp: 13_034_431, level: 99 };
+    give(s, "seed_dibber"); give(s, seedId);
+    const patch = s.player.farmingPatches.find(x => x.patchType === "HERB")!;
+    const planted = plantSeed(s, patch.id, seedId);
+    patch.stage = 3;
+    const harvestId = SEED_HARVEST[seedId].harvestItemId;
+    check(`${seedId} plants and harvests ${harvestId}`,
+      planted && harvestPatch(s, patch.id) && countItem(s.player, harvestId) >= SEED_HARVEST[seedId].qtyMin
+      && patch.stage === 0);
+  }
+  const s = fresh();
+  s.player.skills.farming = { xp: 13_034_431, level: 99 };
+  give(s, "seed_dibber"); give(s, "logs"); give(s, "ranarr_seed", 2);
+  const patch = s.player.farmingPatches.find(x => x.patchType === "HERB")!;
+  // Moon Grass is the mapped starter seed now (wave3); a non-seed is refused.
+  check("unmapped seed refused without consumption",
+    !plantSeed(s, patch.id, "logs") && countItem(s.player, "logs") === 1
+    && patch.stage === 0);
+  check("planting over a growing patch refused",
+    plantSeed(s, patch.id, "ranarr_seed") && !plantSeed(s, patch.id, "ranarr_seed")
+    && countItem(s.player, "ranarr_seed") === 1);
+  // Ember-token shop: full pack keeps the tokens.
+  const e = fresh();
+  e.player.inventory = e.player.inventory.map(() => ({ itemId: "logs", amount: 1 }));
+  e.player.inventory[0] = { itemId: "ember_tokens", amount: 20000 };
+  check("ember shop full pack charges nothing",
+    !buyFromEmberTokenShop(e, "ember_cape", 10000) && countItem(e.player, "ember_tokens") === 20000);
+  check("ember shop rejects negative cost and unknown item",
+    !buyFromEmberTokenShop(e, "ember_cape", -5) && !buyFromEmberTokenShop(e, "nope_item", 1));
+  const sl = fresh();
+  sl.player.slayerPoints = 100;
+  check("slayer shop rejects negative cost and unknown item",
+    !buySlayerReward(sl, "slayer_gem", -1) && !buySlayerReward(sl, "nope_item", 1)
+    && sl.player.slayerPoints === 100);
+  // Zero-price items are not consumed by a 0-coin sale.
+  const z = fresh();
+  give(z, "burnt_fish");
+  sellToShop(z, "burnt_fish");
+  check("zero-price sale keeps the item", countItem(z.player, "burnt_fish") === 1
+    && shopSellPrice(z, "burnt_fish") === 0);
+  // No coin-shop buy/sell arbitrage, cross-shop spreads are bound stock.
+  const a = fresh();
+  let arb = "";
+  for (const [shop, list] of Object.entries(SHOP_INVENTORIES)) {
+    if (shop === "npc_emberkin_master" || shop === "npc_slayer_master") continue;
+    for (const it of list) if (shopSellPrice(a, it.itemId) > it.price) arb = `${shop}:${it.itemId}`;
+  }
+  check("no buy-below-sell arbitrage in coin shops", arb === "", arb);
+  // Printed casket ranges/names are the rolled ones, exactly.
+  const master = casketOddsText("reward_casket_master");
+  check("master casket prints exact coin bounds and real names",
+    master.some(r => r.label === "Coins (100,000 - 249,999)")
+    && master[0].label.includes(getItem("twisted_bow").name)
+    && master.some(r => r.label.startsWith(getItem("blood_rune").name)),
+    JSON.stringify(master));
+  const easy = casketOddsText("reward_casket_easy");
+  check("easy casket prints exact coin bounds",
+    easy.some(r => r.label === "Coins (2,500 - 12,499)"), JSON.stringify(easy));
+  // Phantom companion grants create nothing.
+  const g = fresh();
+  addXp(g.player, "persuasion", 1000); addXp(g.player, "survival", 1000);
+  check("addXp ignores unlisted skills", Object.keys(g.player.skills).length === 27);
+}
 
 console.log(`\n${total - failures}/${total} checks passed`);
 process.exit(failures > 0 ? 1 : 0);

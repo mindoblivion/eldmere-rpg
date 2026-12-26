@@ -19,7 +19,7 @@ import {
   homeTeleport, consumeItem, type GameState,
 } from "../src/engine";
 import { gameTick } from "../src/tick";
-import { deriveStats, getCottageBonuses, mitigateDamage } from "../src/characterStats";
+import { deriveStats, getCottageBonuses, mitigateDamage, weakestDefenceStyle } from "../src/characterStats";
 import { canEnterZone, deathReclaimFee } from "../src/progressionEngine";
 
 let failures = 0;
@@ -170,6 +170,8 @@ function restoreRandom() { Math.random = realRandom; }
   restoreRandom();
   check("dodge avoids the blow", p.hp === hp);
   check("dodging trains Wardcraft", (p.skills.wardcraft?.xp ?? 0) > 0);
+  check("dodge splat says DODGED, not a plain 0",
+    s.hitMarkers[s.hitMarkers.length - 1]?.label === "DODGED");
 }
 
 // ---- Dragonfire honours the anti-dragon shield too.
@@ -256,6 +258,23 @@ function restoreRandom() { Math.random = realRandom; }
     s.dangerTiles.some(d => d.label === "Chaos Vortex"), `${s.zoneId} tick${s.tick} hp${p.hp} p${p.tileX},${p.tileY} w${wisp.tileX},${wisp.tileY} dead${wisp.isDead} frozen${wisp.frozenTicks} ` + s.dangerTiles.map(d => d.label).join(","));
 }
 
+// ---- Malakor's Bone Spikes always threaten the hero's own tile.
+{
+  const s = fresh(); const p = s.player;
+  p.tutorialStep = 7; p.combatLevel = 99; // crypt gate is Combat 10+
+  changeZone(s, "skeleton_crypt");
+  const malakor = s.entities.find(e => e.type === "boss_malakor")!;
+  p.hp = p.maxHp = 99;
+  // Stand at ranged distance: the old pattern scattered around Malakor and
+  // could never mark a hero standing away from him.
+  p.tileX = malakor.tileX; p.tileY = malakor.tileY + 4;
+  s.tick = 12; // next tick is a multiple of 13
+  gameTick(s);
+  check("Bone Spikes mark the hero's tile even at range",
+    s.dangerTiles.some(d => d.label === "Bone Spikes" && d.x === p.tileX && d.y === p.tileY),
+    s.dangerTiles.map(d => `${d.label}@${d.x},${d.y}`).join(" "));
+}
+
 // ---- Death keeps the most valuable STACKS; expired stones stay lost.
 {
   const s = fresh(); const p = s.player;
@@ -304,6 +323,28 @@ function restoreRandom() { Math.random = realRandom; }
   addHitsplat(s, 3, 4, 7);
   const m = s.hitMarkers[s.hitMarkers.length - 1];
   check("hitsplat lands on its tile with its damage", m.tileX === 3 && m.tileY === 4 && m.damage === 7);
+  // Simultaneous splats on one tile fan out instead of stacking exactly.
+  addHitsplat(s, 3, 4, 8);
+  addHitsplat(s, 3, 4, 9);
+  const trio = s.hitMarkers.slice(-3);
+  check("simultaneous splats fan out to distinct offsets",
+    new Set(trio.map(h => `${h.offsetX},${h.offsetY}`)).size === 3,
+    trio.map(h => `${h.offsetX},${h.offsetY}`).join(" "));
+  // Danger tiles remember their real wind-up length for the fill rate.
+  s.tick = 20;
+  addDangerTile(s, 6, 6, 22, 10, "Chaos Vortex", "Chaos Wisp");
+  addDangerTile(s, 7, 7, 23, 10, "Toll Slam", "Snagtooth");
+  check("danger tiles record 2- vs 3-tick wind-ups",
+    s.dangerTiles.find(d => d.label === "Chaos Vortex")?.windupTicks === 2
+    && s.dangerTiles.find(d => d.label === "Toll Slam")?.windupTicks === 3);
+  // Weakness is the lowest defence bonus; ties are honestly unclear.
+  check("weakness picks the lowest defence bonus",
+    weakestDefenceStyle({ defBonus: 20, rangedDefBonus: 5, magicDefBonus: 30 }) === "ranged"
+    && weakestDefenceStyle({ defBonus: 0, rangedDefBonus: 10, magicDefBonus: -5 }) === "magic"
+    && weakestDefenceStyle({ defBonus: -2, rangedDefBonus: 10, magicDefBonus: 10 }) === "melee");
+  check("tied defences claim no weakness",
+    weakestDefenceStyle({ defBonus: 10, rangedDefBonus: 10, magicDefBonus: 10 }) === null
+    && weakestDefenceStyle({ defBonus: 10 }) === null);
 }
 
 // ---- Pickpocket failure can kill (and respawns properly).

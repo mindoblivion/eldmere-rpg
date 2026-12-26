@@ -133,30 +133,35 @@ interface BossAdvice {
 }
 
 const BOSS_ADVICE: Record<string, BossAdvice> = {
+  boss_snagtooth: {
+    advised: 8,
+    weakness: "Any style — no defence to speak of",
+    tips: "Step off red tiles. Bring bread.",
+  },
   boss_grimjaw: {
     advised: 40,
-    weakness: "Magic spells & Slash attacks",
-    tips: "Avoid his ground stomp. Bring cooked trout.",
+    weakness: "Magic — his weakest defence",
+    tips: "Move clear of the slam; kill bruisers at half health.",
   },
   boss_malakor: {
     advised: 22,
-    weakness: "Crush weapons (Warhammers & Maces)",
-    tips: "Wear Ghostspeak Amulet; use Prayer.",
+    weakness: "Magic — his weakest defence",
+    tips: "Step off every marked Bone Spike tile.",
   },
   boss_elvarg: {
     advised: 50,
-    weakness: "Stab & Ice / Water elemental surges",
-    tips: "Equip Dragonscale Shield vs dragon breath.",
+    weakness: "Magic — her weakest defence",
+    tips: "Dragonscale shield; step diagonally off the cross.",
   },
   boss_tztok_jad: {
     advised: 70,
-    weakness: "Ranged & precision prayer switches",
-    tips: "Watch animations: slam=ranged, tilt=fire.",
+    weakness: "No weak defence — bring your best damage",
+    tips: "Step off the Fireball square and Rockfall tiles.",
   },
   boss_magmaw: {
     advised: 45,
-    weakness: "Water spells, crush and ranged attacks",
-    tips: "Avoid lava vents; keep food ready.",
+    weakness: "Magic — his weakest defence",
+    tips: "Stay off marked Lava Vent tiles; keep food ready.",
   },
 };
 

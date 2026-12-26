@@ -1,26 +1,60 @@
 import type {
-  ZoneDefinition, ZoneEntitySpawn, GroundItem, HitMarker, DangerTile,
+  ZoneDefinition, GroundItem, HitMarker, DangerTile,
   ChatLogEntry, InventoryItem, EquipmentSlot, CombatStyle, FarmingPatchState,
   SlayerTask, EmberCaveState, HouseState, ActiveRiddle, RiddleStep, RaidState, HouseRoomType,
   GuildState, GrandMarketOffer, StoryQuestState, BountyState
 } from "./types";
 import { getZone, ZONES } from "./data/zones";
+import { bossCodexEntry, isBossCodexId } from "./data/bossCodex";
 import {
-  COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG,
-  SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
+  COMBAT_NPCS, SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
   RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
-  BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES,
-  THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
+  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
-import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave } from "./storyEngine";
+import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave, unlockCodex, storyComplete, factionRepFor } from "./storyEngine";
+import {
+  defaultLanternState, gloomGateAt, secretsRevealedBy, tileDist,
+  LANTERN_SECRETS, SECRET_IDS, MAX_PLACED, PLACED_RADIUS,
+  type LanternState,
+} from "./lantern";
+export type { LanternState } from "./lantern";
+import {
+  defaultSidewaysState, gloomBonusCoins, hollowEchoBonusCoins, hollowEchoStats,
+  isBossArenaZone, shadowStoneAt, gloomPocketAt,
+  GLOOM_SECRETS, GLOOM_SECRET_IDS, GLOOM_HP_MULT, GLOOM_MAXHIT_MULT,
+  GLOOM_LEVEL_BONUS, GLOOM_AGGRO_RANGE, ECHO_WARN_TICKS, ECHO_FIRST_TICKS,
+  ECHO_INTERVAL_TICKS, ECHO_MAX_ALIVE, PRESSURE_DECAY_PER_TICK,
+  PRESSURE_PER_GLOOM_KILL, PRESSURE_PER_SECRET, ECHO_KILL_IMMUNITY_TICKS,
+  isGloomSafeZone,
+  type SidewaysState,
+} from "./sideways";
+export type { SidewaysState } from "./sideways";
+import {
+  shrineById, shrineInZone, isShrineLit, wakeShrine,
+  LANTERN_SHRINES, SHRINE_IDS,
+} from "./shrines";
+import {
+  wispById, wispReadCount, WISP_NOTES, WISP_IDS, WISP_READ_RADIUS,
+  type WispNote,
+} from "./wisps";
+export type { WispNote } from "./wisps";
 import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage, getCottageBonuses } from "./characterStats";
 import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
 import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem } from "./lootEngine";
+import { sanitizeDailyOathFields } from "./dailyOath";
+import { freshKindled, poisePoolFor, poiseGainFor, flaskMaxFor, flaskHealFor, PARRY_WINDOW_TICKS, PARRY_WINDOW_WIDE_TICKS, PARRY_WHIFF_COOLDOWN, PARRY_SUCCESS_COOLDOWN, PARRY_STAGGER_TICKS, PARRY_SPEC_GAIN, KINDLED_BONUS, KINDLED_EXPIRY_TICKS, RALLY_WINDOW_TICKS, POISE_KNEEL_TICKS, POISE_GRACE_TICKS, POISE_MAX_BREAKS, FLASK_COOLDOWN_TICKS, type KindledState, difficultyFor, DIFFICULTIES, type DifficultyId } from "./kindled";
+import { sanitizeTownErrands, type TownErrandsDone } from "./townLife";
+import { defaultDeepening, sanitizeDeepening, bankRunTicks, beginExpeditionRun, finishExpeditionRun, recordExpeditionDeath, abandonExpeditionRun, onBossDefeated, affixesFor, scaleExpeditionStats, expeditionDef, gradeLine, chooseRemnant, attuneRemnant, unattuneRemnant, type DeepeningState, type ExpeditionId } from "./deepening";
+export type { DeepeningState } from "./deepening";
+import { defaultOathModes, sanitizeOathModes, canUseGrandMarket, marketRefusalText, clampDifficultyForMode, scaleEnemyStats, recordOrdinaryDeath, planAshenDeath, appendMemorial, sanitizeMemorialHall, MEMORIAL_HALL_KEY, canEnterSecondOath, applySecondOath, verifySecondOathTransform, type OathModesState } from "./oathModes";
+export type { OathModesState } from "./oathModes";
+import { defaultLedgerState, sanitizeLedgerState, recordLedgerDeed, recordLedgerVisit, claimLedgerTier, ledgerViewModel, LEDGER_TIER_LABEL, type LedgerState, type LedgerDeed, type LedgerTierId } from "./ledgers";
+export type { LedgerState } from "./ledgers";
 import {
-  SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave,
-  readSaveText, suspendAutosave, validateSaveText, writeSaveText,
+  SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave, resumeAutosave,
+  readSaveText, suspendAutosave, validateSaveText, writeSaveText, snapshotCurrentSave, writeMainSaveVerified,
 } from "./saveSlots";
 
 export { SAVE_VERSION };
@@ -65,6 +99,7 @@ export interface WorldEntity {
   chatterLines: string[];
   isBoss?: boolean;
   frozenTicks?: number;
+  poise?: number; poiseMax?: number; poiseBreaks?: number; lastPoiseTick?: number; poiseGraceUntilTick?: number;
 }
 
 export interface PlayerAppearance {
@@ -130,12 +165,38 @@ export interface PlayerState {
   titles: string[];
   activeTitle?: string | null;
   codexUnlocked: string[];
+  // Boss Codex + cottage trophy (add-only save fields; default empty/null
+  // on old saves, sanitized in ensureStoryState).
+  defeatedBosses: string[];
+  displayedTrophy: string | null;
   bounties: Record<string, BountyState>;
   storyTrackedQuestId?: string | null;
   clockOffsetTicks?: number; // inn rest shifts the cosmetic day/night clock
   storyToast?: { title: string; at: number; qp?: number; coins?: number; item?: string; titleUnlocked?: string } | null; // transient, not saved
   dailyBlessingOn?: string; // local day key of last daily oath claim
+  // Daily Oath + town errands (add-only; sanitized in ensureStoryState).
+  dailyOathStreak?: number;
+  dailyOathBestStreak?: number;
+  dailyOathTotalClaims?: number;
+  dailyOathObjectiveOn?: string;
+  dailyOathObjectiveProgress?: number;
+  dailyOathObjectiveClaimedOn?: string;
+  dailyOathTalkedTo?: string[];
+  dailyOathObjectiveId?: string;
+  townErrandsDone?: TownErrandsDone;
   gravestone?: Gravestone | null; // death penalty: reclaimable lost items
+  // Lantern Oath (add-only; sanitized in ensureStoryState). Absent on
+  // old saves: a hero past the Guide lesson loads already taught.
+  lantern?: LanternState;
+  // Step Sideways (add-only; sanitized in ensureStoryState by the one
+  // sanitizeSideways chokepoint). Absent on old saves: a hero past the
+  // Guide lesson loads already taught, never untaught.
+  sideways?: SidewaysState;
+  oathFlaskCharges?: number;
+  difficulty?: DifficultyId;
+  deepening?: DeepeningState;
+  oathModes?: OathModesState;
+  ledgers?: LedgerState;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
@@ -157,6 +218,22 @@ export interface GameState {
   isMoving: boolean;
   activeEmote?: { emoji: string; label: string; untilMs: number } | null;
   homeTeleportReadyTick?: number;
+  /** Runtime only (never saved): zone whose arena lantern was kindled
+   *  this visit, so kindling is once per visit (lanternWorld, Lane B). */
+  arenaLanternKindledZone?: string | null;
+  /** Runtime only (never saved): last lantern relight/place moment, so
+   *  GameCanvas can play the lane-C reveal sparkle (canvasFx). */
+  lanternReveal?: { zoneId: string; x: number; y: number; startedMs: number } | null;
+  /** Runtime only (never saved): tick when shrine spawn protection ends
+   *  (5 ticks after shrine travel / death wake, shrines.ts). */
+  shrineProtectionUntilTick?: number;
+  kindled?: KindledState;
+  /** Runtime only (never saved): last tick the hero took damage, for
+   *  the shrine combat lock (5 ticks, shrines.ts). */
+  lastPlayerDamageTick?: number;
+  /** Runtime only (never saved): last step-sideways moment, so
+   *  GameCanvas can play the transition wash (canvasFx). */
+  sidewaysTransition?: { direction: "in" | "out"; startedMs: number } | null;
 }
 
 export interface ShopItem {
@@ -257,7 +334,7 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "supercompost", price: 250 },
     { itemId: "plant_cure", price: 40 },
     { itemId: "watermelon_seed", price: 150 },
-    { itemId: "moon_grass_seed", price: 800 },
+    { itemId: "moon_grass_seed", price: 50 },
     { itemId: "papaya_seed", price: 3500 },
     { itemId: "moonleaf_seed", price: 25000 },
   ],
@@ -298,10 +375,15 @@ const KNOWN_SAVE_FIELDS = new Set([
   "zoneId", "tutorialStep", "questPoints", "activePet", "autocastSpell", "autoRetaliate",
   "farmingPatches", "slayerTask", "slayerPoints", "emberCave", "house",
   "storyQuests", "factionRep", "titles", "activeTitle", "codexUnlocked",
+  "defeatedBosses", "displayedTrophy",
   "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
   "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount",
   "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
   "activeRiddle", "completedRiddles", "raidState", "thornsRaidState", "appearance",
+  "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
+  "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
+  "dailyOathTalkedTo", "dailyOathObjectiveId",
+  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -355,6 +437,8 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       titles: state.player.titles ?? [],
       activeTitle: state.player.activeTitle ?? null,
       codexUnlocked: state.player.codexUnlocked ?? [],
+      defeatedBosses: state.player.defeatedBosses ?? [],
+      displayedTrophy: state.player.displayedTrophy ?? null,
       bounties: state.player.bounties ?? {},
       storyTrackedQuestId: state.player.storyTrackedQuestId ?? null,
       clockOffsetTicks: state.player.clockOffsetTicks ?? 0,
@@ -376,6 +460,27 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       completedRiddles: state.player.completedRiddles ?? {},
       raidState: state.player.raidState ?? null,
       thornsRaidState: state.player.thornsRaidState ?? null,
+      // The daily oath claim day used to live only in memory, so the
+      // blessing re-armed on every reload. Persist it and its add-only
+      // streak/objective/errand companions.
+      dailyBlessingOn: state.player.dailyBlessingOn ?? null,
+      dailyOathStreak: state.player.dailyOathStreak ?? 0,
+      dailyOathBestStreak: state.player.dailyOathBestStreak ?? 0,
+      dailyOathTotalClaims: state.player.dailyOathTotalClaims ?? 0,
+      dailyOathObjectiveOn: state.player.dailyOathObjectiveOn ?? null,
+      dailyOathObjectiveProgress: state.player.dailyOathObjectiveProgress ?? 0,
+      dailyOathObjectiveClaimedOn: state.player.dailyOathObjectiveClaimedOn ?? null,
+      dailyOathTalkedTo: state.player.dailyOathTalkedTo ?? [],
+      dailyOathObjectiveId: state.player.dailyOathObjectiveId ?? null,
+      townErrandsDone: state.player.townErrandsDone ?? {},
+      lantern: state.player.lantern ?? defaultLanternState((state.player.tutorialStep ?? 0) > 0),
+      sideways: state.player.sideways ?? defaultSidewaysState(
+        !!state.player.lantern?.taught || (state.player.tutorialStep ?? 0) > 0),
+      oathFlaskCharges: state.player.oathFlaskCharges ?? flaskMaxFor((state.player.defeatedBosses??[]).length),
+      difficulty: difficultyFor(state.player.difficulty).id,
+      deepening: bankRunTicks(state.player.deepening ?? defaultDeepening(), state.tick),
+      oathModes: sanitizeOathModes(state.player.oathModes),
+      ledgers: state.player.ledgers ?? defaultLedgerState(),
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -442,10 +547,10 @@ const LEGACY_SAVE_IDS: Record<string, string> = {
 // untouched: a hero actually called "clan" stays "clan".
 const ID_VALUE_KEYS = new Set([
   "itemId", "zoneId", "id", "activePet", "autocastSpell", "storyTrackedQuestId",
-  "seedId", "harvestItemId", "monsterType", "targetZone", "targetEntityId",
+  "seedId", "harvestItemId", "monsterType", "targetZone", "targetEntityId", "displayedTrophy",
 ]);
 const ID_CONTAINER_KEYS = new Set([
-  "equipment", "codexUnlocked", "activeSigils", "housedPets", "completedTasks",
+  "equipment", "codexUnlocked", "defeatedBosses", "activeSigils", "housedPets", "completedTasks",
   "furniture",
 ]);
 const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -593,12 +698,30 @@ function numericRecord(v: any, min: number, max: number, cap = 2000): Record<str
   }
   return out;
 }
+/** One affix record, coerced: finite clamped mods, readable labels. */
+function sanitizeAffix(v: any): { displayName: string; rarity: string; mods: Record<string, number> } | null {
+  if (!isRecord(v) || !isRecord(v.mods)) return null;
+  const mods: Record<string, number> = {};
+  for (const [k, mod] of Object.entries<any>(v.mods)) {
+    if (typeof mod === "number" && Number.isFinite(mod)) {
+      mods[k.slice(0, 64)] = Math.max(-9999, Math.min(9999, mod));
+    }
+  }
+  return {
+    displayName: str(v.displayName, "Affixed gear", 80),
+    rarity: str(v.rarity, "COMMON", 32),
+    mods,
+  };
+}
 function sanitizeItem(v: any): InventoryItem | null {
   if (!isRecord(v) || typeof v.itemId !== "string" || v.itemId === "") return null;
   const amount = int(v.amount, 0, 0, MAX_AMOUNT);
   if (amount <= 0) return null;
   const item: InventoryItem = { itemId: v.itemId.slice(0, 128), amount };
-  if (isRecord(v.affix)) item.affix = v.affix as InventoryItem["affix"];
+  // Bag affixes get the same coercion as worn ones: an unsanitized record
+  // (1e999 mods parse to Infinity) reached getEquipmentBonus on equip.
+  const affix = sanitizeAffix(v.affix);
+  if (affix) item.affix = affix as InventoryItem["affix"];
   return item;
 }
 function sanitizeGravestone(v: any): Gravestone | null {
@@ -620,6 +743,88 @@ function sanitizeGravestone(v: any): Gravestone | null {
       : Date.now() + deathPenalty.gravestoneMinutes * 60_000,
     ...(v.feePaid === true ? { feePaid: true } : {}),
   };
+}
+
+/**
+ * Coerce the add-only lantern field. Placed lanterns must name a real
+ * zone and sit inside it; revealed/claimed keep only known secret ids;
+ * duplicates and overflow past MAX_PLACED are dropped. `fallbackTaught`
+ * covers old saves with no field at all (past the Guide = taught).
+ * Recorded progress (a placed lantern, a revealed path) implies taught,
+ * so a hand-edited `taught:false` cannot strand a placed lantern.
+ */
+export function sanitizeLantern(v: any, fallbackTaught: boolean): LanternState {
+  const rec = isRecord(v) ? v : {};
+  const seenTiles = new Set<string>();
+  const placed: LanternState["placed"] = [];
+  if (Array.isArray(rec.placed)) {
+    for (const raw of rec.placed) {
+      if (!isRecord(raw) || typeof raw.zoneId !== "string") continue;
+      const zone = ZONES[raw.zoneId];
+      if (!zone) continue;
+      const x = int(raw.x, -1, -1, zone.width - 1);
+      const y = int(raw.y, -1, -1, zone.height - 1);
+      if (x < 0 || y < 0) continue;
+      const key = `${raw.zoneId},${x},${y}`;
+      if (seenTiles.has(key)) continue;
+      seenTiles.add(key);
+      placed.push({ zoneId: raw.zoneId, x, y });
+      if (placed.length >= MAX_PLACED) break;
+    }
+  }
+  const secretList = (raw: any): string[] =>
+    [...new Set((Array.isArray(raw) ? raw : []).filter((id: any) => SECRET_IDS.has(id)))];
+  const revealed = secretList(rec.revealed);
+  const claimed = secretList(rec.claimed);
+  // A claimed secret was necessarily revealed first.
+  for (const id of claimed) if (!revealed.includes(id)) revealed.push(id);
+  const taught = typeof rec.taught === "boolean" ? rec.taught : fallbackTaught;
+  const hasProgress = placed.length > 0 || revealed.length > 0;
+  return {
+    taught: taught || hasProgress,
+    lit: (taught || hasProgress) && (typeof rec.lit === "boolean" ? rec.lit : true),
+    placed, revealed, claimed,
+  };
+}
+
+/**
+ * Coerce the add-only sideways field — the ONE sanitizer for the whole
+ * Step Sideways wave (Gloom, shrines, wisps). Tolerant, never throws:
+ * every id list keeps only ids on its known roster (shrines, wisps,
+ * gloom secrets), de-duplicated; respawnShrine must be a lit known
+ * shrine or it falls back to Brindle Plaza (null); unknown future keys
+ * ride through untouched (downgrade safety) except dangerous keys.
+ * `fallbackTaught` covers heroes from before this wave: past the Guide
+ * (lantern taught / tutorial progressed / off Starter Isle) means the
+ * step is already taught — a veteran is never loaded untaught, even if
+ * a partial save recorded taught:false. Recorded progress in any lane
+ * also implies taught. inGloom only survives when taught; pressure is
+ * clamped to [-200 immunity, 1,000,000] and zeroed for the untaught.
+ */
+export function sanitizeSideways(v: any, fallbackTaught = false): SidewaysState {
+  const rec = isRecord(v) ? v : {};
+  const idList = (raw: any, known: Set<string>, cap: number): string[] =>
+    [...new Set((Array.isArray(raw) ? raw : [])
+      .filter((id: any) => typeof id === "string" && known.has(id)))].slice(0, cap);
+  const shrinesLit = idList(rec.shrinesLit, SHRINE_IDS, LANTERN_SHRINES.length);
+  const wispsRead = idList(rec.wispsRead, WISP_IDS, WISP_NOTES.length);
+  const gloomSecretsClaimed = idList(rec.gloomSecretsClaimed, GLOOM_SECRET_IDS, GLOOM_SECRETS.length);
+  const respawnShrine = typeof rec.respawnShrine === "string"
+    && shrinesLit.includes(rec.respawnShrine) ? rec.respawnShrine : null;
+  const hasProgress = shrinesLit.length > 0 || wispsRead.length > 0
+    || gloomSecretsClaimed.length > 0 || respawnShrine !== null;
+  const taught = rec.taught === true || fallbackTaught || hasProgress;
+  const out: SidewaysState = {
+    taught,
+    inGloom: taught && rec.inGloom === true,
+    gloomTicks: taught
+      ? int(rec.gloomTicks, 0, -ECHO_KILL_IMMUNITY_TICKS, 1_000_000) : 0,
+    shrinesLit, respawnShrine, wispsRead, gloomSecretsClaimed,
+  };
+  for (const [k, val] of Object.entries(rec)) {
+    if (!(k in out) && !DANGEROUS_KEYS.has(k)) out[k] = val;
+  }
+  return out;
 }
 
 /**
@@ -646,6 +851,11 @@ export function ensureStoryState(player: PlayerState): PlayerState {
     p.activeTitle = strOrNull(p.activeTitle);
   }
   p.codexUnlocked = stringList(p.codexUnlocked, 500);
+  // Boss Codex: keep only known boss ids, de-duplicated; a displayed
+  // trophy must be a boss actually defeated, else the plinth is empty.
+  p.defeatedBosses = [...new Set(stringList(p.defeatedBosses, 64).filter(isBossCodexId))];
+  p.displayedTrophy = isBossCodexId(p.displayedTrophy) && p.defeatedBosses.includes(p.displayedTrophy)
+    ? p.displayedTrophy : null;
   if (!isRecord(p.bounties)) p.bounties = {};
   for (const [id, v] of Object.entries<any>(p.bounties)) {
     if (!isRecord(v)) { p.bounties[id] = { progress: 0 }; continue; }
@@ -654,23 +864,42 @@ export function ensureStoryState(player: PlayerState): PlayerState {
     if (typeof v.claimed !== "boolean") delete v.claimed;
   }
   p.storyTrackedQuestId = strOrNull(p.storyTrackedQuestId);
+  sanitizeDailyOathFields(p);
+  p.townErrandsDone = sanitizeTownErrands(p.townErrandsDone);
+  p.lantern = sanitizeLantern(p.lantern, (p.tutorialStep ?? 0) > 0);
+  p.sideways = sanitizeSideways(p.sideways,
+    !!p.lantern?.taught || (p.tutorialStep ?? 0) > 0);
+  p.deepening = sanitizeDeepening(p.deepening, p.defeatedBosses);
+  p.oathModes = sanitizeOathModes(p.oathModes, { heroName: p.name, heroClass: p.class });
+  p.ledgers = sanitizeLedgerState(p.ledgers);
+  p.difficulty = clampDifficultyForMode(p.oathModes.mode, difficultyFor(p.difficulty).id) as DifficultyId;
+  p.oathFlaskCharges = int(p.oathFlaskCharges, flaskMaxFor(p.defeatedBosses.length), 0, flaskMaxFor(p.defeatedBosses.length));
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
   p.gravestone = sanitizeGravestone(p.gravestone);
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
   if (!isRecord(p.equipmentAffixes)) p.equipmentAffixes = {};
   for (const [slot, v] of Object.entries<any>(p.equipmentAffixes)) {
-    if (!isRecord(v) || !isRecord(v.mods)) { delete p.equipmentAffixes[slot]; continue; }
-    v.displayName = str(v.displayName, "Affixed gear", 80);
-    v.rarity = str(v.rarity, "COMMON", 32);
-    const mods: Record<string, number> = {};
-    for (const [k, mod] of Object.entries<any>(v.mods)) {
-      if (typeof mod === "number" && Number.isFinite(mod)) mods[k.slice(0, 64)] = Math.max(-9999, Math.min(9999, mod));
-    }
-    v.mods = mods;
+    const affix = sanitizeAffix(v);
+    if (!affix) { delete p.equipmentAffixes[slot]; continue; }
+    p.equipmentAffixes[slot] = affix;
   }
   if (!isRecord(p.skills)) p.skills = {};
   for (const s of SKILLS) if (!isRecord(p.skills[s.id])) p.skills[s.id] = { xp: s.defaultXp, level: s.defaultLevel };
   for (const s of newSkillDefs()) if (!isRecord(p.skills[s.id])) p.skills[s.id] = { xp: 0, level: 1 };
+  // Roster skills only, xp/level finite and reconciled: a NaN/Infinity or
+  // negative value here would poison every later grant and total.
+  const roster = new Set([...SKILLS.map(s => s.id), ...newSkillDefs().map(s => s.id)]);
+  for (const k of Object.keys(p.skills)) if (!roster.has(k)) delete p.skills[k];
+  for (const k of roster) {
+    const v = p.skills[k];
+    const xp = num(v.xp, NaN, 0, 200_000_000);
+    const level = num(v.level, NaN, 1, 99);
+    const safeXp = Number.isFinite(xp) ? xp
+      : Number.isFinite(level) ? getXpForLevel(Math.floor(level)) : 0;
+    v.xp = safeXp;
+    v.level = Math.min(99, Math.max(
+      Number.isFinite(level) ? Math.floor(level) : 1, getLevelForXp(safeXp)));
+  }
   return player;
 }
 
@@ -687,17 +916,52 @@ const DEFAULT_HOUSE = (): HouseState => ({
   housedPets: [],
 });
 
+/**
+ * Seed -> harvest. Every plantable seed maps to a registered item: the
+ * shop seeds (moonleaf/frogflax/starwort) grow the same grimy herbs as
+ * their drop/thieving counterparts, and the herb-patch seeds the tick
+ * loop plants (ranarr/toadflax/torstol) are mapped too. Before this, the
+ * first group harvested unregistered placeholder items and the second
+ * group bricked the patch at stage 3 with no harvest item at all.
+ */
+export const SEED_HARVEST: Record<string, { harvestItemId: string; qtyMin: number; qtyMax: number; patchType: FarmingPatchState["patchType"] }> = {
+  ranarr_seed: { harvestItemId: "grimy_ranarr", qtyMin: 4, qtyMax: 7, patchType: "HERB" },
+  moonleaf_seed: { harvestItemId: "grimy_ranarr", qtyMin: 4, qtyMax: 7, patchType: "HERB" },
+  toadflax_seed: { harvestItemId: "grimy_toadflax", qtyMin: 5, qtyMax: 9, patchType: "HERB" },
+  frogflax_seed: { harvestItemId: "grimy_toadflax", qtyMin: 5, qtyMax: 9, patchType: "HERB" },
+  torstol_seed: { harvestItemId: "grimy_torstol", qtyMin: 3, qtyMax: 6, patchType: "HERB" },
+  starwort_seed: { harvestItemId: "grimy_torstol", qtyMin: 3, qtyMax: 6, patchType: "HERB" },
+  magic_seed: { harvestItemId: "magic_logs", qtyMin: 6, qtyMax: 11, patchType: "TREE" },
+  // Starter + previously unplantable seeds (wave3 audit): Farming's first
+  // mapped seed needed level 32 and moon-grass/watermelon/snape/papaya
+  // seeds could not be planted at all.
+  moon_grass_seed: { harvestItemId: "flax", qtyMin: 3, qtyMax: 5, patchType: "HERB" },
+  watermelon_seed: { harvestItemId: "watermelon", qtyMin: 2, qtyMax: 4, patchType: "HERB" },
+  snape_grass_seed: { harvestItemId: "snape_grass", qtyMin: 3, qtyMax: 5, patchType: "HERB" },
+  papaya_seed: { harvestItemId: "papaya", qtyMin: 4, qtyMax: 7, patchType: "TREE" },
+};
+
 function sanitizePatches(v: any): FarmingPatchState[] {
   if (!Array.isArray(v)) return DEFAULT_PATCHES();
-  const patches = v.slice(0, 16).filter(isRecord).map((patch: any) => ({
-    id: str(patch.id, "patch", 64),
-    patchType: (["HERB", "ALLOTMENT", "TREE"].includes(patch.patchType) ? patch.patchType : "HERB") as FarmingPatchState["patchType"],
-    seedId: strOrNull(patch.seedId),
-    stage: int(patch.stage, 0, 0, 3),
-    plantedTick: int(patch.plantedTick, 0, 0, MAX_AMOUNT),
-    harvestItemId: strOrNull(patch.harvestItemId),
-    harvestQty: int(patch.harvestQty, 0, 0, MAX_AMOUNT),
-  }));
+  const patches = v.slice(0, 16).filter(isRecord).map((patch: any) => {
+    const seedId = strOrNull(patch.seedId);
+    const crop = seedId ? SEED_HARVEST[seedId] : undefined;
+    let stage = int(patch.stage, 0, 0, 3);
+    // A growing patch whose seed this build cannot harvest (old bricked
+    // patches, hand-edited ids) resets to empty instead of locking the
+    // plot forever; a known seed re-derives its harvest item/qty bounds.
+    if (stage > 0 && !crop) stage = 0;
+    return {
+      id: str(patch.id, "patch", 64),
+      patchType: (["HERB", "ALLOTMENT", "TREE"].includes(patch.patchType) ? patch.patchType : "HERB") as FarmingPatchState["patchType"],
+      seedId: stage > 0 ? seedId : null,
+      stage,
+      plantedTick: int(patch.plantedTick, 0, 0, MAX_AMOUNT),
+      harvestItemId: stage > 0 && crop ? crop.harvestItemId : null,
+      harvestQty: stage > 0 && crop
+        ? int(patch.harvestQty, crop.qtyMin, crop.qtyMin, crop.qtyMax) : 0,
+    };
+  });
   return patches.length > 0 ? patches : DEFAULT_PATCHES();
 }
 
@@ -985,27 +1249,59 @@ export function createInitialState(): GameState {
     titles: saved?.titles ?? [],
     activeTitle: saved?.activeTitle ?? null,
     codexUnlocked: saved?.codexUnlocked ?? [],
+    defeatedBosses: saved?.defeatedBosses ?? [],
+    displayedTrophy: saved?.displayedTrophy ?? null,
+    deepening: saved?.deepening ?? defaultDeepening(),
+    oathModes: saved?.oathModes,
+    ledgers: saved?.ledgers ?? defaultLedgerState(),
     bounties: saved?.bounties ?? {},
     storyTrackedQuestId: saved?.storyTrackedQuestId ?? null,
+    dailyBlessingOn: saved?.dailyBlessingOn ?? undefined,
+    dailyOathStreak: saved?.dailyOathStreak ?? 0,
+    dailyOathBestStreak: saved?.dailyOathBestStreak ?? 0,
+    dailyOathTotalClaims: saved?.dailyOathTotalClaims ?? 0,
+    dailyOathObjectiveOn: saved?.dailyOathObjectiveOn ?? undefined,
+    dailyOathObjectiveProgress: saved?.dailyOathObjectiveProgress ?? 0,
+    dailyOathObjectiveClaimedOn: saved?.dailyOathObjectiveClaimedOn ?? undefined,
+    dailyOathTalkedTo: saved?.dailyOathTalkedTo ?? [],
+    dailyOathObjectiveId: saved?.dailyOathObjectiveId ?? undefined,
+    townErrandsDone: saved?.townErrandsDone ?? {},
     clockOffsetTicks: saved?.clockOffsetTicks ?? 0,
     storyToast: null,
     gravestone: saved?.gravestone ?? null,
+    // Old saves have no lantern field: past the Guide (or off Starter
+    // Isle) means the lesson already happened; a step-0 hero still
+    // gets taught by the Guide like a fresh one.
+    lantern: sanitizeLantern(saved?.lantern,
+      !!saved && ((saved.tutorialStep ?? 0) > 0 || zoneId !== "starter_isle")),
+    // Old saves have no sideways field: same lesson fallback as the
+    // lantern, with no shrines lit and Brindle as the wake point.
+    sideways: sanitizeSideways(saved?.sideways,
+      !!saved && ((saved.tutorialStep ?? 0) > 0 || zoneId !== "starter_isle")),
     equipmentAffixes: saved?.equipmentAffixes ?? {},
+    oathFlaskCharges: saved?.oathFlaskCharges,
+    difficulty: saved?.difficulty,
   };
   ensureStoryState(player);
+  // A hero saved (or hand-edited) into the Gloom inside a boss arena
+  // loads stepped back: arenas never hold a second layer.
+  if (player.sideways?.inGloom && isBossArenaZone(zoneId)) {
+    player.sideways.inGloom = false;
+    player.sideways.gloomTicks = 0;
+  }
 
   recalcCombatLevel(player);
   // Old saves could hold more HP or prayer than the skill level allows, and
   // a hero saved at 0 HP would load already dead. Death respawns at full,
   // so a non-positive value is corruption, not a state to preserve.
-  player.hp = player.hp > 0 ? Math.min(player.hp, player.maxHp) : player.maxHp;
+  player.hp = player.oathModes?.status === "fallen" ? 0 : player.hp > 0 ? Math.min(player.hp, player.maxHp) : player.maxHp;
   player.prayer = Math.max(0, Math.min(player.prayer, player.maxPrayer));
 
   const state: GameState = {
     zoneId,
     zone,
     player,
-    entities: spawnEntities(zone),
+    entities: spawnEntities(zone, player.oathModes?.cycle ?? 0),
     groundItems: [],
     hitMarkers: [],
     dangerTiles: [],
@@ -1025,17 +1321,22 @@ export function createInitialState(): GameState {
     npcAttackTick: 0,
     isMoving: false,
   };
-
+  // Reloading mid-Gloom restores the layer: variants, tint and
+  // pressure all resume from the saved sideways state.
+  if (state.player.sideways?.inGloom) applyGloomVariants(state);
+  applyExpeditionScaling(state);
+  noteLedgerVisit(state, zoneId);
   return state;
 }
 
-export function spawnEntities(zone: ZoneDefinition): WorldEntity[] {
-  return zone.entities.map(s => {
+export function spawnEntities(zone: ZoneDefinition, cycle = 0): WorldEntity[] {
+  const entities = zone.entities.map(s => {
     const isCombat = !!s.isCombatNpc;
     const isRes = !!s.isResource;
     const isObj = !!s.isInteractiveObject;
     const isNpcOnly = !!s.isNpc && !isCombat;
-    const combatConf = COMBAT_NPCS[s.entityType];
+    const rawConf = COMBAT_NPCS[s.entityType];
+    const combatConf = rawConf ? scaleEnemyStats(rawConf, cycle) : rawConf;
     const tunedHp = combatConf?.hp ?? (s.entityType === "poh_dummy" ? 120 : 1);
     const tunedMaxHit = combatConf?.maxHit ?? 1;
 
@@ -1081,12 +1382,40 @@ export function spawnEntities(zone: ZoneDefinition): WorldEntity[] {
       frozenTicks: 0,
     };
   });
+  // Lantern Shrine (shrines.ts): one interactive shrine per zone except
+  // the expedition arenas, appended here so zones.ts stays authored
+  // content and the shrine roster has a single source of truth.
+  const shrine = shrineInZone(zone.id);
+  if (shrine) {
+    entities.push({
+      id: shrine.id, name: shrine.name, emoji: "🏮",
+      tileX: shrine.x, tileY: shrine.y, type: "lantern_shrine",
+      examineText: shrine.lore,
+      combatLevel: 0, currentHp: 1, maxHp: 1, attackSpeed: 4, maxHit: 0,
+      attackLevel: 1, strengthLevel: 1, defenceLevel: 1,
+      aggressive: false, aggroRange: 0, wanderRange: 0, respawnTicks: 0,
+      spawnTileX: shrine.x, spawnTileY: shrine.y,
+      isDead: false, deadTicks: 0, isResource: false, isCombatNpc: false,
+      isInteractiveObject: true, isNpc: false, isBlocked: true,
+      depleted: false, depletedTicks: 0, chatterLines: [], frozenTicks: 0,
+      npcId: undefined, attackStyle: undefined, attackRange: undefined,
+      defBonus: 0, rangedDefBonus: 0, magicDefBonus: 0, isBoss: false,
+    });
+  }
+  return entities;
 }
 
 export function isBlocked(state: GameState, tx: number, ty: number): boolean {
   if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) return true;
   const key = `${tx},${ty}`;
   if (state.zone.blockedTiles.has(key)) return true;
+  // Unrevealed gloom gates seal the lantern secret alcoves. Once a
+  // placed lantern reveals a path it stays open (lantern.ts), so this
+  // can never re-seal under a hero standing in the alcove.
+  if (gloomGateAt(state.player.lantern, state.zoneId, tx, ty)) return true;
+  // Shadow stones bear weight only in the Gloom (sideways.ts): they
+  // seal each open zone's gloom secret in the waking world.
+  if (!state.player.sideways?.inGloom && shadowStoneAt(state.zoneId, tx, ty)) return true;
   for (const e of state.entities) {
     if (e.isBlocked && !e.depleted && !e.isDead && e.tileX === tx && e.tileY === ty) return true;
   }
@@ -1115,6 +1444,15 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
     }
     return [];
   }
+  // Tutorial safety: before the combat lesson (step 6) the Giant rat is
+  // aggressive (aggro 3) and sits beside the west smithy route. A goal
+  // walk that brushes its pit used to end in a fight the new hero never
+  // chose, so pathing keeps out of aggro range unless the goal itself is
+  // in there (the Combat Instructor stands next to the pit).
+  const tutorialRats = state.zoneId === "starter_isle" && (state.player.tutorialStep ?? 0) < 6
+    ? state.entities.filter(e => e.type === "giant_rat" && !e.isDead
+        && dist(gx, gy, e.tileX, e.tileY) > 3)
+    : [];
   const startKey = `${sx},${sy}`;
   const openSet = new Set<string>([startKey]);
   const cameFrom = new Map<string, string>();
@@ -1156,6 +1494,7 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
     ];
 
     for (const n of neighbors) {
+      if (tutorialRats.some(r => dist(n.x, n.y, r.tileX, r.tileY) <= 3)) continue;
       if (n.x !== gx || n.y !== gy) {
         if (isBlocked(state, n.x, n.y)) continue;
         // No diagonal corner-cutting through walls.
@@ -1182,6 +1521,55 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
   // Unreachable (or search budget spent): no path. The old straight-line
   // fallback walked the hero through walls and out of the zone.
   return [];
+}
+
+/**
+ * The Starter Isle objective the banner points at, as an entity id.
+ * Mirrors the Hud banner's sub-targets (raw shrimp -> range, copper ->
+ * tin -> furnace) so "Walk to Goal", the GOAL marker and the canvas
+ * arrival action can never disagree about where the hero is headed.
+ * Null off the island or once the ferry step is done.
+ */
+export function tutorialObjectiveEntityId(state: GameState): string | null {
+  if (state.zoneId !== "starter_isle") return null;
+  const player = state.player;
+  const step = player.tutorialStep ?? 0;
+  if (step === 0) return "tut_guide";
+  if (step === 1) return "tut_tree_1";
+  if (step === 2) {
+    return countItem(player, "raw_shrimp") > 0 || countItem(player, "raw_anchovies") > 0
+      ? "tut_cooking_range" : "tut_fish_spot";
+  }
+  if (step === 3) {
+    const hasCopper = countItem(player, "copper_ore") > 0;
+    const hasTin = countItem(player, "tin_ore") > 0;
+    if (hasCopper && hasTin) return "tut_furnace";
+    return hasCopper ? "tut_tin_rock" : "tut_copper_rock";
+  }
+  if (step === 4) return "tut_anvil";
+  if (step === 5) return "tut_combat";
+  if (step === 6) return "tut_rat_1";
+  if (step === 7) return "tut_dock";
+  return null;
+}
+
+export function tutorialObjectiveTarget(state: GameState): WorldEntity | null {
+  const id = tutorialObjectiveEntityId(state);
+  if (!id) return null;
+  return state.entities.find(e => e.id === id && !e.isDead) ?? null;
+}
+
+/**
+ * The entity a goal-walk arrival should act on: the objective itself, or
+ * a live same-type stand-in when the objective node is depleted (the
+ * marked tree can fall before it drops logs; the next tree still counts).
+ */
+export function tutorialObjectiveActTarget(state: GameState): WorldEntity | null {
+  const objective = tutorialObjectiveTarget(state);
+  if (!objective) return null;
+  if (!objective.depleted) return objective;
+  return state.entities.find(e => e.type === objective.type && !e.depleted && !e.isDead)
+    ?? objective;
 }
 
 export function recalcCombatLevel(player: PlayerState) {
@@ -1211,12 +1599,19 @@ export function addXp(player: PlayerState, skillName: string, xp: number) {
   // A NaN/negative grant must never corrupt a save or de-level a skill.
   if (!Number.isFinite(xp) || xp <= 0) return;
   const sk = skillName.toLowerCase();
+  // Roster skills only (24 + 3 oath). Grants to unlisted companion names
+  // (persuasion/survival/enchanting) used to create phantom skills that
+  // showed in totals, then vanished on reload because load restores the
+  // roster only. Promoting them is a content-count decision, not a grant.
+  if (!SKILLS.some(s => s.id === sk) && !NEW_SKILLS.some(s => s.id === sk)) return;
   if (!player.skills[sk]) player.skills[sk] = { xp: 0, level: 1 };
+  if (!Number.isFinite(player.skills[sk].xp)) player.skills[sk].xp = 0;
+  if (!Number.isFinite(player.skills[sk].level)) player.skills[sk].level = 1;
   const oldLevel = player.skills[sk].level;
   // Lore's displayed XP bonus (characterStats xpBonus, capped 25%) is real:
   // it applies to every grant, including Lore's own.
   const bonus = frac(playerDerivedStats(player).xpBonus) ?? 0;
-  player.skills[sk].xp += xp * (1 + Math.min(0.25, bonus));
+  player.skills[sk].xp += xp * difficultyFor(player.difficulty).xp * (1 + Math.min(0.25, bonus));
   const newLevel = getLevelForXp(player.skills[sk].xp);
   if (newLevel > oldLevel) {
     player.skills[sk].level = newLevel;
@@ -1327,12 +1722,718 @@ export function addChat(state: GameState, message: string, color = "#FFF") {
   if (state.chatLogs.length > 50) state.chatLogs.shift();
 }
 
-export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false) {
-  state.hitMarkers.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, timestamp: Date.now() });
+// ---- Lantern Oath actions (rules and data in lantern.ts) -----------------
+
+export function ensureLantern(player: PlayerState): LanternState {
+  if (!player.lantern) {
+    player.lantern = sanitizeLantern(undefined, (player.tutorialStep ?? 0) > 0);
+  }
+  return player.lantern;
+}
+
+/** Record a lantern relight/place for the canvas reveal sparkle. */
+export function markLanternReveal(state: GameState, x: number, y: number): void {
+  state.lanternReveal = { zoneId: state.zoneId, x, y, startedMs: Date.now() };
+}
+
+/** The Guide kindles the oath lantern. Idempotent; true only first time. */
+export function teachLantern(state: GameState): boolean {
+  const lantern = ensureLantern(state.player);
+  if (lantern.taught) return false;
+  lantern.taught = true;
+  lantern.lit = true;
+  unlockCodex(state, ["codex_lantern_oath"]);
+  addChat(state, "🏮 The Guide kindles your oath lantern. It lights the dark around you — tap Lantern in the Oaths tab (or the quick belt) to douse or relight it.", "#FFD98A");
+  addChat(state, `🏮 You can also set down up to ${MAX_PLACED} lanterns. A placed lantern reveals gloom-hidden paths nearby — try the dark grove north-west of here.`, "#FFD98A");
+  teachSideways(state);
+  addChat(state, `🏮 Lantern shrines (${LANTERN_SHRINES.length} across Eldmere) wake to a lit lantern: relight one to rest there, travel shrine to shrine, and wake there after death. The first stands by the altar north-east of here.`, "#FFD98A");
+  soundEngine.playLanternStinger("relight");
+  markLanternReveal(state, state.player.tileX, state.player.tileY);
+  return true;
+}
+
+export function toggleLantern(state: GameState): boolean {
+  const lantern = ensureLantern(state.player);
+  if (!lantern.taught) {
+    addChat(state, "🏮 You have no lit lantern yet. Speak to the Starter Isle Guide.", "#FF9800");
+    return false;
+  }
+  if (lantern.lit && state.player.sideways?.inGloom) {
+    addChat(state, "🌑 Your lit lantern is your anchor in the Gloom — step back before you douse it.", "#CE93D8");
+    return false;
+  }
+  lantern.lit = !lantern.lit;
+  if (lantern.lit) {
+    soundEngine.playLanternStinger("relight");
+    markLanternReveal(state, state.player.tileX, state.player.tileY);
+  }
+  addChat(state, lantern.lit
+    ? "🏮 You relight your oath lantern."
+    : "🏮 You douse your oath lantern. The dark closes in.", "#FFD98A");
+  return true;
+}
+
+/**
+ * Set a lantern down on the hero's tile. Reveals any gloom-hidden path
+ * whose gate is within PLACED_RADIUS, permanently.
+ */
+export function placeLantern(state: GameState): boolean {
+  if (state.player.sideways?.inGloom) {
+    addChat(state, "🌑 Placed lanterns belong to the waking world. Step back to set one down.", "#CE93D8");
+    return false;
+  }
+  const lantern = ensureLantern(state.player);
+  const { tileX, tileY } = state.player;
+  if (!lantern.taught) {
+    addChat(state, "🏮 You have no lantern to place yet. Speak to the Starter Isle Guide.", "#FF9800");
+    return false;
+  }
+  if (lantern.placed.some(p => p.zoneId === state.zoneId && p.x === tileX && p.y === tileY)) {
+    addChat(state, "🏮 A lantern already burns on this tile.", "#FF9800");
+    return false;
+  }
+  if (lantern.placed.length >= MAX_PLACED) {
+    addChat(state, `🏮 All ${MAX_PLACED} of your lanterns are placed. Stand beside one and tap Lantern to pick it back up.`, "#FF9800");
+    return false;
+  }
+  lantern.placed.push({ zoneId: state.zoneId, x: tileX, y: tileY });
+  soundEngine.playLanternStinger("place");
+  markLanternReveal(state, tileX, tileY);
+  noteLedger(state, "place_lantern");
+  addChat(state, `🏮 You set a lantern down (${lantern.placed.length}/${MAX_PLACED} placed). It lights ${PLACED_RADIUS} tiles around it.`, "#FFD98A");
+  for (const secret of secretsRevealedBy(lantern, state.zoneId, tileX, tileY)) {
+    lantern.revealed.push(secret.id);
+    addChat(state, `✨ The placed light burns the gloom away: a hidden path to ${secret.name} stands open.`, "#00E5FF");
+  }
+  return true;
+}
+
+/** Pick back up the nearest placed lantern within 2 tiles, same zone. */
+export function retrieveLantern(state: GameState): boolean {
+  if (state.player.sideways?.inGloom) {
+    addChat(state, "🌑 Your placed lanterns wait in the waking world. Step back to pick one up.", "#CE93D8");
+    return false;
+  }
+  const lantern = ensureLantern(state.player);
+  const { tileX, tileY } = state.player;
+  let best = -1; let bestDist = Infinity;
+  lantern.placed.forEach((p, i) => {
+    if (p.zoneId !== state.zoneId) return;
+    const d = tileDist(tileX, tileY, p.x, p.y);
+    if (d <= 2 && d < bestDist) { best = i; bestDist = d; }
+  });
+  if (best < 0) {
+    const elsewhere = lantern.placed.length;
+    addChat(state, elsewhere > 0
+      ? `🏮 No placed lantern within reach here (${elsewhere} placed elsewhere). Stand beside one to pick it up.`
+      : "🏮 You have no lantern placed. Tap Place to set one down.", "#FF9800");
+    return false;
+  }
+  lantern.placed.splice(best, 1);
+  addChat(state, `🏮 You pick the lantern back up (${lantern.placed.length}/${MAX_PLACED} placed). Revealed paths stay open.`, "#FFD98A");
+  return true;
+}
+
+/**
+ * Claim any lantern secret the hero is standing on. Called every tick;
+ * a full bag (no room for the coins) leaves the secret unclaimed.
+ */
+export function claimLanternSecrets(state: GameState): boolean {
+  const lantern = state.player.lantern;
+  if (!lantern?.taught) return false;
+  let claimedAny = false;
+  for (const secret of LANTERN_SECRETS) {
+    if (secret.zoneId !== state.zoneId || lantern.claimed.includes(secret.id)) continue;
+    if (state.player.tileX !== secret.x || state.player.tileY !== secret.y) continue;
+    if (!addToInventory(state.player, "coins", secret.coins)) {
+      addChat(state, `🏮 ${secret.name} holds ${secret.coins} coins, but your bag is full. Make room and step back in.`, "#FF9800");
+      continue;
+    }
+    lantern.claimed.push(secret.id);
+    addXp(state.player, "oathkeeping", secret.xp);
+    unlockCodex(state, ["codex_lantern_oath"]);
+    addChat(state, `🏮 ${secret.lore} (+${secret.coins} coins, +${secret.xp} Oathkeeping XP; ${lantern.claimed.length}/${LANTERN_SECRETS.length} lantern-gate secrets found)`, "#FFD98A");
+    claimedAny = true;
+  }
+  return claimedAny;
+}
+
+
+// ---- Step Sideways / Gloom Realm actions (rules and data in sideways.ts) --
+
+export function ensureSideways(player: PlayerState): SidewaysState {
+  if (!player.sideways) {
+    player.sideways = sanitizeSideways(undefined,
+      !!player.lantern?.taught || (player.tutorialStep ?? 0) > 0);
+  }
+  return player.sideways;
+}
+
+/** The Guide teaches the step. Idempotent; true only the first time. */
+export function teachSideways(state: GameState): boolean {
+  const sideways = ensureSideways(state.player);
+  if (sideways.taught) return false;
+  sideways.taught = true;
+  unlockCodex(state, ["codex_lantern_oath"]);
+  addChat(state, "🌑 The Guide raises the lantern sideways: \"With it lit, tap Step Sideways (or press G) and the world drains into the Gloom — same stones, stronger and richer creatures, secrets behind shadow stones.\"", "#CE93D8");
+  addChat(state, `🌑 "Stay too long and a Hollow Echo hunts you: warning at ${ECHO_WARN_TICKS} ticks (~90s), first Echo at ${ECHO_FIRST_TICKS} ticks (2.5 min), then every ${ECHO_INTERVAL_TICKS} ticks (~60s); safe zones (Starter Isle, Brindle, cottage, guild, farming) never raise pressure. Stepping back is always safe. Boss arenas refuse the step."`, "#CE93D8");
+  return true;
+}
+
+interface GloomOrig {
+  name: string; maxHp: number; maxHit: number; combatLevel: number;
+  aggressive: boolean; aggroRange: number;
+}
+
+/**
+ * Turn the zone's non-boss combat creatures into gloom variants
+ * (+50% HP, +25% max hit, +5 combat level, notice you from 3 tiles).
+ * HP ratio is preserved; originals ride on the entity (runtime only,
+ * entities are never saved) so stepping back restores them exactly.
+ * Bosses and practice dummies never change.
+ */
+export function applyGloomVariants(state: GameState): void {
+  for (const e of state.entities) {
+    if (!e.isCombatNpc || e.isBoss || e.type === "practice_dummy") continue;
+    if ((e as any).gloomVariant || (e as any).hollowEchoTier) continue;
+    (e as any).gloomOrig = {
+      name: e.name, maxHp: e.maxHp, maxHit: e.maxHit,
+      combatLevel: e.combatLevel, aggressive: e.aggressive, aggroRange: e.aggroRange,
+    } satisfies GloomOrig;
+    (e as any).gloomVariant = true;
+    const ratio = e.maxHp > 0 ? e.currentHp / e.maxHp : 1;
+    e.name = `Gloom ${e.name}`;
+    e.maxHp = Math.ceil(e.maxHp * GLOOM_HP_MULT);
+    e.currentHp = e.isDead ? 0 : Math.max(1, Math.ceil(ratio * e.maxHp));
+    e.maxHit = e.maxHit > 0
+      ? Math.max(e.maxHit + 1, Math.ceil(e.maxHit * GLOOM_MAXHIT_MULT)) : 0;
+    e.combatLevel += GLOOM_LEVEL_BONUS;
+    e.aggressive = true;
+    e.aggroRange = Math.max(e.aggroRange, GLOOM_AGGRO_RANGE);
+  }
+}
+
+/** Undo applyGloomVariants exactly (HP ratio preserved). */
+export function restoreGloomVariants(state: GameState): void {
+  for (const e of state.entities) {
+    const orig = (e as any).gloomOrig as GloomOrig | undefined;
+    if (!orig) continue;
+    const ratio = e.maxHp > 0 ? e.currentHp / e.maxHp : 1;
+    e.name = orig.name;
+    e.maxHp = orig.maxHp;
+    e.currentHp = e.isDead ? 0 : Math.max(1, Math.min(orig.maxHp, Math.ceil(ratio * orig.maxHp)));
+    e.maxHit = orig.maxHit;
+    e.combatLevel = orig.combatLevel;
+    e.aggressive = orig.aggressive;
+    e.aggroRange = orig.aggroRange;
+    delete (e as any).gloomOrig;
+    delete (e as any).gloomVariant;
+  }
+}
+
+/** Hollow Echoes alive in the zone right now. */
+export function hollowEchoesAlive(state: GameState): WorldEntity[] {
+  return state.entities.filter(e => (e as any).hollowEchoTier && !e.isDead);
+}
+
+function removeHollowEchoes(state: GameState): void {
+  state.entities = state.entities.filter(e => !(e as any).hollowEchoTier);
+}
+
+/**
+ * Leave the Gloom without moving zones: variants restore, Echoes
+ * cannot follow, targets/path clear. If the hero stands on shadow
+ * stones or inside a sealed pocket, the lantern sets them down on
+ * the pocket's solid-ground exit — stepping back can never strand.
+ */
+function exitGloom(state: GameState, nudgeToSolidGround: boolean): void {
+  const sideways = ensureSideways(state.player);
+  if (!sideways.inGloom) return;
+  sideways.inGloom = false;
+  restoreGloomVariants(state);
+  removeHollowEchoes(state);
+  state.path = [];
+  state.combatTargetId = null;
+  state.skillingTargetId = null;
+  if (nudgeToSolidGround) {
+    const { tileX, tileY } = state.player;
+    const secret = shadowStoneAt(state.zoneId, tileX, tileY)
+      ?? gloomPocketAt(state.zoneId, tileX, tileY);
+    if (secret) {
+      state.player.tileX = secret.exit.x;
+      state.player.tileY = secret.exit.y;
+      addChat(state, "🏮 The lantern sets you down on solid ground outside the shadow stones.", "#FFD98A");
+    }
+  }
+}
+
+/**
+ * The one verb: step sideways into the Gloom, or step back.
+ * Entering needs the lesson and a lit lantern, and boss arenas
+ * refuse. Stepping back is always allowed, even mid-fight.
+ */
+export function stepSideways(state: GameState): boolean {
+  const sideways = ensureSideways(state.player);
+  if (sideways.inGloom) {
+    exitGloom(state, true);
+    markSidewaysTransition(state, "out");
+    addChat(state, sideways.gloomTicks > 0
+      ? `🏮 You step back into the waking world. The Echoes cannot follow. (Pressure ${sideways.gloomTicks} ticks, fading ${PRESSURE_DECAY_PER_TICK} per tick.)`
+      : "🏮 You step back into the waking world. The Echoes cannot follow.", "#FFD98A");
+    return true;
+  }
+  if (!sideways.taught || !state.player.lantern?.taught) {
+    addChat(state, "🌑 You do not know the sideways step yet. Speak to the Starter Isle Guide.", "#FF9800");
+    return false;
+  }
+  if (!state.player.lantern.lit) {
+    addChat(state, "🌑 The step needs a lit lantern. Relight it first (Lantern button).", "#FF9800");
+    return false;
+  }
+  if (isBossArenaZone(state.zoneId)
+      || state.player.emberCave?.active || state.player.raidState?.active
+      || state.player.thornsRaidState?.active) {
+    addChat(state, "🌑 The arena's braziers pin this place to one layer — you cannot step sideways here. Step back outside the arena first.", "#FF9800");
+    return false;
+  }
+  sideways.inGloom = true; noteLedger(state, "step_sideways");
+  applyGloomVariants(state);
+  state.path = [];
+  state.combatTargetId = null;
+  state.skillingTargetId = null;
+  markSidewaysTransition(state, "in");
+  const secret = GLOOM_SECRETS.find(s => s.zoneId === state.zoneId);
+  const secretNote = secret && !sideways.gloomSecretsClaimed.includes(secret.id)
+    ? ` Shadow stones seal ${secret.name} somewhere in this zone.`
+    : "";
+  addChat(state, `🌑 You step sideways into the Gloom. Creatures here are stronger (+50% HP, +25% max hit) and richer (bonus coins = half their base HP). Warning at ${ECHO_WARN_TICKS} ticks, first Hollow Echo at ${ECHO_FIRST_TICKS}.${secretNote} Step back any time.`, "#CE93D8");
+  return true;
+}
+
+/** Claim the zone's gloom secret by standing on it in the Gloom. Once. */
+export function claimGloomSecrets(state: GameState): boolean {
+  const sideways = state.player.sideways;
+  if (!sideways?.inGloom) return false;
+  let claimedAny = false;
+  for (const secret of GLOOM_SECRETS) {
+    if (secret.zoneId !== state.zoneId || sideways.gloomSecretsClaimed.includes(secret.id)) continue;
+    if (state.player.tileX !== secret.x || state.player.tileY !== secret.y) continue;
+    if (!addToInventory(state.player, "coins", secret.coins)) {
+      addChat(state, `🌑 ${secret.name} holds ${secret.coins} coins, but your bag is full. Make room and step back in.`, "#FF9800");
+      continue;
+    }
+    sideways.gloomSecretsClaimed.push(secret.id);
+    sideways.gloomTicks += PRESSURE_PER_SECRET; // greed is noticed (printed)
+    addXp(state.player, "oathkeeping", secret.xp);
+    unlockCodex(state, ["codex_lantern_oath"]);
+    addChat(state, `🌑 ${secret.lore} (+${secret.coins} coins, +${secret.xp} Oathkeeping XP; ${sideways.gloomSecretsClaimed.length}/${GLOOM_SECRETS.length} gloom secrets found)`, "#CE93D8");
+    claimedAny = true;
+  }
+  return claimedAny;
+}
+
+/** Spawn one Hollow Echo hunter near the hero (reuses skeleton loot/AI). */
+export function spawnHollowEcho(state: GameState, tier: number): WorldEntity | null {
+  const player = state.player;
+  // Ring search 10..8 tiles out (research: spawn at least 8 tiles
+  // away, with the 25-tick warning as its telegraph); small zones
+  // fall back to nearer rings rather than failing to spawn.
+  let spot: { x: number; y: number } | null = null;
+  outer: for (let r = 10; r >= 3; r--) {
+    for (let dx = -r; dx <= r; dx++) {
+      for (let dy = -r; dy <= r; dy++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = player.tileX + dx, y = player.tileY + dy;
+        if (isBlocked(state, x, y)) continue;
+        if (state.entities.some(e => !e.isDead && e.tileX === x && e.tileY === y)) continue;
+        spot = { x, y };
+        break outer;
+      }
+    }
+  }
+  if (!spot) spot = { x: player.tileX, y: player.tileY };
+  const stats = hollowEchoStats(tier, player.combatLevel ?? 3);
+  const conf = COMBAT_NPCS.skeleton;
+  const echo: WorldEntity = {
+    id: `hollow_echo_${state.tick}_${tier}`,
+    name: tier > 1 ? `Hollow Echo (tier ${tier})` : "Hollow Echo",
+    emoji: "👻",
+    tileX: spot.x, tileY: spot.y,
+    type: "skeleton",
+    examineText: "A hunter the Gloom sends for heroes who stay too long. It cannot follow you back.",
+    combatLevel: stats.combatLevel,
+    currentHp: stats.maxHp, maxHp: stats.maxHp,
+    attackSpeed: conf?.attackSpeed ?? 4,
+    // Research damage cap: never more than a quarter of max HP a hit.
+    maxHit: Math.max(1, Math.min(stats.maxHit, Math.floor(player.maxHp * 0.25))),
+    attackLevel: stats.attackLevel,
+    strengthLevel: stats.strengthLevel,
+    defenceLevel: stats.defenceLevel,
+    npcId: "skeleton",
+    aggressive: true, aggroRange: 99, wanderRange: 0,
+    respawnTicks: 999999,
+    spawnTileX: spot.x, spawnTileY: spot.y,
+    isDead: false, deadTicks: 0,
+    isResource: false, isCombatNpc: true, isInteractiveObject: false,
+    isNpc: false, isBlocked: false, depleted: false, depletedTicks: 0,
+    attackStyle: "MELEE",
+    defBonus: conf?.defBonus ?? 5,
+    rangedDefBonus: conf?.rangedDefBonus ?? 10,
+    magicDefBonus: conf?.magicDefBonus ?? -10,
+    chatterLines: [],
+    isBoss: false, frozenTicks: 0,
+  };
+  (echo as any).hollowEchoTier = tier;
+  state.entities.push(echo);
+  return echo;
+}
+
+/** True when pressure crossed an Echo spawn threshold this tick. */
+function echoTierCrossed(prev: number, t: number): boolean {
+  if (t < ECHO_FIRST_TICKS) return false;
+  if (prev < ECHO_FIRST_TICKS) return true;
+  return Math.floor((prev - ECHO_FIRST_TICKS) / ECHO_INTERVAL_TICKS)
+    < Math.floor((t - ECHO_FIRST_TICKS) / ECHO_INTERVAL_TICKS);
+}
+/** Next 25-ticks-before-spawn warning point at or after t. */
+function nextEchoWarnAt(t: number): number {
+  const k = Math.max(1, Math.ceil((t + 25 - ECHO_FIRST_TICKS) / ECHO_INTERVAL_TICKS));
+  return ECHO_FIRST_TICKS + k * ECHO_INTERVAL_TICKS - 25;
+}
+
+/**
+ * Per-tick Gloom pressure. Called from tick.ts after movement.
+ * In the Gloom: claim secrets, count pressure, warn, spawn Echoes.
+ * Outside: pressure decays so flickering cannot reset the hunt.
+ */
+export function tickSideways(state: GameState): void {
+  const sideways = state.player.sideways;
+  if (!sideways?.taught) return;
+  if (!sideways.inGloom) {
+    // Decay toward 0 from either side (pressure or kill immunity).
+    if (sideways.gloomTicks > 0) {
+      sideways.gloomTicks = Math.max(0, sideways.gloomTicks - PRESSURE_DECAY_PER_TICK);
+    } else if (sideways.gloomTicks < 0) {
+      sideways.gloomTicks = Math.min(0, sideways.gloomTicks + PRESSURE_DECAY_PER_TICK);
+    }
+    return;
+  }
+  claimGloomSecrets(state);
+  if (isGloomSafeZone(state.zoneId)) return; // safe: pressure never rises
+  const prev = sideways.gloomTicks;
+  sideways.gloomTicks++;
+  const t = sideways.gloomTicks;
+  if (prev < ECHO_WARN_TICKS && t >= ECHO_WARN_TICKS) {
+    addChat(state, `🌑 The Gloom has noticed you. A Hollow Echo will hunt in ${ECHO_FIRST_TICKS - ECHO_WARN_TICKS} ticks (~${Math.round((ECHO_FIRST_TICKS - ECHO_WARN_TICKS) * 0.6)}s) — finish up or step back.`, "#FF9800");
+  } else if (t > ECHO_FIRST_TICKS && prev < nextEchoWarnAt(t) && t >= nextEchoWarnAt(t)) {
+    addChat(state, "🌑 Something is gathering in the Gloom — another Hollow Echo in 25 ticks (~15s). Step back to be safe.", "#FF9800");
+  }
+  // Crossing-based spawn: kill/secret pressure can jump over the exact
+  // threshold tick, and the Echo must still arrive.
+  if (echoTierCrossed(prev, t)) {
+    const tier = 1 + Math.floor((t - ECHO_FIRST_TICKS) / ECHO_INTERVAL_TICKS);
+    if (hollowEchoesAlive(state).length >= ECHO_MAX_ALIVE) {
+      addChat(state, `🌑 The Gloom strains to send another Hollow Echo, but ${ECHO_MAX_ALIVE} already hunt you. Step back!`, "#FF1744");
+    } else {
+      const echo = spawnHollowEcho(state, tier);
+      if (echo) {
+        addChat(state, `👻 A ${echo.name} slips sideways after you (Combat ${echo.combatLevel}, max hit ${echo.maxHit})! Step back and it cannot follow.`, "#FF1744");
+        soundEngine.playDangerWarning("void");
+      }
+    }
+  }
+}
+
+// ---- Lantern Shrine actions (rules and data in shrines.ts) ---------------
+
+/**
+ * Why shrine rest/travel is refused right now, or null when allowed.
+ * Printed verbatim in the shrine dialog so the rule is never hidden:
+ * no resting or travelling in the Gloom, in combat, while a boss fight
+ * is live (boss targeted, boss danger tiles pending, or a living boss
+ * within 8 tiles), or inside an active expedition.
+ */
+export function shrineBlocker(state: GameState, forRest = false): string | null {
+  const player = state.player;
+  // Travel is locked in the Gloom; resting at a lit shrine is how you
+  // step out of it (RESEARCH.md Lane 2), so rest skips this lock.
+  if (!forRest && player.sideways?.inGloom) {
+    return "The Gloom holds you here — step back into the light before travelling.";
+  }
+  if (player.emberCave?.active || player.raidState?.active || player.thornsRaidState?.active) {
+    return "An expedition is under way — finish or leave it before resting or travelling.";
+  }
+  const target = state.combatTargetId
+    ? state.entities.find(e => e.id === state.combatTargetId && !e.isDead)
+    : null;
+  if (target?.isBoss || state.dangerTiles.length > 0
+      || state.entities.some(e => e.isBoss && !e.isDead
+        && dist(player.tileX, player.tileY, e.tileX, e.tileY) <= 8)) {
+    return "A boss fight is live — shrines will not carry you out of it.";
+  }
+  if (target) return "You are in combat — break off the fight first.";
+  if (state.tick - (state.lastPlayerDamageTick ?? -99) < 5) {
+    return "You were just hit — catch your breath for a few seconds first.";
+  }
+  const aggro = state.entities.find(e => e.isCombatNpc && !e.isDead && e.aggressive
+    && dist(player.tileX, player.tileY, e.tileX, e.tileY) <= (e.aggroRange ?? 3));
+  if (aggro) return `${aggro.name} is hunting you — get clear before resting or travelling.`;
+  return null;
+}
+
+function besideShrine(state: GameState, shrineId: string) {
+  const shrine = shrineById(shrineId);
+  if (!shrine || shrine.zoneId !== state.zoneId
+      || dist(state.player.tileX, state.player.tileY, shrine.x, shrine.y) > 1) {
+    return null;
+  }
+  return shrine;
+}
+
+/**
+ * Discover and relight a shrine with the carried oath lantern. The
+ * lantern must be taught and lit; relighting also makes this shrine
+ * the wake point after death (changeable in the journal).
+ */
+export function relightShrine(state: GameState, shrineId: string): boolean {
+  const shrine = shrineById(shrineId);
+  if (!shrine) return false;
+  const sideways = ensureSideways(state.player);
+  if (isShrineLit(sideways, shrine.id)) {
+    addChat(state, `🏮 The ${shrine.name} already burns.`, "#FFD98A");
+    return false;
+  }
+  if (!besideShrine(state, shrineId)) {
+    addChat(state, `🏮 Stand beside the ${shrine.name} in ${shrine.zoneName} to relight it.`, "#FF9800");
+    return false;
+  }
+  const lantern = ensureLantern(state.player);
+  if (!lantern.taught) {
+    addChat(state, "🏮 The shrine is cold. Speak to the Starter Isle Guide to kindle your oath lantern first.", "#FF9800");
+    return false;
+  }
+  if (!lantern.lit) {
+    addChat(state, "🏮 Your oath lantern is doused — relight it, then touch its flame to the shrine.", "#FF9800");
+    return false;
+  }
+  if (state.player.sideways?.inGloom) {
+    addChat(state, "🏮 The Gloom drinks the flame. Step back into the light to relight a shrine.", "#FF9800");
+    return false;
+  }
+  sideways.shrinesLit.push(shrine.id);
+  sideways.respawnShrine = shrine.id;
+  sideways.taught = true;
+  unlockCodex(state, ["codex_lantern_oath"]);
+  soundEngine.playLanternStinger("relight");
+  markLanternReveal(state, shrine.x, shrine.y);
+  addChat(state, `🏮 You relight the ${shrine.name} (${sideways.shrinesLit.length}/${LANTERN_SHRINES.length} shrines lit). ${shrine.lore}`, "#FFD98A");
+  addChat(state, `🏮 Rest here to recover, travel to other lit shrines, and wake here after death — or choose Brindle Plaza in the journal.`, "#FFD98A");
+  saveGameState(state);
+  return true;
+}
+
+/**
+ * Rest at a lit shrine: Hitpoints, Oath Radiance, Special Attack and
+ * Run Energy refill to full (restored amounts printed), the zone's
+ * creatures return to their posts, and this becomes the wake shrine.
+ */
+export function restAtShrine(state: GameState, shrineId: string): boolean {
+  const shrine = shrineById(shrineId);
+  if (!shrine) return false;
+  const sideways = ensureSideways(state.player);
+  if (!isShrineLit(sideways, shrine.id)) {
+    addChat(state, `🏮 The ${shrine.name} is unlit — relight it with your oath lantern before resting.`, "#FF9800");
+    return false;
+  }
+  if (!besideShrine(state, shrineId)) {
+    addChat(state, `🏮 Stand beside the ${shrine.name} to rest.`, "#FF9800");
+    return false;
+  }
+  const blocker = shrineBlocker(state, true);
+  if (blocker) {
+    addChat(state, `🏮 ${blocker}`, "#FF9800");
+    return false;
+  }
+  const player = state.player;
+  const hp = Math.max(0, player.maxHp - player.hp);
+  const radiance = Math.max(0, player.maxPrayer - player.prayer);
+  const spec = Math.max(0, 100 - player.specEnergy);
+  const run = Math.max(0, 100 - player.runEnergy);
+  player.hp = player.maxHp;
+  player.prayer = player.maxPrayer;
+  player.specEnergy = 100;
+  player.runEnergy = 100;
+  player.frozenTicks = 0;
+  const flaskRefilled = refillOathFlask(state); ensureKindled(state).rallyPool=0;
+  sideways.respawnShrine = shrine.id;
+  const wasInGloom = sideways.inGloom;
+  // Rest steps you out of the Gloom and resets pressure (printed in
+  // SHRINE_RULES/GLOOM_RULES_TEXT): exitGloom restores variants and
+  // removes Hollow Echoes before ordinary creatures respawn below.
+  if (wasInGloom) {
+    exitGloom(state, true);
+    markSidewaysTransition(state, "out");
+  }
+  sideways.gloomTicks = 0;
+  // Ordinary creatures return to their posts (warned on the rest
+  // button); bosses, NPCs, resources and quest state never reset.
+  const freshSpawns = new Map(spawnEntities(state.zone, state.player.oathModes?.cycle ?? 0).map(e => [e.id, e]));
+  state.entities = state.entities.map(e =>
+    e.isCombatNpc && !e.isBoss && freshSpawns.has(e.id) ? freshSpawns.get(e.id)! : e);
+  state.combatTargetId = null;
+  state.skillingTargetId = null;
+  state.path = [];
+  state.dangerTiles = [];
+  soundEngine.playLanternStinger("relight");
+  markLanternReveal(state, shrine.x, shrine.y);
+  addChat(state, `🏮 You rest at the ${shrine.name}: +${hp} Hitpoints, +${radiance} Oath Radiance, +${spec}% Special Attack, +${run}% Run Energy, Oath Flask refilled (+${flaskRefilled} charges, ${player.oathFlaskCharges}/${flaskMaxFor((player.defeatedBosses??[]).length)}).${wasInGloom ? " The shrine light steps you out of the Gloom." : ""} Ordinary creatures return to their posts, and you will wake here after death.`, "#FFD98A");
+  saveGameState(state);
+  return true;
+}
+
+/**
+ * Fast travel from the lit shrine beside you to another lit shrine.
+ * Blocked in the Gloom/combat/boss/expedition (shrineBlocker), out of
+ * the Deep Emberwilds (wards), and by the usual zone entry gates.
+ */
+export function travelToShrine(state: GameState, destShrineId: string): boolean {
+  const dest = shrineById(destShrineId);
+  if (!dest) return false;
+  const sideways = ensureSideways(state.player);
+  const origin = shrineInZone(state.zoneId);
+  if (!origin || !besideShrine(state, origin.id)) {
+    addChat(state, "🏮 Shrine travel starts at a shrine — stand beside a lit one first.", "#FF9800");
+    return false;
+  }
+  if (!isShrineLit(sideways, origin.id)) {
+    addChat(state, `🏮 The ${origin.name} is unlit — relight it before travelling.`, "#FF9800");
+    return false;
+  }
+  if (!isShrineLit(sideways, dest.id)) {
+    addChat(state, `🏮 The ${dest.name} in ${dest.zoneName} is still dark. Find and relight it first.`, "#FF9800");
+    return false;
+  }
+  if (dest.id === origin.id) {
+    addChat(state, `🏮 You are already at the ${dest.name}.`, "#FFD98A");
+    return false;
+  }
+  if (origin.zoneId === "deep_emberwilds") {
+    addChat(state, "🚫 Deep Emberwilds wards jam shrine travel out! Head south past the boundary.", "#FF4444");
+    return false;
+  }
+  const blocker = shrineBlocker(state);
+  if (blocker) {
+    addChat(state, `🏮 ${blocker}`, "#FF9800");
+    return false;
+  }
+  if (!changeZone(state, dest.zoneId)) return false;
+  state.player.tileX = dest.arriveX;
+  state.player.tileY = dest.arriveY;
+  state.path = [];
+  state.combatTargetId = null;
+  state.skillingTargetId = null;
+  state.shrineProtectionUntilTick = state.tick + 5;
+  soundEngine.playLanternStinger("relight");
+  markLanternReveal(state, dest.x, dest.y);
+  addChat(state, `🏮 Shrine light carries you to the ${dest.name} in ${dest.zoneName}.`, "#FFD98A");
+  saveGameState(state);
+  return true;
+}
+
+/**
+ * Choose where death wakes you: any lit shrine, or null for Brindle
+ * Plaza. Relighting or resting at a shrine chooses it automatically.
+ */
+export function setRespawnShrine(state: GameState, shrineId: string | null): boolean {
+  const sideways = ensureSideways(state.player);
+  if (shrineId === null) {
+    sideways.respawnShrine = null;
+    addChat(state, "🏮 After death you will wake in Brindle Plaza. Your lit shrines stay lit.", "#FFD98A");
+    saveGameState(state);
+    return true;
+  }
+  const shrine = shrineById(shrineId);
+  if (!shrine || !isShrineLit(sideways, shrine.id)) {
+    addChat(state, "🏮 Only a lit shrine can be your wake point. Relight it first.", "#FF9800");
+    return false;
+  }
+  sideways.respawnShrine = shrine.id;
+  addChat(state, `🏮 After death you will wake at the ${shrine.name} in ${shrine.zoneName}.`, "#FFD98A");
+  saveGameState(state);
+  return true;
+}
+
+// ---- Step Sideways / Wisp Notes (rules and data in wisps.ts) -------------
+
+/**
+ * Record a step-sideways moment for the canvas transition wash and
+ * play its stinger through the existing mute/volume gate. Lane A
+ * calls this when the hero enters ("in") or leaves ("out") the
+ * Gloom; the state change itself is lane A's.
+ */
+export function markSidewaysTransition(state: GameState, direction: "in" | "out"): void {
+  state.sidewaysTransition = { direction, startedMs: Date.now() };
+  soundEngine.playSidewaysStinger(direction);
+}
+
+/**
+ * Read a Wisp Note. The hero must stand in the wisp's zone within
+ * WISP_READ_RADIUS tiles (the canvas walks the hero over first).
+ * Marks the note read once; re-reading is free and changes nothing.
+ * Returns the note and whether this was the first read, or null when
+ * the note is unknown or out of reach (with a chat hint).
+ */
+export function readWispNote(
+  state: GameState, wispId: string,
+): { note: WispNote; firstRead: boolean; healed: number } | null {
+  const note = wispById(wispId);
+  if (!note) return null;
+  if (note.zoneId !== state.zoneId
+      || tileDist(state.player.tileX, state.player.tileY, note.x, note.y) > WISP_READ_RADIUS) {
+    addChat(state, "🕯️ The wisp is too far to read. Step closer to its light.", "#CE93D8");
+    return null;
+  }
+  const sideways = ensureSideways(state.player);
+  const firstRead = !sideways.wispsRead.includes(note.id);
+  let healed = 0;
+  if (firstRead) {
+    sideways.wispsRead.push(note.id);
+    unlockCodex(state, ["codex_wisp_notes"]);
+    // Thank-the-wisp (research lane 3): first read of each note, ever,
+    // restores 5% of max HP — printed here and on the card, un-farmable
+    // because wispsRead is the ledger, and never mid-boss-fight.
+    const bossFight = state.entities.some(
+      e => e.id === state.combatTargetId && e.isBoss && !e.isDead);
+    if (!bossFight && state.player.hp > 0) {
+      healed = Math.min(state.player.maxHp - state.player.hp,
+        Math.ceil(state.player.maxHp * 0.05));
+      state.player.hp += healed;
+    }
+    addChat(state,
+      `🕯️ Wisp Note read (${wispReadCount(sideways)}/${WISP_NOTES.length}). `
+      + (healed > 0
+        ? `The wisp brightens: +${healed} HP (5% of max, once per note). `
+        : "First reads restore 5% of max HP, once per note. ")
+      + "Old Keeper lights, kept offline — the journal's Lore Codex counts them.",
+      "#B39DDB");
+  }
+  soundEngine.playWispChime(note.kind === "trickster");
+  return { note, firstRead, healed };
+}
+
+export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false, label?: string, kind?: HitMarker["kind"]) {
+  // Simultaneous splats on one tile (multi-hit specials, pack attacks) used
+  // to stack at the exact same pixel, hiding all but the last. Fan recent
+  // same-tile splats out deterministically.
+  const now = Date.now();
+  const recent = state.hitMarkers.filter(h => h.tileX === tileX && h.tileY === tileY && now - h.timestamp < 1000).length;
+  const fan = [[0, 0], [-16, -8], [16, -8], [-16, -22], [16, -22], [0, -30]] as const;
+  const [offsetX, offsetY] = fan[recent % fan.length];
+  state.hitMarkers.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, label, kind: kind ?? (isHeal?"heal":isSpec?"spec":label==="MISS"?"miss":label==="DODGED"?"dodged":"hit"), offsetX, offsetY, timestamp: now });
   if (state.hitMarkers.length > 30) state.hitMarkers.shift();
 }
 
-export function addDangerTile(state: GameState, x: number, y: number, explodeTick: number, damage: number, label: string, sourceNpcName: string) {
+export function addDangerTile(state: GameState, x: number, y: number, explodeTick: number, damage: number, label: string, sourceNpcName: string, sourceId?: string) {
   // One tile, one detonation: random-tile abilities (Magmaw vents,
   // Malakor spikes) could stack duplicates on the hero's tile and burst
   // through the telegraph damage cap in a single tick.
@@ -1342,9 +2443,10 @@ export function addDangerTile(state: GameState, x: number, y: number, explodeTic
     x,
     y,
     explodeTick,
+    windupTicks: Math.max(1, explodeTick - state.tick),
     damage,
     label,
-    sourceNpcName,
+    sourceNpcName, sourceId,
   });
 }
 
@@ -1431,7 +2533,13 @@ export function isRangedWeapon(player: PlayerState): boolean {
     ((w.attackRanged ?? 0) > 0 && !(w.attackSlash || w.attackCrush || w.attackStab)));
 }
 
-export function calcMaxHit(player: PlayerState): number {
+/** True when this entity is the player's assigned Slayer bounty target. */
+export function isSlayerTaskTarget(player: PlayerState, target?: { type?: string; npcId?: string } | null): boolean {
+  if (!target || !player.slayerTask) return false;
+  return player.slayerTask.monsterType === target.type || player.slayerTask.monsterType === target.npcId;
+}
+
+export function calcMaxHit(player: PlayerState, target?: WorldEntity | null): number {
   const ranged = weaponIsRanged(player);
   const level = getSkillLevel(player, ranged ? "ranged" : "strength");
   // Rolled affixes carry attackPower, not strengthBonus; count both or the
@@ -1445,6 +2553,15 @@ export function calcMaxHit(player: PlayerState): number {
   }
   if (player.combatBoost && (player.combatBoost.stat === "COMBAT" || player.combatBoost.stat === "STRENGTH")) {
     maxHit = Math.max(maxHit + 1, Math.floor(maxHit * 1.15));
+  }
+  // Slayer level and the Hunter's Helm only help against the assigned
+  // bounty (the helm's printed +15% used to do nothing, and Slayer level
+  // itself was read nowhere).
+  if (isSlayerTaskTarget(player, target)) {
+    const slayerBonus = Math.min(0.10, Math.max(0, getSkillLevel(player, "slayer") - 1) * 0.001);
+    const helmBonus = player.equipment.HEAD === "slayer_helmet" ? 0.15 : 0;
+    const total = slayerBonus + helmBonus;
+    if (total > 0) maxHit = Math.max(maxHit + 1, Math.ceil(maxHit * (1 + total)));
   }
   return maxHit;
 }
@@ -1499,6 +2616,203 @@ export function hasSpecialAttackEffect(itemId: string): boolean {
   return !!SPECIAL_ATTACKS[itemId];
 }
 
+
+export function setDifficulty(state:GameState,id:DifficultyId):boolean{
+ const clamped=clampDifficultyForMode(ensureOathModes(state.player).mode,id) as DifficultyId;
+ const d=DIFFICULTIES.find(x=>x.id===clamped); if(!d)return false;
+ if(clamped!==id) addChat(state,"🌑 Ashen Oath heroes cannot use Story difficulty.","#FF9800");
+ state.player.difficulty=d.id;
+ addChat(state,`⚙️ Difficulty: ${d.name} — damage taken ×${d.damageTaken}, dealt ×${d.damageDealt}, loot ×${d.loot}, XP ×${d.xp}. Applies from the next hit.`,"#FFD98A");
+ saveGameState(state); return true;
+}
+export function ensureKindled(state:GameState):KindledState{ if(!state.kindled) state.kindled=freshKindled(); return state.kindled; }
+export function ensureDeepening(state:GameState):DeepeningState{ state.player.deepening=sanitizeDeepening(state.player.deepening,state.player.defeatedBosses??[]); return state.player.deepening; }
+export function ensureOathModes(player:PlayerState):OathModesState{ player.oathModes=sanitizeOathModes(player.oathModes,{heroName:player.name,heroClass:player.class}); return player.oathModes; }
+export function noteLedger(state:GameState,deed:LedgerDeed){ const r=recordLedgerDeed(state.player.ledgers??defaultLedgerState(),deed,state.zoneId); if(r.recorded) state.player.ledgers=r.state; }
+export function noteLedgerVisit(state:GameState,zoneId:string){ const r=recordLedgerVisit(state.player.ledgers??defaultLedgerState(),zoneId); if(r.recorded) state.player.ledgers=r.state; }
+export function ledgerSnapshot(state:GameState){ const p=state.player; return {...p,zoneId:state.zoneId,factionRep:{lantern_keepers:factionRepFor(p,"lantern_keepers"),iron_vow:factionRepFor(p,"iron_vow"),sylvan_concord:factionRepFor(p,"sylvan_concord")}}; }
+export function claimLedgerPerk(state:GameState,regionId:string,tier:LedgerTierId):boolean{
+ const p=state.player; const r=claimLedgerTier(ledgerSnapshot(state) as any,p.ledgers??defaultLedgerState(),regionId,tier);
+ if(!r.ok||!r.reward){ if(r.reason)addChat(state,`📒 ${r.reason}`,"#FF9800"); return false; }
+ p.ledgers=r.state;
+ if(!addToInventory(p,"coins",r.reward.coins)) p.bank["coins"]=(p.bank["coins"]??0)+r.reward.coins;
+ addXp(p,"oathkeeping",r.reward.oathkeepingXp);
+ if(r.reward.flaskRefill) refillOathFlask(state);
+ if(r.reward.title&&!p.titles.includes(r.reward.title)){p.titles.push(r.reward.title);addChat(state,`👑 NEW TITLE UNLOCKED: "${r.reward.title}"!`,"#E040FB");}
+ addChat(state,`📒 ${r.reward.regionName} ${LEDGER_TIER_LABEL[tier]} ledger complete: ${r.reward.perkText}.`,"#FFD98A");
+ soundEngine.playQuestCompleteFanfare(); saveGameState(state); return true;
+}
+export function applyExpeditionScaling(state:GameState):void{
+ const run=ensureDeepening(state).activeRun; if(!run||run.depth<=1) return;
+ if(state.zoneId!==expeditionDef(run.expeditionId).zoneId) return;
+ const affixes=affixesFor(run.expeditionId,run.depth);
+ for(const e of state.entities){ if(!e.isCombatNpc||(e as any).deepeningScaled) continue;
+  const sc=scaleExpeditionStats({hp:e.maxHp,maxHit:e.maxHit,combatLevel:e.combatLevel,attackSpeed:e.attackSpeed,defBonus:e.defBonus??0,rangedDefBonus:e.rangedDefBonus??0,magicDefBonus:e.magicDefBonus??0,aggroRange:e.aggroRange},run.depth,affixes);
+  e.maxHp=sc.hp; e.currentHp=sc.hp; e.maxHit=sc.maxHit; e.combatLevel=sc.combatLevel; e.attackSpeed=sc.attackSpeed;
+  e.defBonus=sc.defBonus; e.rangedDefBonus=sc.rangedDefBonus; e.magicDefBonus=sc.magicDefBonus; e.aggroRange=sc.aggroRange;
+  if(e.isBoss) e.poiseMax=Math.ceil(poisePoolFor(sc.hp)*sc.poiseMult);
+  (e as any).deepeningScaled=run.depth;
+ }
+}
+export function startExpeditionRun(state:GameState,id:ExpeditionId,depth:number):boolean{
+ const r=beginExpeditionRun(ensureDeepening(state),id,depth,state.tick);
+ if(!r.ok){ addChat(state,`🗝️ ${r.reason??"That key cannot open this depth."}`,"#FF9800"); return false; }
+ state.player.deepening=r.state; applyExpeditionScaling(state); saveGameState(state); return true;
+}
+export function abandonRun(state:GameState):boolean{
+ if(!ensureDeepening(state).activeRun) return false;
+ state.player.deepening=abandonExpeditionRun(ensureDeepening(state));
+ addChat(state,"🗝️ Expedition run abandoned — your key is unchanged.","#FFD98A"); saveGameState(state); return true;
+}
+/** Grant scaled chest if a run for this expedition is active; returns true if handled. */
+export function finishRunChest(state:GameState,id:ExpeditionId):boolean{
+ const d=ensureDeepening(state); if(!d.activeRun||d.activeRun.expeditionId!==id) return false;
+ const r=finishExpeditionRun(d,{cleared:true,tick:state.tick});
+ if(!r) return false;
+ state.player.deepening=r.state;
+ const p=state.player, rw=r.reward;
+ if(rw.coins>0&&!addToInventory(p,"coins",rw.coins)) p.bank["coins"]=(p.bank["coins"]??0)+rw.coins;
+ if(rw.brew>0&&!addToInventory(p,"dawnlight_brew_4",rw.brew)) p.bank["dawnlight_brew_4"]=(p.bank["dawnlight_brew_4"]??0)+rw.brew;
+ if(rw.superPotion>0&&!addToInventory(p,"super_combat_potion",rw.superPotion)) p.bank["super_combat_potion"]=(p.bank["super_combat_potion"]??0)+rw.superPotion;
+ addChat(state,gradeLine(r),"#FFD700"); saveGameState(state); return true;
+}
+export function chooseBossRemnant(state:GameState,bossId:string,remnantId:string):boolean{
+ const r=chooseRemnant(ensureDeepening(state),bossId,remnantId);
+ if(!r.ok){ if(r.reason)addChat(state,`🪨 ${r.reason}`,"#FF9800"); return false; }
+ state.player.deepening=r.state;
+ if(r.remnant) addChat(state,`🪨 Remnant chosen: ${r.remnant.name} — ${r.remnant.printed}`,"#FFD700");
+ saveGameState(state); return true;
+}
+export function setRemnantAttuned(state:GameState,remnantId:string,attune:boolean):boolean{
+ if(attune){ const r=attuneRemnant(ensureDeepening(state),remnantId);
+   if(!r.ok){ addChat(state,`🪨 ${r.reason==="attuned-full"?"Three remnants already attuned — unattune one first.":"You do not own that remnant."}`,"#FF9800"); return false; }
+   state.player.deepening=r.state;
+ } else state.player.deepening=unattuneRemnant(ensureDeepening(state),remnantId);
+ saveGameState(state); return true;
+}
+export function swearSecondOath(state:GameState):{ok:boolean;message:string}{
+ const oath=ensureOathModes(state.player);
+ const gate=canEnterSecondOath(oath,storyComplete(state.player));
+ if(!gate.ok) return {ok:false,message:(gate as any).message};
+ if(!saveGameState(state)) return {ok:false,message:"Save failed — Second Oath not sworn. Export your save first."};
+ const beforeText=readSaveText(); if(!beforeText) return {ok:false,message:"Could not read your save — nothing changed."};
+ let before:any; try{before=JSON.parse(beforeText);}catch{return {ok:false,message:"Save unreadable — nothing changed."};}
+ const zone=getZone("brindle_mainland");
+ const after=applySecondOath(before,{now:Date.now(),wake:{zoneId:"brindle_mainland",tileX:zone.spawnTileX,tileY:zone.spawnTileY}});
+ if(!after) return {ok:false,message:"Second Oath transform refused — nothing changed."};
+ const verified=verifySecondOathTransform(before,after);
+ if(!verified.ok) return {ok:false,message:`Safety check failed (${(verified as any).problem}) — nothing changed.`};
+ suspendAutosave();
+ if(!snapshotCurrentSave()){resumeAutosave();return {ok:false,message:"Backup snapshot failed — nothing changed."};}
+ if(!writeMainSaveVerified(JSON.stringify(after))){
+   writeMainSaveVerified(beforeText); resumeAutosave();
+   return {ok:false,message:"Write failed — your pre-oath hero was restored."};
+ }
+ if(typeof location!=="undefined") location.reload();
+ return {ok:true,message:"Second Oath sworn."};
+}
+export function ashenDeath(state:GameState):void{
+ const oath=ensureOathModes(state.player); const p=state.player;
+ const ctx={heroName:p.name,heroClass:p.class,combatLevel:p.combatLevel,totalLevel:Object.values(p.skills??{}).reduce((a:any,s:any)=>a+(s?.level??0),0),questPoints:p.questPoints??0,mainQuestsDone:0,zoneId:state.zoneId,cause:"the Gloom took the last light"};
+ const death=planAshenDeath(oath,ctx as any,Date.now());
+ if(!death) return;
+ saveGameState(state); suspendAutosave();
+ try{
+   const raw=typeof localStorage!=="undefined"?localStorage.getItem(MEMORIAL_HALL_KEY):null;
+   const hall=appendMemorial(sanitizeMemorialHall(raw?JSON.parse(raw):null),death.memorial);
+   if(typeof localStorage!=="undefined") localStorage.setItem(MEMORIAL_HALL_KEY,JSON.stringify(hall));
+ }catch{}
+ const text=readSaveText();
+ if(text){ try{ const save=JSON.parse(text); save.hp=0; save.oathModes=death.state;
+   if(!writeMainSaveVerified(JSON.stringify(save))) writeMainSaveVerified(JSON.stringify(save));
+ }catch{} }
+ p.oathModes=death.state; p.hp=0;
+ addChat(state,`🌑 ${p.name} has fallen. The Ashen Oath is ended — the Hall of the Fallen remembers.`,"#FF4444");
+ soundEngine.playPlayerDeath();
+}
+
+export function armParry(state:GameState,wide=false):boolean{
+ const k=ensureKindled(state),p=state.player;
+ if(p.hp<=0||(p.frozenTicks??0)>0||!p.lantern?.taught||state.tick<k.parryReadyTick) return false;
+ k.parryArmedTick=state.tick; k.parryArmedUntilTick=state.tick+(wide?PARRY_WINDOW_WIDE_TICKS:PARRY_WINDOW_TICKS);
+ k.parryReadyTick=state.tick+PARRY_WHIFF_COOLDOWN;
+ addChat(state,`🛡️ Lantern Parry armed for ${wide?PARRY_WINDOW_WIDE_TICKS:PARRY_WINDOW_TICKS} ticks.`,"#FFD98A");
+ return true;
+}
+export function refillOathFlask(state:GameState):number{
+ const max=flaskMaxFor((state.player.defeatedBosses??[]).length);
+ const before=state.player.oathFlaskCharges??max;
+ state.player.oathFlaskCharges=max; return Math.max(0,max-before);
+}
+export function drinkOathFlask(state:GameState):boolean{
+ const k=ensureKindled(state),p=state.player;
+ const max=flaskMaxFor((p.defeatedBosses??[]).length);
+ if(p.oathFlaskCharges===undefined)p.oathFlaskCharges=max;
+ if(p.hp<=0||p.hp>=p.maxHp||p.oathFlaskCharges<=0||state.tick<k.flaskReadyTick){
+   addChat(state,p.oathFlaskCharges<=0?"🧪 Oath Flask empty — rest at a shrine, inn or cottage bed to refill.":"🧪 Oath Flask not ready / already full HP; no charge spent.","#FF9800"); return false;}
+ p.oathFlaskCharges--; k.flaskReadyTick=state.tick+FLASK_COOLDOWN_TICKS;
+ const heal=Math.min(flaskHealFor(p.maxHp),p.maxHp-p.hp); p.hp+=heal;
+ k.rallyPool=Math.min(k.rallyPool,Math.max(0,p.maxHp-p.hp));
+ addHitMarker(state,p.tileX,p.tileY,heal,true,false,undefined,"heal");
+ addChat(state,`🧪 Oath Flask +${heal} HP (${p.oathFlaskCharges}/${max} charges left).`,"#A5D6A7");
+ soundEngine.playPickup(); return true;
+}
+/** Central combat damage to hero: parry -> rally record -> hp -> death. Returns applied. */
+export function damagePlayer(state:GameState,dmg:number,source?:WorldEntity|null,label?:string,cap?:number):number{
+ const p=state.player,k=ensureKindled(state);
+ if(dmg<=0||p.hp<=0) return 0;
+ dmg=Math.max(1,Math.round(dmg*difficultyFor(p.difficulty).damageTaken)); if(cap!==undefined)dmg=Math.min(dmg,cap);
+ if(state.tick>k.parryArmedTick&&state.tick<=k.parryArmedUntilTick){
+   k.parryArmedUntilTick=-1; k.parryReadyTick=state.tick+PARRY_SUCCESS_COOLDOWN;
+   k.kindledUntilTick=state.tick+KINDLED_EXPIRY_TICKS; k.flashUntilMs=Date.now()+450;
+   p.specEnergy=Math.min(100,(p.specEnergy??0)+PARRY_SPEC_GAIN);
+   if(source&&!source.isDead){source.frozenTicks=Math.max(source.frozenTicks??0,PARRY_STAGGER_TICKS);
+     if(source.isBoss) gainPoise(state,source,25,true);}
+   addHitMarker(state,p.tileX,p.tileY,0,false,false,"PARRIED","parried");
+   addChat(state,`🛡️ PARRIED${label?` ${label}`:""}! Attacker staggered ${PARRY_STAGGER_TICKS} ticks, +${PARRY_SPEC_GAIN}% Special Attack — you are Kindled (+50% next landed hit).`,"#FFD700");
+   soundEngine.playKindledStinger("parry"); return 0;
+ }
+ k.rallyPool=Math.min(Math.ceil(p.maxHp/2),k.rallyPool+dmg,Math.max(0,p.maxHp-Math.max(0,p.hp-dmg)));
+ k.rallyUntilTick=state.tick+RALLY_WINDOW_TICKS;
+ state.lastPlayerDamageTick=state.tick;
+ p.hp-=dmg; addXp(p,"endurance",dmg*2);
+ addHitMarker(state,p.tileX,p.tileY,dmg,false,false,undefined,"player");
+ if(p.hp<=0){p.hp=0;handlePlayerDeath(state);}
+ return dmg;
+}
+export function gainPoise(state:GameState,target:WorldEntity,gain:number,fromParry=false):boolean{
+ if(!target.isBoss||target.isDead||target.currentHp<=0) return false;
+ if(target.poiseMax===undefined){target.poiseMax=poisePoolFor(target.maxHp);target.poise=0;target.poiseBreaks=0;}
+ if((target.poiseBreaks??0)>=POISE_MAX_BREAKS) return false;
+ if(!fromParry&&((target.frozenTicks??0)>0||state.tick<(target.poiseGraceUntilTick??0))) return false;
+ target.poise=(target.poise??0)+gain; target.lastPoiseTick=state.tick;
+ if(target.poise>=target.poiseMax&&target.currentHp>0){
+   target.poiseBreaks=(target.poiseBreaks??0)+1;
+   target.poise=0; target.poiseMax=Math.min(poisePoolFor(target.maxHp)*2,Math.ceil(target.poiseMax*1.25));
+   target.frozenTicks=Math.max(target.frozenTicks??0,POISE_KNEEL_TICKS);
+   target.poiseGraceUntilTick=state.tick+POISE_GRACE_TICKS;
+   ensureKindled(state).kindledUntilTick=state.tick+KINDLED_EXPIRY_TICKS;
+   addHitMarker(state,target.tileX,target.tileY,0,false,false,"POISE BREAK","poise");
+   addChat(state,`⚖️ POISE BREAK! ${target.name} kneels for ${POISE_KNEEL_TICKS} ticks — you are Kindled (+50% next landed hit).`,"#FFD700");
+   soundEngine.playKindledStinger("poise"); return true;
+ }
+ return false;
+}
+function kindledBoost(state:GameState,damage:number):{damage:number;used:boolean}{
+ const k=ensureKindled(state);
+ if(damage>0)damage=Math.max(1,Math.round(damage*difficultyFor(state.player.difficulty).damageDealt));
+ if(damage>0&&state.tick<=k.kindledUntilTick){k.kindledUntilTick=-1;return{damage:Math.ceil(damage*KINDLED_BONUS),used:true};}
+ return{damage,used:false};
+}
+function rallyOnLandedHit(state:GameState,total:number,isDummy:boolean){
+ if(total<=0||isDummy)return; const k=ensureKindled(state),p=state.player;
+ if(k.rallyPool>0&&state.tick<=k.rallyUntilTick){
+  const heal=Math.min(Math.ceil(k.rallyPool/2),Math.max(0,p.maxHp-p.hp));
+  if(heal>0){p.hp+=heal;k.rallyPool-=heal;addHitMarker(state,p.tileX,p.tileY,heal,true,false,`RALLY +${heal}`,"heal");
+   addChat(state,`🔥 Ember Rally won back ${heal} HP (${k.rallyPool} ember HP left).`,"#FFAB91"); soundEngine.playKindledStinger("rally");}
+ }
+}
+
 export function playerAttackNpc(state: GameState, target: WorldEntity) {
   if (target.isDead) return;
   const player = state.player;
@@ -1535,7 +2849,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     }
   }
 
-  const baseMaxHit = calcMaxHit(player);
+  const baseMaxHit = calcMaxHit(player, target);
   const maxHit = Math.floor(baseMaxHit * damageMult);
   const baseHitChance = calcHitChance(player, target);
   const hitChance = Math.min(0.98, baseHitChance * accuracyMult);
@@ -1543,11 +2857,15 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
   let totalDamage = 0;
   for (let i = 0; i < hitCount; i++) {
     let damage = 0;
-    if (Math.random() < hitChance) {
+    // A failed accuracy roll reads MISS; a landed 0 stays "0". Before, both
+    // showed the same blue 0 and the player could not tell them apart.
+    const missed = !(Math.random() < hitChance);
+    if (!missed) {
       damage = Math.floor(Math.random() * (maxHit + 1));
     }
     const crit = applyPlayerCrit(player, damage);
     damage = crit.damage;
+    const kb = kindledBoost(state, damage); damage = kb.damage; if(kb.used) addChat(state,"🔥 Kindled hit +50%!","#FFD700"); (state as any)._kindledUsed=(state as any)._kindledUsed||kb.used;
     if (crit.crit) addChat(state, `💥 Critical hit on ${target.name} for ${damage}!`, "#FFEE33");
     // XP/healing count damage actually dealt, not overkill on a corpse,
     // and later spec hits do not strike a target already dead.
@@ -1555,7 +2873,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     target.currentHp -= applied;
     totalDamage += applied;
     damage = applied;
-    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit);
+    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit, missed ? "MISS" : crit.crit&&damage>0?"CRIT":undefined, crit.crit&&damage>0?"crit":isSpecHit?"spec":missed?"miss":"hit");
 
     // Special attacks that drain life or run energy.
     const specFx = isSpecHit && weapon ? SPECIAL_ATTACKS[weapon.id] : undefined;
@@ -1572,6 +2890,9 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     if (target.currentHp <= 0) break;
   }
 
+  { const isDummyT=target.type==="practice_dummy"||target.type==="poh_dummy";
+    if(totalDamage>0&&!isDummyT){ gainPoise(state,target,poiseGainFor(weapon?.attackSpeedTicks??4,totalDamage,isSpecHit,!!(state as any)._kindledUsed)); rallyOnLandedHit(state,totalDamage,false); }
+    (state as any)._kindledUsed=false; }
   soundEngine.playAttackSound(isSpecHit ? "spec" : (weapon?.attackRanged ? "ranged" : "melee"));
   if (totalDamage > 0) {
     soundEngine.playHitSound(isSpecHit, false);
@@ -1641,6 +2962,7 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
   if (hit) {
     damage = Math.floor(Math.random() * (maxDamage + 1));
     damage = applyPlayerCrit(player, damage).damage;
+    damage = kindledBoost(state, damage).damage;
     damage = Math.min(damage, Math.max(0, target.currentHp));
   }
   target.currentHp -= damage;
@@ -1650,7 +2972,8 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
     target.frozenTicks = target.isBoss ? Math.min(3, spell.freezeTicks) : spell.freezeTicks;
   }
   soundEngine.playMagicCast(spell.sound);
-  addHitMarker(state, target.tileX, target.tileY, damage, false, spellId !== "wind_strike");
+  addHitMarker(state, target.tileX, target.tileY, damage, false, false, hit ? undefined : "MISS", hit?"hit":"miss");
+  if(damage>0&&!(target.type==="practice_dummy"||target.type==="poh_dummy")){gainPoise(state,target,poiseGainFor(5,damage,false,false,true));rallyOnLandedHit(state,damage,false);}
   const isDummy = target.type === "practice_dummy" || target.type === "poh_dummy";
   if (!isDummy) {
     addXp(player, "magic", damage * 4 + spell.baseXp);
@@ -1682,6 +3005,11 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
 export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
   const player = state.player;
   if (player.hp <= 0) return;
+  // Shrine spawn protection: 5 ticks after shrine travel / death wake.
+  if (state.tick < (state.shrineProtectionUntilTick ?? 0)) {
+    addHitMarker(state, player.tileX, player.tileY, 0, false, false, "SHELTERED");
+    return;
+  }
 
   // Boss Dragonfire handling for Embermaw
   if (npc.type === "boss_embermaw" || npc.type === "boss_elvarg") {
@@ -1694,11 +3022,8 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
       addChat(state, "🔥 EMBERMAW'S DRAGONFIRE ROASTS YOU! Equip an Dragonscale Shield!", "#FF1744");
     }
     damage = mitigatePlayerDamage(player, damage, "fire");
-    player.hp -= damage;
-    if (damage > 0) addXp(player, "endurance", damage * 2); // companion skill
     soundEngine.playHitSound(false, true);
-    addHitMarker(state, player.tileX, player.tileY, damage);
-    if (player.hp <= 0) { player.hp = 0; handlePlayerDeath(state); }
+    damagePlayer(state, damage, npc, "dragonfire");
     return;
   }
 
@@ -1710,8 +3035,13 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
   if (dodged) addXp(player, "wardcraft", 4); // Wardcraft trains by warding blows
   const npcHitChance = Math.max(0.25, Math.min(0.9,
     0.6 + ((npc.attackLevel ?? 1) - getSkillLevel(player, "defence")) * 0.003));
-  if (!dodged && Math.random() < npcHitChance) {
-    damage = Math.floor(Math.random() * (npc.maxHit + 1));
+  let missed = false;
+  if (!dodged) {
+    if (Math.random() < npcHitChance) {
+      damage = Math.floor(Math.random() * (npc.maxHit + 1));
+    } else {
+      missed = true;
+    }
   }
   const styleKey = npc.attackStyle === "RANGED" ? "defenceRanged"
     : npc.attackStyle === "MAGIC" ? "defenceMagic" : "defenceMelee";
@@ -1720,16 +3050,11 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
     damage = Math.max(0, damage - Math.floor(defBonus / 10));
   }
   damage = mitigatePlayerDamage(player, damage);
-  player.hp -= damage;
-  if (damage > 0) {
-    addXp(player, "endurance", damage * 2); // companion skill, food/HP-bound
-    soundEngine.playHitSound(false, true);
-  }
-  addHitMarker(state, player.tileX, player.tileY, damage);
-  if (player.hp <= 0) {
-    player.hp = 0;
-    handlePlayerDeath(state);
-  }
+  if (damage > 0) soundEngine.playHitSound(false, true);
+  if (dodged || missed || damage <= 0) {
+    addHitMarker(state, player.tileX, player.tileY, 0, false, false,
+      dodged ? "DODGED" : "MISS", dodged ? "dodged" : "miss");
+  } else damagePlayer(state, damage, npc);
 }
 
 function handleNpcDeath(state: GameState, npc: WorldEntity) {
@@ -1740,6 +3065,10 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   const config = COMBAT_NPCS[npc.npcId ?? npc.type];
   if (!config) return;
   addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
+  recordBossDefeat(state, npc.type);
+  { const rem=onBossDefeated(ensureDeepening(state),npc.type); state.player.deepening=rem.state;
+    if(rem.outcome==="choice-pending") addChat(state,`🪨 ${bossCodexEntry(npc.type)?.name??npc.name} leaves two remnants — choose 1 of 2 in Journal → Deepening. Defeat it again to earn the other.`,"#FFD700");
+    if(rem.outcome==="earned-other"&&rem.remnant) addChat(state,`🪨 Remnant earned: ${rem.remnant.name} — ${rem.remnant.printed}`,"#FFD700"); }
   // Hunting (companion skill): tracking/quarry knowledge from every kill,
   // paced by the same kills that pace combat/Slayer.
   addXp(state.player, "hunting", Math.max(1, Math.floor(config.hp * 0.5)));
@@ -1808,9 +3137,74 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
     }
   }
 
+  // Gloom kills pay richer (printed): variants drop bonus coins of
+  // half their base HP; a Hollow Echo pays 25 per tier + combat level.
+  const echoTier = (npc as any).hollowEchoTier as number | undefined;
+  if (echoTier) {
+    const bonus = hollowEchoBonusCoins(echoTier, state.player.combatLevel ?? 3);
+    if (addToInventory(state.player, "coins", bonus)) {
+      addChat(state, `👻 The Hollow Echo unravels into ${bonus} bonus coins.`, "#CE93D8");
+    }
+    // Victory buys a real window (research): pressure resets and the
+    // next 200 ticks are immune, stored as negative gloomTicks.
+    if (state.player.sideways) {
+      state.player.sideways.gloomTicks = -ECHO_KILL_IMMUNITY_TICKS;
+      addChat(state, `🌑 The Gloom loses your scent: pressure reset, ${ECHO_KILL_IMMUNITY_TICKS} ticks (~2 min) of immunity.`, "#CE93D8");
+    }
+  } else if ((npc as any).gloomVariant) {
+    const bonus = gloomBonusCoins(config.hp);
+    if (addToInventory(state.player, "coins", bonus)) {
+      addChat(state, `🌑 Gloom-rich kill: +${bonus} bonus coins.`, "#CE93D8");
+    }
+    // Fighting through is noticed faster than sneaking (printed).
+    if (state.player.sideways?.inGloom && !isGloomSafeZone(state.zoneId)) {
+      state.player.sideways.gloomTicks += PRESSURE_PER_GLOOM_KILL;
+    }
+  }
+
   // Drops: loot.ts tables (always + boss/legacy table + rare table +
   // riddle scrolls + affixed gear), announced by rarity in lootEngine.
   rollAndDropKillLoot(state, npc.type, npc.tileX, npc.tileY);
+}
+
+/**
+ * Boss Codex unlock: first defeat of a catalogued boss records it in
+ * defeatedBosses (and mirrors a "boss:<id>" entry into codexUnlocked).
+ * Repeat kills are no-ops. Returns true only on the first defeat.
+ */
+export function recordBossDefeat(state: GameState, bossType: string): boolean {
+  const entry = bossCodexEntry(bossType);
+  if (!entry) return false;
+  const player = state.player;
+  if (!Array.isArray(player.defeatedBosses)) player.defeatedBosses = [];
+  if (player.defeatedBosses.includes(entry.id)) return false;
+  player.defeatedBosses.push(entry.id);
+  if (!Array.isArray(player.codexUnlocked)) player.codexUnlocked = [];
+  const codexKey = `boss:${entry.id}`;
+  if (!player.codexUnlocked.includes(codexKey)) player.codexUnlocked.push(codexKey);
+  { const n=player.defeatedBosses.length; if(n===4||n===9){ const before=player.oathFlaskCharges??flaskMaxFor(n-1); player.oathFlaskCharges=Math.min(flaskMaxFor(n),before+1); addChat(state,`🧪 Oath Flask upgraded: ${flaskMaxFor(n)} charges (new charge filled).`,"#A5D6A7"); } }
+  addChat(state, `📖 Boss Codex unlocked: ${entry.name}. Display ${entry.trophyName} in your Hero's Cottage Trophy Hall.`, "#FFD700");
+  return true;
+}
+
+/**
+ * Choose which defeated boss's trophy stands on the cottage plinth
+ * (null clears it). Only defeated bosses may be displayed; the choice
+ * is saved immediately so it survives a crash before the next autosave.
+ */
+export function setDisplayedTrophy(state: GameState, bossId: string | null): boolean {
+  const player = state.player;
+  if (bossId !== null && !(isBossCodexId(bossId) && (player.defeatedBosses ?? []).includes(bossId))) {
+    addChat(state, "🏆 Defeat that boss first — only earned trophies can be displayed.", "#FF9800");
+    return false;
+  }
+  player.displayedTrophy = bossId;
+  if (bossId) {
+    const entry = bossCodexEntry(bossId);
+    addChat(state, `🏆 ${entry?.trophyName ?? "Trophy"} now stands in your cottage Trophy Hall.`, "#FFD700");
+  }
+  saveGameState(state);
+  return true;
 }
 
 /** Items that are never lost on death because the story depends on them. */
@@ -1825,14 +3219,31 @@ export const QUEST_ITEMS = new Set([
 ]);
 
 export function handlePlayerDeath(state: GameState) {
+  state.player.deepening = recordExpeditionDeath(ensureDeepening(state));
+  { const oath=ensureOathModes(state.player);
+    if(oath.mode==="ashen"&&oath.status!=="fallen"){ ashenDeath(state); return; }
+    state.player.oathModes=recordOrdinaryDeath(oath); }
+  // Death steps you back first: respawn is always in the waking world
+  // and Gloom pressure resets to 0 (printed in GLOOM_RULES_TEXT and
+  // SHRINE_RULES — one rule everywhere; the gravestone is the cost).
+  exitGloom(state, false);
+  if (state.player.sideways) state.player.sideways.gloomTicks = 0;
   const player = state.player;
   // New players who die on Starter Isle respawn there with everything,
   // so they cannot be stranded on the mainland without finishing training.
   const onTutorial = state.zoneId === "starter_isle" && (player.tutorialStep ?? 0) < 7;
+  // Wake point (shrines.ts): the chosen lit shrine, else Brindle Plaza.
+  // Tutorial deaths always wake with the Guide, shrine or not.
+  const wake = onTutorial ? null : wakeShrine(player.sideways);
   soundEngine.playPlayerDeath();
-  addChat(state, onTutorial ? "Oh dear, you have died! The Starter Isle Guide patches you up." : "Oh dear, you have died! Respawning in Brindle Plaza...", "#FF4444");
+  addChat(state, onTutorial
+    ? "Oh dear, you have died! The Starter Isle Guide patches you up."
+    : wake
+      ? `Oh dear, you have died! You wake at the ${wake.name} in ${wake.zoneName}...`
+      : "Oh dear, you have died! Respawning in Brindle Plaza...", "#FF4444");
   player.hp = player.maxHp;
   player.prayer = player.maxPrayer;
+  refillOathFlask(state); state.kindled=freshKindled();
   if (onTutorial) {
     player.tileX = state.zone.spawnTileX;
     player.tileY = state.zone.spawnTileY;
@@ -1889,12 +3300,26 @@ export function handlePlayerDeath(state: GameState) {
   } else if (lostItems.length > 0) {
     addChat(state, `You kept your ${keepCount} most valuable items and quest items. ${lostItems.length} other stack${lostItems.length === 1 ? " was" : "s were"} lost.`, "#FF9800");
   }
-  // Teleport to safe mainland spawn
-  changeZone(state, "brindle_mainland");
-  player.tileX = state.zone.spawnTileX;
-  player.tileY = state.zone.spawnTileY;
+  // Wake at the chosen shrine (changeZone even in the same zone, so
+  // the zone's creatures reset as they do on any death), falling back
+  // to Brindle Plaza if a zone gate refuses the shrine's zone.
+  if (wake && changeZone(state, wake.zoneId)) {
+    player.tileX = wake.arriveX;
+    player.tileY = wake.arriveY;
+  } else {
+    if (wake) addChat(state, `🏮 The ${wake.name} could not receive you, so you wake in Brindle Plaza instead.`, "#FF9800");
+    changeZone(state, "brindle_mainland");
+    player.tileX = state.zone.spawnTileX;
+    player.tileY = state.zone.spawnTileY;
+  }
   state.path = [];
   state.combatTargetId = null;
+  state.shrineProtectionUntilTick = state.tick + 5;
+  if (!onTutorial) {
+    addChat(state, wake
+      ? `🏮 Wake point: the ${wake.name}. Change it any time in the journal (Factions tab) or at a lit shrine.`
+      : "🏮 Wake point: Brindle Plaza. Relight a shrine to wake there instead — the journal lists all 13.", "#FFD98A");
+  }
   // Persist the death at once: a crash in the autosave window must not
   // restore the pre-death pack while the gravestone also holds the items.
   saveGameState(state);
@@ -1964,10 +3389,16 @@ export function changeZone(state: GameState, zoneId: string): boolean {
     return false;
   }
   if (gate.message) addChat(state, gate.message, "#FF9800"); // signposted gate
+  // Portals, ferries and teleports step you back first (printed rule);
+  // pressure keeps decaying in the new zone.
+  if (state.player.sideways?.inGloom) {
+    exitGloom(state, false);
+    addChat(state, "🏮 Leaving steps you back into the waking world.", "#FFD98A");
+  }
   const zone = getZone(zoneId);
   state.zoneId = zoneId;
   state.zone = zone;
-  state.entities = spawnEntities(zone);
+  state.entities = spawnEntities(zone, state.player.oathModes?.cycle ?? 0);
   state.groundItems = [];
   state.hitMarkers = [];
   state.dangerTiles = [];
@@ -1978,6 +3409,8 @@ export function changeZone(state: GameState, zoneId: string): boolean {
   state.player.tileY = zone.spawnTileY;
   addChat(state, `📍 Entered ${zone.name}`, "#FFD700");
   storyOnVisit(state, zoneId);
+  applyExpeditionScaling(state);
+  noteLedgerVisit(state, zoneId);
   return true;
 }
 
@@ -2048,14 +3481,11 @@ export function pickupGroundItem(state: GameState, item: GroundItem) {
       return;
     }
     player.inventory[idx] = { itemId: item.itemId, amount: item.qty, affix } as any;
-    // Enchanting (companion skill): studying a rolled affix on pickup.
-    const rank = ["common", "uncommon", "rare", "epic", "legendary", "mythic"].indexOf(affix.rarity);
-    addXp(player, "enchanting", 25 * Math.max(1, rank));
   } else if (!addToInventory(player, item.itemId, item.qty)) {
     addChat(state, "Your inventory is full!", "#FF4444");
     return;
   }
-  recordCollection(state, item.itemId, (item as any).rarity);
+  recordCollection(state, item.itemId, item.qty);
   state.groundItems = state.groundItems.filter(g => g.id !== item.id);
   addChat(state, `You picked up ${item.qty}x ${item.name}.`, "#FFD700");
 }
@@ -2108,7 +3538,9 @@ export function equipItem(state: GameState, slotIndex: number) {
   if ((slot as any).affix) player.equipmentAffixes[def.slot] = (slot as any).affix;
   else delete player.equipmentAffixes[def.slot];
   player.equipment[def.slot] = slot.itemId;
-  if (remainder > 0) player.inventory[slotIndex] = { ...slot, amount: remainder } as any;
+  // The affix travels with the one equipped copy; a stacked remainder
+  // keeping it would duplicate the affix.
+  if (remainder > 0) player.inventory[slotIndex] = { itemId: slot.itemId, amount: remainder } as any;
   else player.inventory[slotIndex] = null;
   if (currentEquipped) {
     player.inventory[swapIdx] = { itemId: currentEquipped, amount: 1, ...(prevAffix ? { affix: prevAffix } : {}) } as any;
@@ -2202,6 +3634,25 @@ export function consumeItem(state: GameState, slotIndex: number) {
     return;
   }
 
+  if (slot.itemId === "slayer_gem") {
+    // Reusable status check, as printed; it used to be eaten for nothing.
+    addChat(state, player.slayerTask
+      ? `💎 Slayer bounty: ${player.slayerTask.countRemaining}/${player.slayerTask.totalCount} ${player.slayerTask.monsterName} left (+${player.slayerTask.pointsReward} pts, +${player.slayerTask.xpReward} Slayer XP).`
+      : "💎 No active Slayer bounty. Ask Slayer Master Vannor in Brindle for one.", "#E040FB");
+    return;
+  }
+  if (slot.itemId === "slayer_ring") {
+    if (player.emberCave?.active || player.raidState?.active || player.thornsRaidState?.active) {
+      addChat(state, "⚠️ Finish or leave this instance before using the Slayer Ring.", "#FF9800");
+      return;
+    }
+    if (changeZone(state, "brindle_mainland")) {
+      removeFromInventory(player, slot.itemId, 1);
+      addChat(state, "💍 The Slayer Ring carries you to Brindle, near Slayer Master Vannor.", "#E040FB");
+    }
+    return;
+  }
+
   if (def.isConsumable) {
     if (def.healAmount) {
       player.hp = Math.min(player.maxHp, player.hp + def.healAmount);
@@ -2289,8 +3740,8 @@ export function withdrawFromBank(state: GameState, itemId: string, amount: numbe
 //  * Bound stock (chase uniques, pets, MYTHIC tier, caskets, riddle
 //    scrolls, surprise chests, currencies, and reward-shop stock bought
 //    with ember/slayer/rooftop tokens) is never coin-sellable.
-//  * Everything else sells at 60% of value, capped per item, plus the
-//    displayed Persuasion gold bonus. The shop UI prints shopSellPrice().
+//  * Everything else sells at 60% of value, capped per item. The shop UI
+//    prints shopSellPrice() itself, so printed and paid can never drift.
 // ---------------------------------------------------------------------------
 export const SHOP_SELL_CAP = 100_000;
 const TOKEN_SHOP_IDS = ["npc_emberkin_master", "npc_slayer_master", "npc_grace"];
@@ -2305,14 +3756,10 @@ export const isBoundItem = (itemId: string): boolean => {
 
 /** Coins a merchant pays for one plain copy (0 = bound / not sellable). */
 export function shopSellPrice(state: GameState, itemId: string): number {
+  void state; // price is state-independent; kept for call-site stability
   if (isBoundItem(itemId)) return 0;
-  const base = Math.min(SHOP_SELL_CAP, Math.floor(getItem(itemId).value * 0.6));
-  const bonus = Math.min(0.35, frac(playerDerivedStats(state.player).goldBonus) ?? 0);
-  return Math.floor(base * (1 + bonus));
+  return Math.min(SHOP_SELL_CAP, Math.floor(getItem(itemId).value * 0.6));
 }
-
-const persuasionXpForCoins = (coins: number): number =>
-  Math.min(1000, Math.floor(coins / 100));
 
 export function buyFromShop(state: GameState, itemId: string, price: number, amount: number = 1) {
   const player = state.player;
@@ -2328,7 +3775,6 @@ export function buyFromShop(state: GameState, itemId: string, price: number, amo
     return;
   }
   removeFromInventory(player, "coins", cost);
-  addXp(player, "persuasion", persuasionXpForCoins(cost)); // companion skill
   addChat(state, `You bought ${amount}x ${getItem(itemId).name} for ${cost} coins.`, "#FFD700");
 }
 
@@ -2369,12 +3815,15 @@ export function sellToShop(state: GameState, itemId: string, amount: number = 1)
     return;
   }
   const reward = shopSellPrice(state, itemId) * amount;
+  if (reward <= 0) {
+    addChat(state, `Merchants won't pay coins for ${def.name}.`, "#FFD700");
+    return;
+  }
   if (!removeFromInventory(player, itemId, amount)) return;
   if (!addToInventory(player, "coins", reward)) {
     player.bank["coins"] = (player.bank["coins"] ?? 0) + reward;
     addChat(state, `🎒 Inventory full — ${reward} coins sent to your bank.`, "#FF9800");
   }
-  addXp(player, "persuasion", persuasionXpForCoins(reward)); // companion skill
   addChat(state, `You sold ${amount}x ${def.name} for ${reward} coins.`, "#FFD700");
 }
 
@@ -2385,8 +3834,19 @@ export function plantSeed(state: GameState, patchId: string, seedId: string): bo
   if (!patch) return false;
 
   const seedDef = getItem(seedId);
-  if (!seedDef.isSeed) {
-    addChat(state, "That is not a plantable seed.", "#FF4444");
+  const crop = SEED_HARVEST[seedId];
+  if (!seedDef.isSeed || !crop) {
+    // Unmapped seeds (moon grass, allotment stock) are refused before
+    // consumption instead of bricking the patch with no harvest.
+    addChat(state, "That seed needs a different kind of plot.", "#FF4444");
+    return false;
+  }
+  if (patch.stage !== 0) {
+    addChat(state, "That patch is already growing something.", "#FF9800");
+    return false;
+  }
+  if (patch.patchType !== crop.patchType) {
+    addChat(state, `That seed needs a ${crop.patchType.toLowerCase()} patch.`, "#FF4444");
     return false;
   }
 
@@ -2407,20 +3867,9 @@ export function plantSeed(state: GameState, patchId: string, seedId: string): bo
   patch.seedId = seedId;
   patch.stage = 1; // Seeded
   patch.plantedTick = state.tick;
-
-  if (seedId === "moonleaf_seed") {
-    patch.harvestItemId = "grimy_moonleaf";
-    patch.harvestQty = Math.floor(Math.random() * 4) + 4; // 4-7 herbs
-  } else if (seedId === "frogflax_seed") {
-    patch.harvestItemId = "grimy_frogflax";
-    patch.harvestQty = Math.floor(Math.random() * 5) + 5;
-  } else if (seedId === "starwort_seed") {
-    patch.harvestItemId = "grimy_starwort";
-    patch.harvestQty = Math.floor(Math.random() * 4) + 3;
-  } else if (seedId === "magic_seed") {
-    patch.harvestItemId = "magic_logs";
-    patch.harvestQty = Math.floor(Math.random() * 6) + 6;
-  }
+  patch.harvestItemId = crop.harvestItemId;
+  patch.harvestQty = crop.qtyMin
+    + Math.floor(Math.random() * (crop.qtyMax - crop.qtyMin + 1));
 
   addXp(player, "farming", seedDef.farmingXp ?? 25);
   soundEngine.playFarmingAction();
@@ -2437,13 +3886,15 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
   }
 
   const harvestDef = getItem(patch.harvestItemId);
+  // A hand-edited qty must not mint a mountain of herbs in one click.
+  patch.harvestQty = Math.min(20, Math.max(1, Math.floor(patch.harvestQty) || 1));
   if (!addToInventory(player, patch.harvestItemId, patch.harvestQty)) {
     addChat(state, "Your inventory is full!", "#FF4444");
     return false;
   }
 
   const xpGain = (harvestDef.herbalismXp ?? 15) * patch.harvestQty * 4;
-  addXp(player, "farming", xpGain);
+  addXp(player, "farming", xpGain); noteLedger(state, "harvest_patch");
   soundEngine.playFarmingAction();
   addChat(state, `🌿 You harvested ${patch.harvestQty}x ${harvestDef.name} from the patch! (+${xpGain} Farming XP)`, "#00FF80");
 
@@ -2463,17 +3914,17 @@ export function cleanHerb(state: GameState, slotIndex: number): boolean {
   const recipe = HERBALISM_RECIPES.find(r => r.herbId === slot.itemId && r.secondaryId === "");
   if (!recipe) return false;
 
-  const herbLvl = getSkillLevel(player, "herbalism");
+  const herbLvl = getSkillLevel(player, "herblore");
   if (herbLvl < recipe.levelReq) {
-    addChat(state, `You need level ${recipe.levelReq} Herbalism to clean this herb.`, "#FF4444");
+    addChat(state, `You need level ${recipe.levelReq} Herblore to clean this herb.`, "#FF4444");
     return false;
   }
 
   removeFromInventory(player, slot.itemId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herbalism", recipe.xp);
+  addXp(player, "herblore", recipe.xp);
   soundEngine.playSkillSound("Herbalism");
-  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${recipe.xp} Herbalism XP)`, "#4CAF50");
+  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${recipe.xp} Herblore XP)`, "#4CAF50");
   return true;
 }
 
@@ -2482,9 +3933,9 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   const recipe = HERBALISM_RECIPES.find(r => r.id === recipeId);
   if (!recipe) return false;
 
-  const herbLvl = getSkillLevel(player, "herbalism");
+  const herbLvl = getSkillLevel(player, "herblore");
   if (herbLvl < recipe.levelReq) {
-    addChat(state, `You need level ${recipe.levelReq} Herbalism to brew ${recipe.name}.`, "#FF4444");
+    addChat(state, `You need level ${recipe.levelReq} Herblore to brew ${recipe.name}.`, "#FF4444");
     return false;
   }
 
@@ -2496,10 +3947,9 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   removeFromInventory(player, recipe.herbId, 1);
   if (recipe.secondaryId) removeFromInventory(player, recipe.secondaryId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herbalism", recipe.xp);
-  addXp(player, "enchanting", recipe.xp * 0.25); // companion: binding essence
+  addXp(player, "herblore", recipe.xp);
   soundEngine.playSkillSound("Herbalism");
-  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herbalism XP)`, "#00E5FF");
+  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herblore XP)`, "#00E5FF");
   return true;
 }
 
@@ -2624,6 +4074,7 @@ export function cancelSlayerTask(state: GameState): boolean {
 
 export function buySlayerReward(state: GameState, itemId: string, costPoints: number): boolean {
   const player = state.player;
+  if (!validAmount(costPoints) || !(itemId in ITEMS)) return false;
   if (player.slayerPoints < costPoints) {
     addChat(state, `You need ${costPoints} Slayer Points for this item! (You have ${player.slayerPoints})`, "#FF4444");
     return false;
@@ -2660,6 +4111,8 @@ export function spawnEmberCavesWave(state: GameState, wave: number) {
   state.player.emberCave.killsThisWave = 0;
   // Story waves (Act 3) count the highest wave reached.
   storyOnWave(state, wave);
+  if (wave === 5) noteLedger(state, "ember_wave_5");
+  if (wave === 7) noteLedger(state, "ember_wave_7");
 
   // Clear previous wave combat entities except master and portals
   state.entities = state.entities.filter(e => !e.isCombatNpc);
@@ -2765,12 +4218,21 @@ export function exitEmberCaves(state: GameState) {
 
 export function buyFromEmberTokenShop(state: GameState, itemId: string, ember_tokensCost: number): boolean {
   const player = state.player;
+  if (!validAmount(ember_tokensCost) || !(itemId in ITEMS)) return false;
   if (countItem(player, "ember_tokens") < ember_tokensCost) {
     addChat(state, `You need ${ember_tokensCost} Ember Tokens! You have ${countItem(player, "ember_tokens")}.`, "#FF4444");
     return false;
   }
-  if (!removeFromInventory(player, "ember_tokens", ember_tokensCost)) return false;
-  addToInventory(player, itemId, 1);
+  // Goods first, charge second: charging first ate the tokens when the
+  // pack was full and the item had nowhere to land.
+  if (!addToInventory(player, itemId, 1)) {
+    addChat(state, "Your inventory is full!", "#FF4444");
+    return false;
+  }
+  if (!removeFromInventory(player, "ember_tokens", ember_tokensCost)) {
+    removeFromInventory(player, itemId, 1);
+    return false;
+  }
   addChat(state, `🌋 Traded ${ember_tokensCost} Ember Tokens for ${getItem(itemId).name}!`, "#FFD700");
   soundEngine.playQuestCompleteFanfare();
   return true;
@@ -3002,12 +4464,14 @@ export function finishRaidAndReward(state: GameState) {
   // Chest = coins + supplies only. Chase uniques/pets come from the boss
   // kill tables at their printed odds (Warpwood Bow 1/384, Pet Ulmlet
   // 1/512, …); a second 12–15% chest roll would falsify those odds.
-  const coins = Math.min(250000, raid.raidPoints * 5);
-  if (!addToInventory(state.player, "coins", coins))
-    state.player.bank["coins"] = (state.player.bank["coins"] ?? 0) + coins;
-  addToInventory(state.player, "dawnlight_brew_4", 5);
-  addToInventory(state.player, "super_combat_potion", 3);
-  addChat(state, `🎁 Raid chest: +${coins.toLocaleString()} coins, 5x Dawnlight Brew, 3x Super Battle Potion. Unique spoils drop from the bosses themselves at the printed bestiary odds.`, "#4CAF50");
+  if (!finishRunChest(state, "chambers_of_the_deep")) {
+    const coins = Math.min(250000, raid.raidPoints * 5);
+    if (!addToInventory(state.player, "coins", coins))
+      state.player.bank["coins"] = (state.player.bank["coins"] ?? 0) + coins;
+    addToInventory(state.player, "dawnlight_brew_4", 5);
+    addToInventory(state.player, "super_combat_potion", 3);
+    addChat(state, `🎁 Raid chest: +${coins.toLocaleString()} coins, 5x Dawnlight Brew, 3x Super Battle Potion. Unique spoils drop from the bosses themselves at the printed bestiary odds.`, "#4CAF50");
+  }
 }
 
 // ============================================================================
@@ -3045,20 +4509,26 @@ export const CLUE_TARGET_RANGE = 2;
  * solvable from any tile of its zone. Coordinate steps keep the two-tile
  * search radius, and a step with no target only needs the right zone.
  */
+/** Cartography benefit: a wider clue search radius (+1 tile per 25 levels, max +2). */
+export function clueSearchRange(player: PlayerState): number {
+  return CLUE_TARGET_RANGE + Math.min(2, Math.floor(getSkillLevel(player, "cartography") / 25));
+}
+
 export function isAtClueTarget(state: GameState, step?: Partial<RiddleStep> | null): boolean {
   if (!step) return false;
   if (step.targetZone && step.targetZone !== state.zoneId) return false;
+  const range = clueSearchRange(state.player);
 
   if (step.targetEntityId) {
     const target = state.entities.find(e => e.id === step.targetEntityId && !e.isDead);
     if (!target) return false;
-    return dist(state.player.tileX, state.player.tileY, target.tileX, target.tileY) <= CLUE_TARGET_RANGE;
+    return dist(state.player.tileX, state.player.tileY, target.tileX, target.tileY) <= range;
   }
 
   const hasX = typeof step.targetX === "number";
   const hasY = typeof step.targetY === "number";
-  if (hasX && Math.abs(state.player.tileX - (step.targetX as number)) > CLUE_TARGET_RANGE) return false;
-  if (hasY && Math.abs(state.player.tileY - (step.targetY as number)) > CLUE_TARGET_RANGE) return false;
+  if (hasX && Math.abs(state.player.tileX - (step.targetX as number)) > range) return false;
+  if (hasY && Math.abs(state.player.tileY - (step.targetY as number)) > range) return false;
   return true;
 }
 
@@ -3159,8 +4629,8 @@ export function completeAgilityLap(state: GameState) {
   player.agilityLapCount = (player.agilityLapCount ?? 0) + 1;
   addXp(player, "agility", 75);
 
-  // Rooftop Token drop chance
-  if (Math.random() < 0.65) {
+  // Rooftop Token drop chance, rising with Agility level (65% -> 90%).
+  if (Math.random() < 0.65 + Math.min(0.25, getSkillLevel(player, "agility") * 0.0025)) {
     addToInventory(player, "mark_of_grace", 1);
     player.rooftopTokens = (player.rooftopTokens ?? 0) + 1;
     addChat(state, "🌟 You spotted a Rooftop Token on the rooftop tiles!", "#FFD700");
@@ -3239,8 +4709,11 @@ export function interactPet(state: GameState, action: "trick" | "feed" | "dialog
 
 export function addToCollectionLog(state: GameState, itemId: string, qty: number = 1): void {
   const log = state.player.treasureAlbum;
-  const oldVal = log[itemId] ?? 0;
-  log[itemId] = oldVal + qty;
+  const add = typeof qty === "number" && Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : 0;
+  if (add === 0) return;
+  const stored = log[itemId];
+  const oldVal = typeof stored === "number" && Number.isFinite(stored) && stored > 0 ? Math.floor(stored) : 0;
+  log[itemId] = oldVal + add;
   if (oldVal === 0) {
     const item = getItem(itemId);
     soundEngine.playLevelUpJingle();
@@ -3268,6 +4741,8 @@ export function recordNpcKill(state: GameState, npcId: string): void {
 
 export function createMarketOffer(state: GameState, itemId: string, pricePerItem: number, qty: number, isBuyOffer: boolean): boolean {
   const player = state.player;
+  const oath = ensureOathModes(player);
+  if (!canUseGrandMarket(oath)) { addChat(state, marketRefusalText(oath), "#FF9800"); return false; }
   registerLootItems();
   // Offline NPC merchants fill instantly, so prices must stay in a fair
   // band or the market is an infinite coin/item fountain: merchants never
@@ -3371,18 +4846,21 @@ export function pickpocketTarget(state: GameState, targetId: string): void {
   if (success) {
     target.lootTable.forEach(l => {
       if (Math.random() <= l.chance) {
-        const qty = Math.floor(Math.random() * (l.qtyMax - l.qtyMin + 1)) + l.qtyMin;
+        // Rogue Mask's printed effect: double pickpocket loot.
+        const qty = (Math.floor(Math.random() * (l.qtyMax - l.qtyMin + 1)) + l.qtyMin)
+          * (player.equipment.HEAD === "rogue_mask" ? 2 : 1);
         addToInventory(player, l.itemId, qty);
         addToCollectionLog(state, l.itemId, qty);
       }
     });
-    addXp(player, "thieving", target.xpAward);
+    addXp(player, "thieving", target.xpAward); noteLedger(state, "pickpocket");
     soundEngine.playLevelUpJingle();
     addChat(state, `🗡️ Pickpocketed ${target.name}! (+${target.xpAward} Thieving XP)`, "#00FF80");
   } else {
-    addHitMarker(state, player.tileX, player.tileY, target.failDamage);
-    player.hp = Math.max(0, player.hp - target.failDamage);
-    addChat(state, `💥 You failed to pickpocket ${target.name} and took ${target.failDamage} damage!`, "#FF1744");
+    const failDmg = Math.max(1, Math.round(target.failDamage * difficultyFor(player.difficulty).damageTaken));
+    addHitMarker(state, player.tileX, player.tileY, failDmg, false, false, undefined, "player");
+    player.hp = Math.max(0, player.hp - failDmg);
+    addChat(state, `💥 You failed to pickpocket ${target.name} and took ${failDmg} damage!`, "#FF1744");
     if (player.hp <= 0) handlePlayerDeath(state);
   }
 }
@@ -3409,6 +4887,7 @@ export function openCryptChest(state: GameState): void {
     player.bank[reward] = (player.bank[reward] ?? 0) + qty;
   addToCollectionLog(state, reward, qty);
   soundEngine.playLevelUpJingle();
+  finishRunChest(state, "sunken_crypts");
   addChat(state, `⚰️ CRYPT CHEST OPENED (1/8 · 12.5% each reward): Received ${qty}x ${getItem(reward).name}! (Chests Looted: ${bs.chestsLooted})`, "#00FF80");
 }
 
@@ -3427,6 +4906,7 @@ export function finishThornsRaid(state: GameState): void {
     return;
   }
   player.thornsRaidState = { active: false, currentRoom: 1, verzaPhase: 1, raidPoints: 0, deaths: 0, completed: true };
+  if (finishRunChest(state, "theatre_of_thorns")) return;
   const coins = 50000;
   const guaranteedRewards = [
     { itemId: "coins", amount: coins },

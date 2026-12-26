@@ -1,23 +1,28 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, removeFromInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
+import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, armParry, drinkOathFlask, type GameState, type WorldEntity } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";
 import { GameCanvas } from "./GameCanvas";
 import { Hud } from "./Hud";
-import { NpcDialog } from "./Dialogs";
+import { NpcDialog, ShrineDialog } from "./Dialogs";
 import { LevelUpCelebration } from "./components/LevelUpCelebration";
 import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, saveSettings, type GameSettings } from "./settings";
 import { hasValidSave } from "./saveSlots";
-import { soundEngine } from "./audio";
+import { getNewHeroStartupChoices, type StartupAppearance, type OathMode } from "./startupCharacter";
+import { defaultOathModes, clampDifficultyForMode } from "./oathModes";
+import { soundEngine, applyAudioSettings } from "./audio";
 import { stopNpcVoice } from "./npcVoice";
+import { shouldResumeAfterVisibilityChange } from "./visibilityLifecycle";
 import { installBackBridge, pushBackHandler } from "./backStack";
 
 export interface GameAppProps {
   playerName: string;
   characterClass: string;
   characterEmoji: string;
+  appearance?: StartupAppearance;
+  oathMode?: OathMode;
 }
 
 // Desktop walking keys: WASD and the arrow keys. One direction per key, so a
@@ -39,7 +44,7 @@ const KEY_REPEAT_MS = 180;
 // Lazy-loaded behind the startup screen (see App.tsx): the engine, HUD,
 // dialogs, story/loot data and audio all live in this chunk, so the title
 // screen only parses React + StartupScreen. Save keys are unchanged.
-export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, characterEmoji }) => {
+export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, characterEmoji, appearance, oathMode }) => {
   const [settings, setSettings] = useState<GameSettings>(loadSettings());
   
   const stateRef = useRef<GameState>(createInitialState());
@@ -102,6 +107,9 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // Update game settings
   const handleSettingsChanged = useCallback((newSettings: GameSettings) => {
     setSettings(newSettings);
+    // Options sliders/mute/voice apply at once, not after a reload.
+    applyAudioSettings(newSettings);
+    if (newSettings.muted || newSettings.npcVoice === false || newSettings.volumeSfx <= 0) stopNpcVoice();
     // Every panel that changes a setting must also save it, or the next
     // screen shows a different value.
     saveSettings(newSettings);
@@ -123,9 +131,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // Apply the saved mute and volume once on entry: after a reload the music
   // used to come back at the engine defaults, not the player's levels.
   useEffect(() => {
-    soundEngine.setMuted(!!settings.muted);
-    soundEngine.setMusicVolume(Math.min(1, Math.max(0, (settings.volumeMusic ?? 70) / 100)));
-    soundEngine.setSfxVolume(Math.min(1, Math.max(0, (settings.volumeSfx ?? 80) / 100)));
+    applyAudioSettings(settings);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -133,19 +139,26 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // app goes to the back, so no progress is lost.
   useEffect(() => {
     const save = () => saveGameState(stateRef.current);
+    let wasHidden = document.visibilityState === "hidden";
     const pauseAll = () => {
       save();
       soundEngine.suspendForBackground();
       stopNpcVoice();
     };
     const resumeAll = () => {
-      if (document.visibilityState !== "hidden") {
+      if (document.visibilityState === "visible") {
+        wasHidden = false;
         soundEngine.resumeFromBackground();
       }
     };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") pauseAll();
-      else soundEngine.resumeFromBackground();
+      if (document.visibilityState === "hidden") {
+        wasHidden = true;
+        pauseAll();
+      } else if (shouldResumeAfterVisibilityChange(wasHidden, document.visibilityState)) {
+        wasHidden = false;
+        soundEngine.resumeFromBackground();
+      }
     };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", pauseAll);
@@ -155,6 +168,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     document.addEventListener("freeze", pauseAll);
     window.addEventListener("blur", pauseAll);
     window.addEventListener("focus", resumeAll);
+    if (wasHidden) pauseAll();
     return () => {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pagehide", pauseAll);
@@ -234,6 +248,24 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditable(e.target)) return;
+      // G steps sideways into the Gloom / back (same action as the
+      // Step Sideways buttons; engine prints refusals). A dialog keeps
+      // the hero still, like walking.
+      if (e.key === "g" || e.key === "G") {
+        if (dialogEntity || exitPrompt) return;
+        e.preventDefault();
+        stepSideways(stateRef.current);
+        saveGameState(stateRef.current);
+        forceUpdate();
+        return;
+      }
+      if (e.key === "f" || e.key === "F" || e.key === "q" || e.key === "Q") {
+        if (dialogEntity || exitPrompt || activeTab) return;
+        e.preventDefault();
+        if (e.key.toLowerCase() === "f") armParry(stateRef.current, loadSettings().parryWindow === "wide");
+        else drinkOathFlask(stateRef.current);
+        forceUpdate(); return;
+      }
       if (!KEY_DIRS[e.key]) return;
       // A dialog or an open HUD panel keeps the hero still; Escape closes it.
       if (dialogEntity || activeTab) {
@@ -272,7 +304,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [dialogEntity, activeTab, forceUpdate]);
+  }, [dialogEntity, activeTab, exitPrompt, forceUpdate]);
 
   // Apply the startup-screen choices exactly once, on entry. This is the
   // former handlePlay body, unchanged apart from running on mount.
@@ -281,30 +313,41 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     if (enteredRef.current) return;
     enteredRef.current = true;
     const player = stateRef.current.player;
-    player.name = playerName || "Adventurer";
-    player.class = characterClass || "Wizard";
-    player.emoji = characterEmoji || "🧙‍♂️";
 
-    // Set up custom starter class kits inside inventory if starting fresh.
-    // Corrupt text in the save slot is not an existing hero: that player
-    // starts fresh (the unreadable text was quarantined on load).
+    // A returning hero's saved identity and build are authoritative. The
+    // title-screen creator only configures a genuinely new hero.
+    // Corrupt text is not a valid existing hero: it starts fresh after the
+    // unreadable save has been quarantined by the load path.
     const hasExistingSave = hasValidSave();
-    if (!hasExistingSave) {
-      if (characterClass === "Warrior") {
+    const newHeroChoices = getNewHeroStartupChoices(hasExistingSave, {
+      name: playerName,
+      characterClass,
+      emoji: characterEmoji,
+      appearance,
+      oathMode,
+    });
+    if (newHeroChoices) {
+      player.name = newHeroChoices.name;
+      player.class = newHeroChoices.characterClass;
+      player.emoji = newHeroChoices.emoji;
+      player.appearance = { ...newHeroChoices.appearance };
+      player.oathModes = defaultOathModes(newHeroChoices.oathMode, Date.now());
+      if (newHeroChoices.oathMode === "ashen") player.difficulty = clampDifficultyForMode("ashen", player.difficulty) as typeof player.difficulty;
+      if (newHeroChoices.characterClass === "Warrior") {
         addToInventory(player, "bronze_scimitar", 1);
         addToInventory(player, "bronze_kite_shield", 1);
         if (player.skills["attack"]) {
           player.skills["attack"].level = 3;
           player.skills["attack"].xp = 175; // XP for level 3
         }
-      } else if (characterClass === "Ranger") {
+      } else if (newHeroChoices.characterClass === "Ranger") {
         addToInventory(player, "shortbow", 1);
         addToInventory(player, "bronze_arrow", 50);
         if (player.skills["ranged"]) {
           player.skills["ranged"].level = 3;
           player.skills["ranged"].xp = 175;
         }
-      } else if (characterClass === "Wizard") {
+      } else if (newHeroChoices.characterClass === "Wizard") {
         addToInventory(player, "staff_basic", 1);
         addToInventory(player, "air_rune", 100);
         addToInventory(player, "mind_rune", 100);
@@ -379,6 +422,26 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         s.skillingTargetId = entity.id;
         s.combatTargetId = null;
         s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+      });
+      forceUpdate();
+      return;
+    }
+    // Lantern Shrine: walk beside it, then open its dialog (relight /
+    // rest / travel), like talking to an NPC.
+    if (entity.type === "lantern_shrine") {
+      const d = Math.max(
+        Math.abs(state.player.tileX - entity.tileX),
+        Math.abs(state.player.tileY - entity.tileY),
+      );
+      if (d <= 1) {
+        setDialogEntity(entity);
+        return;
+      }
+      pendingDialogRef.current = entity.id;
+      setState(s => {
+        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.combatTargetId = null;
+        s.skillingTargetId = null;
       });
       forceUpdate();
       return;
@@ -564,13 +627,23 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
             gap: 4,
             boxShadow: "0 2px 6px rgba(0,0,0,0.6)",
           }}
+          aria-pressed={showJoystick}
           title="Toggle On-screen Movement Thumbstick"
         >
           <span>🕹️</span>
           <span>{showJoystick ? "Thumbstick ON" : "Thumbstick OFF"}</span>
         </button>
       </div>
-      {dialogEntity && (
+      {dialogEntity && dialogEntity.type === "lantern_shrine" ? (
+        <ShrineDialog
+          key={dialogEntity.id}
+          state={stateRef.current}
+          setState={setState}
+          forceUpdate={forceUpdate}
+          entity={dialogEntity}
+          onClose={() => setDialogEntity(null)}
+        />
+      ) : dialogEntity && (
         <NpcDialog
           key={dialogEntity.id}
           state={stateRef.current}
@@ -607,15 +680,15 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
             padding: 10,
           }}
         >
-          <div style={{
+          <div role="alertdialog" aria-modal="true" aria-label="Leave Eldmere?" tabIndex={-1} autoFocus style={{
             width: "min(320px, calc(100vw - 24px))",
             background: "#1E1813", border: "2px solid #C9A227", borderRadius: 8,
             padding: "12px 14px", color: "#FFF",
             fontFamily: "monospace, sans-serif", boxShadow: "0 10px 25px rgba(0,0,0,0.8)",
           }}>
-            <div style={{ color: "#FFD700", fontSize: 13, fontWeight: "bold", marginBottom: 4 }}>
+            <h2 style={{ color: "#FFD700", fontSize: 13, fontWeight: "bold", marginBottom: 4 }}>
               Leave Eldmere?
-            </div>
+            </h2>
             <p style={{ color: "#C0B29F", fontSize: 10, margin: "0 0 10px" }}>
               Your hero is saved on this device.
             </p>

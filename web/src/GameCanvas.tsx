@@ -1,20 +1,31 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { GameState, WorldEntity, PlayerAppearance } from "./engine";
 import { activeObjective } from "./storyEngine";
-import { findPath, addChat } from "./engine";
+import { findPath, addChat, readWispNote, tutorialObjectiveEntityId, tutorialObjectiveTarget, tutorialObjectiveActTarget } from "./engine";
+import { wispsInZone, wispAt, wispKindLabel, wispSignature, wispReadCount, WISP_NOTES, WISP_READ_RADIUS, type WispNote } from "./wisps";
+import { DARK_AREAS, LANTERN_SECRETS, CARRIED_RADIUS, PLACED_RADIUS, darkAreaAt, isTileLit, lightLevelAt } from "./lantern";
+import { GLOOM_SECRETS } from "./sideways";
+import { SHRINE_RADIUS, isShrineLit, shrineInZone, shrineLightSource } from "./shrines";
 import { DEPLETION_RESPAWN_TICKS } from "./tick";
 import { getItem } from "./data/items";
 import { SKILLS } from "./data/gameConfig";
 import { NEW_SKILLS } from "./characterStats";
 import type { ZoneTileType, ZoneDefinition } from "./types";
 import { lootBeamFor, drawLootBeam } from "./lootBeam";
+import { lanternState, propLanternView } from "./lanternWorld";
 import { shouldDrawFrame, dprForQuality, adaptiveRenderScale } from "./mobile";
 import {
   atmosphereFor, drawAtmosphere, drawSkyBackground, drawVignette,
   drawSoftShadow, drawPropGrounding, drawGlowPool, glowPulse,
   drawEdgeShade, drawWaterSparkle, shadeVariation,
+  drawLanternLight, drawRevealSparkle, lanternRevealProgress,
+  drawWispNote, drawSidewaysTransition, sidewaysTransitionProgress,
+  telegraphCue, drawTelegraphPattern,
+  darkenColour, lightenColour, groundCachePlan, staticTileLists,
+  type StaticTile,
 } from "./canvasFx";
 import type { GameSettings } from "./settings";
+import { crestKindForEmoji, originForClass, headKindForItem, type CrestKind } from "./components/HeroFigure";
 import barrelUrl from "./assets/props/barrel.webp";
 import crateWoodenUrl from "./assets/props/crate_wooden.webp";
 import chestWoodUrl from "./assets/props/chest_wood.webp";
@@ -79,6 +90,42 @@ import blenderTrophyCupUrl from "./assets/props/blender_trophy_cup.webp";
 import blenderBannerStandUrl from "./assets/props/blender_banner_stand.webp";
 import blenderAmphoraClusterUrl from "./assets/props/blender_amphora_cluster.webp";
 import blenderScarecrowUrl from "./assets/props/blender_scarecrow.webp";
+import blenderMushroomClusterUrl from "./assets/props/blender_mushroom_cluster.webp";
+import blenderCrystalClusterUrl from "./assets/props/blender_crystal_cluster.webp";
+import blenderBeehiveUrl from "./assets/props/blender_beehive.webp";
+import blenderFishingRackUrl from "./assets/props/blender_fishing_rack.webp";
+import blenderLanternKeeperUrl from "./assets/props/blender_lantern_keeper.webp";
+import blenderRuneGateUrl from "./assets/props/blender_rune_gate.webp";
+import blenderAlembicStillUrl from "./assets/props/blender_alembic_still.webp";
+import blenderRowboatUrl from "./assets/props/blender_rowboat.webp";
+// Blender arena wave (Dec 25 2026, original procedural models — see
+// LICENSES.md). Boss-arena set pieces rendered at this file's camera
+// convention; anchors measured from rendered alpha.
+import blenderArenaPillarUrl from "./assets/props/blender_arena_pillar.webp";
+import blenderBrazierUrl from "./assets/props/blender_brazier.webp";
+import blenderThroneUrl from "./assets/props/blender_throne.webp";
+import blenderDarkAltarUrl from "./assets/props/blender_dark_altar.webp";
+import blenderPortalRingUrl from "./assets/props/blender_portal_ring.webp";
+// Blender boss/placeholder wave Dec 26 2026 original models
+import blender_boss_ursalorUrl from "./assets/props/blender_boss_ursalor.webp";
+import blender_boss_venomaraUrl from "./assets/props/blender_boss_venomara.webp";
+import blender_boss_tektonUrl from "./assets/props/blender_boss_tekton.webp";
+import blender_boss_mutadileUrl from "./assets/props/blender_boss_mutadile.webp";
+import blender_boss_ulmUrl from "./assets/props/blender_boss_ulm.webp";
+import blender_boss_verzaUrl from "./assets/props/blender_boss_verza.webp";
+import blender_boss_graardorUrl from "./assets/props/blender_boss_graardor.webp";
+import blender_boss_zilyanaUrl from "./assets/props/blender_boss_zilyana.webp";
+import blender_bloodfiendUrl from "./assets/props/blender_bloodfiend.webp";
+import blender_fountainUrl from "./assets/props/blender_fountain.webp";
+import blender_herb_patchUrl from "./assets/props/blender_herb_patch.webp";
+import blender_egg_nestUrl from "./assets/props/blender_egg_nest.webp";
+import blenderPortalSwirlUrl from "./assets/props/blender_portal_swirl.webp";
+import blenderRewardChestUrl from "./assets/props/blender_reward_chest.webp";
+import blenderAgilityCourseUrl from "./assets/props/blender_agility_course.webp";
+import blenderCaveEntranceUrl from "./assets/props/blender_cave_entrance.webp";
+import blenderFerryShipUrl from "./assets/props/blender_ferry_ship.webp";
+import blenderGemStallUrl from "./assets/props/blender_gem_stall.webp";
+
 
 
 
@@ -134,7 +181,57 @@ const PROP_DEFS: Record<string, PropDef> = {
   blender_banner_stand: { url: blenderBannerStandUrl, anchorX: 0.5, anchorY: 0.9346, drawWidthTiles: 0.671 },
   blender_amphora_cluster: { url: blenderAmphoraClusterUrl, anchorX: 0.4834, anchorY: 0.8506, drawWidthTiles: 0.687 },
   blender_scarecrow: { url: blenderScarecrowUrl, anchorX: 0.501, anchorY: 0.9502, drawWidthTiles: 0.978 },
+  // Blender wave2 (Dec 18 2026): mushroom/crystal/beehive/fishing-rack
+  // sprites, anchors measured from rendered alpha like the Dec 13 set.
+  blender_mushroom_cluster: { url: blenderMushroomClusterUrl, anchorX: 0.5, anchorY: 0.9463, drawWidthTiles: 0.918 },
+  blender_crystal_cluster: { url: blenderCrystalClusterUrl, anchorX: 0.5039, anchorY: 0.8818, drawWidthTiles: 0.896 },
+  blender_beehive: { url: blenderBeehiveUrl, anchorX: 0.501, anchorY: 0.9541, drawWidthTiles: 0.905 },
+  blender_fishing_rack: { url: blenderFishingRackUrl, anchorX: 0.5205, anchorY: 0.9209, drawWidthTiles: 0.903 },
+  // Blender wave3 (Dec 19 2026): lantern-keeper NPC character, rune
+  // gate, alembic still, rowboat; textured models, anchors measured
+  // from rendered alpha like the earlier sets.
+  blender_lantern_keeper: { url: blenderLanternKeeperUrl, anchorX: 0.459, anchorY: 0.9385, drawWidthTiles: 0.771, glow: 0.85 },
+  blender_rune_gate: { url: blenderRuneGateUrl, anchorX: 0.498, anchorY: 0.9443, drawWidthTiles: 0.906, glow: 0.5 },
+  blender_alembic_still: { url: blenderAlembicStillUrl, anchorX: 0.5059, anchorY: 0.9365, drawWidthTiles: 0.95, glow: 0.6 },
+  blender_rowboat: { url: blenderRowboatUrl, anchorX: 0.5361, anchorY: 0.8389, drawWidthTiles: 1.05, glow: 0.55 },
+  // Arena wave anchors measured from rendered alpha (384px Cycles render,
+  // shipped 320px WebP q82). Braziers/portals glow like the other lit props.
+  blender_arena_pillar: { url: blenderArenaPillarUrl, anchorX: 0.4987, anchorY: 0.9544, drawWidthTiles: 0.679 },
+  blender_brazier: { url: blenderBrazierUrl, anchorX: 0.5, anchorY: 0.9336, drawWidthTiles: 0.878, glow: 0.9 },
+  blender_throne: { url: blenderThroneUrl, anchorX: 0.5, anchorY: 0.9544, drawWidthTiles: 1.224 },
+  blender_dark_altar: { url: blenderDarkAltarUrl, anchorX: 0.4883, anchorY: 0.9518, drawWidthTiles: 0.825, glow: 0.55 },
+  blender_portal_ring: { url: blenderPortalRingUrl, anchorX: 0.5, anchorY: 0.9492, drawWidthTiles: 1.13, glow: 0.8 },
+  blender_boss_ursalor: { url: blender_boss_ursalorUrl, anchorX: 0.4594, anchorY: 0.9453, drawWidthTiles: 1.4 },
+  blender_boss_venomara: { url: blender_boss_venomaraUrl, anchorX: 0.5, anchorY: 0.9359, drawWidthTiles: 1.9, glow: 0.5 },
+  blender_boss_tekton: { url: blender_boss_tektonUrl, anchorX: 0.4641, anchorY: 0.9516, drawWidthTiles: 1.6, glow: 0.6 },
+  blender_boss_mutadile: { url: blender_boss_mutadileUrl, anchorX: 0.4938, anchorY: 0.8859, drawWidthTiles: 2.2 },
+  blender_boss_ulm: { url: blender_boss_ulmUrl, anchorX: 0.4547, anchorY: 0.8828, drawWidthTiles: 1.8, glow: 0.7 },
+  blender_boss_verza: { url: blender_boss_verzaUrl, anchorX: 0.5016, anchorY: 0.9172, drawWidthTiles: 1.5, glow: 0.5 },
+  blender_boss_graardor: { url: blender_boss_graardorUrl, anchorX: 0.4984, anchorY: 0.9578, drawWidthTiles: 1.7 },
+  blender_boss_zilyana: { url: blender_boss_zilyanaUrl, anchorX: 0.4578, anchorY: 0.9234, drawWidthTiles: 1.5, glow: 0.6 },
+  blender_bloodfiend: { url: blender_bloodfiendUrl, anchorX: 0.4453, anchorY: 0.9234, drawWidthTiles: 1.15 },
+  blender_fountain: { url: blender_fountainUrl, anchorX: 0.5, anchorY: 0.8891, drawWidthTiles: 1.7, glow: 0.4 },
+  blender_herb_patch: { url: blender_herb_patchUrl, anchorX: 0.5, anchorY: 0.8859, drawWidthTiles: 1.35 },
+  blender_egg_nest: { url: blender_egg_nestUrl, anchorX: 0.5, anchorY: 0.8203, drawWidthTiles: 1.1 },
+  blender_portal_swirl: { url: blenderPortalSwirlUrl, anchorX: 0.5094, anchorY: 0.9516, drawWidthTiles: 1.15, glow: 0.8 },
+  blender_reward_chest: { url: blenderRewardChestUrl, anchorX: 0.4891, anchorY: 0.9391, drawWidthTiles: 1.1, glow: 0.5 },
+  blender_agility_course: { url: blenderAgilityCourseUrl, anchorX: 0.475, anchorY: 0.8922, drawWidthTiles: 1.2 },
+  blender_cave_entrance: { url: blenderCaveEntranceUrl, anchorX: 0.4875, anchorY: 0.8234, drawWidthTiles: 1.3 },
+  blender_ferry_ship: { url: blenderFerryShipUrl, anchorX: 0.5, anchorY: 0.9047, drawWidthTiles: 1.6 },
+  blender_gem_stall: { url: blenderGemStallUrl, anchorX: 0.5, anchorY: 0.9547, drawWidthTiles: 1.25 },
 };
+const ENTITY_PROP_SPRITES: Record<string,string> = { boss_ursalor:"blender_boss_ursalor",boss_venomara:"blender_boss_venomara",boss_tekton:"blender_boss_tekton",boss_mutadile:"blender_boss_mutadile",boss_ulm:"blender_boss_ulm",boss_verza:"blender_boss_verza",boss_graardor:"blender_boss_graardor",boss_zilyana:"blender_boss_zilyana",bloodfiend:"blender_bloodfiend",fountain:"blender_fountain",farming_herb_patch:"blender_herb_patch",farming_allotment_patch:"blender_herb_patch",egg_nest:"blender_egg_nest" };
+Object.assign(ENTITY_PROP_SPRITES, {
+  house_portal:"blender_portal_swirl",raid_portal:"blender_portal_swirl",thorns_portal:"blender_portal_swirl",crypts_portal:"blender_portal_swirl",gwd_portal:"blender_portal_swirl",emberkin_portal:"blender_portal_swirl",slayer_dungeon_portal:"blender_portal_swirl",dragon_exit:"blender_portal_swirl",emberkin_exit:"blender_portal_swirl",house_exit_portal:"blender_portal_swirl",poh_teleport_portal:"blender_portal_swirl",deep_exit:"blender_portal_swirl",tob_exit:"blender_portal_swirl",gwd_exit:"blender_portal_swirl",
+  grimjaw_cave_entrance:"blender_cave_entrance",crypt_entrance:"blender_cave_entrance",cave_exit:"blender_cave_entrance",crypt_exit:"blender_cave_entrance",slayer_exit:"blender_cave_entrance",crypts_exit:"blender_cave_entrance",
+  deep_reward_chest:"blender_reward_chest",guild_bank_chest:"blender_reward_chest",crypt_chest:"blender_reward_chest",tob_chest:"blender_reward_chest",
+  agility_start_wall:"blender_agility_course",agility_tightrope:"blender_agility_course",agility_vault:"blender_agility_course",agility_flagpole:"blender_agility_course",
+  cindervale_ferry:"blender_ferry_ship",cindervale_return_ship:"blender_ferry_ship",dock_landmark:"blender_ferry_ship",
+  gem_stall:"blender_gem_stall",anvil:"anvil",guild_banner:"blender_banner_stand",poh_dummy:"dummy",
+  crypt_altar:"blender_dark_altar",poh_altar:"blender_dark_altar",guild_exit:"blender_rune_gate",
+  emberwilds_boundary:"lantern_signpost",emberwilds_return_boundary:"lantern_signpost",
+  compost_bin:"barrel",flour_bin:"crate_wooden",poh_menagerie_bed:"cc0_bed",
+});
 
 const propImages = new Map<string, HTMLImageElement>();
 function propImage(id: string): HTMLImageElement | null {
@@ -179,18 +276,17 @@ const TILE_COLORS: Record<ZoneTileType, string> = {
 const ELEVATED_TILES = new Set<string>(["WALL_STONE", "WALL_WOOD", "FENCE"]);
 const WATER_TILES = new Set<string>(["WATER", "OCEAN_WATER"]);
 
-function darken(hex: string, amt: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgb(${Math.floor(r * (1 - amt))},${Math.floor(g * (1 - amt))},${Math.floor(b * (1 - amt))})`;
+// Delegates to canvasFx: the old hex-only parser produced
+// "rgb(NaN,NaN,NaN)" for 3-digit hex TILE_COLORS ("#aaa", "#555", ...)
+// and for the rgb() strings tilePalette darkens a second time. Canvas
+// silently ignores an invalid fillStyle, so those tiles painted with the
+// previous tile's colour instead of their own shade.
+function darken(colour: string, amt: number): string {
+  return darkenColour(colour, amt);
 }
 
-function lighten(hex: string, amt: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgb(${Math.min(255, Math.floor(r + (255 - r) * amt))},${Math.min(255, Math.floor(g + (255 - g) * amt))},${Math.min(255, Math.floor(b + (255 - b) * amt))})`;
+function lighten(colour: string, amt: number): string {
+  return lightenColour(colour, amt);
 }
 
 // Stable pseudo-random 0..1 for a tile, so small details never flicker.
@@ -428,7 +524,15 @@ const VILLAGER_PALETTES: HumanoidPalette[] = [
   { robe: "#7a5b3a", trim: "#d6c8a8", skin: "#e3b58f", hair: "#4a3220", head: 0 },
   { robe: "#5a6b7a", trim: "#cfd6dc", skin: "#d9a273", hair: "#5a4630", head: 0 },
   { robe: "#7a4a52", trim: "#e0cdb8", skin: "#dfae86", hair: "#3a2a1c", head: 0 },
+  { robe: "#3f6b5e", trim: "#e8d9a8", skin: "#c98d5f", hair: "#1d1714", head: 0 },
+  { robe: "#6b4a7a", trim: "#d8c8e8", skin: "#e8c39b", hair: "#7a3a1c", head: 0 },
 ];
+
+/** Stable 0..1 hash of an entity seed (villager palette/variant picker). */
+function seedHash(seed: number, salt: number): number {
+  const n = Math.sin(seed * salt) * 43758.5453;
+  return Math.abs(n) % 1;
+}
 
 const PLAYER_PALETTES: Record<string, HumanoidPalette> = {
   Warrior: { robe: "#7f8c9b", trim: "#b23b3b", skin: "#e3b58f", hair: "#3a2a1c", head: 2 },
@@ -483,6 +587,342 @@ function placeLabelY(
   return ty;
 }
 
+/**
+ * The creator crest as a drawn chest emblem (same mapping as HeroFigure's
+ * SVG glyphs, simplified for canvas scale). r is the medallion radius.
+ */
+function drawCrestEmblem(
+  ctx: CanvasRenderingContext2D,
+  kind: CrestKind,
+  x: number, y: number, r: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(20,14,8,0.88)";
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(0.7, r * 0.22);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  const s = r / 10; // glyphs authored in a 20x20 box, like HeroFigure
+  const P = (px: number, py: number): [number, number] => [x + px * s, y + py * s];
+  if (kind === "mage") {
+    ctx.beginPath(); ctx.arc(...P(-1, 0), 7.5 * s, Math.PI * 0.35, Math.PI * 1.65); ctx.lineWidth = 3 * s; ctx.stroke();
+    ctx.beginPath(); ctx.arc(...P(5.5, -4), 2 * s, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === "knight") {
+    ctx.beginPath(); ctx.arc(...P(0, 1), 6.5 * s, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillRect(...P(-6.5, 1), 13 * s, 6 * s);
+    ctx.fillStyle = "rgba(20,14,8,0.9)";
+    ctx.fillRect(...P(-1.2, -4), 2.4 * s, 11 * s);
+  } else if (kind === "rogue") {
+    ctx.beginPath(); ctx.moveTo(...P(0, 8)); ctx.lineTo(...P(-2.6, -2)); ctx.lineTo(...P(2.6, -2)); ctx.closePath(); ctx.fill();
+    ctx.fillRect(...P(-5.5, -4.6), 11 * s, 2.6 * s);
+    ctx.fillRect(...P(-1.4, -9), 2.8 * s, 4.6 * s);
+  } else if (kind === "hero") {
+    ctx.beginPath();
+    ctx.moveTo(...P(-8, 6)); ctx.lineTo(...P(-9, -5)); ctx.lineTo(...P(-3.5, 0));
+    ctx.lineTo(...P(0, -8)); ctx.lineTo(...P(3.5, 0)); ctx.lineTo(...P(9, -5)); ctx.lineTo(...P(8, 6));
+    ctx.closePath(); ctx.fill();
+    ctx.fillRect(...P(-8, 7), 16 * s, 2.6 * s);
+  } else if (kind === "ranger") {
+    ctx.beginPath(); ctx.moveTo(...P(-7, 8)); ctx.lineTo(...P(6, -5));
+    ctx.lineWidth = 2.6 * s; ctx.lineCap = "round"; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(...P(1, -9)); ctx.lineTo(...P(8, -8)); ctx.lineTo(...P(7, -1)); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(...P(-5, 4), 4.4 * s, 2.6 * s, -0.7, 0, Math.PI * 2); ctx.fill();
+  } else {
+    // lantern (fallback / legacy crest)
+    ctx.fillRect(...P(-5, -5.4), 10 * s, 11 * s);
+    ctx.beginPath(); ctx.moveTo(...P(-3, -9)); ctx.lineTo(...P(3, -9)); ctx.lineTo(...P(5, -5.4)); ctx.lineTo(...P(-5, -5.4)); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(20,14,8,0.9)";
+    ctx.beginPath(); ctx.ellipse(...P(0, 0.4), 2.6 * s, 3.6 * s, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+
+/**
+ * Role gear for NPCs (Dec 25 2026): a held tool plus a big chest badge, so
+ * who someone is reads at phone size from silhouette alone — no emoji.
+ * Villagers get one of four seed-picked outfits (basket/hat/shawl/satchel).
+ * Drawn after the body/head, before any equipped weapon.
+ */
+function drawNpcRoleGear(
+  ctx: CanvasRenderingContext2D, type: string,
+  cx: number, base: number, u: number, armSwing: number,
+  seed: number, pal: HumanoidPalette,
+): void {
+  if (type === "player" || pal.ghost) return;
+  const ink = "rgba(0,0,0,0.5)";
+  const hxR = cx + 6.1 * u, hyR = base - 10 * u - armSwing; // right hand
+  const hxL = cx - 6.1 * u, hyL = base - 10 * u + armSwing; // left hand
+  const line = (x1: number, y1: number, x2: number, y2: number, color: string, w: number) => {
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(0.8, w * u); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  };
+  const disc = (x: number, y: number, r: number, fill: string) => {
+    ctx.beginPath(); ctx.arc(x, y, r * u, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.stroke();
+  };
+  const box = (x: number, y: number, w: number, h: number, fill: string) => {
+    ctx.fillStyle = fill; ctx.fillRect(x, y, w * u, h * u);
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.strokeRect(x, y, w * u, h * u);
+  };
+  // Big chest badge with a simple painted icon (shape, not text).
+  const badge = (fill: string, icon: string) => {
+    const bx = cx + 3.6 * u, by = base - 18.6 * u;
+    disc(bx, by, 2.8, fill);
+    ctx.strokeStyle = "#fff8e6"; ctx.fillStyle = "#fff8e6";
+    ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.lineCap = "round";
+    if (icon === "coin") { ctx.beginPath(); ctx.arc(bx, by, 1.3 * u, 0, Math.PI * 2); ctx.stroke(); }
+    else if (icon === "anchor") {
+      line(bx, by - 1.7 * u, bx, by + 1.5 * u, "#fff8e6", 1.1);
+      line(bx - 1.2 * u, by - 0.7 * u, bx + 1.2 * u, by - 0.7 * u, "#fff8e6", 1.1);
+      ctx.beginPath(); ctx.arc(bx, by + 0.4 * u, 1.4 * u, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    } else if (icon === "sword") {
+      line(bx - 1.3 * u, by + 1.4 * u, bx + 1.4 * u, by - 1.5 * u, "#fff8e6", 1.3);
+      line(bx - 0.2 * u, by + 1.5 * u, bx - 1.4 * u, by + 0.2 * u, "#fff8e6", 1.0);
+    } else if (icon === "flame") {
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 1.9 * u);
+      ctx.quadraticCurveTo(bx + 1.5 * u, by + 0.2 * u, bx + 0.7 * u, by + 1.4 * u);
+      ctx.quadraticCurveTo(bx, by + 2.0 * u, bx - 0.7 * u, by + 1.4 * u);
+      ctx.quadraticCurveTo(bx - 1.5 * u, by + 0.2 * u, bx, by - 1.9 * u);
+      ctx.fill();
+    } else if (icon === "fish") {
+      ctx.beginPath(); ctx.ellipse(bx - 0.3 * u, by, 1.5 * u, 0.9 * u, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + 1.0 * u, by); ctx.lineTo(bx + 2.0 * u, by - 1.0 * u); ctx.lineTo(bx + 2.0 * u, by + 1.0 * u);
+      ctx.closePath(); ctx.fill();
+    } else if (icon === "book") {
+      box(bx - 1.4 * u, by - 1.6 * u, 2.8, 3.2, "#fff8e6");
+      line(bx, by - 1.6 * u, bx, by + 1.6 * u, fill, 0.9);
+    } else if (icon === "leaf") {
+      ctx.beginPath(); ctx.ellipse(bx, by, 1.0 * u, 1.7 * u, 0.6, 0, Math.PI * 2); ctx.fill();
+    } else if (icon === "sun") {
+      disc(bx, by, 1.1, "#fff8e6");
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        line(bx + Math.cos(a) * 1.5 * u, by + Math.sin(a) * 1.5 * u,
+             bx + Math.cos(a) * 2.1 * u, by + Math.sin(a) * 2.1 * u, "#fff8e6", 0.9);
+      }
+    } else if (icon === "skull") {
+      disc(bx, by - 0.2 * u, 1.5, "#f2ede2");
+      ctx.fillStyle = fill;
+      ctx.beginPath(); ctx.arc(bx - 0.6 * u, by - 0.3 * u, 0.38 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + 0.6 * u, by - 0.3 * u, 0.38 * u, 0, Math.PI * 2); ctx.fill();
+    } else if (icon === "key") {
+      ctx.beginPath(); ctx.arc(bx - 0.7 * u, by - 0.7 * u, 1.0 * u, 0, Math.PI * 2); ctx.stroke();
+      line(bx, by, bx + 1.6 * u, by + 1.6 * u, "#fff8e6", 1.1);
+      line(bx + 1.0 * u, by + 1.6 * u, bx + 1.6 * u, by + 1.0 * u, "#fff8e6", 1.0);
+    } else if (icon === "crystal") {
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 2.0 * u); ctx.lineTo(bx + 1.2 * u, by + 0.4 * u);
+      ctx.lineTo(bx, by + 1.8 * u); ctx.lineTo(bx - 1.2 * u, by + 0.4 * u);
+      ctx.closePath(); ctx.fill();
+    } else { disc(bx, by, 1.2, "#fff8e6"); }
+  };
+  const sword = (big = false) => {
+    const len = big ? 15 : 12;
+    line(hxR, hyR + 2 * u, hxR + 4.5 * u, hyR - len * u, "#cfd8dc", big ? 2.6 : 2.0);
+    line(hxR - 1.6 * u, hyR - 1.2 * u, hxR + 2.2 * u, hyR + 1.4 * u, "#c9a227", 1.6);
+  };
+  const book = (x: number, y: number, cover: string) => {
+    box(x - 3.2 * u, y - 2.6 * u, 6.4, 5.2, cover);
+    box(x - 2.7 * u, y - 2.1 * u, 5.4, 4.2, "#f2ede2");
+    line(x, y - 2.1 * u, x, y + 2.1 * u, cover, 0.8);
+  };
+  const apron = (color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx - 3.6 * u, base - 20 * u); ctx.lineTo(cx + 3.6 * u, base - 20 * u);
+    ctx.lineTo(cx + 4.8 * u, base - 7 * u); ctx.lineTo(cx - 4.8 * u, base - 7 * u);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.stroke();
+  };
+
+  switch (type) {
+    case "npc_cook": {
+      // Red neckerchief + a ladle held high (chef hat/apron already drawn).
+      ctx.fillStyle = "#b23b3b";
+      ctx.beginPath();
+      ctx.moveTo(cx - 3.4 * u, base - 22.6 * u); ctx.lineTo(cx + 3.4 * u, base - 22.6 * u);
+      ctx.lineTo(cx, base - 18.6 * u); ctx.closePath(); ctx.fill();
+      line(hxR, hyR + 1 * u, hxR + 5 * u, hyR - 9 * u, "#8a8a83", 1.6);
+      ctx.beginPath(); ctx.ellipse(hxR + 6 * u, hyR - 10 * u, 2.6 * u, 1.9 * u, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#b9bec4"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke();
+      badge("#b23b3b", "flame");
+      break;
+    }
+    case "npc_banker": case "npc_ge_clerk": {
+      book(hxL - 1 * u, hyL - 1 * u, type === "npc_banker" ? "#5a3a22" : "#1f4a3a");
+      disc(hxR + 1 * u, hyR - 2 * u, 2.2, "#e0b528"); // held coin
+      badge("#c9a227", "coin");
+      break;
+    }
+    case "npc_guild_clerk": {
+      // Rolled charter scroll in the left hand.
+      box(hxL - 4.6 * u, hyL - 1.6 * u, 7.5, 3.2, "#e8dcc0");
+      disc(hxL - 4.6 * u, hyL, 1.6, "#cbb98f");
+      badge("#3f3a6b", "book");
+      break;
+    }
+    case "npc_estate_agent": {
+      disc(hxR + 1 * u, hyR - 3 * u, 1.8, "#c9a227"); // key ring
+      line(hxR + 1 * u, hyR - 1.4 * u, hxR + 1 * u, hyR + 2.6 * u, "#c9a227", 1.4);
+      badge("#232323", "key");
+      break;
+    }
+    case "npc_captain_bram": {
+      // Gold epaulettes + brass telescope raised to scan the harbour.
+      ctx.fillStyle = "#d9b84e";
+      ctx.beginPath(); ctx.ellipse(cx - 6.4 * u, base - 21.6 * u, 3.0 * u, 1.6 * u, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 6.4 * u, base - 21.6 * u, 3.0 * u, 1.6 * u, 0, 0, Math.PI * 2); ctx.fill();
+      line(hxR, hyR, hxR + 7 * u, hyR - 6 * u, "#8a6a2a", 3.0);
+      line(hxR + 4.4 * u, hyR - 3.8 * u, hxR + 8.6 * u, hyR - 7.4 * u, "#d9b84e", 2.2);
+      badge("#1f2f4a", "anchor");
+      break;
+    }
+    case "npc_combat_tutor": {
+      sword();
+      box(hxL - 3.4 * u, hyL - 5 * u, 6.2, 8.5, "#7a2e2e"); // practice shield
+      disc(hxL - 0.3 * u, hyL - 0.8 * u, 1.5, "#c9a227");
+      badge("#b23b3b", "sword");
+      break;
+    }
+    case "npc_mining_tutor": {
+      line(hxR, hyR + 3 * u, hxR + 3.4 * u, hyR - 8 * u, "#7a5230", 2.0); // pick handle
+      ctx.strokeStyle = "#9aa4ad"; ctx.lineWidth = Math.max(1, 2.2 * u); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(hxR + 3.4 * u, hyR - 6.4 * u, 5.2 * u, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      badge("#7a5230", "crystal");
+      break;
+    }
+    case "npc_fishing_tutor": {
+      line(hxR, hyR + 2 * u, hxR + 10 * u, hyR - 13 * u, "#c9a86a", 2.2); // rod
+      line(hxR + 10 * u, hyR - 13 * u, hxR + 10.6 * u, hyR - 5 * u, "rgba(240,240,240,0.85)", 0.7);
+      disc(hxR + 10.6 * u, hyR - 4.4 * u, 0.9, "#b23b3b"); // bobber
+      badge("#2f6f73", "fish");
+      break;
+    }
+    case "npc_guide": {
+      book(cx, base - 12.5 * u, "#8e2f36"); // open guidebook held in front
+      badge("#6b4c9a", "book");
+      break;
+    }
+    case "npc_seed_master": {
+      // Seed sack in the left hand, sprout badge.
+      ctx.beginPath(); ctx.ellipse(hxL - 1 * u, hyL + 2.4 * u, 3.4 * u, 4.0 * u, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#a8895a"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke();
+      line(hxL - 2.4 * u, hyL - 1.2 * u, hxL + 0.4 * u, hyL - 1.2 * u, "#7a5f3a", 1.6);
+      badge("#5d6b3a", "leaf");
+      break;
+    }
+    case "npc_slayer_master": sword(true); badge("#3a2b30", "skull"); break;
+    case "npc_town_guard": {
+      line(hxR + 1 * u, hyR + 9 * u, hxR + 1 * u, hyR - 17 * u, "#7a5230", 1.8); // spear
+      ctx.beginPath();
+      ctx.moveTo(hxR + 1 * u, hyR - 21 * u); ctx.lineTo(hxR + 2.8 * u, hyR - 16.4 * u);
+      ctx.lineTo(hxR - 0.8 * u, hyR - 16.4 * u); ctx.closePath();
+      ctx.fillStyle = "#cfd8dc"; ctx.fill();
+      box(hxL - 3.2 * u, hyL - 5 * u, 6.0, 8.5, "#2f4a6b");
+      badge("#2f4a6b", "sword");
+      break;
+    }
+    case "npc_priest": {
+      book(hxL - 1 * u, hyL - 1 * u, "#8a6a2a");
+      badge("#c9a227", "sun");
+      break;
+    }
+    case "npc_shopkeeper_general": {
+      ctx.beginPath(); ctx.ellipse(hxR + 1 * u, hyR + 2.2 * u, 2.8 * u, 3.2 * u, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#7a5230"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke(); // coin purse
+      badge("#6b5336", "coin");
+      break;
+    }
+    case "npc_shopkeeper_weapons": sword(); badge("#4f5560", "sword"); break;
+    case "npc_grace": {
+      // Teal scarf streaming behind + feather badge.
+      ctx.fillStyle = "#2f8a8a";
+      ctx.beginPath();
+      ctx.moveTo(cx - 3 * u, base - 22 * u); ctx.lineTo(cx + 3 * u, base - 22 * u);
+      ctx.lineTo(cx - 8.5 * u, base - 13 * u); ctx.lineTo(cx - 5 * u, base - 12 * u);
+      ctx.closePath(); ctx.fill();
+      badge("#2f8a8a", "leaf");
+      break;
+    }
+    case "npc_emberkin_master": {
+      line(hxR, hyR + 3 * u, hxR + 1.6 * u, hyR - 7 * u, "#4a3220", 2.2); // torch
+      ctx.beginPath();
+      ctx.moveTo(hxR + 1.6 * u, hyR - 13.5 * u);
+      ctx.quadraticCurveTo(hxR + 4.6 * u, hyR - 9 * u, hxR + 1.6 * u, hyR - 6.6 * u);
+      ctx.quadraticCurveTo(hxR - 1.4 * u, hyR - 9 * u, hxR + 1.6 * u, hyR - 13.5 * u);
+      ctx.fillStyle = "#ff8a3d"; ctx.fill();
+      badge("#4a221a", "flame");
+      break;
+    }
+    case "npc_kolvar": {
+      line(hxR + 1 * u, hyR + 9 * u, hxR + 1 * u, hyR - 15 * u, "#3a2a4a", 2.0); // staff
+      disc(hxR + 1 * u, hyR - 17.5 * u, 2.7, "#9a5fe0");
+      badge("#432a63", "crystal");
+      break;
+    }
+    case "npc_leprechaun": {
+      ctx.beginPath(); ctx.ellipse(hxL - 1 * u, hyL + 3 * u, 3.6 * u, 3.0 * u, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#2b2b2b"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke(); // gold pot
+      disc(hxL - 1 * u, hyL + 0.6 * u, 1.6, "#e0b528");
+      badge("#2f6b36", "coin");
+      break;
+    }
+    case "npc_villager": {
+      const variant = Math.floor(seedHash(seed, 78.233) * 4);
+      if (variant === 0) {
+        apron("#e8dcc0");
+        // Market basket in the left hand with greens poking out.
+        ctx.strokeStyle = "#7a5f3a"; ctx.lineWidth = Math.max(0.8, 1.2 * u);
+        ctx.beginPath(); ctx.arc(hxL - 1 * u, hyL + 1 * u, 3.4 * u, Math.PI, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#b08954";
+        ctx.beginPath();
+        ctx.moveTo(hxL - 4.6 * u, hyL + 1 * u); ctx.lineTo(hxL + 2.6 * u, hyL + 1 * u);
+        ctx.lineTo(hxL + 1.6 * u, hyL + 6.4 * u); ctx.lineTo(hxL - 3.6 * u, hyL + 6.4 * u);
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = ink; ctx.stroke();
+        disc(hxL - 2.4 * u, hyL + 0.6 * u, 1.5, "#5d8a3a");
+        disc(hxL + 0.6 * u, hyL + 0.6 * u, 1.4, "#c9573a");
+      } else if (variant === 1) {
+        // Straw hat + red scarf.
+        ctx.fillStyle = "#d9b84e";
+        ctx.beginPath(); ctx.ellipse(cx, base - 30.4 * u, 8.2 * u, 2.0 * u, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = ink; ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, base - 30.6 * u, 4.2 * u, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#b23b3b";
+        ctx.fillRect(cx - 4.4 * u, base - 23.4 * u, 8.8 * u, 2.4 * u);
+        ctx.fillRect(cx + 2.2 * u, base - 21.4 * u, 2.6 * u, 6.5 * u);
+      } else if (variant === 2) {
+        // Shawl over the shoulders + a tied bundle in the right hand.
+        ctx.fillStyle = "#a85a3a";
+        ctx.beginPath();
+        ctx.moveTo(cx - 6.8 * u, base - 22.5 * u); ctx.lineTo(cx + 6.8 * u, base - 22.5 * u);
+        ctx.lineTo(cx, base - 13.5 * u); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(hxR + 1.4 * u, hyR + 3.4 * u, 3.6 * u, 4.2 * u, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#a8895a"; ctx.fill(); ctx.stroke();
+        line(hxR - 1.6 * u, hyR + 0.6 * u, hxR + 4.4 * u, hyR + 6 * u, "#8a7a5a", 1.0);
+      } else {
+        // Flat cap + satchel on a diagonal strap.
+        ctx.fillStyle = darken(pal.robe, 0.35);
+        ctx.beginPath(); ctx.ellipse(cx, base - 30.8 * u, 5.6 * u, 2.2 * u, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillRect(cx - 1 * u, base - 30.2 * u, 7.6 * u, 1.5 * u);
+        line(cx - 5 * u, base - 22 * u, cx + 5.4 * u, base - 10.5 * u, "#5a4028", 2.0);
+        box(cx + 3.4 * u, base - 11.5 * u, 5.6, 5.0, "#7a5230");
+      }
+      break;
+    }
+    default:
+      if (type.startsWith("npc_")) badge(pal.trim, "dot");
+  }
+}
+
 function drawHumanoid(
   ctx: CanvasRenderingContext2D,
   type: string,
@@ -496,6 +936,8 @@ function drawHumanoid(
     weaponId?: string | null;
     shieldId?: string | null;
     headId?: string | null;
+    /** Saved crest emoji; drawn as a chest emblem, never as emoji. */
+    crestEmoji?: string | null;
     seed?: number;
   } = {},
 ): boolean {
@@ -503,16 +945,25 @@ function drawHumanoid(
   if (type === "player") {
     const basePal = PLAYER_PALETTES[opts.playerClass ?? "Hero"] ?? PLAYER_PALETTES.Hero;
     const app = opts.appearance;
+    // Head gear shape comes from the equipped item, not the class, so a
+    // wizard in a helmet and a warrior in a hood both read correctly.
+    // No head item + a chosen hairstyle = hair fully visible.
+    const headKind = headKindForItem(opts.headId);
+    const headFromItem: HumanoidPalette["head"] =
+      headKind === "hood" ? 1
+      : headKind === "helmet" || headKind === "mask" ? 2
+      : headKind === "hat" || headKind === "wizardHat" || headKind === "cap" ? 3
+      : 0; // crown / none: hair shows, crown drawn over it below
     pal = app ? {
       ...basePal,
       robe: app.outfitColor || basePal.robe,
       trim: app.trimColor || basePal.trim,
       skin: app.skinColor || basePal.skin,
       hair: app.hairColor || basePal.hair,
-      head: opts.headId ? basePal.head : 0,
+      head: opts.headId ? headFromItem : 0,
     } : basePal;
   } else if (type === "npc_villager") {
-    pal = VILLAGER_PALETTES[Math.abs(opts.seed ?? 0) % VILLAGER_PALETTES.length];
+    pal = VILLAGER_PALETTES[Math.floor(seedHash(opts.seed ?? 0, 12.9898) * VILLAGER_PALETTES.length)];
   } else if (type.startsWith("npc_")) {
     pal = NPC_PALETTES[type] ?? { robe: "#6b6355", trim: "#c9bfa8", skin: "#e3b58f", hair: "#3a2a1c", head: 0 };
   }
@@ -543,8 +994,15 @@ function drawHumanoid(
     ctx.closePath();
     ctx.fillStyle = darken(pal.trim, 0.35);
     ctx.fill();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = line;
+    // Trim dye reads on the cape edge, not just the hem.
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(1, line * 1.7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 9 * u, base - 2.2 * u);
+    ctx.lineTo(cx + 9 * u, base - 2.2 * u);
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(0.8, 1.5 * u);
     ctx.stroke();
   }
 
@@ -614,6 +1072,51 @@ function drawHumanoid(
   ctx.beginPath(); ctx.arc(cx - 6.1 * u, base - 10 * u + armSwing, 1.5 * u, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(cx + 6.1 * u, base - 10 * u - armSwing, 1.5 * u, 0, Math.PI * 2); ctx.fill();
 
+  // Hero identity on the chest: origin sash (derived from class) with its
+  // hip badge, the chosen crest as a medallion over it, and a trim cape
+  // clasp + chain. NPCs keep their plainer silhouettes.
+  if (type === "player") {
+    const origin = originForClass(opts.playerClass);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4.6 * u, base - 22 * u);
+    ctx.lineTo(cx + 5 * u, base - 9.5 * u);
+    ctx.strokeStyle = origin.sashDark;
+    ctx.lineWidth = Math.max(1.4, 4.4 * u);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 4.6 * u, base - 22 * u);
+    ctx.lineTo(cx + 5 * u, base - 9.5 * u);
+    ctx.strokeStyle = origin.sash;
+    ctx.lineWidth = Math.max(1.1, 3.2 * u);
+    ctx.stroke();
+    // Origin badge at the hip end of the sash.
+    ctx.beginPath();
+    ctx.arc(cx + 5 * u, base - 9.5 * u, 2.1 * u, 0, Math.PI * 2);
+    ctx.fillStyle = origin.sashDark;
+    ctx.fill();
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(0.7, 0.9 * u);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 5 * u, base - 9.5 * u, 0.9 * u, 0, Math.PI * 2);
+    ctx.fillStyle = "#f5e6c8";
+    ctx.fill();
+    // Crest medallion, centre chest over the sash.
+    drawCrestEmblem(ctx, crestKindForEmoji(opts.crestEmoji), cx, base - 16.5 * u, 3 * u, pal.trim);
+    // Cape clasp: trim discs at both shoulders + a chain between them.
+    ctx.beginPath();
+    ctx.moveTo(cx - 5 * u, base - 22.6 * u);
+    ctx.quadraticCurveTo(cx, base - 20.4 * u, cx + 5 * u, base - 22.6 * u);
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(0.7, 0.9 * u);
+    ctx.stroke();
+    ctx.fillStyle = pal.trim;
+    ctx.beginPath(); ctx.arc(cx - 5 * u, base - 22.6 * u, 1.3 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 5 * u, base - 22.6 * u, 1.3 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.lineCap = "butt";
+  }
+
   // Neck and head.
   const headY = base - 27 * u;
   ctx.fillStyle = pal.skin;
@@ -622,6 +1125,34 @@ function drawHumanoid(
   ctx.strokeStyle = ink;
   ctx.lineWidth = line;
   ctx.stroke();
+
+  // Hair under head gear: locks/fringe drawn before the hood, helmet or
+  // hat, extending below its edge so the chosen style + colour survive
+  // equipping head gear. (Bare-headed hair is drawn in the else below.)
+  if (type === "player" && pal.head !== 0) {
+    const hs = opts.appearance?.hairStyle ?? "short";
+    if (hs !== "bald") {
+      ctx.fillStyle = pal.hair;
+      const lockLen = hs === "long" ? 10.5 : 6.5;
+      ctx.beginPath(); ctx.ellipse(cx - 4.5 * u, headY + (lockLen / 2) * u, 1.5 * u, (lockLen / 2) * u, 0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 4.5 * u, headY + (lockLen / 2) * u, 1.5 * u, (lockLen / 2) * u, -0.08, 0, Math.PI * 2); ctx.fill();
+      if (hs === "ponytail") {
+        ctx.beginPath(); ctx.ellipse(cx - 5.6 * u, headY + 4.5 * u, 1.7 * u, 4.6 * u, 0.22, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx - 4.9 * u, headY - 0.6 * u, 1.1 * u, 0, Math.PI * 2);
+        ctx.fillStyle = pal.trim; ctx.fill();
+      } else if (hs === "spiky") {
+        ctx.beginPath();
+        ctx.moveTo(cx - 3.6 * u, headY + 0.4 * u);
+        ctx.lineTo(cx - 1.8 * u, headY + 3.2 * u);
+        ctx.lineTo(cx, headY + 0.6 * u);
+        ctx.lineTo(cx + 1.8 * u, headY + 3.2 * u);
+        ctx.lineTo(cx + 3.6 * u, headY + 0.4 * u);
+        ctx.lineTo(cx + 3.6 * u, headY - 1.6 * u);
+        ctx.lineTo(cx - 3.6 * u, headY - 1.6 * u);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
 
   if (pal.head === 1) {
     // Hood: a cap over the top and a roll at the shoulders.
@@ -724,10 +1255,31 @@ function drawHumanoid(
     }
   }
 
+  // Equipped crown/circlet sits over the hair instead of replacing it.
+  if (type === "player" && headKindForItem(opts.headId) === "crown") {
+    ctx.fillStyle = "#e0b53c";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4.4 * u, headY - 3.2 * u);
+    ctx.lineTo(cx - 4.8 * u, headY - 7 * u);
+    ctx.lineTo(cx - 2 * u, headY - 4.6 * u);
+    ctx.lineTo(cx, headY - 8 * u);
+    ctx.lineTo(cx + 2 * u, headY - 4.6 * u);
+    ctx.lineTo(cx + 4.8 * u, headY - 7 * u);
+    ctx.lineTo(cx + 4.4 * u, headY - 3.2 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(0.6, 0.7 * u);
+    ctx.stroke();
+  }
+
   // Eyes. The ghost keeps two pale, cold points.
   ctx.fillStyle = pal.ghost ? "#5f93a8" : "#2a1f18";
   ctx.beginPath(); ctx.arc(cx - 1.6 * u, headY + 1 * u, pal.ghost ? 0.8 * u : 0.6 * u, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(cx + 1.6 * u, headY + 1 * u, pal.ghost ? 0.8 * u : 0.6 * u, 0, Math.PI * 2); ctx.fill();
+
+  // Role gear: held tool + chest badge / villager outfit (no emoji).
+  drawNpcRoleGear(ctx, type, cx, base, u, armSwing, opts.seed ?? 0, pal);
 
   // Weapon in main hand (right side)
   if (opts.weaponId) {
@@ -1235,11 +1787,12 @@ function drawMonster(
     return true;
   }
 
-  if (type === "goblin" || type === "goblin_bruiser" || type === "boss_grimjaw") {
-    // Green goblin warrior, bruiser minion, or massive Grimjaw warlord
+  if (type === "goblin" || type === "goblin_bruiser" || type === "boss_grimjaw" || type === "boss_snagtooth") {
+    // Green goblin warrior, bruiser minion, massive Grimjaw warlord, or
+    // Snagtooth the first-hour mini-boss (bigger than a scout, no horns).
     const isGrim = type === "boss_grimjaw";
     const isBruiser = type === "goblin_bruiser";
-    const sc = isGrim ? 1.45 : isBruiser ? 1.18 : 1.0;
+    const sc = isGrim ? 1.45 : type === "boss_snagtooth" ? 1.22 : isBruiser ? 1.18 : 1.0;
     ctx.save();
     drawShadow(ctx, cx, cy + 2 * u, (isGrim ? 15 : 9) * u, (isGrim ? 7 : 4) * u);
     // Grimjaw battle rage aura ring
@@ -1958,6 +2511,7 @@ const OUTDOOR_ZONES = new Set(["starter_isle", "brindle_mainland", "farming_guil
 interface RenderObj { depth: number; kind: string; tx: number; ty: number; data?: any }
 // Reused each frame: no array allocation at 60fps.
 const renderQueue: RenderObj[] = [];
+const placedLabelBoxes: LabelBox[] = [];
 
 // Reused points for the tile projection. The pool grows to the busiest frame,
 // then every frame writes into the same objects, so the draw loop makes no
@@ -1996,17 +2550,51 @@ function footprintFor(zone: ZoneDefinition): Footprint {
   return rec;
 }
 
-// Three pre-lightened shades per tile type. The old code built a new colour
-// string for every visible tile on every frame.
-const tileShadeCache = new Map<string, string[]>();
-function tileShade(tileType: ZoneTileType, idx: number): string {
-  let arr = tileShadeCache.get(tileType);
-  if (!arr) {
+// Animated-ground and elevated tile lists, built once per zone (tile maps
+// never mutate after creation). The frame loop used to rescan every tile
+// with a fresh "tx,ty" key to rediscover these; Brindle is 40x40.
+const ANIMATED_TILES = new Set<string>(["WATER", "OCEAN_WATER", "LAVA"]);
+interface StaticTiles { animated: StaticTile[]; elevated: StaticTile[] }
+const staticTilesCache = new Map<string, StaticTiles>();
+function staticTilesFor(zone: ZoneDefinition): StaticTiles {
+  const hit = staticTilesCache.get(zone.id);
+  if (hit) return hit;
+  const lists = staticTileLists(
+    zone.width, zone.height,
+    (tx, ty) => zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS",
+    ANIMATED_TILES, ELEVATED_TILES,
+  );
+  staticTilesCache.set(zone.id, lists);
+  return lists;
+}
+
+// Pre-shaded tile palette (2026-12-26 perf pass). Pass 1 used to call
+// lighten()/darken() for every visible tile on every frame — three
+// parseInt calls plus a fresh rgb() string per tile — while this cache sat
+// unused. shadeVariation() spans -0.0352..+0.0448, so 17 buckets of 0.005
+// cover it; quantising moves a channel by at most 1/255, invisible next to
+// the per-tile variation itself. Strings are built once per tile type.
+const TILE_SHADE_BUCKETS = 17;
+// Per tile type: [shaded, darken(shaded, 0.15), darken(shaded, 0.5)] —
+// the water underlay and elevated base Pass 1 derives from the tile colour.
+const tileShadeCache = new Map<string, string[][]>();
+function tilePalette(tileType: ZoneTileType): string[][] {
+  let pal = tileShadeCache.get(tileType);
+  if (!pal) {
     const base = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
-    arr = [0, 1, 2].map(i => lighten(base, i * 0.016));
-    tileShadeCache.set(tileType, arr);
+    const shaded: string[] = [];
+    for (let i = 0; i < TILE_SHADE_BUCKETS; i++) {
+      const s = -0.04 + i * 0.005;
+      shaded.push(s >= 0 ? lighten(base, s) : darken(base, -s));
+    }
+    pal = [shaded, shaded.map(c => darken(c, 0.15)), shaded.map(c => darken(c, 0.5))];
+    tileShadeCache.set(tileType, pal);
   }
-  return arr[idx] ?? TILE_COLORS.GRASS;
+  return pal;
+}
+function tileBucket(shade: number): number {
+  return Math.max(0, Math.min(TILE_SHADE_BUCKETS - 1,
+    Math.round((shade + 0.04) / 0.005)));
 }
 
 // Set from the saved setting at the top of every frame. Idle bobbing, tree
@@ -2068,6 +2656,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const perfRef = useRef<HTMLDivElement>(null);
   const renderScaleRef = useRef(1);
+  // Static ground layer (Pass 1) rendered offscreen; see groundCachePlan.
+  const groundCacheRef = useRef<{
+    canvas: HTMLCanvasElement; key: string; camX: number; camY: number;
+  } | null>(null);
+  const lastZoomChangeRef = useRef(0);
   const prevWasActiveRef = useRef(false);
   const [showIdleFlash, setShowIdleFlash] = useState(false);
   const [zoom, setZoom] = useState<number>(() => {
@@ -2091,8 +2684,19 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     ty: number;
     entities: WorldEntity[];
     items: any[];
+    wisp: WispNote | null;
   } | null>(null);
+  // Wisp Note reading card + walk-to-wisp intent (tap a far wisp and
+  // the hero walks over; the card opens on arrival).
+  const [wispCard, setWispCard] = useState<{ note: WispNote; firstRead: boolean; healed: number } | null>(null);
+  const wispCardTileRef = useRef<{ x: number; y: number } | null>(null);
+  const pendingWispRef = useRef<string | null>(null);
   const xpDropsRef = useRef<{ id: number; text: string; createdAt: number }[]>([]);
+  // "Walk to Goal" arrival action (tutorial): armed when a path ends
+  // beside the objective target, fired once per sub-target on arrival.
+  const goalWalkRef = useRef<{ step: number; actedFor: string | null; retries: number } | null>(null);
+  const prevPathRef = useRef<{ x: number; y: number }[] | null>(null);
+  const prevTileRef = useRef<{ x: number; y: number } | null>(null);
   const prevSkillsXpRef = useRef<Record<string, number> | null>(null);
   const nextDropIdRef = useRef(1);
 
@@ -2106,6 +2710,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   useEffect(() => () => cancelLongPress(), [cancelLongPress]);
 
   const updateZoom = useCallback((newZoom: number) => {
+    lastZoomChangeRef.current = Date.now();
     const clamped = Math.min(3.5, Math.max(0.8, +newZoom.toFixed(2)));
     setZoom(clamped);
     localStorage.setItem("dq_camera_zoom", clamped.toString());
@@ -2148,15 +2753,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   let activeTargetId: string | null = null;
   const player = state.player;
   if (state.zoneId === "starter_isle") {
-    const step = player.tutorialStep ?? 0;
-    if (step === 0) activeTargetId = "tut_guide";
-    else if (step === 1) activeTargetId = "tut_tree_1";
-    else if (step === 2) activeTargetId = "tut_fish_spot";
-    else if (step === 3) activeTargetId = "tut_copper_rock";
-    else if (step === 4) activeTargetId = "tut_anvil";
-    else if (step === 5) activeTargetId = "tut_combat";
-    else if (step === 6) activeTargetId = "tut_rat_1";
-    else if (step >= 7) activeTargetId = "tut_dock";
+    activeTargetId = tutorialObjectiveEntityId(state);
   } else if (state.zoneId === "brindle_mainland") {
     activeTargetId = activeObjective(state)?.targetEntityId ?? null;
   } else if (state.zoneId === "skeleton_crypt") {
@@ -2166,6 +2763,80 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   } else if (state.zoneId === "grimjaw_lair") {
     activeTargetId = "boss_grimjaw_1";
   }
+
+  // Walk-to-Goal completes the tutorial objective, not just the walk.
+  // The Hud button only sets a path; this watches for a path that ends
+  // beside the objective target (or a Walk press while already beside
+  // it, which sets an empty path) and acts on arrival — talk, chop,
+  // fish, cook, mine, smelt, forge, fight, board — via the same
+  // onEntityClick a direct tap uses. Sub-targets within a step chain
+  // (fish -> range, copper -> tin -> furnace); a new step needs a new
+  // Walk press, and a deliberate walk elsewhere cancels.
+  useEffect(() => {
+    const objective = tutorialObjectiveTarget(state);
+    const step = state.player.tutorialStep ?? 0;
+    const pathChanged = prevPathRef.current !== state.path;
+    prevPathRef.current = state.path;
+    const tileChanged = !prevTileRef.current
+      || prevTileRef.current.x !== state.player.tileX
+      || prevTileRef.current.y !== state.player.tileY;
+    prevTileRef.current = { x: state.player.tileX, y: state.player.tileY };
+    if (!objective) { goalWalkRef.current = null; return; }
+    const dObj = Math.max(
+      Math.abs(state.player.tileX - objective.tileX),
+      Math.abs(state.player.tileY - objective.tileY),
+    );
+    const acting = state.skillingTargetId === objective.id
+      || state.combatTargetId === objective.id;
+    if (state.path.length > 0) {
+      const last = state.path[state.path.length - 1];
+      const destBesideObjective = Math.max(
+        Math.abs(last.x - objective.tileX), Math.abs(last.y - objective.tileY)) <= 1;
+      if (destBesideObjective) {
+        if (!goalWalkRef.current || goalWalkRef.current.step !== step) {
+          goalWalkRef.current = { step, actedFor: null, retries: 0 };
+        }
+      } else if (pathChanged) {
+        goalWalkRef.current = null; // deliberate walk elsewhere cancels
+      }
+    } else if (pathChanged && !tileChanged && dObj <= 1 && !acting) {
+      // Walk pressed while already beside the target: empty path.
+      if (!goalWalkRef.current || goalWalkRef.current.step !== step) {
+        goalWalkRef.current = { step, actedFor: null, retries: 0 };
+      } else if (goalWalkRef.current.actedFor === objective.id && !objective.depleted) {
+        goalWalkRef.current.actedFor = null; // explicit re-press re-acts
+      }
+    }
+    const armed = goalWalkRef.current;
+    if (!armed) return;
+    if (armed.step !== step) { goalWalkRef.current = null; return; }
+    // Combat must not hijack a goal walk: auto-retaliate against a
+    // non-objective (the Giant rat en route) is cleared, and the walk
+    // or action below resumes. The rat may still nip; it cannot divert.
+    if (state.combatTargetId && state.combatTargetId !== objective.id) {
+      setState(s => { s.combatTargetId = null; });
+    }
+    if (acting) { armed.actedFor = objective.id; return; }
+    if (armed.actedFor === objective.id) {
+      // Once per sub-target: no dialogue re-open loop. Exception: the
+      // marked node depleted before yielding (tree fell, no logs) —
+      // act on its stand-in instead of stalling.
+      const standIn = objective.depleted ? tutorialObjectiveActTarget(state) : null;
+      if (!standIn || standIn.id === objective.id
+          || state.skillingTargetId === standIn.id || state.path.length > 0) return;
+      onEntityClick(standIn);
+      return;
+    }
+    if (state.path.length > 0) return; // still walking there
+    if (tileChanged && dObj > 1 && armed.actedFor !== null) {
+      goalWalkRef.current = null; // manual step away cancels the chain
+      return;
+    }
+    if (dObj > 1 && ++armed.retries > 60) { goalWalkRef.current = null; return; }
+    armed.actedFor = objective.id;
+    const actTarget = tutorialObjectiveActTarget(state) ?? objective;
+    onEntityClick(actTarget);
+  });
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -2190,12 +2861,18 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
     // Day/night atmosphere for this frame (gradient lighting, canvasFx.ts);
     // computed once here so the sky, overlay and vignette agree.
-    const cycleTick = state.tick % 300;
+    // Inn rest shifts the cosmetic clock (clockOffsetTicks); the sky and
+    // town schedules read the same shifted tick so they never disagree.
+    const cycleTick = (state.tick + (state.player.clockOffsetTicks ?? 0)) % 300;
     const atm = atmosphereFor(cycleTick, OUTDOOR_ZONES.has(state.zoneId));
     // Sky/void background, tinted by phase; gradient is cached per size.
     drawSkyBackground(ctx, W, H, atm.phase);
 
     const zone = state.zone;
+    // Lantern world (Lane B): derived once per frame from handed-in
+    // quests; Brindle/cottage lantern props and arena braziers burn (or
+    // stand dark) exactly as the player's oath progress says.
+    const lanterns = lanternState(state.player);
 
     // Building footprints: their wall tiles are drawn as one whole structure
     // below, so the town shows houses and a castle, not rows of wall blocks.
@@ -2471,171 +3148,230 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.restore();
     };
 
-    // === PASS 1: Flat ground tiles ===
-    for (let ty = 0; ty < zone.height; ty++) {
-      for (let tx = 0; tx < zone.width; tx++) {
-        const s = toScreen(tx, ty);
+    // === PASS 1: Flat ground tiles (static layer cached offscreen) ===
+    // The ground is static per zone/zoom/quality, so it renders once into
+    // an offscreen canvas covering the viewport plus a margin, and each
+    // frame blits it (device-pixel snapped, 1:1 — see groundCachePlan in
+    // canvasFx.ts). Walking re-renders only when the camera leaves the
+    // margin. The two animated bits — water glitter/sparkle and the lava
+    // core, both wholly inside their own tile — draw live over the blit,
+    // so the picture is the same as redrawing every tile every frame.
+    // Headless Brindle profile (2026-12-26): ~4,315 canvas ops/frame, of
+    // which this pass was roughly a third of the paths and half the
+    // strokes; the blit replaces it with one drawImage.
+    const staticTiles = staticTilesFor(zone);
+    const drawGroundStatic = (
+      g: CanvasRenderingContext2D, camX0: number, camY0: number, margin: number,
+    ) => {
+      for (let ty = 0; ty < zone.height; ty++) {
+        for (let tx = 0; tx < zone.width; tx++) {
+          const sx = W / 2 + (tx - ty) * TILE_W / 2 - camX0;
+          const sy = H / 2 + (tx + ty) * TILE_H / 2 - camY0;
+          if (sx < -TILE_W - margin || sx > W + TILE_W + margin
+            || sy < -TILE_H * 2 - margin || sy > H + TILE_H * 2 + margin) continue;
+
+          const tileType = zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS";
+          // Soft per-tile variation so a field does not read as a flat grid.
+          // Hash-based (canvasFx.shadeVariation): the old 3-step pattern left
+          // visible diagonal stripes across large grass fields.
+          const shade = shadeVariation(tx, ty);
+          const palette = tilePalette(tileType);
+          const bucket = tileBucket(shade);
+          const color = palette[0][bucket];
+
+          if (WATER_TILES.has(tileType)) {
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, palette[1][bucket]);
+            drawDiamond(g, sx, sy, TILE_W - 6 * zoom, TILE_H - 3 * zoom, color);
+            drawDiamondStroke(g, sx, sy, TILE_W, TILE_H, "rgba(180, 220, 255, 0.06)");
+
+            // Foam on every edge that touches land, so the shore reads as a shore.
+            const isWaterAt = (x: number, y: number) =>
+              WATER_TILES.has(zone.customTileMap.get(`${x},${y}`) ?? "GRASS");
+            g.strokeStyle = "rgba(226, 244, 255, 0.40)";
+            g.lineWidth = Math.max(1, 1.8 * zoom);
+            g.beginPath();
+            if (!isWaterAt(tx - 1, ty)) { g.moveTo(sx - TILE_W / 2, sy); g.lineTo(sx, sy - TILE_H / 2); }
+            if (!isWaterAt(tx, ty - 1)) { g.moveTo(sx, sy - TILE_H / 2); g.lineTo(sx + TILE_W / 2, sy); }
+            if (!isWaterAt(tx + 1, ty)) { g.moveTo(sx + TILE_W / 2, sy); g.lineTo(sx, sy + TILE_H / 2); }
+            if (!isWaterAt(tx, ty + 1)) { g.moveTo(sx, sy + TILE_H / 2); g.lineTo(sx - TILE_W / 2, sy); }
+            g.stroke();
+          } else if (tileType === "LAVA") {
+            // Heat spill onto the neighbouring floor (static; the animated
+            // core is drawn live over the cache).
+            drawDiamond(g, sx, sy, TILE_W * 1.1, TILE_H * 1.1, "rgba(255, 120, 20, 0.10)");
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, color);
+            // Dark cooled crust along the rim.
+            drawDiamondStroke(g, sx, sy, TILE_W, TILE_H, "rgba(70, 24, 0, 0.55)", Math.max(1, 2 * zoom));
+          } else if (ELEVATED_TILES.has(tileType)) {
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, palette[2][bucket]);
+          } else {
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, color);
+            // Bevel: a light back edge and a dark front edge give the floor depth.
+            g.beginPath();
+            g.moveTo(sx - TILE_W / 2, sy);
+            g.lineTo(sx, sy - TILE_H / 2);
+            g.lineTo(sx + TILE_W / 2, sy);
+            g.strokeStyle = "rgba(255,255,255,0.05)";
+            g.lineWidth = Math.max(1, 1.2 * zoom);
+            g.stroke();
+            g.beginPath();
+            g.moveTo(sx - TILE_W / 2, sy);
+            g.lineTo(sx, sy + TILE_H / 2);
+            g.lineTo(sx + TILE_W / 2, sy);
+            g.strokeStyle = "rgba(0,0,0,0.10)";
+            g.stroke();
+
+            // Ambient occlusion where the floor meets a wall/fence behind it,
+            // so ground tucks under structures instead of butting against them.
+            if (settings.videoQuality !== "low") {
+              const nwElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx - 1},${ty}`) ?? "");
+              const neElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx},${ty - 1}`) ?? "");
+              if (nwElevated || neElevated) {
+                drawEdgeShade(g, sx, sy, TILE_W, TILE_H, nwElevated, neElevated);
+              }
+            }
+
+            // Small ground details: grass blades, a rare flower, grit on stone.
+            const n1 = tileNoise(tx, ty, 1);
+            const n2 = tileNoise(tx, ty, 2);
+            if (tileType === "GRASS" || tileType === "JUNGLE") {
+              const gx = sx + (n1 - 0.5) * TILE_W * 0.45;
+              const gy = sy + (n2 - 0.5) * TILE_H * 0.45;
+              g.strokeStyle = tileType === "JUNGLE" ? "rgba(10,40,10,0.45)" : "rgba(24,60,24,0.40)";
+              g.lineWidth = Math.max(1, 1.1 * zoom);
+              g.beginPath();
+              g.moveTo(gx, gy);
+              g.lineTo(gx - 2 * zoom, gy - 4 * zoom);
+              g.moveTo(gx + 3 * zoom, gy);
+              g.lineTo(gx + 4 * zoom, gy - 5 * zoom);
+              g.stroke();
+              if (n1 > 0.9) {
+                g.fillStyle = "rgba(255, 224, 130, 0.85)";
+                g.fillRect(gx + 1 * zoom, gy - 6 * zoom, 2 * zoom, 2 * zoom);
+              }
+            } else if (n1 > 0.55) {
+              g.fillStyle = "rgba(0,0,0,0.10)";
+              g.fillRect(sx + (n1 - 0.5) * TILE_W * 0.4, sy + (n2 - 0.5) * TILE_H * 0.4, 2.2 * zoom, 1.4 * zoom);
+              // Sun glints on sand and snow.
+              if ((tileType === "SAND" || tileType === "BEACH_SAND" || tileType === "SNOW") && n2 > 0.82) {
+                g.fillStyle = "rgba(255, 252, 240, 0.55)";
+                g.fillRect(sx + (n2 - 0.5) * TILE_W * 0.5, sy + (n1 - 0.5) * TILE_H * 0.5, 1.8 * zoom, 1.2 * zoom);
+              }
+            }
+          }
+        }
+      }
+    };
+
+    {
+      const dpr = W > 0 ? canvas.width / W : 1;
+      const cacheKey = `${zone.id}|${zoom}|${W}x${H}|${canvas.width}x${canvas.height}|${settings.videoQuality === "low" ? "low" : "std"}`;
+      const cache = groundCacheRef.current;
+      const plan = groundCachePlan(
+        canvas.width, canvas.height, dpr,
+        cache && cache.key === cacheKey ? cache.camX - camX : 0,
+        cache && cache.key === cacheKey ? cache.camY - camY : 0,
+      );
+      if (cache && cache.key === cacheKey && plan.covers) {
+        ctx.drawImage(cache.canvas, plan.blitX, plan.blitY, plan.blitW, plan.blitH);
+      } else if (nowMs - lastZoomChangeRef.current < 160 && cache?.key !== cacheKey) {
+        // Mid-pinch the zoom (and so the key) changes every frame; drawing
+        // the viewport directly is cheaper than re-rendering the larger
+        // cached layer each frame. The cache rebuilds when the pinch settles.
+        drawGroundStatic(ctx, camX, camY, 0);
+      } else {
+        const layer = cache?.canvas ?? document.createElement("canvas");
+        if (layer.width !== plan.cacheWDev) layer.width = plan.cacheWDev;
+        if (layer.height !== plan.cacheHDev) layer.height = plan.cacheHDev;
+        const g = layer.getContext("2d");
+        if (g) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, layer.width, layer.height);
+          g.setTransform(dpr, 0, 0, dpr, plan.marginDev, plan.marginDev);
+          drawGroundStatic(g, camX, camY, plan.marginDev / dpr);
+          groundCacheRef.current = { canvas: layer, key: cacheKey, camX, camY };
+          const fresh = groundCachePlan(canvas.width, canvas.height, dpr, 0, 0);
+          ctx.drawImage(layer, fresh.blitX, fresh.blitY, fresh.blitW, fresh.blitH);
+        } else {
+          drawGroundStatic(ctx, camX, camY, 0);
+        }
+      }
+
+      // Animated ground overlay: water glitter/sparkle and the lava core.
+      // Precomputed tile list, so this touches only water/lava tiles.
+      for (const t of staticTiles.animated) {
+        const s = toScreen(t.tx, t.ty);
         if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
-
-        const tileKey = `${tx},${ty}`;
-        const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
-        // Soft per-tile variation so a field does not read as a flat grid.
-        // Hash-based (canvasFx.shadeVariation): the old 3-step pattern left
-        // visible diagonal stripes across large grass fields.
-        const shade = shadeVariation(tx, ty);
-        const baseColor = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
-        const color = shade >= 0 ? lighten(baseColor, shade) : darken(baseColor, -shade);
-
-        if (WATER_TILES.has(tileType)) {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.15));
-          drawDiamond(ctx, s.x, s.y, TILE_W - 6 * zoom, TILE_H - 3 * zoom, color);
+        if (t.type === "LAVA") {
+          const glow = 0.5 + Math.sin(nowMs / 380 + (t.tx + t.ty) * 1.1) * 0.5;
+          // Bright molten core, smaller than the tile so it keeps its colour.
+          drawDiamond(ctx, s.x, s.y, TILE_W * 0.55, TILE_H * 0.3, `rgba(255, 226, 120, ${(0.10 + glow * 0.22).toFixed(3)})`);
+        } else {
           // Slow glitter that drifts across the surface.
-          const wave = Math.sin(nowMs / 620 + (tx + ty) * 0.8);
+          const wave = Math.sin(nowMs / 620 + (t.tx + t.ty) * 0.8);
           if (wave > 0.2) {
             const a = (wave - 0.2) * 0.16;
             drawDiamond(ctx, s.x, s.y - TILE_H * 0.07, TILE_W * 0.5, TILE_H * 0.3, `rgba(200, 232, 255, ${a.toFixed(3)})`);
           }
-          drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "rgba(180, 220, 255, 0.06)");
-
-          // Foam on every edge that touches land, so the shore reads as a shore.
-          const isWaterAt = (x: number, y: number) =>
-            WATER_TILES.has(zone.customTileMap.get(`${x},${y}`) ?? "GRASS");
-          ctx.strokeStyle = "rgba(226, 244, 255, 0.40)";
-          ctx.lineWidth = Math.max(1, 1.8 * zoom);
-          ctx.beginPath();
-          if (!isWaterAt(tx - 1, ty)) { ctx.moveTo(s.x - TILE_W / 2, s.y); ctx.lineTo(s.x, s.y - TILE_H / 2); }
-          if (!isWaterAt(tx, ty - 1)) { ctx.moveTo(s.x, s.y - TILE_H / 2); ctx.lineTo(s.x + TILE_W / 2, s.y); }
-          if (!isWaterAt(tx + 1, ty)) { ctx.moveTo(s.x + TILE_W / 2, s.y); ctx.lineTo(s.x, s.y + TILE_H / 2); }
-          if (!isWaterAt(tx, ty + 1)) { ctx.moveTo(s.x, s.y + TILE_H / 2); ctx.lineTo(s.x - TILE_W / 2, s.y); }
-          ctx.stroke();
           // Drifting glint on ~1 in 3 water tiles (hash-gated, low-quality
           // and reduced-motion aware) so open water shimmers, not just foam.
-          drawWaterSparkle(ctx, s.x, s.y, TILE_W, TILE_H, tx, ty, nowMs, zoom,
+          drawWaterSparkle(ctx, s.x, s.y, TILE_W, TILE_H, t.tx, t.ty, nowMs, zoom,
             settings.videoQuality, settings.reduceMotion);
-        } else if (tileType === "LAVA") {
-          const glow = 0.5 + Math.sin(nowMs / 380 + (tx + ty) * 1.1) * 0.5;
-          // Heat spill onto the neighbouring floor.
-          drawDiamond(ctx, s.x, s.y, TILE_W * 1.1, TILE_H * 1.1, "rgba(255, 120, 20, 0.10)");
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, color);
-          // Bright molten core, smaller than before so the tile keeps its colour.
-          drawDiamond(ctx, s.x, s.y, TILE_W * 0.55, TILE_H * 0.3, `rgba(255, 226, 120, ${(0.10 + glow * 0.22).toFixed(3)})`);
-          // Dark cooled crust along the rim.
-          drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "rgba(70, 24, 0, 0.55)", Math.max(1, 2 * zoom));
-        } else if (ELEVATED_TILES.has(tileType)) {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.5));
-        } else {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, color);
-          // Bevel: a light back edge and a dark front edge give the floor depth.
-          ctx.beginPath();
-          ctx.moveTo(s.x - TILE_W / 2, s.y);
-          ctx.lineTo(s.x, s.y - TILE_H / 2);
-          ctx.lineTo(s.x + TILE_W / 2, s.y);
-          ctx.strokeStyle = "rgba(255,255,255,0.05)";
-          ctx.lineWidth = Math.max(1, 1.2 * zoom);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(s.x - TILE_W / 2, s.y);
-          ctx.lineTo(s.x, s.y + TILE_H / 2);
-          ctx.lineTo(s.x + TILE_W / 2, s.y);
-          ctx.strokeStyle = "rgba(0,0,0,0.10)";
-          ctx.stroke();
-
-          // Ambient occlusion where the floor meets a wall/fence behind it,
-          // so ground tucks under structures instead of butting against them.
-          if (settings.videoQuality !== "low") {
-            const nwElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx - 1},${ty}`) ?? "");
-            const neElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx},${ty - 1}`) ?? "");
-            if (nwElevated || neElevated) {
-              drawEdgeShade(ctx, s.x, s.y, TILE_W, TILE_H, nwElevated, neElevated);
-            }
-          }
-
-          // Small ground details: grass blades, a rare flower, grit on stone.
-          const n1 = tileNoise(tx, ty, 1);
-          const n2 = tileNoise(tx, ty, 2);
-          if (tileType === "GRASS" || tileType === "JUNGLE") {
-            const gx = s.x + (n1 - 0.5) * TILE_W * 0.45;
-            const gy = s.y + (n2 - 0.5) * TILE_H * 0.45;
-            ctx.strokeStyle = tileType === "JUNGLE" ? "rgba(10,40,10,0.45)" : "rgba(24,60,24,0.40)";
-            ctx.lineWidth = Math.max(1, 1.1 * zoom);
-            ctx.beginPath();
-            ctx.moveTo(gx, gy);
-            ctx.lineTo(gx - 2 * zoom, gy - 4 * zoom);
-            ctx.moveTo(gx + 3 * zoom, gy);
-            ctx.lineTo(gx + 4 * zoom, gy - 5 * zoom);
-            ctx.stroke();
-            if (n1 > 0.9) {
-              ctx.fillStyle = "rgba(255, 224, 130, 0.85)";
-              ctx.fillRect(gx + 1 * zoom, gy - 6 * zoom, 2 * zoom, 2 * zoom);
-            }
-          } else if (n1 > 0.55) {
-            ctx.fillStyle = "rgba(0,0,0,0.10)";
-            ctx.fillRect(s.x + (n1 - 0.5) * TILE_W * 0.4, s.y + (n2 - 0.5) * TILE_H * 0.4, 2.2 * zoom, 1.4 * zoom);
-            // Sun glints on sand and snow.
-            if ((tileType === "SAND" || tileType === "BEACH_SAND" || tileType === "SNOW") && n2 > 0.82) {
-              ctx.fillStyle = "rgba(255, 252, 240, 0.55)";
-              ctx.fillRect(s.x + (n2 - 0.5) * TILE_W * 0.5, s.y + (n1 - 0.5) * TILE_H * 0.5, 1.8 * zoom, 1.2 * zoom);
-            }
-          }
         }
       }
     }
 
     // === PASS 1.5: Telegraphed Boss Danger Tiles ===
+    // Not colour-only: family pattern (hatch/chevrons/dots/zigzag) + icon +
+    // countdown on a dark pill; the last tick adds a white double border so
+    // urgency reads even for colour-blind players and at phone zoom.
     if (state.dangerTiles) {
       for (const d of state.dangerTiles) {
         const s = toScreen(d.x, d.y);
-        const ticksLeft = Math.max(0, d.explodeTick - state.tick);
-        const progress = Math.min(1, Math.max(0.22, 1 - ticksLeft / 3));
-        const pulse = 0.28 + Math.sin(nowMs / (ticksLeft <= 1 ? 85 : 150)) * 0.22;
-        const label = d.label ?? "";
-        let stroke = "#FF1744";
-        let rgb = "255, 23, 68";
-        let icon = "⚠️";
-        if (/(fire|lava|molten)/i.test(label)) {
-          stroke = "#FF5722";
-          rgb = "255, 87, 34";
-          icon = "🔥";
-        } else if (/(void|chaos|crystal|bone)/i.test(label)) {
-          stroke = "#E040FB";
-          rgb = "224, 64, 251";
-          icon = "🔮";
-        } else if (/(lightning|water)/i.test(label)) {
-          stroke = "#00E5FF";
-          rgb = "0, 229, 255";
-          icon = "⚡";
+        const cue = telegraphCue(d.label ?? "", d.explodeTick - state.tick, d.windupTicks ?? 3);
+        const pulse = settings.reduceMotion ? 0.34
+          : 0.30 + Math.sin(nowMs / (cue.urgent ? 85 : 150)) * 0.18;
+
+        drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, `rgba(${cue.rgb}, ${pulse})`);
+        drawDiamond(ctx, s.x, s.y, TILE_W * cue.progress, TILE_H * cue.progress,
+          `rgba(${cue.rgb}, ${Math.min(0.75, 0.35 + cue.progress * 0.4)})`);
+        drawTelegraphPattern(ctx, s.x, s.y, TILE_W, TILE_H, cue.pattern, cue.stroke, zoom);
+        drawDiamondStroke(ctx, s.x, s.y, TILE_W + 2, TILE_H + 2, cue.stroke, cue.urgent ? 3 : 2);
+        if (cue.urgent) {
+          drawDiamondStroke(ctx, s.x, s.y, TILE_W - 5, TILE_H - 3, "#FFF", 1.6);
         }
 
-        drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, `rgba(${rgb}, ${pulse})`);
-        drawDiamond(ctx, s.x, s.y, TILE_W * progress, TILE_H * progress, `rgba(${rgb}, ${Math.min(0.75, 0.35 + progress * 0.4)})`);
-        drawDiamondStroke(ctx, s.x, s.y, TILE_W + 2, TILE_H + 2, stroke, 2);
-
-        const text = `${icon} ${ticksLeft <= 0 ? "!" : ticksLeft}`;
-        ctx.font = `bold ${Math.max(10, Math.round(10 * zoom))}px monospace`;
+        const text = `${cue.icon} ${cue.countdown}`;
+        const fontPx = Math.max(cue.urgent ? 14 : 12, Math.round((cue.urgent ? 13 : 11) * zoom));
+        ctx.font = `bold ${fontPx}px monospace`;
         ctx.textAlign = "center";
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "rgba(0,0,0,0.85)";
-        ctx.strokeText(text, s.x, s.y + 3 * zoom);
+        ctx.textBaseline = "middle";
+        const tw = ctx.measureText(text).width;
+        ctx.fillStyle = "rgba(0,0,0,0.78)";
+        ctx.fillRect(s.x - tw / 2 - 4, s.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
+        ctx.strokeStyle = cue.stroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(s.x - tw / 2 - 4, s.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
         ctx.fillStyle = "#FFF";
-        ctx.fillText(text, s.x, s.y + 3 * zoom);
+        ctx.fillText(text, s.x, s.y + 1);
       }
     }
 
     // === PASS 2: Depth-sorted elevated objects ===
     const queue = renderQueue;
     queue.length = 0;
-    // Labels already placed this frame, so a name never lands on another name.
-    const placedLabels: LabelBox[] = [];
+    // Labels already placed this frame, so a name never lands on another
+    // name. Module-level array, reset per frame like renderQueue.
+    const placedLabels = placedLabelBoxes;
+    placedLabels.length = 0;
 
-    for (let ty = 0; ty < zone.height; ty++) {
-      for (let tx = 0; tx < zone.width; tx++) {
-        const tileType = zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS";
-        if (!ELEVATED_TILES.has(tileType)) continue;
-        if (buildingTiles.has(`${tx},${ty}`)) continue;
-        const s = toScreen(tx, ty);
-        if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 4 || s.y > H + TILE_H * 4) continue;
-        queue.push({ depth: tx + ty, kind: "wall", tx, ty, data: tileType });
-      }
+    // Precomputed elevated list (staticTilesFor): no full-zone rescan and
+    // no per-frame "tx,ty" key allocation for non-wall tiles.
+    for (const t of staticTiles.elevated) {
+      const s = toScreen(t.tx, t.ty);
+      if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 4 || s.y > H + TILE_H * 4) continue;
+      if (buildingTiles.has(`${t.tx},${t.ty}`)) continue;
+      queue.push({ depth: t.tx + t.ty, kind: "wall", tx: t.tx, ty: t.ty, data: t.type });
     }
 
 
@@ -2651,6 +3387,17 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const hidePassive = settings.plugins.entityHider;
     for (const e of state.entities) {
       if (e.isDead) continue;
+      // Lantern Oath darkness: creatures beyond your light in a dark
+      // area are not drawn. Your goal, combat and skilling targets
+      // stay visible so a fight or objective never goes invisible.
+      if (darkAreaAt(state.zoneId, e.tileX, e.tileY)
+          && e.type !== "lantern_shrine"
+          && e.id !== activeTargetId && e.type !== activeTargetId
+          && e.id !== state.combatTargetId && e.id !== state.skillingTargetId
+          && !isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, e.tileX, e.tileY,
+            shrineLightSource(player.sideways, state.zoneId))) {
+        continue;
+      }
       if (hidePassive && e.isNpc && !e.isCombatNpc && e.type !== "npc_banker" && e.type !== "npc_shopkeeper_general" && e.type !== "npc_shopkeeper_weapons") {
         continue;
       }
@@ -2675,6 +3422,9 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     for (const item of state.groundItems) {
+      // Ground loot in unlit darkness is hidden with everything else.
+      if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, item.tileX, item.tileY,
+        shrineLightSource(player.sideways, state.zoneId))) continue;
       const s = toScreen(item.tileX, item.tileY);
       if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
       queue.push({ depth: item.tileX + item.tileY + 0.05, kind: "item", tx: item.tileX, ty: item.tileY, data: item });
@@ -2751,6 +3501,14 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         ctx.fill();
         drawWallBlock(ctx, cx, cy, TILE_W, TILE_H, h, color);
       } else if (obj.kind === "prop") {
+        // The Starter Isle lantern_shrine prop IS the Shrine of First
+        // Light: the shrine entity draws it (dim/glowing by lit state),
+        // so the static prop pass must not draw it a second time.
+        const shrineHere = shrineInZone(state.zoneId);
+        if (obj.data === "lantern_shrine" && shrineHere
+            && shrineHere.x === obj.tx && shrineHere.y === obj.ty) {
+          // drawn by the shrine entity
+        } else {
         const def = PROP_DEFS[obj.data as string];
         const img = def && propImage(obj.data as string);
         if (def && img) {
@@ -2759,13 +3517,28 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           // A lit lamp/fire lays an additive pool of amber on the road,
           // gently flickering (frozen under reduced motion). This makes
           // the lamp a guide at night instead of only a decoration.
-          if (def.glow) {
-            drawGlowPool(ctx, cx, cy, def.glow * TILE_W,
-              glowPulse(nowMs, obj.tx * 3.1 + obj.ty * 1.7, settings.reduceMotion));
+          // Tracked lanterns (Lane B) override the authored glow: unlit
+          // they cast no pool and stand dim; lit they burn with the
+          // flame the player chose for the Ninth.
+          const lanternView = propLanternView(
+            state.zoneId, obj.data as string, obj.tx, obj.ty, lanterns);
+          if (def.glow && (!lanternView || lanternView.lit)) {
+            drawGlowPool(ctx, cx, cy,
+              def.glow * TILE_W * (lanternView?.glowScale ?? 1),
+              glowPulse(nowMs, obj.tx * 3.1 + obj.ty * 1.7, settings.reduceMotion),
+              lanternView?.tint);
           }
           // Footprint contact shadow so the prop sits on the ground.
           drawPropGrounding(ctx, cx, cy, dw, TILE_H, zoom);
-          ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+          if (lanternView && !lanternView.lit) {
+            ctx.save();
+            ctx.globalAlpha = 0.5;
+            ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+            ctx.restore();
+          } else {
+            ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+          }
+        }
         }
       } else if (obj.kind === "pet") {
         const petDef = obj.data;
@@ -2839,7 +3612,49 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         }
 
         drawShadow(ctx, cx, cy + 2 * zoom, TILE_W * 0.3, TILE_H * 0.3);
-        const drawn = drawNature(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs, !!e.depleted)
+        // Lantern Shrine: the existing lantern_shrine prop, dim and
+        // cold while unlit, glowing once relit (shrines.ts). No new art.
+        let shrineDrawn = false;
+        if (e.type === "lantern_shrine") {
+          const shrine = shrineInZone(state.zoneId);
+          const lit = !!shrine && isShrineLit(player.sideways, shrine.id);
+          const def = PROP_DEFS["lantern_shrine"];
+          const img = propImage("lantern_shrine");
+          if (def && img) {
+            const dw = def.drawWidthTiles * TILE_W;
+            const dh = dw * (img.naturalHeight / img.naturalWidth);
+            // Light pillar: an unlit shrine advertises itself from
+            // afar (faint, cold); a lit one burns warm and steady.
+            const beamH = TILE_H * 3.2;
+            const beam = ctx.createLinearGradient(cx, cy - beamH, cx, cy);
+            beam.addColorStop(0, lit ? "rgba(255,213,79,0)" : "rgba(160,190,220,0)");
+            beam.addColorStop(1, lit ? "rgba(255,213,79,0.35)" : "rgba(160,190,220,0.22)");
+            ctx.fillStyle = beam;
+            ctx.beginPath();
+            ctx.moveTo(cx - TILE_W * 0.10, cy);
+            ctx.lineTo(cx, cy - beamH);
+            ctx.lineTo(cx + TILE_W * 0.10, cy);
+            ctx.closePath();
+            ctx.fill();
+            if (lit) {
+              drawLanternLight(ctx, cx, cy, TILE_W * SHRINE_RADIUS / 2,
+                nowMs, e.tileX * 3.1 + e.tileY * 1.7, settings.reduceMotion);
+            }
+            ctx.save();
+            if (!lit) ctx.globalAlpha = 0.45;
+            ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+            ctx.restore();
+            shrineDrawn = true;
+          }
+        }
+        let spriteDrawn=false;
+        { const sid=ENTITY_PROP_SPRITES[e.type]; const def=sid?PROP_DEFS[sid]:undefined; const img=sid?propImage(sid):null;
+          if(def&&img){ const dw=def.drawWidthTiles*TILE_W; const dh=dw*(img.naturalHeight/img.naturalWidth);
+            const bob=MOTION_REDUCED?0:Math.sin(nowMs/420+e.tileX)*1.5*zoom;
+            ctx.save(); if(e.depleted)ctx.globalAlpha=0.35;
+            ctx.drawImage(img,cx-def.anchorX*dw,cy-def.anchorY*dh-bob,dw,dh); ctx.restore(); spriteDrawn=true; } }
+        const drawn = spriteDrawn || shrineDrawn
+          || drawNature(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs, !!e.depleted)
           || drawHumanoid(ctx, e.type, cx, cy, zoom, nowMs, { seed: e.tileX * 31 + e.tileY * 17 })
           || drawInteractiveFixture(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs)
           || drawMonster(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs, e);
@@ -2951,6 +3766,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           weaponId: state.player.equipment?.WEAPON,
           shieldId: state.player.equipment?.SHIELD,
           headId: state.player.equipment?.HEAD,
+          crestEmoji: state.player.emoji,
           seed: 3,
         });
         if (!heroDrawn) {
@@ -2978,6 +3794,192 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.fillRect(cx - bw / 2, by, bw * (state.player.hp / state.player.maxHp), bh);
         }
       }
+    }
+
+    // === PASS 2.5: Lantern Oath darkness ===
+    // Dark-area tiles dim by distance from the nearest light (carried
+    // radius 4, placed radius 3; lantern.ts). Drawn over the world but
+    // under markers/splats, so combat feedback stays readable.
+    for (const area of DARK_AREAS) {
+      if (area.zoneId !== state.zoneId) continue;
+      for (let ty = area.y; ty < area.y + area.h; ty++) {
+        for (let tx = area.x; tx < area.x + area.w; tx++) {
+          const level = lightLevelAt(player.lantern, state.zoneId, player.tileX, player.tileY, tx, ty,
+            shrineLightSource(player.sideways, state.zoneId));
+          if (level >= 1) continue;
+          // The hero is never hidden from the player, even doused in the dark.
+          if (tx === player.tileX && ty === player.tileY) continue;
+          const s = toScreen(tx, ty);
+          if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
+          drawDiamond(ctx, s.x, s.y, TILE_W + 2, TILE_H + 1,
+            `rgba(4, 6, 14, ${((1 - level) * 0.82).toFixed(3)})`);
+        }
+      }
+    }
+    // Gloom gates you can see (lit tile) read as dark violet thickets;
+    // a revealed secret cache glints until claimed; placed lanterns
+    // burn with a warm pool. All after the darkness so light sources
+    // and what they reveal are never dimmed by their own shadow.
+    for (const secret of LANTERN_SECRETS) {
+      if (secret.zoneId !== state.zoneId) continue;
+      const revealed = player.lantern?.revealed.includes(secret.id);
+      if (!revealed) {
+        for (const g of secret.gateTiles) {
+          if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, g.x, g.y,
+            shrineLightSource(player.sideways, state.zoneId))) continue;
+          const s = toScreen(g.x, g.y);
+          drawDiamond(ctx, s.x, s.y, TILE_W * 0.92, TILE_H * 0.92, "rgba(58, 32, 96, 0.82)");
+          drawDiamondStroke(ctx, s.x, s.y, TILE_W * 0.92, TILE_H * 0.92, "#C4B5FD", 1.75);
+          ctx.font = `${Math.round(15 * zoom)}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🌑", s.x, s.y - 4 * zoom);
+        }
+      } else if (!player.lantern?.claimed.includes(secret.id)) {
+        const s = toScreen(secret.x, secret.y);
+        const pulse = 0.5 + Math.sin(nowMs / 300) * 0.3;
+        drawDiamond(ctx, s.x, s.y, TILE_W * 0.8, TILE_H * 0.8, `rgba(255, 217, 138, ${(0.25 * pulse).toFixed(3)})`);
+        drawDiamondStroke(ctx, s.x, s.y, TILE_W * 0.8, TILE_H * 0.8, "#FFD98A", 1.5);
+        ctx.font = `${Math.round(17 * zoom)}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✨", s.x, s.y - 6 * zoom);
+      }
+    }
+    for (const placed of player.lantern?.placed ?? []) {
+      if (placed.zoneId !== state.zoneId) continue;
+      const s = toScreen(placed.x, placed.y);
+      if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 3 || s.y > H + TILE_H * 2) continue;
+      // Lane C flickering light; radius = PLACED_RADIUS tiles on screen
+      // (iso tile step is TILE_W/2 horizontally).
+      const flicker = drawLanternLight(ctx, s.x, s.y, TILE_W * PLACED_RADIUS / 2,
+        nowMs, placed.x * 3.1 + placed.y * 1.7, settings.reduceMotion);
+      ctx.globalAlpha = flicker;
+      ctx.font = `${Math.round(20 * zoom)}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🏮", s.x, s.y - 8 * zoom);
+      ctx.globalAlpha = 1;
+    }
+    // Carried lantern glow on the hero in dark areas (the indoor torch
+    // pool in PASS 4 covers non-dark interiors).
+    if (player.lantern?.taught && player.lantern.lit
+        && darkAreaAt(state.zoneId, player.tileX, player.tileY)) {
+      const ps = toScreen(player.tileX, player.tileY);
+      const flicker = drawLanternLight(ctx, ps.x, ps.y, TILE_W * CARRIED_RADIUS / 2,
+        nowMs, player.tileX * 3.1 + player.tileY * 1.7, settings.reduceMotion);
+      ctx.globalAlpha = flicker;
+      ctx.font = `${Math.round(15 * zoom)}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🏮", ps.x + TILE_W * 0.32, ps.y - TILE_H * 0.55);
+      ctx.globalAlpha = 1;
+    }
+    // Lane C relight reveal: 900ms ring + sparkles from the recorded
+    // relight/place/kindle moment (engine.markLanternReveal).
+    if (state.lanternReveal && state.lanternReveal.zoneId === state.zoneId) {
+      const progress = lanternRevealProgress(state.lanternReveal.startedMs, nowMs);
+      if (progress > 0 && progress < 1) {
+        const rs = toScreen(state.lanternReveal.x, state.lanternReveal.y);
+        drawRevealSparkle(ctx, rs.x, rs.y, TILE_W * 1.6, progress,
+          state.lanternReveal.x * 3.1 + state.lanternReveal.y * 1.7,
+          settings.videoQuality, settings.reduceMotion);
+      }
+    }
+
+    // === PASS 2.6: Step Sideways — shadow stones, gloom secret, tint ===
+    // Stones draw in BOTH layers (faint in the waking world, so the
+    // barrier is never an invisible wall; bright violet in the Gloom,
+    // where they bear weight). The secret glints only in the Gloom.
+    {
+      const inGloom = !!player.sideways?.inGloom;
+      for (const secret of GLOOM_SECRETS) {
+        if (secret.zoneId !== state.zoneId) continue;
+        for (const stone of secret.stones) {
+          if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, stone.x, stone.y)) continue;
+          const sp = toScreen(stone.x, stone.y);
+          if (sp.x < -TILE_W || sp.x > W + TILE_W || sp.y < -TILE_H * 2 || sp.y > H + TILE_H * 2) continue;
+          drawDiamond(ctx, sp.x, sp.y, TILE_W * 0.92, TILE_H * 0.92,
+            inGloom ? "rgba(88, 52, 150, 0.85)" : "rgba(52, 38, 84, 0.55)");
+          drawDiamondStroke(ctx, sp.x, sp.y, TILE_W * 0.92, TILE_H * 0.92,
+            inGloom ? "#B388FF" : "rgba(155, 107, 214, 0.6)", inGloom ? 2 : 1);
+          ctx.font = `${Math.round(14 * zoom)}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.globalAlpha = inGloom ? 1 : 0.65;
+          ctx.fillText("◆", sp.x, sp.y - 4 * zoom);
+          ctx.globalAlpha = 1;
+        }
+        if (inGloom && !player.sideways?.gloomSecretsClaimed.includes(secret.id)) {
+          const sp = toScreen(secret.x, secret.y);
+          const pulse = settings.reduceMotion ? 0.7 : 0.5 + Math.sin(nowMs / 300) * 0.3;
+          drawDiamond(ctx, sp.x, sp.y, TILE_W * 0.8, TILE_H * 0.8, `rgba(179, 136, 255, ${(0.3 * pulse).toFixed(3)})`);
+          drawDiamondStroke(ctx, sp.x, sp.y, TILE_W * 0.8, TILE_H * 0.8, "#CE93D8", 1.5);
+          ctx.font = `${Math.round(17 * zoom)}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🌑", sp.x, sp.y - 6 * zoom);
+        }
+      }
+      if (inGloom) {
+        // Drained palette: multiply toward grey-violet, then a violet
+        // wash and vignette. No new art; the ground cache is untouched
+        // (this is a per-frame overlay, cheap on phone GPUs).
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.fillStyle = "rgba(196, 188, 228, 0.34)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = "rgba(52, 34, 96, 0.10)";
+        ctx.fillRect(0, 0, W, H);
+        const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.72);
+        vg.addColorStop(0, "rgba(16, 8, 36, 0)");
+        vg.addColorStop(1, "rgba(16, 8, 36, 0.30)");
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+        // Telegraphs redrawn AFTER the tint, at full strength: a red
+        // tile in the Gloom reads exactly as it does in the waking
+        // world (pattern + icon + countdown, never colour-only).
+        if (state.dangerTiles) {
+          for (const d of state.dangerTiles) {
+            const sp = toScreen(d.x, d.y);
+            const cue = telegraphCue(d.label ?? "", d.explodeTick - state.tick, d.windupTicks ?? 3);
+            drawDiamond(ctx, sp.x, sp.y, TILE_W, TILE_H, `rgba(${cue.rgb}, 0.42)`);
+            drawTelegraphPattern(ctx, sp.x, sp.y, TILE_W, TILE_H, cue.pattern, cue.stroke, zoom);
+            drawDiamondStroke(ctx, sp.x, sp.y, TILE_W + 2, TILE_H + 2, cue.stroke, cue.urgent ? 3 : 2);
+            if (cue.urgent) drawDiamondStroke(ctx, sp.x, sp.y, TILE_W - 5, TILE_H - 3, "#FFF", 1.6);
+            const text = `${cue.icon} ${cue.countdown}`;
+            const fontPx = Math.max(cue.urgent ? 14 : 12, Math.round((cue.urgent ? 13 : 11) * zoom));
+            ctx.font = `bold ${fontPx}px monospace`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const tw = ctx.measureText(text).width;
+            ctx.fillStyle = "rgba(0,0,0,0.82)";
+            ctx.fillRect(sp.x - tw / 2 - 4, sp.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
+            ctx.strokeStyle = cue.stroke;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sp.x - tw / 2 - 4, sp.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
+            ctx.fillStyle = "#FFF";
+            ctx.fillText(text, sp.x, sp.y + 1);
+          }
+        }
+      }
+    }
+    // Wisp Notes (drawn after the Gloom tint, so a wisp light is
+    // never dimmed by the layer it waits in): authored Keeper lights near secrets/bosses/shrines/
+    // gloom gates (wisps.ts). Drawn after the darkness pass — a wisp is
+    // a light, so the dark never hides it; unread wisps burn brighter.
+    for (const wisp of wispsInZone(state.zoneId)) {
+      const s = toScreen(wisp.x, wisp.y);
+      if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
+      drawWispNote(ctx, s.x, s.y - TILE_H * 0.45, Math.max(5, 9 * zoom), nowMs,
+        wisp.x * 3.7 + wisp.y * 1.3, {
+          read: (player.sideways?.wispsRead ?? []).includes(wisp.id),
+          trickster: wisp.kind === "trickster",
+          tutorial: wisp.tutorial === true,
+          reducedMotion: settings.reduceMotion,
+        });
     }
 
     // === PASS 3: Overlays ===
@@ -3033,9 +4035,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.beginPath();
           ctx.arc(s.x, s.y - TILE_H / 2, ringRad, 0, Math.PI * 2);
           ctx.stroke();
-          // Lightning spark lines
-          for (let sp = 0; sp < 6; sp++) {
-            const ang = (sp / 6) * Math.PI * 2;
+          // Scale secondary lightning detail with the user's graphics setting.
+          // The primary ring remains visible at every quality level.
+          const sparkCount = settings.videoQuality === "low" ? 2
+            : settings.videoQuality === "medium" ? 4 : 6;
+          for (let sp = 0; sp < sparkCount; sp++) {
+            const ang = (sp / sparkCount) * Math.PI * 2;
             const dist = impactFrac * 22 * zoom;
             ctx.strokeStyle = `rgba(255, 245, 157, ${ringAlpha.toFixed(2)})`;
             ctx.lineWidth = Math.max(1, 1.5 * zoom);
@@ -3071,10 +4076,24 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         ctx.restore();
       }
 
-      ctx.font = `bold ${Math.round(h.isSpec ? 22 * zoom : 18 * zoom)}px sans-serif`;
+      // Word splats (MISS/DODGED) and signed heals; dark outline so red
+      // numbers survive on red telegraphs and green heals on grass. Minimum
+      // size keeps splats legible at phone zoom-out.
+      const splatText = h.label ?? (h.isHeal ? `+${h.damage}` : h.isSpec ? `⚡${h.damage}` : `${h.damage}`);
+      const splatPx = Math.max(h.label ? 13 : 15, Math.round((h.isSpec ? 22 : h.label ? 14 : 18) * zoom));
+      ctx.font = `bold ${splatPx}px sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillStyle = h.isHeal ? `rgba(0,255,0,${alpha})` : h.isSpec ? `rgba(255, 215, 0, ${alpha})` : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
-      ctx.fillText(h.damage === 0 ? "0" : h.isSpec ? `⚡${h.damage}` : `${h.damage}`, s.x, s.y - TILE_H / 2 - yOff);
+      const splatX = s.x + (h.offsetX ?? 0) * zoom;
+      const splatY = s.y - TILE_H / 2 - yOff + (h.offsetY ?? 0) * zoom;
+      ctx.lineWidth = Math.max(3, splatPx * 0.22);
+      ctx.strokeStyle = `rgba(0,0,0,${(0.85 * alpha).toFixed(2)})`;
+      ctx.strokeText(splatText, splatX, splatY);
+      ctx.fillStyle = h.label === "DODGED" ? `rgba(105,240,174,${alpha})`
+        : h.label ? `rgba(176,190,197,${alpha})`
+        : h.isHeal ? `rgba(0,255,0,${alpha})`
+        : h.isSpec ? `rgba(255, 215, 0, ${alpha})`
+        : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
+      ctx.fillText(splatText, splatX, splatY);
     }
 
     // Floating XP Drops (diff player skills cleanly without altering addXp signature)
@@ -3186,6 +4205,18 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     // stronger at night. Cached gradient (canvasFx.ts).
     drawVignette(ctx, W, H, atm.nightFactor);
 
+    // Step Sideways wash: violet-teal flood as the hero steps into or
+    // out of the Gloom (engine.markSidewaysTransition, lane A calls
+    // it). Under the boss bar/HUD so telegraphs stay readable;
+    // reduced motion holds a still soft wash (canvasFx).
+    if (state.sidewaysTransition) {
+      const progress = sidewaysTransitionProgress(state.sidewaysTransition.startedMs, nowMs);
+      if (progress > 0 && progress < 1) {
+        drawSidewaysTransition(ctx, W, H, progress, state.sidewaysTransition.direction,
+          nowMs, settings.videoQuality, settings.reduceMotion);
+      }
+    }
+
     // === PASS 5: Epic Boss Health Bar Overlay ===
     const activeBoss = state.entities.find(e => e.isBoss && !e.isDead);
     if (activeBoss) {
@@ -3201,7 +4232,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.lineWidth = 1.5;
       ctx.strokeRect(barX - 6, barY - 16, barW + 12, barH + 24);
 
-      ctx.font = "bold 9.5px sans-serif";
+      ctx.font = "bold 11px sans-serif";
       ctx.fillStyle = "#FFD700";
       ctx.textAlign = "center";
       ctx.fillText(`👑 ${activeBoss.name} (Lv.${activeBoss.combatLevel})`, W / 2, barY - 4);
@@ -3217,9 +4248,24 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.fillStyle = hpGrad;
       ctx.fillRect(barX, barY, barW * hpPct, barH);
 
-      ctx.font = "bold 8px monospace";
+      // Half-health tick: phase changes (Snagtooth's cross, enrages) trigger
+      // there, so mark it with a notch + label, not colour alone.
       ctx.fillStyle = "#FFF";
-      ctx.fillText(`${activeBoss.currentHp} / ${activeBoss.maxHp} HP`, W / 2, barY + 10);
+      ctx.fillRect(barX + barW / 2 - 1, barY - 2, 2, barH + 4);
+      ctx.font = "bold 10px monospace";
+      ctx.fillStyle = "#FFF";
+      ctx.strokeStyle = "rgba(0,0,0,0.85)";
+      ctx.lineWidth = 3;
+      const bossHpText = `${Math.max(0, Math.round(activeBoss.currentHp))} / ${activeBoss.maxHp} HP`;
+      ctx.strokeText(bossHpText, W / 2, barY + 11);
+      ctx.fillText(bossHpText, W / 2, barY + 11);
+      // Poise bar (Kindled): labelled, not colour-alone.
+      const poiseMax = activeBoss.poiseMax ?? Math.max(12, Math.min(120, Math.round(activeBoss.maxHp * 0.35)));
+      const poise = Math.min(poiseMax, activeBoss.poise ?? 0);
+      ctx.fillStyle = "#1A1206"; ctx.fillRect(barX, barY + barH + 3, barW, 7);
+      ctx.fillStyle = "#FFC107"; ctx.fillRect(barX, barY + barH + 3, barW * (poise / poiseMax), 7);
+      ctx.font = "bold 8px monospace"; ctx.fillStyle = "#FFE082";
+      ctx.fillText((activeBoss.poiseBreaks ?? 0) >= 3 ? "Poise: Unbreakable" : `Poise ${Math.round(poise)}/${poiseMax}`, W / 2, barY + barH + 9);
     }
 
     // Time of Day indicator
@@ -3292,6 +4338,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           p95Ms: Math.round(sorted[Math.floor(N * 0.95)] * 100) / 100,
           worstMs: Math.round(sorted[N - 1] * 100) / 100,
           at: Math.round(now),
+          frames: seen,
         };
         (window as any).__eldmerePerf = stats;
         // Dynamic resolution: sustained slow frames shrink the backing
@@ -3358,10 +4405,67 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     if (!hit) return;
     const { sx, sy, w, h, tx, ty } = hit;
     if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) return;
-    const entities = state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty);
-    const items = state.groundItems.filter(g => g.tileX === tx && g.tileY === ty);
-    setTileMenu({ sx, sy, w, h, tx, ty, entities, items });
-  }, [screenToTile, state.zone.width, state.zone.height, state.entities, state.groundItems]);
+    const litHere = isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty,
+      shrineLightSource(state.player.sideways, state.zoneId));
+    const entities = litHere ? state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty
+      && (!state.player.sideways?.inGloom || en.isCombatNpc)) : [];
+    const items = litHere ? state.groundItems.filter(g => g.tileX === tx && g.tileY === ty) : [];
+    // A wisp is a light: readable in the menu even in unlit darkness.
+    setTileMenu({ sx, sy, w, h, tx, ty, entities, items, wisp: wispAt(state.zoneId, tx, ty) });
+  }, [screenToTile, state.zone.width, state.zone.height, state.entities, state.groundItems, state.player.lantern, state.player.sideways, state.zoneId, state.player.tileX, state.player.tileY]);
+
+  // Read a wisp now if in reach, else walk to it and open on arrival.
+  const openWisp = useCallback((wisp: WispNote) => {
+    const dist = Math.max(
+      Math.abs(wisp.x - state.player.tileX), Math.abs(wisp.y - state.player.tileY));
+    if (dist <= WISP_READ_RADIUS) {
+      pendingWispRef.current = null;
+      let result: { note: WispNote; firstRead: boolean; healed: number } | null = null;
+      setState(s => { result = readWispNote(s, wisp.id); });
+      forceUpdate();
+      if (result) {
+        wispCardTileRef.current = { x: state.player.tileX, y: state.player.tileY };
+        setWispCard(result);
+      }
+      return;
+    }
+    pendingWispRef.current = wisp.id;
+    setState(s => {
+      s.combatTargetId = null; s.skillingTargetId = null;
+      s.path = findPath(s, s.player.tileX, s.player.tileY, wisp.x, wisp.y);
+      addChat(s, "🕯️ You drift toward the wisp light to read it.", "#B39DDB");
+    });
+    forceUpdate();
+  }, [state.player.tileX, state.player.tileY, setState, forceUpdate]);
+
+  // Arrival: a pending wisp opens its card once the hero is in reach.
+  useEffect(() => {
+    const pendingId = pendingWispRef.current;
+    if (!pendingId || wispCard) return;
+    const wisp = wispsInZone(state.zoneId).find(w => w.id === pendingId);
+    if (!wisp) { pendingWispRef.current = null; return; }
+    const dist = Math.max(
+      Math.abs(wisp.x - state.player.tileX), Math.abs(wisp.y - state.player.tileY));
+    if (dist <= WISP_READ_RADIUS) {
+      // Never auto-open in combat (research lane 3): the wisp waits.
+      if (state.combatTargetId) {
+        pendingWispRef.current = null;
+        setState(s => addChat(s, "🕯️ The wisp waits until the fight is done. Tap it again to read.", "#B39DDB"));
+        forceUpdate();
+        return;
+      }
+      openWisp(wisp);
+    }
+  }, [state.zoneId, state.player.tileX, state.player.tileY, state.combatTargetId, wispCard, openWisp, setState, forceUpdate]);
+
+  // Dismiss on move: walking away closes the reading card.
+  useEffect(() => {
+    if (!wispCard || !wispCardTileRef.current) return;
+    if (state.player.tileX !== wispCardTileRef.current.x
+        || state.player.tileY !== wispCardTileRef.current.y) {
+      setWispCard(null);
+    }
+  }, [state.player.tileX, state.player.tileY, wispCard]);
 
   const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (suppressClickRef.current) {
@@ -3372,17 +4476,54 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     if (!hit) return;
     const { tx, ty } = hit;
 
+    // Centre-tap prioritises the tutorial objective: tapping the hero's
+    // own tile (where the Guide, a rat or the bank booth also stand)
+    // used to re-open Guide dialogue or start a fight instead of
+    // heading for the marked goal. A deliberate tap on a distant
+    // entity still does what it says.
+    const objective = tutorialObjectiveTarget(state);
+    const centreTap = Math.max(
+      Math.abs(tx - state.player.tileX), Math.abs(ty - state.player.tileY)) <= 1;
+    if (objective && centreTap) {
+      onEntityClick(tutorialObjectiveActTarget(state) ?? objective);
+      return;
+    }
+
+    // A tapped wisp reads (or walks the hero over) — checked before
+    // entities, since a creature may wander onto the wisp's tile.
+    const clickedWisp = wispAt(state.zoneId, tx, ty);
+    if (clickedWisp) { openWisp(clickedWisp); return; }
+
     const clickedEntity = state.entities.find(en => !en.isDead && en.tileX === tx && en.tileY === ty);
-    if (clickedEntity) { onEntityClick(clickedEntity); return; }
+    if (clickedEntity) {
+      // Something stands in unlit darkness there: name the problem
+      // instead of starting a blind fight or conversation.
+      if (clickedEntity.type !== "lantern_shrine"
+          && !isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty,
+            shrineLightSource(state.player.sideways, state.zoneId))) {
+        setState(s => { addChat(s, "🌑 Too dark to make out what stands there. Bring your lantern light closer, or place a lantern.", "#CE93D8"); });
+        forceUpdate();
+        return;
+      }
+      if (state.player.sideways?.inGloom && !clickedEntity.isCombatNpc) {
+        setState(s => { addChat(s, "🌑 They are only a shadow here. Step back to talk, trade or gather.", "#CE93D8"); });
+        forceUpdate();
+        return;
+      }
+      onEntityClick(clickedEntity); return;
+    }
 
     const clickedItem = state.groundItems.find(g => g.tileX === tx && g.tileY === ty);
-    if (clickedItem) { onGroundItemClick(clickedItem); return; }
+    if (clickedItem && isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty,
+      shrineLightSource(state.player.sideways, state.zoneId))) {
+      onGroundItemClick(clickedItem); return;
+    }
 
     if (tx >= 0 && ty >= 0 && tx < state.zone.width && ty < state.zone.height) {
       setState(s => { s.combatTargetId = null; s.skillingTargetId = null; s.path = findPath(s, s.player.tileX, s.player.tileY, tx, ty); });
       forceUpdate();
     }
-  }, [screenToTile, state, setState, forceUpdate, onEntityClick, onGroundItemClick]);
+  }, [screenToTile, state, setState, forceUpdate, onEntityClick, onGroundItemClick, openWisp]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     cancelLongPress();
@@ -3688,6 +4829,25 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
                 </button>
               </div>
             ))}
+            {tileMenu.wisp && (
+              <button
+                onClick={() => { const w = tileMenu.wisp; setTileMenu(null); if (w) openWisp(w); }}
+                style={{
+                  background: "linear-gradient(180deg, #2A2140 0%, #171126 100%)",
+                  border: "1px solid #9575CD",
+                  color: "#EDE7F6",
+                  fontSize: 11,
+                  fontWeight: "bold",
+                  padding: "6px 8px",
+                  minHeight: 44,
+                  borderRadius: 5,
+                  textAlign: "left",
+                  cursor: "pointer",
+                }}
+              >
+                🕯️ Read Wisp Note
+              </button>
+            )}
             <button
               onClick={() => {
                 setState(s => {
@@ -3724,6 +4884,71 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
               }}
             >
               Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Wisp Note reading card. Sized for the 844x390 landscape phone:
+          width capped, height scrolls, Close is a full 44px target. */}
+      {wispCard && (
+        <div
+          onClick={() => setWispCard(null)}
+          style={{
+            position: "absolute", inset: 0, zIndex: 95,
+            background: "rgba(8, 6, 18, 0.55)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            padding: 10, boxSizing: "border-box",
+          }}
+        >
+          <div
+            role="dialog" aria-modal="true" aria-label={wispCard.note.title}
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: "min(92vw, 420px)",
+              maxHeight: "calc(100% - 8px)",
+              overflowY: "auto",
+              background: "linear-gradient(180deg, #1D1730 0%, #120E20 100%)",
+              border: `1.5px solid ${wispCard.note.kind === "trickster" ? "#AED581" : "#9575CD"}`,
+              borderRadius: 10,
+              boxShadow: "0 12px 32px rgba(0,0,0,0.85)",
+              padding: "12px 14px",
+              boxSizing: "border-box",
+              color: "#EDE7F6",
+            }}
+          >
+            <div style={{ fontSize: 13, fontWeight: "bold", color: "#D1C4E9" }}>
+              🕯️ {wispCard.note.title}
+            </div>
+            <div style={{
+              fontSize: 10, marginTop: 2,
+              color: wispCard.note.kind === "trickster" ? "#C5E1A5" : "#B39DDB",
+              fontWeight: wispCard.note.kind === "trickster" ? "bold" : "normal",
+            }}>
+              {wispKindLabel(wispCard.note.kind)}
+            </div>
+            <div style={{ fontSize: 12.5, lineHeight: 1.55, marginTop: 8 }}>
+              “{wispCard.note.text}”
+              <div style={{ fontSize: 10.5, color: "#B39DDB", marginTop: 4 }}>
+                {wispSignature(wispCard.note.kind)}
+              </div>
+            </div>
+            <div style={{ fontSize: 10, color: "#9E94B8", marginTop: 8 }}>
+              Wisp Notes read: {wispReadCount(state.player.sideways)}/{WISP_NOTES.length}
+              {wispCard.firstRead ? " · new note counted in your journal" : ""}
+              {wispCard.healed > 0 ? ` · the wisp brightens: +${wispCard.healed} HP` : ""}
+            </div>
+            <button
+              onClick={() => setWispCard(null)}
+              autoFocus
+              style={{
+                marginTop: 10, width: "100%", minHeight: 44,
+                background: "linear-gradient(180deg, #342A52 0%, #211A38 100%)",
+                border: "1px solid #9575CD", borderRadius: 6,
+                color: "#EDE7F6", fontSize: 12, fontWeight: "bold", cursor: "pointer",
+              }}
+            >
+              Close
             </button>
           </div>
         </div>

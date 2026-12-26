@@ -1,6 +1,7 @@
 // Character Stats & Combat Attribute System for Eldmere: The Ninth Oath
 import type { PlayerState } from "./engine";
 import { getItem } from "./data/items";
+import { defaultDeepening, remnantBonuses } from "./deepening";
 
 export interface CombatStats {
   attackPower: number;
@@ -13,6 +14,8 @@ export interface CombatStats {
   damageReduction: number;
   dodgeChance: number;
   radianceRegen: number;
+  /** Lore bonus: fraction added to every XP grant (capped 25% in addXp). */
+  xpBonus: number;
   resistances: {
     fire: number;
     void: number;
@@ -25,6 +28,42 @@ export const NEW_SKILLS = [
   { id: "wardcraft", name: "Wardcraft", iconEmoji: "🛡️" },
   { id: "cartography", name: "Cartography", iconEmoji: "🗺️" },
 ];
+
+/**
+ * One truthful line per roster skill: how it trains and what the level
+ * does. The Skills tab shows this as the row tooltip, so a skill with no
+ * benefit or no training path cannot hide behind a bare level number.
+ * Keys must cover SKILLS (24) + NEW_SKILLS (3); a test enforces it.
+ */
+export const SKILL_GUIDE: Record<string, string> = {
+  attack: "Train: Accurate melee hits. Benefit: melee accuracy and weapon unlocks.",
+  strength: "Train: Aggressive melee hits. Benefit: higher melee max hit.",
+  defence: "Train: Defensive hits. Benefit: less damage taken, more dodges, armour unlocks.",
+  hitpoints: "Train: dealing damage. Benefit: your maximum health.",
+  ranged: "Train: bow hits. Benefit: ranged accuracy, max hit and bow unlocks.",
+  prayer: "Train: bury or offer bones. Benefit: Oath Radiance pool and sigil unlocks.",
+  magic: "Train: casting spells. Benefit: spell accuracy and max hit.",
+  slayer: "Train: Vannor's bounties. Benefit: up to +10% max hit vs your bounty target.",
+  agility: "Train: Brindle rooftop course. Benefit: rooftop tokens for Featherstep gear; token chance rises with level.",
+  herblore: "Train: brew Plant Cure, then potions. Benefit: stronger potion recipes.",
+  farming: "Train: plant Moon Grass, then herb/tree seeds. Benefit: better crops and herbs.",
+  construction: "Train: saw planks and build furniture. Benefit: cottage rooms and blessings.",
+  thieving: "Train: pickpocket villagers and stalls. Benefit: richer targets, better success.",
+  fletching: "Train: cut shafts and make arrows. Benefit: iron arrows and the Yew Shortbow.",
+  crafting: "Train: tan hides, spin flax. Benefit: leather gear, bowstrings, Cinderhide body.",
+  woodcutting: "Train: chop trees. Benefit: oak, willow and yew logs, faster success.",
+  mining: "Train: mine rocks. Benefit: iron and coal ore, faster success.",
+  fishing: "Train: net and fly-fishing spots. Benefit: anchovies, trout and salmon.",
+  cooking: "Train: cook raw food on a range. Benefit: better food, less burning.",
+  smithing: "Train: smelt bars and smith at an anvil. Benefit: iron and steel bars.",
+  firemaking: "Train: click logs with a tinderbox. Benefit: burn oak, willow, yew and magic logs.",
+  endurance: "Train: taking damage. Benefit: up to +10% damage reduction.",
+  hunting: "Train: every kill. Benefit: up to +5% critical chance.",
+  lore: "Train: clue scroll steps. Benefit: up to +25% XP on every grant.",
+  oathkeeping: "Train: keep a lantern sigil active. Benefit: faster Oath Radiance regen.",
+  wardcraft: "Train: dodging blows. Benefit: up to +10% dodge chance.",
+  cartography: "Train: clue scroll steps. Benefit: wider clue search radius (+1 per 25 levels).",
+};
 
 export interface CottageBonuses {
   radianceBonus: number;
@@ -91,6 +130,10 @@ export function deriveStats(player: PlayerState): CombatStats {
   const rangedLvl = skills["ranged"]?.level ?? 1;
   const magicLvl = skills["magic"]?.level ?? 1;
   const oathLvl = Math.max(skills["oathkeeping"]?.level ?? 1, skills["prayer"]?.level ?? 1);
+  const wardcraftLvl = skills["wardcraft"]?.level ?? 1;
+  const enduranceLvl = skills["endurance"]?.level ?? 1;
+  const huntingLvl = skills["hunting"]?.level ?? 1;
+  const loreLvl = skills["lore"]?.level ?? 1;
 
   // Base attributes derived from player progression
   let attackPower = Math.floor(strengthLvl * 1.5 + 4);
@@ -101,8 +144,17 @@ export function deriveStats(player: PlayerState): CombatStats {
   let critChance = 0.05 + Math.min(0.20, (attackLvl + rangedLvl) * 0.0015);
   let critMultiplier = 1.5 + Math.min(0.5, strengthLvl * 0.005);
   let dodgeChance = Math.min(0.25, defenceLvl * 0.002);
+  // Wardcraft (trains when a blow is dodged): warding blows gets easier.
+  // Its level used to be read nowhere, so training it changed nothing.
+  dodgeChance += Math.min(0.10, Math.max(0, wardcraftLvl - 1) * 0.001);
   let damageReduction = Math.min(0.40, defenceLvl * 0.0035);
   let radianceRegen = 1 + Math.floor(oathLvl / 20);
+  // Endurance (trains by taking damage): steadier under blows.
+  damageReduction += Math.min(0.10, enduranceLvl * 0.001);
+  // Hunting (trains on every kill): knows where the weak point is.
+  critChance += Math.min(0.05, huntingLvl * 0.0005);
+  // Lore (trains on clue scrolls): every lesson lands a little deeper.
+  const xpBonus = Math.min(0.25, Math.max(0, loreLvl - 1) * 0.0025);
 
   const resistances = {
     fire: 0.0,
@@ -199,6 +251,14 @@ export function deriveStats(player: PlayerState): CombatStats {
     critChance += 0.02;
   }
   radianceRegen += cottage.radianceBonus;
+  const rem = remnantBonuses((player as any).deepening ?? defaultDeepening());
+  attackPower += rem.attackPower; armorDefense += rem.armorDefense;
+  critChance += rem.critChance; critMultiplier += rem.critMultiplier;
+  damageReduction = Math.min(0.70, damageReduction + rem.damageReduction);
+  dodgeChance = Math.min(0.40, dodgeChance + rem.dodgeChance);
+  radianceRegen += rem.radianceRegen;
+  resistances.fire = Math.min(0.85, resistances.fire + rem.fireResist);
+  resistances.void = Math.min(0.85, resistances.void + rem.voidResist);
 
   return {
     attackPower,
@@ -211,6 +271,7 @@ export function deriveStats(player: PlayerState): CombatStats {
     damageReduction: Math.min(0.70, damageReduction),
     dodgeChance: Math.min(0.40, dodgeChance),
     radianceRegen,
+    xpBonus: Math.min(0.25, xpBonus + rem.xpBonus),
     resistances,
   };
 }
@@ -234,4 +295,24 @@ export function mitigateDamage(incomingDamage: number, stats: CombatStats, damag
 
 export function getCharacterCombatStats(player: PlayerState): CombatStats {
   return deriveStats(player);
+}
+
+
+/**
+ * Which attack style an enemy is actually weakest to, by its defence
+ * bonuses (the same numbers the hit-chance formulas read). Returns null on
+ * a tie — the old HUD defaulted every enemy to "Weak: melee", including
+ * ones whose melee defence was their highest.
+ */
+export function weakestDefenceStyle(def: {
+  defBonus?: number; rangedDefBonus?: number; magicDefBonus?: number;
+}): "melee" | "ranged" | "magic" | null {
+  const melee = def.defBonus ?? 0;
+  // Spawn falls back to defBonus when a style bonus is omitted; match it.
+  const ranged = def.rangedDefBonus ?? melee;
+  const magic = def.magicDefBonus ?? melee;
+  const styles = [["melee", melee], ["ranged", ranged], ["magic", magic]] as const;
+  const lowest = Math.min(melee, ranged, magic);
+  const winners = styles.filter(([, v]) => v === lowest);
+  return winners.length === 1 ? winners[0][0] : null;
 }

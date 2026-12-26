@@ -90,6 +90,19 @@ function createStarterIsle(): ZoneDefinition {
     // amphorae by the well.
     { id: "blender_banner_stand", tileX: 10, tileY: 16 },
     { id: "blender_amphora_cluster", tileX: 13, tileY: 16 },
+    // Blender wave2 dressing (Dec 18): essence crystals east of the
+    // altar row, toadstools on the west grass, fish-drying rack by
+    // the departure dock.
+    { id: "blender_crystal_cluster", tileX: 16, tileY: 5 },
+    { id: "blender_mushroom_cluster", tileX: 3, tileY: 12 },
+    { id: "blender_fishing_rack", tileX: 8, tileY: 17 },
+    // Blender wave3 dressing (Dec 19): lantern keeper greeting by the
+    // dock path, rune gate on the north grass, alembic still by the
+    // cooking area, rowboat moored by the departure dock.
+    { id: "blender_lantern_keeper", tileX: 9, tileY: 16 },
+    { id: "blender_rune_gate", tileX: 5, tileY: 4 },
+    { id: "blender_alembic_still", tileX: 11, tileY: 8 },
+    { id: "blender_rowboat", tileX: 10, tileY: 17 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -184,6 +197,12 @@ function createBrindleMainland(): ZoneDefinition {
     // Agility Master Grace & Rooftop Wall
     { id: "npc_grace", entityType: "npc_grace", name: "Wren (Agility Master)", emoji: "🏃", tileX: 12, tileY: 17, examineText: "Sells lightweight Featherstep outfits for coins.", isNpc: true },
     { id: "brindle_agility_start", entityType: "agility_start_wall", name: "Rough Wall (Agility)", emoji: "🧗", tileX: 12, tileY: 14, examineText: "Climb the rough wall to begin the Brindle Rooftop Agility Course!", isInteractiveObject: true },
+    // Obstacles 2-4 (wave3 audit): only the start wall was placed, so laps,
+    // Rooftop Tokens and Wren's quest could never be completed.
+    { id: "brindle_agility_tightrope", entityType: "agility_tightrope", name: "Tightrope (Agility)", emoji: "🤸", tileX: 13, tileY: 11, examineText: "Walk the tightrope across the rooftops.", isInteractiveObject: true },
+    { id: "brindle_agility_vault", entityType: "agility_vault", name: "Rooftop Vault (Agility)", emoji: "🏃", tileX: 16, tileY: 11, examineText: "Vault over the roof gap.", isInteractiveObject: true },
+    { id: "brindle_agility_flagpole", entityType: "agility_flagpole", name: "Flagpole (Agility)", emoji: "🚩", tileX: 16, tileY: 14, examineText: "Slide down the flagpole to finish the lap.", isInteractiveObject: true },
+    { id: "brindle_gem_stall", entityType: "gem_stall", name: "Market Gem Stall", emoji: "💎", tileX: 19, tileY: 26, examineText: "A market gem stall. Stealing from it needs Thieving 75.", isInteractiveObject: true },
     // Housing & Raids & Emberwilds Portals
     { id: "house_portal_mainland", entityType: "house_portal", name: "House Portal", emoji: "🏠", tileX: 8, tileY: 20, examineText: "Enter your Hero's Cottage !", isInteractiveObject: true, isBlocked: true },
     { id: "raid_deep_portal", entityType: "raid_portal", name: "Chambers of the Deep Portal", emoji: "🐉", tileX: 34, tileY: 28, examineText: "Form a raid expedition and face Ferron, Mossasaur, and the Great Ulm!", isInteractiveObject: true, isBlocked: true },
@@ -229,6 +248,10 @@ function createBrindleMainland(): ZoneDefinition {
     // Goblins & South Cave
     { id: "goblin_1", entityType: "goblin", name: "Goblin", emoji: "🧌", tileX: 19, tileY: 36, examineText: "An ugly goblin scout.", combatLevel: 5, wanderRadius: 2, isCombatNpc: true },
     { id: "goblin_2", entityType: "goblin", name: "Goblin", emoji: "🧌", tileX: 22, tileY: 36, examineText: "A grumpy green goblin.", combatLevel: 5, wanderRadius: 2, isCombatNpc: true },
+    // First-hour mini-boss on the south road (non-aggressive: he only
+    // fights heroes who pick the fight, so existing players are never
+    // ambushed on a road they already use).
+    { id: "boss_snagtooth_1", entityType: "boss_snagtooth", name: "Snagtooth, the Toll-Taker", emoji: "👺", tileX: 20, tileY: 34, examineText: "A goblin toll-taker shaking down the south road. Watch his wind-up: step off the red tiles!", combatLevel: 12, wanderRadius: 1, isCombatNpc: true },
     { id: "grimjaw_cave_entrance", entityType: "grimjaw_cave_entrance", name: "Grimjaw's Lair", emoji: "🕳️", tileX: 21, tileY: 38, examineText: "Enter Grimjaw's Lair (Goblin Warlord Boss).", isInteractiveObject: true, isBlocked: true },
     // Villagers
     { id: "brindle_villager_1", entityType: "npc_villager", name: "Brindle Villager", emoji: "🧑", tileX: 19, tileY: 19, examineText: "A citizen of Brindle.", wanderRadius: 3, isNpc: true, chatterLines: ["Did you hear the Chef is preparing a royal banquet?", "The graveyard crypt has been cursed recently..."] },
@@ -248,7 +271,7 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "dummy", tileX: 24, tileY: 10 },
     { id: "table_large", tileX: 26, tileY: 11 },
     { id: "bench", tileX: 18, tileY: 18 },
-    { id: "cauldron", tileX: 15, tileY: 17 },
+    { id: "cauldron", tileX: 14, tileY: 17 }, // west of the door lane: at 15,17 it sealed the kitchen shut
     { id: "potion", tileX: 16, tileY: 15, blocks: false },
     { id: "chest_wood", tileX: 24, tileY: 16 },
     { id: "coin_pile", tileX: 26, tileY: 17, blocks: false },
@@ -293,6 +316,19 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "blender_amphora_cluster", tileX: 30, tileY: 13 },
     { id: "blender_amphora_cluster", tileX: 16, tileY: 17 },
     { id: "blender_scarecrow", tileX: 7, tileY: 35 },
+    // Blender wave2 dressing (Dec 18): toadstools north of the chapel
+    // by the Kenney mushrooms, beehive east of the wheat field,
+    // fish-drying rack at the dock.
+    { id: "blender_mushroom_cluster", tileX: 13, tileY: 7 },
+    { id: "blender_beehive", tileX: 9, tileY: 33 },
+    { id: "blender_fishing_rack", tileX: 29, tileY: 13 },
+    // Blender wave3 dressing (Dec 19): lantern keeper east of the
+    // plaza, rune gate north-west, alembic still west of the market,
+    // rowboat below the dock rack.
+    { id: "blender_lantern_keeper", tileX: 26, tileY: 13 },
+    { id: "blender_rune_gate", tileX: 15, tileY: 6 },
+    { id: "blender_alembic_still", tileX: 15, tileY: 15 },
+    { id: "blender_rowboat", tileX: 28, tileY: 14 },
   ];
   props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
 
@@ -376,10 +412,26 @@ function createGrimjawLair(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Grimjaw's throne room: throne + banners behind the boss, braziers at his flanks, pillars at the arena corners.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_throne", tileX: 12, tileY: 6 },
+    { id: "blender_banner_stand", tileX: 9, tileY: 7, blocks: false },
+    { id: "blender_banner_stand", tileX: 15, tileY: 7, blocks: false },
+    { id: "blender_brazier", tileX: 9, tileY: 11, blocks: false },
+    { id: "blender_brazier", tileX: 15, tileY: 11, blocks: false },
+    { id: "blender_arena_pillar", tileX: 6, tileY: 6 },
+    { id: "blender_arena_pillar", tileX: 18, tileY: 6 },
+    { id: "blender_arena_pillar", tileX: 6, tileY: 17 },
+    { id: "blender_arena_pillar", tileX: 18, tileY: 17 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "grimjaw_lair", name: "Grimjaw's Lair", width, height,
     spawnTileX: 12, spawnTileY: 21, musicTrack: "Warpath",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -410,10 +462,27 @@ function createSkeletonCrypt(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Malakor's crypt: pillars + braziers frame the skull altar, banners and graves line the hall.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_arena_pillar", tileX: 7, tileY: 6 },
+    { id: "blender_arena_pillar", tileX: 17, tileY: 6 },
+    { id: "blender_brazier", tileX: 9, tileY: 7, blocks: false },
+    { id: "blender_brazier", tileX: 15, tileY: 7, blocks: false },
+    { id: "blender_banner_stand", tileX: 6, tileY: 10, blocks: false },
+    { id: "blender_banner_stand", tileX: 18, tileY: 10, blocks: false },
+    { id: "kenney_candles", tileX: 9, tileY: 15, blocks: false },
+    { id: "kenney_candles", tileX: 15, tileY: 15, blocks: false },
+    { id: "kenney_gravestone_round", tileX: 6, tileY: 16 },
+    { id: "kenney_gravestone_round", tileX: 18, tileY: 16 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "skeleton_crypt", name: "Restless Graveyard Crypt", width, height,
     spawnTileX: 12, spawnTileY: 19, musicTrack: "Spooky",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -444,10 +513,28 @@ function createDragonCrypt(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Embermaw's hoard: dark altar and coin piles behind the dragon, braziers and crystals ring the arena.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_dark_altar", tileX: 14, tileY: 6 },
+    { id: "coin_pile", tileX: 11, tileY: 7, blocks: false },
+    { id: "coin_pile", tileX: 17, tileY: 7, blocks: false },
+    { id: "blender_arena_pillar", tileX: 9, tileY: 8 },
+    { id: "blender_arena_pillar", tileX: 19, tileY: 8 },
+    { id: "blender_brazier", tileX: 10, tileY: 12, blocks: false },
+    { id: "blender_brazier", tileX: 18, tileY: 12, blocks: false },
+    { id: "blender_crystal_cluster", tileX: 8, tileY: 16 },
+    { id: "blender_crystal_cluster", tileX: 20, tileY: 16 },
+    { id: "blender_banner_stand", tileX: 8, tileY: 20, blocks: false },
+    { id: "blender_banner_stand", tileX: 20, tileY: 20, blocks: false },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "dragon_crypt", name: "Cindervale Dragon Crypt", width, height,
     spawnTileX: 14, spawnTileY: 23, musicTrack: "Dragonfire",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -488,10 +575,26 @@ function createEmberCaves(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Ember Caves arena: portal backdrop north, braziers/banners mark the wave floor, torches flank the champion.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_portal_ring", tileX: 13, tileY: 5 },
+    { id: "blender_brazier", tileX: 10, tileY: 10, blocks: false },
+    { id: "blender_brazier", tileX: 16, tileY: 10, blocks: false },
+    { id: "blender_banner_stand", tileX: 10, tileY: 16, blocks: false },
+    { id: "blender_banner_stand", tileX: 16, tileY: 16, blocks: false },
+    { id: "blender_crystal_cluster", tileX: 5, tileY: 12 },
+    { id: "blender_crystal_cluster", tileX: 20, tileY: 12 },
+    { id: "cc0_torch", tileX: 10, tileY: 20, blocks: false },
+    { id: "cc0_torch", tileX: 16, tileY: 20, blocks: false },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "ember_caves", name: "Emberkin Ember Caves", width, height,
     spawnTileX: 13, spawnTileY: 21, musicTrack: "Caldera",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -526,10 +629,26 @@ function createSlayerCrypt(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Slayer Crypt: dark altar shrine north, pillars mid-hall, braziers light the approach.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_dark_altar", tileX: 13, tileY: 6 },
+    { id: "kenney_candles", tileX: 10, tileY: 6, blocks: false },
+    { id: "kenney_candles", tileX: 16, tileY: 6, blocks: false },
+    { id: "blender_arena_pillar", tileX: 6, tileY: 12 },
+    { id: "blender_arena_pillar", tileX: 20, tileY: 12 },
+    { id: "blender_brazier", tileX: 10, tileY: 17, blocks: false },
+    { id: "blender_brazier", tileX: 16, tileY: 17, blocks: false },
+    { id: "blender_banner_stand", tileX: 6, tileY: 20, blocks: false },
+    { id: "blender_banner_stand", tileX: 20, tileY: 20, blocks: false },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "slayer_crypt", name: "Slayer Dungeon", width, height,
     spawnTileX: 13, spawnTileY: 21, musicTrack: "Warpath",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -561,10 +680,27 @@ function createPlayerHouse(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Cottage trophy spot east of the chapel altar, banner west; bookcase, bed and bench furnish the room.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_trophy_cup", tileX: 16, tileY: 6 },
+    { id: "blender_banner_stand", tileX: 8, tileY: 6 },
+    // Cottage lantern display (Lane B): west lamp = Hearth Lantern, east
+    // lamp = the Ninth; each stands dark until its quest is handed in
+    // (lanternWorld.TOWN_LANTERN_PROPS), flanking the chapel altar.
+    { id: "street_lamp", tileX: 10, tileY: 6 },
+    { id: "street_lamp", tileX: 14, tileY: 6 },
+    { id: "bookcase", tileX: 6, tileY: 12 },
+    { id: "cc0_bed", tileX: 18, tileY: 12 },
+    { id: "bench", tileX: 12, tileY: 14 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "hero_cottage", name: "Hero's Cottage", width, height,
     spawnTileX: 12, spawnTileY: 18, musicTrack: "CottageHearth",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -602,10 +738,26 @@ function createDeepChambers(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Chambers of the Deep: throne behind the Great Ulm, braziers mid-arena, trophy + portal flank the reward chest.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_throne", tileX: 14, tileY: 4 },
+    { id: "blender_banner_stand", tileX: 10, tileY: 5, blocks: false },
+    { id: "blender_banner_stand", tileX: 18, tileY: 5, blocks: false },
+    { id: "blender_arena_pillar", tileX: 6, tileY: 13 },
+    { id: "blender_arena_pillar", tileX: 21, tileY: 13 },
+    { id: "blender_brazier", tileX: 10, tileY: 16, blocks: false },
+    { id: "blender_brazier", tileX: 18, tileY: 16, blocks: false },
+    { id: "blender_trophy_cup", tileX: 11, tileY: 22 },
+    { id: "blender_portal_ring", tileX: 17, tileY: 22 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "chambers_of_the_deep", name: "Chambers of the Deep", width, height,
     spawnTileX: 14, spawnTileY: 21, musicTrack: "DeepChambers",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -636,10 +788,27 @@ function createDeepEmberwilds(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Deep Emberwilds: portal sanctum behind Kolvar, braziers/banners frame him, pillars mark the boss grounds.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_arena_pillar", tileX: 5, tileY: 6 },
+    { id: "blender_arena_pillar", tileX: 27, tileY: 6 },
+    { id: "blender_crystal_cluster", tileX: 16, tileY: 10, blocks: false },
+    { id: "blender_portal_ring", tileX: 16, tileY: 13 },
+    { id: "blender_brazier", tileX: 13, tileY: 16, blocks: false },
+    { id: "blender_brazier", tileX: 19, tileY: 16, blocks: false },
+    { id: "blender_banner_stand", tileX: 13, tileY: 19, blocks: false },
+    { id: "blender_banner_stand", tileX: 19, tileY: 19, blocks: false },
+    { id: "blender_arena_pillar", tileX: 5, tileY: 20 },
+    { id: "blender_arena_pillar", tileX: 27, tileY: 20 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "deep_emberwilds", name: "Deep Emberwilds (Danger Zone)", width, height,
     spawnTileX: 16, spawnTileY: 28, musicTrack: "Emberwilds",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -667,10 +836,27 @@ function createCindervaleIsle(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Cindervale Isle: pillars/banners/braziers ring the lava pool, coin piles by the landing.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_arena_pillar", tileX: 7, tileY: 7 },
+    { id: "blender_arena_pillar", tileX: 17, tileY: 7 },
+    { id: "blender_crystal_cluster", tileX: 5, tileY: 12 },
+    { id: "blender_banner_stand", tileX: 7, tileY: 12, blocks: false },
+    { id: "blender_banner_stand", tileX: 17, tileY: 12, blocks: false },
+    { id: "blender_crystal_cluster", tileX: 19, tileY: 12 },
+    { id: "blender_brazier", tileX: 7, tileY: 17, blocks: false },
+    { id: "blender_brazier", tileX: 17, tileY: 17, blocks: false },
+    { id: "coin_pile", tileX: 9, tileY: 18, blocks: false },
+    { id: "coin_pile", tileX: 15, tileY: 18, blocks: false },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "cindervale_isle", name: "Cindervale Volcanic Isle", width, height,
     spawnTileX: 12, spawnTileY: 20, musicTrack: "Dragonfire",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -760,10 +946,26 @@ function createSunkenCrypts(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Sunken Crypts: dark altar north, braziers frame the reward chest, banners mark the stairs approach.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_dark_altar", tileX: 12, tileY: 4 },
+    { id: "blender_arena_pillar", tileX: 4, tileY: 4 },
+    { id: "blender_arena_pillar", tileX: 20, tileY: 4 },
+    { id: "blender_brazier", tileX: 9, tileY: 10, blocks: false },
+    { id: "blender_brazier", tileX: 15, tileY: 10, blocks: false },
+    { id: "kenney_candles", tileX: 9, tileY: 15, blocks: false },
+    { id: "kenney_candles", tileX: 15, tileY: 15, blocks: false },
+    { id: "blender_banner_stand", tileX: 5, tileY: 18, blocks: false },
+    { id: "blender_banner_stand", tileX: 19, tileY: 18, blocks: false },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "sunken_crypts", name: "Sunken Crypts", width, height,
     spawnTileX: 12, spawnTileY: 20, musicTrack: "Spooky",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -784,16 +986,32 @@ function createTheatreOfThorns(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "thorns_verza", entityType: "boss_verza", name: "Verza Thorne", emoji: "🩸", tileX: 12, tileY: 8, examineText: "Sanguine queen of the Theatre of Thorns!", combatLevel: 1040, wanderRadius: 1, isCombatNpc: true },
+    { id: "thorns_verza", entityType: "boss_verza", name: "Verza Thorne", emoji: "🩸", tileX: 12, tileY: 8, examineText: "Sanguine queen of the Theatre of Thorns! Watch her marks: step off the Fireball square and the Rockfall tiles.", combatLevel: 150, wanderRadius: 1, isCombatNpc: true },
     { id: "tob_chest", entityType: "tob_chest", name: "Theatre Sanguine Chest", emoji: "🎁", tileX: 12, tileY: 18, examineText: "Contains Scythe of Thorne, Sanguine Staff, Ember Defender!", isInteractiveObject: true, isBlocked: true },
     { id: "tob_exit", entityType: "tob_exit", name: "Theatre Portal Exit", emoji: "🌀", tileX: 12, tileY: 22, examineText: "Exit Theatre of Thorns.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Theatre of Thorns: Verza's throne stage north, pillars/banners/braziers frame the boss, candles by the chest.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_throne", tileX: 12, tileY: 5 },
+    { id: "blender_arena_pillar", tileX: 6, tileY: 6 },
+    { id: "blender_arena_pillar", tileX: 18, tileY: 6 },
+    { id: "blender_banner_stand", tileX: 9, tileY: 6, blocks: false },
+    { id: "blender_banner_stand", tileX: 15, tileY: 6, blocks: false },
+    { id: "blender_brazier", tileX: 9, tileY: 11, blocks: false },
+    { id: "blender_brazier", tileX: 15, tileY: 11, blocks: false },
+    { id: "kenney_candles", tileX: 9, tileY: 16, blocks: false },
+    { id: "kenney_candles", tileX: 15, tileY: 16, blocks: false },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "theatre_of_thorns", name: "Theatre of Thorns", width, height,
     spawnTileX: 12, spawnTileY: 20, musicTrack: "Warpath",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 
@@ -820,10 +1038,25 @@ function createShatteredGodsDungeon(): ZoneDefinition {
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
+  // Arena dressing (Dec 25 2026): Shattered Gods: twin dark altars behind Graalor/Zilvara, central pillar + portal, braziers on the approach.
+  // Braziers/banners/candles are blocks:false so boss wander and
+  // player pathing are never pinched; solid set pieces sit at the
+  // arena edges, clear of spawn, exit and boss tiles.
+  const props: ZonePropPlacement[] = [
+    { id: "blender_dark_altar", tileX: 8, tileY: 5 },
+    { id: "blender_dark_altar", tileX: 20, tileY: 5 },
+    { id: "blender_arena_pillar", tileX: 14, tileY: 6 },
+    { id: "blender_banner_stand", tileX: 5, tileY: 8, blocks: false },
+    { id: "blender_banner_stand", tileX: 23, tileY: 8, blocks: false },
+    { id: "blender_brazier", tileX: 11, tileY: 11, blocks: false },
+    { id: "blender_brazier", tileX: 17, tileY: 11, blocks: false },
+    { id: "blender_portal_ring", tileX: 14, tileY: 16 },
+  ];
+  props.filter(pr => pr.blocks !== false).forEach(pr => blocked.add(key(pr.tileX, pr.tileY)));
   return {
     id: "shattered_gods_dungeon", name: "Shattered Gods Dungeon", width, height,
     spawnTileX: 14, spawnTileY: 22, musicTrack: "Warpath",
-    blockedTiles: blocked, customTileMap: customTiles, entities: spawns,
+    blockedTiles: blocked, customTileMap: customTiles, entities: spawns, props,
   };
 }
 

@@ -1,36 +1,61 @@
 // Loot & Affix Engine for Eldmere: The Ninth Oath
-import type { GroundItem, ItemDefinition, InventoryItem } from "./types";
+import type { GroundItem } from "./types";
 import type { GameState } from "./engine";
 import { COMBAT_NPCS } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { addChat, addToInventory, removeFromInventory } from "./engine";
 import { soundEngine } from "./audio";
+import { difficultyFor } from "./kindled";
+import { scaledCoinQty } from "./oathModes";
 
 export function isCasketItem(itemId: string): boolean {
   return itemId.includes("casket") || itemId.includes("chest_reward");
 }
 
+/**
+ * One table drives both the printed odds and the roll, so they cannot
+ * drift: pool names come from the item registry, coin ranges are the
+ * exact inclusive bounds of floor(random * span) + min.
+ */
+const CASKET_TABLES: Record<string, {
+  pool: string[]; runeId: string; runeQty: number; coinMin: number; coinSpan: number;
+}> = {
+  master: {
+    pool: ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "dragon_scimitar"],
+    runeId: "blood_rune", runeQty: 150, coinMin: 100_000, coinSpan: 150_000,
+  },
+  medium: {
+    pool: ["graceful_gloves", "steel_platebody", "prayer_potion_4", "cooked_shark"],
+    runeId: "nature_rune", runeQty: 50, coinMin: 10_000, coinSpan: 20_000,
+  },
+  hard: {
+    pool: ["dragon_scimitar", "dragon_platelegs", "trimmed_rune_armor", "prayer_potion_4"],
+    runeId: "death_rune", runeQty: 50, coinMin: 25_000, coinSpan: 50_000,
+  },
+  easy: {
+    pool: ["steel_scimitar", "iron_full_helm", "prayer_potion_4", "cooked_shark"],
+    runeId: "air_rune", runeQty: 100, coinMin: 2_500, coinSpan: 10_000,
+  },
+};
+
+function casketTable(casketItemId: string) {
+  if (casketItemId.includes("master")) return CASKET_TABLES.master;
+  if (casketItemId.includes("medium")) return CASKET_TABLES.medium;
+  if (casketItemId.includes("hard")) return CASKET_TABLES.hard;
+  return CASKET_TABLES.easy;
+}
+
 export function casketOddsText(casketItemId: string): { label: string; odds: string }[] {
-  // Printed odds must match openCasketItem exactly: one uniform pool pick,
-  // plus the guaranteed coins/runes. No other rewards exist.
-  if (casketItemId.includes("master")) {
-    return [
-      { label: "One of: Twisted Relic Bow, Elder Warhammer, Ancestral Robe Top, Ancestral Robe Bottom, Dragon Scimitar (each)", odds: "1 in 5 (20.0%)" },
-      { label: "Blood Runes (x150)", odds: "Guaranteed (100%)" },
-      { label: "Coins (100,000 - 250,000)", odds: "Guaranteed (100%)" },
-    ];
-  }
-  if (casketItemId.includes("hard")) {
-    return [
-      { label: "One of: Dragon Scimitar, Dragon Platelegs, Trimmed Rune Armor, Prayer Potion (each)", odds: "1 in 4 (25.0%)" },
-      { label: "Death Runes (x50)", odds: "Guaranteed (100%)" },
-      { label: "Coins (25,000 - 75,000)", odds: "Guaranteed (100%)" },
-    ];
-  }
+  const table = casketTable(casketItemId);
+  const n = table.pool.length;
+  const names = table.pool.map(id => getItem(id).name).join(", ");
   return [
-    { label: "One of: Steel Scimitar, Iron Full Helm, Prayer Potion, Cooked Shark (each)", odds: "1 in 4 (25.0%)" },
-    { label: "Air Runes (x100)", odds: "Guaranteed (100%)" },
-    { label: "Coins (2,500 - 12,500)", odds: "Guaranteed (100%)" },
+    { label: `One of: ${names} (each)`, odds: `1 in ${n} (${(100 / n).toFixed(1)}%)` },
+    { label: `${getItem(table.runeId).name} (x${table.runeQty})`, odds: "Guaranteed (100%)" },
+    {
+      label: `Coins (${table.coinMin.toLocaleString("en-US")} - ${(table.coinMin + table.coinSpan - 1).toLocaleString("en-US")})`,
+      odds: "Guaranteed (100%)",
+    },
   ];
 }
 
@@ -47,31 +72,16 @@ export function openCasketItem(state: GameState, casketItemId: string): void {
   if (!isCasketItem(casketItemId) || !removeFromInventory(player, casketItemId, 1)) return;
   soundEngine.playLevelUpJingle();
 
-  let coins = 5000;
-  const rewards: string[] = [];
+  const table = casketTable(casketItemId);
+  const coins = Math.floor(Math.random() * table.coinSpan) + table.coinMin;
+  const rewards: string[] = [table.pool[Math.floor(Math.random() * table.pool.length)]];
   const bankedOverflow: string[] = [];
   const grantReward = (itemId: string, amount: number) => {
     if (addRewardOrBank(player, itemId, amount) === "bank") {
       bankedOverflow.push(`${amount}x ${itemId}`);
     }
   };
-
-  if (casketItemId.includes("master")) {
-    coins = Math.floor(Math.random() * 150000) + 100000;
-    const pool = ["twisted_bow", "elder_maul", "ancestral_robe_top", "ancestral_robe_bottom", "dragon_scimitar"];
-    rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    grantReward("blood_rune", 150);
-  } else if (casketItemId.includes("hard")) {
-    coins = Math.floor(Math.random() * 50000) + 25000;
-    const pool = ["dragon_scimitar", "dragon_platelegs", "trimmed_rune_armor", "prayer_potion_4"];
-    rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    grantReward("death_rune", 50);
-  } else {
-    coins = Math.floor(Math.random() * 10000) + 2500;
-    const pool = ["steel_scimitar", "iron_full_helm", "prayer_potion_4", "cooked_shark"];
-    rewards.push(pool[Math.floor(Math.random() * pool.length)]);
-    grantReward("air_rune", 100);
-  }
+  grantReward(table.runeId, table.runeQty);
 
   grantReward("coins", coins);
   for (const r of rewards) {
@@ -93,8 +103,9 @@ export function rollAndDropKillLoot(state: GameState, npcType: string, tileX: nu
 
   // 2. Roll drop table
   for (const drop of config.dropTable) {
-    if (Math.random() <= drop.chance) {
-      const qty = Math.floor(Math.random() * (drop.qtyMax - drop.qtyMin + 1)) + drop.qtyMin;
+    if (Math.random() <= Math.min(1, drop.chance * difficultyFor(state.player.difficulty).loot)) {
+      let qty = Math.floor(Math.random() * (drop.qtyMax - drop.qtyMin + 1)) + drop.qtyMin;
+      if (drop.itemId === "coins") qty = scaledCoinQty(Math.ceil(qty * difficultyFor(state.player.difficulty).loot), state.player.oathModes?.cycle ?? 0);
       dropItemOnGround(state, drop.itemId, qty, tileX, tileY);
 
       if (drop.isRare) {
@@ -130,8 +141,13 @@ function dropItemOnGround(state: GameState, itemId: string, qty: number, tileX: 
 
 export function recordCollection(state: GameState, itemId: string, qty: number): void {
   if (!state.player.treasureAlbum) state.player.treasureAlbum = {};
-  const current = state.player.treasureAlbum[itemId] ?? 0;
-  state.player.treasureAlbum[itemId] = current + qty;
+  // A malformed qty (the old pickup call passed the rarity string) must
+  // never poison the count into NaN or a string; credit nothing instead.
+  const add = typeof qty === "number" && Number.isFinite(qty) && qty > 0 ? Math.floor(qty) : 0;
+  if (add === 0) return;
+  const current = state.player.treasureAlbum[itemId];
+  state.player.treasureAlbum[itemId] =
+    (typeof current === "number" && Number.isFinite(current) && current > 0 ? Math.floor(current) : 0) + add;
 }
 
 export function registerLootItems(): void {

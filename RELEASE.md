@@ -6,7 +6,7 @@
 - Casket runes, coins and the random pool reward are deposited in the bank when inventory capacity is exhausted. The reward chat explicitly lists any banked overflow.
 - Theatre of Thorns guaranteed coins, brews and combat potions also go to the bank when the inventory is full rather than disappearing.
 - Regression coverage verifies absent/non-casket claims, full-inventory reward preservation, one-time raid payout and the player-facing bank-overflow notice.
-- Full web test/build and Playwright smoke passed in CI run 49646480853. Android emulator release smoke is tracked separately; a green web smoke is not device acceptance.
+- Latest main runs at the Dec 18, 2026 audit: CI [50361988311](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988311) and Android bundle [50361988297](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988297), both green on main commit `32b408c086a5`. Without production signing secrets the Android artifact is a disposable-key rehearsal and is **NOT FOR PLAY**; CI/emulator success does not replace real-phone acceptance or production-key signing. (Earlier Dec 15 evidence on `4eab3165a97a`, versionCode 217, is superseded by these runs.)
 
 
 Machine-checked parts:
@@ -22,7 +22,8 @@ npm run test:perf      # zone frame times + cold start (needs Playwright)
 `npm run test:all` runs typecheck plus playthrough, balance, first-ten,
 first-minute, release, guard, save-system, engine-combat, loot-progression,
 loot-beam, canvas-fx, mobile, mesh-props, kenney-props, regression, cc0-props,
-blender-props and story-walk, in that order. Every suite in that list must pass.
+blender-props, story-walk, audio-lifecycle and
+visibility-lifecycle, in that order. Every suite in that list must pass.
 
 CI (`.github/workflows/ci.yml`) runs the same complete `test:all` gate and the
 production web build on every push and pull request. The separate smoke job
@@ -163,3 +164,17 @@ and screenshots. Read the screenshots first: they show the HUD at 640x360 and
 - Do not claim a second language. The game and the listing are English only.
 - Keep `LISTING.md` and the store page in step: `npm run test:release` fails when
   a count in the page no longer matches the game data.
+
+## Procedural sprite and mobile-landscape UI follow-up — 2026-12-19
+
+- Added archive-independent procedural SVG fallbacks for item, creature and armor preview art. The missing 138-WebP archive is not a runtime dependency; the original creator artwork remains an optional later enhancement.
+- Integrated item art into inventory, worn equipment, Treasure Album and Character Sheet; creature portraits are integrated into the Bounty Board.
+- Ported the smoked-oak / aged-brass landscape HUD treatment and the compact 560–699px landscape target/toast lane to a clean branch based on current main, rather than merging the diverged historical feature branch.
+- Added sprite-path and procedural-render regression coverage to `npm run test:all`, and extended browser smoke viewports to include 560×360 and 699×420.
+- Validation is pending on the new clean branch. No real-phone touch/safe-area acceptance or production-signed AAB is claimed.
+
+## 2026-12-20 — procedural sprites and landscape HUD merged
+
+PR #21 merged to main as `b888aaff99a44ed82eaf375eab25d7d8d7304363`. Missing item, creature and armor artwork now has offline procedural SVG fallbacks; the original WebP sprite archive is optional. The mobile-landscape HUD refinements and regression coverage are included.
+
+Post-merge CI: run `50697197809` passed production build, full tests, Chromium landscape smoke and performance. Android run `50697197746` passed debug APK, release rehearsal packaging, signature/R8 bridge checks and emulator launch. The release rehearsal uses a throwaway key and is not a Play upload. Production signing was skipped because no owner upload key was provided. Remaining gates: physical Android landscape/touch/device acceptance and production-signed AAB using the confirmed upload key.

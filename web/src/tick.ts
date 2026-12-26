@@ -3,13 +3,18 @@ import {
   addChat, addXp, addToInventory, changeZone, dist, findPath, getSkillLevel,
   isBlocked, npcAttackPlayer, playerAttackNpc, removeFromInventory, getWeaponDef,
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
-  exitEmberCaves, countItem, startRaid, progressRaid, finishRaidAndReward,
-  doAgilityObstacle, crossWildernessDitch, offerBonesAtPohAltar,
-  addToCollectionLog, recordNpcKill, handlePlayerDeath, mitigatePlayerDamage, eatBestFood
+  exitEmberCaves, countItem, startRaid, finishRaidAndReward,
+  doAgilityObstacle, pickpocketTarget, crossWildernessDitch, offerBonesAtPohAltar,
+  handlePlayerDeath, mitigatePlayerDamage, damagePlayer, ensureKindled, refillOathFlask, eatBestFood, claimLanternSecrets, tickSideways,
+  markLanternReveal
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
-import { getCottageBonuses } from "./characterStats";
-import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE } from "./data/gameConfig";
+import {
+  lanternState, bossLanternReaction, canKindleArenaLantern,
+} from "./lanternWorld";
+import { phaseForTick, villagerAnchor } from "./townLife";
+import { getCottageBonuses, deriveStats } from "./characterStats";
+import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, PETS_DATABASE } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import { soundEngine } from "./audio";
 import { loadSettings } from "./settings";
@@ -52,13 +57,18 @@ export function gameTick(state: GameState): string | null {
     soundEngine.startAmbient(state.zone.musicTrack);
   }
 
-  // Farming Crop Growth Ticks (every 12 ticks / 7.2 seconds)
-  if (state.tick % 12 === 0 && player.farmingPatches) {
+  // Farming growth: one stage per 250 ticks (2.5 min), so a herb cycle
+  // is ~5 minutes. The old 12-tick stage made a full harvest every ~24s,
+  // a coin/XP fountain next to the daily oath. plantedTick doubles as
+  // the last-growth tick; a plantedTick ahead of the session tick means
+  // the hero reloaded, which advances one stage instead of stalling.
+  if (player.farmingPatches) {
     for (const patch of player.farmingPatches) {
-      if (patch.stage === 1) {
-        patch.stage = 2; // Growing
-      } else if (patch.stage === 2) {
-        patch.stage = 3; // Fully grown / Harvestable!
+      if (patch.stage !== 1 && patch.stage !== 2) continue;
+      if (patch.plantedTick <= state.tick && state.tick - patch.plantedTick < 250) continue;
+      patch.plantedTick = state.tick;
+      patch.stage += 1;
+      if (patch.stage === 3) {
         const cropName = patch.harvestItemId ? getItem(patch.harvestItemId).name : "crops";
         addChat(state, `🌱 Your ${cropName} in Brindle are fully grown and ready to harvest!`, "#00FF80");
         soundEngine.playFarmingAction();
@@ -81,6 +91,15 @@ export function gameTick(state: GameState): string | null {
     if (state.tick % interval === 0 && player.prayer < player.maxPrayer) {
       player.prayer = Math.min(player.maxPrayer, player.prayer + 1);
     }
+  }
+
+  // Oathkeeping/Prayer benefit: Oath Radiance slowly returns while no
+  // sigil is draining it (deriveStats.radianceRegen was computed but
+  // never consumed, so Oathkeeping levels changed nothing).
+  if (state.tick % 30 === 0 && player.prayer < player.maxPrayer &&
+      !(player.activeSigils && player.activeSigils.length > 0)) {
+    player.prayer = Math.min(player.maxPrayer,
+      player.prayer + Math.max(1, deriveStats(player).radianceRegen));
   }
 
   // Lantern Sigils & Oath Radiance ticks (every 6 ticks / ~3.6s)
@@ -112,6 +131,11 @@ export function gameTick(state: GameState): string | null {
     player.frozenTicks--;
   }
 
+  { const k=ensureKindled(state);
+    if(k.rallyPool>0&&(state.tick>k.rallyUntilTick))k.rallyPool=0;
+    k.rallyPool=Math.min(k.rallyPool,Math.max(0,player.maxHp-player.hp));
+    for(const e of state.entities){ if(e.isBoss&&!e.isDead&&(e.poise??0)>0&&state.tick-(e.lastPoiseTick??0)>12) e.poise=Math.max(0,(e.poise??0)-2); }
+  }
   // Expire temporary potion combat boosts
   if (player.combatBoost && state.tick >= player.combatBoost.expiresTick) {
     const faded = player.combatBoost.label;
@@ -125,21 +149,22 @@ export function gameTick(state: GameState): string | null {
     for (const d of state.dangerTiles) {
       if (state.tick >= d.explodeTick) {
         // Danger tile detonates!
-        if (player.tileX === d.x && player.tileY === d.y) {
+        if (player.tileX === d.x && player.tileY === d.y
+            && state.tick >= (state.shrineProtectionUntilTick ?? 0)) {
           // A telegraphed hit must never one-shot the hero: a dodging player
           // lives, and a careless one still loses most of their health.
           let dmg = Math.min(d.damage, Math.max(3, Math.floor(player.maxHp * 0.45)));
-          if (d.label.includes("Dragonfire") && (player.equipment.SHIELD === "anti_dragon_shield" || player.equipment.SHIELD === "dragonscale_shield")) {
+          if ((d.label.includes("Dragonfire") || d.label.includes("Molten")) && (player.equipment.SHIELD === "anti_dragon_shield" || player.equipment.SHIELD === "dragonscale_shield")) {
             dmg = Math.max(1, Math.floor(dmg * 0.15));
-            addChat(state, "🛡️ Your shield turned the Dragonfire blast aside!", "#4CAF50");
+            addChat(state, "🛡️ Your shield turned the dragonfire aside!", "#4CAF50");
           } else {
             // Armor/damage-reduction applies to telegraphed hits too.
             dmg = mitigatePlayerDamage(player, dmg, d.label.includes("Dragonfire") ? "fire" : undefined);
-            addChat(state, `💥 ${d.sourceNpcName}'s ${d.label} struck you for ${dmg} damage!`, "#FF1744");
           }
-          player.hp = Math.max(0, player.hp - dmg);
           soundEngine.playHitSound(false, true);
-          addHitsplat(state, player.tileX, player.tileY, dmg);
+          const src = state.entities.find(e=>e.id===d.sourceId) ?? state.entities.find(e=>e.name===d.sourceNpcName) ?? null;
+          const applied = damagePlayer(state, dmg, src, d.label, Math.max(3, Math.floor(player.maxHp * 0.45)));
+          if (applied > 0) addChat(state, `💥 ${d.sourceNpcName}'s ${d.label} struck you for ${applied} damage!`, "#FF1744");
           if (player.hp <= 0) {
             // A lethal telegraph is a death (gravestone, respawn), not a
             // 0-HP hero the regen tick quietly revives. Stop here: the
@@ -191,6 +216,14 @@ export function gameTick(state: GameState): string | null {
     state.isMoving = false;
   }
 
+  // Lantern secrets claim on the tile the hero ends the tick on
+  // (idempotent; a full bag leaves the secret for later).
+  claimLanternSecrets(state);
+
+  // Step Sideways: gloom secret claims, Hollow Echo pressure/spawns
+  // while in the Gloom, pressure decay while back in the waking world.
+  tickSideways(state);
+
   // Combat: player attacks target
   if (state.combatTargetId) {
     const target = state.entities.find(e => e.id === state.combatTargetId && !e.isDead);
@@ -234,6 +267,52 @@ export function gameTick(state: GameState): string | null {
     }
   }
 
+  // Arena lantern kindling (Lane B): once per zone visit, stepping beside
+  // a boss-arena brazier kindles it from the lanterns already lit and
+  // restores Oath Radiance in full. Printed rule: journal Factions tab.
+  // Telegraph timing/damage are untouched — the reward is for the dodge
+  // to the brazier, never a moved red tile.
+  if (state.arenaLanternKindledZone && state.arenaLanternKindledZone !== state.zoneId) {
+    state.arenaLanternKindledZone = null;
+  }
+  {
+    const braziers = (state.zone.props ?? []).filter(p => p.id === "blender_brazier");
+    if (braziers.length > 0 && player.hp > 0) {
+      const kindleBrazier = braziers.find(p =>
+        Math.max(Math.abs(p.tileX - player.tileX), Math.abs(p.tileY - player.tileY)) <= 1);
+      const nearBrazier = !!kindleBrazier;
+      const bossAlive = state.entities.some(e =>
+        !e.isDead && e.type.startsWith("boss_"));
+      if (canKindleArenaLantern({
+        litCount: lanternState(player).litCount,
+        prayer: player.prayer,
+        maxPrayer: player.maxPrayer,
+        alreadyKindledThisVisit: state.arenaLanternKindledZone === state.zoneId,
+        bossAliveInZone: bossAlive,
+        nearBrazier,
+      })) {
+        state.arenaLanternKindledZone = state.zoneId;
+        player.prayer = player.maxPrayer;
+        addChat(state,
+          "🕯️ You kindle the arena lantern from the lanterns you have lit — Oath Radiance restored in full. (Once per visit.)",
+          "#FFD54F");
+        soundEngine.playLanternStinger("relight");
+        if (kindleBrazier) markLanternReveal(state, kindleBrazier.tileX, kindleBrazier.tileY);
+      }
+    }
+  }
+
+  // Gloom aggro cap set: nearest 3 aggressive combat creatures in
+  // notice range may chase; the rest hold off (research density rule).
+  const gloomChaserIds: Set<string> | null = player.sideways?.inGloom
+    ? new Set(state.entities
+        .filter(e => !e.isDead && e.isCombatNpc && e.aggressive
+          && dist(player.tileX, player.tileY, e.tileX, e.tileY) <= Math.max(e.aggroRange, 3))
+        .sort((a, b) => dist(player.tileX, player.tileY, a.tileX, a.tileY)
+          - dist(player.tileX, player.tileY, b.tileX, b.tileY))
+        .slice(0, 3).map(e => e.id))
+    : null;
+
   // NPC AI: Boss abilities, aggression, attacks, wandering, respawns
   const spawnedMinions: WorldEntity[] = [];
   for (const npc of state.entities) {
@@ -246,6 +325,8 @@ export function gameTick(state: GameState): string | null {
         npc.tileX = npc.spawnTileX;
         npc.tileY = npc.spawnTileY;
         (npc as any).phase2Triggered = false;
+        npc.poise=0; npc.poiseMax=undefined; npc.poiseBreaks=0;
+        (npc as any).lanternReacted = false;
       }
       continue;
     }
@@ -265,7 +346,48 @@ export function gameTick(state: GameState): string | null {
       boss_chaos_wisp: "boss_chaos_elemental", boss_venomara: "boss_venenatis",
       boss_ursalor: "boss_callisto",
     } as Record<string, string>)[npc.type] ?? npc.type;
-    if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
+    // Boss lantern reaction (Lane B): once per spawn, on first engage —
+    // never for passers-by, and only to lanterns actually lit. Entity
+    // type first (Verza), canonical stat-block id as the alias fallback.
+    if (player.hp > 0 && bossNear && state.combatTargetId === npc.id
+        && !(npc as any).lanternReacted && npc.type.startsWith("boss_")) {
+      const lanterns = lanternState(player);
+      const line = bossLanternReaction(npc.type, lanterns)
+        ?? (bossType !== npc.type ? bossLanternReaction(bossType, lanterns) : null);
+      if (line) {
+        (npc as any).lanternReacted = true;
+        addChat(state, `🕯️ ${line}`, "#E0D7FF");
+      }
+    }
+    if (bossType === "boss_snagtooth" && player.hp > 0 && bossNear
+        // Open-world mini-boss: he only winds up for a hero who picked the
+        // fight (or stands toe-to-toe), never for passers-by on the road.
+        && (state.combatTargetId === npc.id
+          || dist(player.tileX, player.tileY, npc.tileX, npc.tileY) <= 2)) {
+      // The first boss lesson, in two steps: a single red tile, then below
+      // half health a red cross that teaches the diagonal step. Three
+      // ticks of wind-up (1.8 s) is time to read it and move.
+      if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
+        (npc as any).phase2Triggered = true;
+        addChat(state, `⚠️ ${npc.name} is furious — his Toll Slam now strikes a cross! Step diagonally off the red tiles!`, "#FF3D00");
+        soundEngine.playBossPhaseChange();
+      }
+      if (state.tick % 10 === 0) {
+        const cross = !!(npc as any).phase2Triggered;
+        addChat(state, cross
+          ? `⚠️ ${npc.name} winds up a Toll Slam cross! Step diagonally off the red tiles!`
+          : `⚠️ ${npc.name} winds up a Toll Slam! Step off the red tile!`, "#FF9800");
+        soundEngine.playDangerWarning("seismic");
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+        if(!(npc as any).parryHinted){(npc as any).parryHinted=true;addChat(state,"🛡️ Toll Slam incoming! Step off the red tiles — or tap PARRY (F) so the hit lands in its window. Flask (Q) heals 40%.","#FFD98A");}
+        if (cross) {
+          addDangerTile(state, player.tileX + 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+          addDangerTile(state, player.tileX - 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+          addDangerTile(state, player.tileX, player.tileY + 1, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+          addDangerTile(state, player.tileX, player.tileY - 1, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+        }
+      }
+    } else if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
       // Multi-Phase Boss: Enrage and call bruiser reinforcements at 50% HP
       if (npc.currentHp <= npc.maxHp * 0.5 && !(npc as any).phase2Triggered) {
         (npc as any).phase2Triggered = true;
@@ -323,7 +445,7 @@ export function gameTick(state: GameState): string | null {
         const radius = isPhase2 ? 2 : 1;
         for (let dx = -radius; dx <= radius; dx++) {
           for (let dy = -radius; dy <= radius; dy++) {
-            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, isPhase2 ? 24 : 18, "Ground Slam", npc.name);
+            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, isPhase2 ? 24 : 18, "Ground Slam", npc.name, npc.id);
           }
         }
       }
@@ -380,32 +502,36 @@ export function gameTick(state: GameState): string | null {
       const torrentInterval = isPhase2 ? 10 : 20;
       if (state.tick % torrentInterval === 0) {
         // Cinderwyrm Dragonfire Torrent (wider and intensified in phase 2)
-        addChat(state, `🔥 ${npc.name} ${isPhase2 ? "unleashes an APOCALYPTIC INFERNO SURGE" : "inhales deeply to unleash an incinerating Dragonfire Torrent"}!`, "#FF1744");
+        addChat(state, `🔥 ${npc.name} ${isPhase2 ? "unleashes an inferno surge — the whole square around you is marked, move two tiles clear!" : "inhales deeply to unleash a Dragonfire Torrent — step diagonally off the marked cross!"}`, "#FF1744");
         soundEngine.playDangerWarning("fire");
         const px = player.tileX, py = player.tileY;
         const dmg = isPhase2 ? 26 : 20;
-        addDangerTile(state, px, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px + 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px - 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px, py + 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px, py - 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
+        addDangerTile(state, px, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px + 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px - 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px, py + 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px, py - 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
         if (isPhase2) {
           // Extra molten scorched tiles in Phase 2
-          addDangerTile(state, px + 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name);
-          addDangerTile(state, px - 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name);
-          addDangerTile(state, px + 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name);
-          addDangerTile(state, px - 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name);
+          addDangerTile(state, px + 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
+          addDangerTile(state, px - 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
+          addDangerTile(state, px + 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
+          addDangerTile(state, px - 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_malakor" && player.hp > 0 && bossNear) {
       if (state.tick % 13 === 0) {
         // Malakor Bone Spikes
-        addChat(state, `💀 ${npc.name} raises sharp necrotic bone spikes from beneath the crypt!`, "#E040FB");
+        addChat(state, `💀 ${npc.name} raises bone spikes beneath you — step off every marked tile!`, "#E040FB");
         soundEngine.playDangerWarning("void");
-        for (let i = 0; i < 4; i++) {
-          const rx = npc.tileX + Math.floor(Math.random() * 5) - 2;
-          const ry = npc.tileY + Math.floor(Math.random() * 5) - 2;
-          addDangerTile(state, rx, ry, state.tick + 3, 15, "Bone Spikes", npc.name);
+        // One spike always marks the hero's tile (the old pattern scattered
+        // around Malakor and often threatened nobody, ranged heroes least
+        // of all); three more scatter around the hero for variety.
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 3, 15, "Bone Spikes", npc.name, npc.id);
+        for (let i = 0; i < 3; i++) {
+          const rx = player.tileX + Math.floor(Math.random() * 5) - 2;
+          const ry = player.tileY + Math.floor(Math.random() * 5) - 2;
+          addDangerTile(state, rx, ry, state.tick + 3, 15, "Bone Spikes", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_tztok_jad" && player.hp > 0 && bossNear) {
@@ -413,109 +539,126 @@ export function gameTick(state: GameState): string | null {
         // Ember Caves master telegraphed attack
         const isMage = Math.random() < 0.5;
         if (isMage) {
-          addChat(state, `🌋 ${npc.name.toUpperCase()} WINDS UP A METEORIC FIREBALL! (Magic attack - move away!)`, "#FF1744");
+          addChat(state, `🌋 ${npc.name} winds up a Fireball — the square around you is marked, move two tiles clear!`, "#FF1744");
           soundEngine.playMagicCast("fire_blast");
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 45, "Fireball", npc.name);
+              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 45, "Fireball", npc.name, npc.id);
             }
           }
         } else {
-          addChat(state, `🪨 ${npc.name.toUpperCase()} SLAMS THE FLOOR FOR A SEISMIC ROCKFALL! (Ranged attack - move away!)`, "#FF9800");
+          addChat(state, `🪨 ${npc.name} calls a Rockfall — stay off the marked tiles!`, "#FF9800");
           soundEngine.playAttackSound("melee");
           for (let i = 0; i < 4; i++) {
             const rx = player.tileX + Math.floor(Math.random() * 3) - 1;
             const ry = player.tileY + Math.floor(Math.random() * 3) - 1;
-            addDangerTile(state, rx, ry, state.tick + 3, 40, "Rockfall", npc.name);
+            addDangerTile(state, rx, ry, state.tick + 3, 40, "Rockfall", npc.name, npc.id);
           }
         }
       }
     } else if (bossType === "boss_tekton" && player.hp > 0 && bossNear) {
       if (state.tick % 7 === 0) {
-        addChat(state, `🔨 ${npc.name} hammers burning sparks across the forge floor!`, "#FF5722");
+        addChat(state, `🔨 ${npc.name} hammers Molten Sparks across the floor — stay off the marked tiles!`, "#FF5722");
         soundEngine.playDangerWarning("fire");
         for (let i = 0; i < 3; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 5) - 2;
           const ry = player.tileY + Math.floor(Math.random() * 5) - 2;
-          addDangerTile(state, rx, ry, state.tick + 2, 28, "Molten Spark", npc.name);
+          addDangerTile(state, rx, ry, state.tick + 2, 28, "Molten Spark", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_mutadile" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
-        addChat(state, `🐊 ${npc.name} unleashes a sweeping tidal chomp from the water!`, "#00BCD4");
+        addChat(state, `🐊 ${npc.name} unleashes a Water Surge — step east or west off the marked column!`, "#00BCD4");
         soundEngine.playDangerWarning("lightning");
         for (let i = 0; i < 3; i++) {
-          addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", npc.name);
+          addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_olm" && player.hp > 0 && bossNear) {
       if (state.tick % 6 === 0) {
         const roll = Math.random();
         if (roll < 0.5) {
-          addChat(state, `🐉 ${npc.name.toUpperCase()} SUMMONS FALLING CRYSTAL SPIKES!`, "#E040FB");
+          addChat(state, `🐉 ${npc.name} summons Falling Crystal — the square around you is marked, move two tiles clear!`, "#E040FB");
           soundEngine.playBossRoar();
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 38, "Falling Crystal", npc.name);
+              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 38, "Falling Crystal", npc.name, npc.id);
             }
           }
         } else {
-          addChat(state, `⚡ ${npc.name.toUpperCase()} CHARGES A LIGHTNING SURGE WALL!`, "#00E5FF");
+          addChat(state, `⚡ ${npc.name} charges a Lightning Surge — step north or south off the marked row!`, "#00E5FF");
           soundEngine.playDangerWarning("lightning");
           for (let i = -2; i <= 2; i++) {
-            addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 32, "Lightning Surge", npc.name);
+            addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 32, "Lightning Surge", npc.name, npc.id);
           }
         }
       }
     } else if (bossType === "boss_chaos_elemental" && player.hp > 0 && bossNear) {
       if (state.tick % 9 === 0) {
-        addChat(state, `🌌 ${npc.name} warps space and fires chaotic vortexes!`, "#9C27B0");
+        addChat(state, `🌌 ${npc.name} opens a Chaos Vortex under you — step off the marked tile!`, "#9C27B0");
         soundEngine.playDangerWarning("void");
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", npc.name);
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", npc.name, npc.id);
       }
     } else if (bossType === "boss_venenatis" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
-        addChat(state, `🕷️ ${npc.name} spits a sticky suffocating web blast!`, "#4CAF50");
+        addChat(state, `🕷️ ${npc.name} spits a Toxic Web at your feet — step off the marked tile!`, "#4CAF50");
         soundEngine.playDangerWarning("seismic");
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", npc.name);
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", npc.name, npc.id);
       }
     } else if (bossType === "boss_callisto" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
-        addChat(state, `🐻 ${npc.name} slams the earth with a terrifying shockwave!`, "#795548");
+        addChat(state, `🐻 ${npc.name} slams a Seismic Roar — step north or south off the marked row!`, "#795548");
         soundEngine.playDangerWarning("seismic");
         for (let dx = -1; dx <= 1; dx++) {
-          addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", npc.name);
+          addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_magmaw" && player.hp > 0 && bossNear) {
       if (state.tick % 9 === 0) {
-        addChat(state, `🌋 ${npc.name} cracks the arena floor — lava vents erupt!`, "#FF5722");
+        addChat(state, `🌋 ${npc.name} cracks the arena floor — stay off the marked Lava Vent tiles!`, "#FF5722");
         soundEngine.playDangerWarning("fire");
         for (let i = 0; i < 4; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 3) - 1;
           const ry = player.tileY + Math.floor(Math.random() * 3) - 1;
-          addDangerTile(state, rx, ry, state.tick + 3, 22, "Lava Vent", npc.name);
+          addDangerTile(state, rx, ry, state.tick + 3, 22, "Lava Vent", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_graardor" && player.hp > 0 && bossNear) {
       if (state.tick % 9 === 0) {
-        addChat(state, `🛡️ ${npc.name} winds up a crushing War Slam!`, "#FF9800");
+        addChat(state, `🛡️ ${npc.name} winds up a War Slam — the square around you is marked, move two tiles clear!`, "#FF9800");
         soundEngine.playDangerWarning("seismic");
         for (let dx = -1; dx <= 1; dx++) {
           for (let dy = -1; dy <= 1; dy++) {
-            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 30, "War Slam", npc.name);
+            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 30, "War Slam", npc.name, npc.id);
           }
         }
       }
     } else if (bossType === "boss_zilyana" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
-        addChat(state, `⚔️ ${npc.name} calls a Dawnlight Lightning cross!`, "#00E5FF");
+        addChat(state, `⚔️ ${npc.name} calls a Dawnlight Lightning cross — step diagonally off both arms!`, "#00E5FF");
         soundEngine.playDangerWarning("lightning");
         for (let i = -2; i <= 2; i++) {
-          addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
-          if (i !== 0) addDangerTile(state, player.tileX, player.tileY + i, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
+          addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 26, "Dawnlight Lightning", npc.name, npc.id);
+          if (i !== 0) addDangerTile(state, player.tileX, player.tileY + i, state.tick + 2, 26, "Dawnlight Lightning", npc.name, npc.id);
         }
       }
+    }
+
+    // Town life: plaza villagers drift to their schedule anchor (well at
+    // dawn, market by day, fountain at dusk, inn side at night). They sell
+    // nothing and give no quest, so moving them can never block a shop.
+    // Every other town NPC keeps their post; their schedule is dialogue.
+    if (npc.type === "npc_villager" && state.tick % 8 === 0) {
+      const anchor = villagerAnchor(npc.id, phaseForTick(state.tick, player.clockOffsetTicks ?? 0));
+      const dx = Math.sign(anchor.x - npc.tileX);
+      const dy = Math.sign(anchor.y - npc.tileY);
+      const steps = [[dx, dy], [dx, 0], [0, dy]].filter(([x, y]) => x !== 0 || y !== 0);
+      for (const [sx, sy] of steps) {
+        const nx = npc.tileX + sx, ny = npc.tileY + sy;
+        if (nx === player.tileX && ny === player.tileY) continue;
+        if (!isBlocked(state, nx, ny)) { npc.tileX = nx; npc.tileY = ny; break; }
+      }
+      continue;
     }
 
     if (!npc.npcId || !COMBAT_NPCS[npc.npcId]) continue;
@@ -527,10 +670,16 @@ export function gameTick(state: GameState): string | null {
     // used to stand still and die). Ranged/magic creatures keep distance.
     const engaged = state.combatTargetId === npc.id;
     const npcRange = npc.attackRange ?? ((npc.attackStyle === "RANGED" || npc.attackStyle === "MAGIC") ? 4 : 1);
-    if (player.hp > 0 && (engaged || (config.aggressive && d <= (config.aggroRange ?? 3)))) {
+    // Gloom aggro cap (research): at most 3 creatures actively chase
+    // in the Gloom; the hero's own target and Hollow Echoes always may.
+    const gloomAggroCapped = !!player.sideways?.inGloom && !engaged
+      && !(npc as any).hollowEchoTier && gloomChaserIds !== null
+      && !gloomChaserIds.has(npc.id);
+    if (player.hp > 0 && !gloomAggroCapped && (engaged || (config.aggressive && d <= (config.aggroRange ?? 3)))) {
       if (d > npcRange) {
-        // Move toward player
-        if (state.tick % 2 === 0) {
+        // Move toward player. Hollow Echoes move 3 tiles per 4 ticks
+        // (research hunter speed: gains on a dawdler, escapable at a run).
+        if ((npc as any).hollowEchoTier ? state.tick % 4 !== 0 : state.tick % 2 === 0) {
           const dx = Math.sign(player.tileX - npc.tileX);
           const dy = Math.sign(player.tileY - npc.tileY);
           const nx = npc.tileX + dx, ny = npc.tileY + dy;
@@ -614,10 +763,14 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       skillingCooldown = 0;
       const successChance = resConfig.lowChance + (resConfig.highChance - resConfig.lowChance) * ((skillLevel - resConfig.requiredLevel) / 99);
       if (Math.random() <= successChance) {
-        addToInventory(player, resConfig.rewardedItem, 1);
+        if (!addToInventory(player, resConfig.rewardedItem, 1)) {
+          addChat(state, "Your inventory is full!", "#FF4444");
+          state.skillingTargetId = null;
+          return;
+        }
         addXp(player, resConfig.skillName, resConfig.xpAwarded);
         addChat(state, `You got some ${getItem(resConfig.rewardedItem).name}.`, "#4CAF50");
-        soundEngine.playSkillSound(resConfig.skillName === "mining" ? "Mining" : "Woodcutting");
+        soundEngine.playSkillSound(resConfig.skillName); // "Mining" / "Woodcutting" as configured
 
         if (player.tutorialStep === 1 && resConfig.rewardedItem === "logs") {
           player.tutorialStep = 2;
@@ -654,9 +807,12 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       skillingCooldown = 0;
       const fish = eligible[Math.floor(Math.random() * eligible.length)];
       if (Math.random() <= fish.chance) {
-        addToInventory(player, fish.itemId, 1);
+        if (!addToInventory(player, fish.itemId, 1)) {
+          addChat(state, "Your inventory is full!", "#FF4444");
+          state.skillingTargetId = null;
+          return;
+        }
         addXp(player, "fishing", fish.xp);
-        addXp(player, "survival", fish.xp * 0.25); // companion skill
         addChat(state, `You caught a ${getItem(fish.itemId).name}.`, "#4CAF50");
         soundEngine.playSkillSound("Fishing");
       }
@@ -681,7 +837,6 @@ function handleSkilling(state: GameState, target: WorldEntity) {
           } else {
             addToInventory(player, cook.cookedId, 1);
             addXp(player, "cooking", cook.xp);
-            addXp(player, "survival", cook.xp * 0.25); // companion skill
             addChat(state, `You successfully cooked the ${getItem(cook.cookedId).name}.`, "#4CAF50");
             soundEngine.playSkillSound("Cooking");
 
@@ -773,31 +928,36 @@ function handleSkilling(state: GameState, target: WorldEntity) {
 
   // Quest Gathering Objects: Milk, Eggs, Flour, Golden Skull
   if (target.type === "cow") {
-    if (countItemInInventory(player, "bucket") > 0) {
-      removeFromInventory(player, "bucket", 1);
-      addToInventory(player, "fresh_milk", 1);
-      addChat(state, "🥛 You milk the cow and obtain a bucket of Fresh Milk!", "#00E5FF");
+    const hadBucket = countItemInInventory(player, "bucket") > 0;
+    if (!addToInventory(player, "fresh_milk", 1)) {
+      addChat(state, "Your inventory is full!", "#FF4444");
     } else {
-      addToInventory(player, "fresh_milk", 1);
-      addChat(state, "🥛 You milk the dairy cow and obtain Fresh Milk for the Chef!", "#00E5FF");
+      if (hadBucket) removeFromInventory(player, "bucket", 1);
+      addChat(state, hadBucket
+        ? "🥛 You milk the cow and obtain a bucket of Fresh Milk!"
+        : "🥛 You milk the dairy cow and obtain Fresh Milk for the Chef!", "#00E5FF");
     }
     state.skillingTargetId = null;
     return;
   }
 
   if (target.type === "egg_nest") {
-    addToInventory(player, "super_fresh_egg", 1);
-    addChat(state, "🥚 You collected a Super-fresh Egg from the nest!", "#FFD700");
+    if (addToInventory(player, "super_fresh_egg", 1)) {
+      addChat(state, "🥚 You collected a Super-fresh Egg from the nest!", "#FFD700");
+    } else {
+      addChat(state, "Your inventory is full!", "#FF4444");
+    }
     state.skillingTargetId = null;
     return;
   }
 
   if (target.type === "flour_bin") {
-    if (countItemInInventory(player, "pot") > 0) {
-      removeFromInventory(player, "pot", 1);
+    if (!addToInventory(player, "top_quality_flour", 1)) {
+      addChat(state, "Your inventory is full!", "#FF4444");
+    } else {
+      if (countItemInInventory(player, "pot") > 0) removeFromInventory(player, "pot", 1);
+      addChat(state, "🌾 You collected Top-quality Flour in a pot!", "#FFD700");
     }
-    addToInventory(player, "top_quality_flour", 1);
-    addChat(state, "🌾 You collected Top-quality Flour in a pot!", "#FFD700");
     state.skillingTargetId = null;
     return;
   }
@@ -822,17 +982,23 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       harvestPatch(state, patch.id);
     } else if (patch.stage === 0) {
       // Find seed to plant
-      const seeds = ["torstol_seed", "toadflax_seed", "ranarr_seed"];
+      // Lowest requirement first: a starter Moon Grass seed must plant
+      // even when a high-level seed the hero cannot use is also carried.
+      const seeds = ["moon_grass_seed", "ranarr_seed", "toadflax_seed",
+        "frogflax_seed", "watermelon_seed", "snape_grass_seed",
+        "moonleaf_seed", "starwort_seed", "torstol_seed"];
       let planted = false;
+      let hadSeed = false;
       for (const sId of seeds) {
         if (countItem(player, sId) > 0) {
-          plantSeed(state, patch.id, sId);
-          planted = true;
-          break;
+          hadSeed = true;
+          // A refused plant (level/dibber) falls through to the next seed
+          // instead of silently eating the interaction.
+          if (plantSeed(state, patch.id, sId)) { planted = true; break; }
         }
       }
-      if (!planted) {
-        addChat(state, "🌱 You have no herb seeds to plant! Buy Mistleaf or Fenlily seeds from the Tool Leprechaun.", "#FF9800");
+      if (!planted && !hadSeed) {
+        addChat(state, "🌱 You have no herb seeds to plant! Buy Moon Grass seeds from Seed Master Martin.", "#FF9800");
       }
     } else {
       const cropName = patch.harvestItemId ? getItem(patch.harvestItemId).name : "crops";
@@ -849,10 +1015,11 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     if (patch.stage === 3) {
       harvestPatch(state, patch.id);
     } else if (patch.stage === 0) {
-      if (countItem(player, "magic_seed") > 0) {
-        plantSeed(state, patch.id, "magic_seed");
+      const treeSeed = ["papaya_seed", "magic_seed"].find(id => countItem(player, id) > 0);
+      if (treeSeed) {
+        plantSeed(state, patch.id, treeSeed);
       } else {
-        addChat(state, "🌳 You have no tree seeds to plant! Buy Magic Tree Seeds from the Tool Leprechaun.", "#FF9800");
+        addChat(state, "🌳 You have no tree seeds to plant! Buy Papaya or Magic Tree Seeds from the seed sellers.", "#FF9800");
       }
     } else {
       addChat(state, `🌳 Tree patch is currently growing Magic Trees... (Stage ${patch.stage}/3)`, "#00E5FF");
@@ -894,9 +1061,10 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     player.hp = player.maxHp;
     player.prayer = player.maxPrayer;
     player.runEnergy = 100;
+    refillOathFlask(state);
     soundEngine.playPetTrick();
     const petName = player.activePet ? (PETS_DATABASE[player.activePet]?.name ?? "Your companion") : "The cozy cottage hearth";
-    addChat(state, `🛋️ ${petName} greets you by the cushion! Hitpoints, Oath Radiance & Run Energy restored.`, "#00FF80");
+    addChat(state, `🛋️ ${petName} greets you by the cushion! Hitpoints, Oath Radiance, Run Energy & Oath Flask restored.`, "#00FF80");
     state.skillingTargetId = null;
     return;
   }
@@ -926,9 +1094,20 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     return;
   }
 
-  // Agility Rooftop Course
-  if (target.type === "agility_start_wall") {
-    doAgilityObstacle(state, "brindle_roof_1");
+  // Agility Rooftop Course (all four obstacles; laps pay Rooftop Tokens)
+  const agilityObstacle = {
+    agility_start_wall: "brindle_roof_1",
+    agility_tightrope: "brindle_roof_2",
+    agility_vault: "brindle_roof_3",
+    agility_flagpole: "brindle_roof_4",
+  }[target.type];
+  if (agilityObstacle) {
+    doAgilityObstacle(state, agilityObstacle);
+    state.skillingTargetId = null;
+    return;
+  }
+  if (target.type === "gem_stall") {
+    pickpocketTarget(state, "gem_stall");
     state.skillingTargetId = null;
     return;
   }
@@ -1078,10 +1257,47 @@ export function maybeAutoEat(state: GameState): boolean {
   return false;
 }
 
+/** Pure lifecycle predicate used by the loop and its headless regression checks. */
+export function shouldAdvanceGameLoop(hostPaused: boolean): boolean {
+  return !hostPaused;
+}
+
 export function startGameLoop(state: GameState, onTick: () => void): () => void {
   let lastSave = 0;
+  let hostPaused = typeof document !== "undefined" && document.visibilityState === "hidden";
   autoEatEnabled = loadSettings().autoEat === true;
+
+  // Timers can continue (at a throttled rate) while an Android WebView is
+  // backgrounded. Freeze world simulation as well as audio: otherwise NPCs,
+  // farming, regeneration and timed encounters continue while the player
+  // cannot see or control the hero.
+  const pauseLoop = () => {
+    if (hostPaused) return;
+    hostPaused = true;
+    saveGameState(state);
+  };
+  const resumeLoop = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+    hostPaused = false;
+  };
+  const onVisibility = () => {
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") pauseLoop();
+    else resumeLoop();
+  };
+
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", onVisibility);
+    document.addEventListener("freeze", pauseLoop);
+  }
+  if (typeof window !== "undefined") {
+    window.addEventListener("pagehide", pauseLoop);
+    window.addEventListener("pageshow", resumeLoop);
+    window.addEventListener("blur", pauseLoop);
+    window.addEventListener("focus", resumeLoop);
+  }
+
   const interval = setInterval(() => {
+    if (!shouldAdvanceGameLoop(hostPaused)) return;
     gameTick(state);
     maybeAutoEat(state);
     onTick();
@@ -1096,6 +1312,16 @@ export function startGameLoop(state: GameState, onTick: () => void): () => void 
   // Unmounting the game view must not strand up to 5 s of progress.
   return () => {
     clearInterval(interval);
+    if (typeof document !== "undefined") {
+      document.removeEventListener("visibilitychange", onVisibility);
+      document.removeEventListener("freeze", pauseLoop);
+    }
+    if (typeof window !== "undefined") {
+      window.removeEventListener("pagehide", pauseLoop);
+      window.removeEventListener("pageshow", resumeLoop);
+      window.removeEventListener("blur", pauseLoop);
+      window.removeEventListener("focus", resumeLoop);
+    }
     saveGameState(state);
   };
 }

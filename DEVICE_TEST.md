@@ -1,5 +1,7 @@
 # Device test — the steps that need a real phone
 
+Latest green Android rehearsal at the Dec 18, 2026 audit: [run 50361988297](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988297) on main commit `32b408c086a5` (CI run [50361988311](https://github.com/mindoblivion/eldmere-rpg/actions/runs/50361988311) also green). Its artifacts are CI-only; without production signing secrets the rehearsal uses a disposable key and is **NOT FOR PLAY**. Always take the newest green run (step 1) rather than this dated pointer.
+
 These steps cannot run in the build machine. Do them on one mid-range Android
 phone and one small phone. Write the result next to each line.
 
@@ -81,5 +83,17 @@ phone and one small phone. Write the result next to each line.
 | export and import save | | |
 | music starts on first tap | | |
 | music stops in the background | | |
+| queued SFX cancelled on background / mute | | |
 | mute remembered | | |
 | reduce motion works | | |
+
+
+## Music, sound effects and particles
+
+25. Confirm the original title music begins after the first tap and transitions to exploration, combat and boss themes at the correct gameplay states.
+26. Confirm music stays quieter than combat SFX, NPC voices and UI feedback; verify mute, volume persistence, loop seams and no duplicate playback after resume.
+27. Trigger weapon hits, enemy defeats, level-ups, loot and boss abilities; confirm punchy SFX and particles remain synchronized with events.
+28. Test reduced-motion/low-quality settings during dense encounters; particles must remain bounded and frame pacing must remain stable.
+29. Trigger multi-note combat/UI sounds (special attack, boss phase change, quest fanfare), press Home before their full sequence finishes, then reopen; no delayed part of the old sound may fire after resume.
+30. Repeat quick background/foreground transitions during combat; new sounds must work normally after return, with no stuck or duplicate audio.
+31. Trigger a multi-note sound, mute or set SFX volume to zero before it finishes, then unmute/raise volume; no remainder of the old sound may replay.

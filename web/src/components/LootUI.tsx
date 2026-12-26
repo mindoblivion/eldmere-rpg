@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
+import { ItemSprite } from "./ItemSprite";
 import { COLLECTION_LOG_CATEGORIES } from "../data/gameConfig";
 import { t } from "../i18n";
 
@@ -30,14 +31,14 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
 
   const currentCategory = COLLECTION_LOG_CATEGORIES.find(c => c.id === selectedCatId) || COLLECTION_LOG_CATEGORIES[0];
 
-  // Count total unlocked
+  // Count total unlocked over UNIQUE ids: pets sit in both their boss
+  // category and Pet Followers, so a per-category sum double-counts them
+  // (47 slots, 42 relics) and understates completion.
+  const uniqueIds = new Set(COLLECTION_LOG_CATEGORIES.flatMap(cat => cat.items));
+  const totalItems = uniqueIds.size;
   let totalCataloged = 0;
-  let totalItems = 0;
-  for (const cat of COLLECTION_LOG_CATEGORIES) {
-    for (const it of cat.items) {
-      totalItems++;
-      if ((album[it] ?? 0) > 0) totalCataloged++;
-    }
+  for (const it of uniqueIds) {
+    if ((album[it] ?? 0) > 0) totalCataloged++;
   }
 
   return (
@@ -223,9 +224,7 @@ export const LootUI: React.FC<LootUIProps> = ({ player, onClose }) => {
                       ✓
                     </span>
                   )}
-                  <span style={{ fontSize: 26, filter: isFound ? "none" : "grayscale(100%)" }}>
-                    {item.iconEmoji}
-                  </span>
+                  <ItemSprite itemId={itemId} fallback={item.iconEmoji} size={52} style={{ filter: isFound ? "none" : "grayscale(100%)" }} />
                   <div style={{ color: isFound ? rarityColor(item.tier) : "#777", fontSize: 11, fontWeight: "bold", marginTop: 4, lineHeight: 1.2 }}>
                     {item.name}
                     {isFound && item.tier && (

@@ -229,6 +229,122 @@ def build_campfire():
     bevel(0.004)
 
 
+# --- Arena wave (Dec 25 2026): original procedural boss-arena set pieces ---
+def add_cone(radius, depth, location, mat, vertices=16, rotation=(0,0,0)):
+    bpy.ops.mesh.primitive_cone_add(vertices=vertices, radius1=radius, radius2=0.0,
+                                    depth=depth, location=location, rotation=rotation)
+    obj = bpy.context.object; obj.data.materials.append(mat); return obj
+
+def add_sphere(radius, location, mat, scale=(1,1,1)):
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2, radius=radius, location=location)
+    obj = bpy.context.object; obj.scale = scale
+    bpy.ops.object.transform_apply(scale=True); obj.data.materials.append(mat); return obj
+
+def build_blender_arena_pillar():
+    """Fluted stone pillar: stepped plinth, gold collar, chunky capital."""
+    stone = material("pillar_stone", (0.42,0.40,0.38), 0.9)
+    dark = material("pillar_dark", (0.26,0.25,0.24), 0.9)
+    gold = material("pillar_gold", (0.72,0.52,0.14), 0.35, 0.85)
+    add_box((0.78,0.78,0.16),(0,0,0.08),dark)
+    add_box((0.62,0.62,0.14),(0,0,0.23),stone)
+    add_cylinder(0.27,1.25,(0,0,0.92),stone,vertices=12)
+    for i in range(6):  # fluting ribs read as vertical stripes at phone size
+        a=i/6*math.tau
+        add_cylinder(0.045,1.18,(math.cos(a)*0.27,math.sin(a)*0.27,0.92),dark,vertices=6)
+    add_torus(0.29,0.045,(0,0,1.52),gold)
+    add_box((0.66,0.66,0.16),(0,0,1.64),stone)
+    add_box((0.80,0.80,0.13),(0,0,1.78),dark)
+    add_sphere(0.11,(0,0,1.93),gold)
+    bevel(0.006)
+
+def build_blender_brazier():
+    """Iron tripod brazier with emissive coals and a two-tone flame."""
+    iron = material("brazier_iron",(0.14,0.13,0.14),0.45,0.85)
+    bronze = material("brazier_bronze",(0.45,0.28,0.12),0.4,0.8)
+    coal = material("brazier_coal",(1.0,0.32,0.04),0.5,0.0,emission=1.6)
+    flame = material("brazier_flame",(0.95,0.38,0.03),0.4,0.0,emission=1.1)
+    core = material("brazier_core",(1.0,0.72,0.16),0.4,0.0,emission=1.5)
+    for i in range(3):
+        a=i/3*math.tau+0.5
+        add_cylinder(0.035,0.62,(math.cos(a)*0.20,math.sin(a)*0.20,0.30),iron,vertices=8)
+        add_sphere(0.055,(math.cos(a)*0.26,math.sin(a)*0.26,0.04),bronze)
+    add_cylinder(0.07,0.45,(0,0,0.42),iron,vertices=10)
+    bpy.ops.mesh.primitive_cone_add(vertices=18,radius1=0.13,radius2=0.40,depth=0.26,location=(0,0,0.76))
+    bpy.context.object.data.materials.append(bronze)  # bowl
+    add_torus(0.40,0.035,(0,0,0.89),iron)
+    for cx,cy,r in ((-0.13,0.05,0.11),(0.12,-0.06,0.10),(0.02,0.13,0.09),(-0.03,-0.14,0.08)):
+        add_sphere(r,(cx,cy,0.90),coal,scale=(1,1,0.6))
+    add_cone(0.17,0.46,(0,0.03,1.12),flame,vertices=12)
+    add_cone(0.07,0.30,(0.02,-0.03,1.06),core,vertices=10)
+    bevel(0.005)
+
+def build_blender_throne():
+    """Boss throne: tall stone back, crimson cushion, gold finials."""
+    stone = material("throne_stone",(0.30,0.28,0.30),0.85)
+    dark = material("throne_dark",(0.18,0.16,0.18),0.85)
+    cloth = material("throne_cloth",(0.48,0.08,0.12),0.8)
+    gold = material("throne_gold",(0.72,0.52,0.14),0.35,0.85)
+    add_box((1.25,0.95,0.16),(0,0,0.08),dark)          # dais
+    add_box((1.05,0.80,0.14),(0,0.02,0.23),stone)
+    add_box((1.00,0.66,0.34),(0,0.05,0.47),stone)      # seat block
+    add_box((0.80,0.52,0.12),(0,0.0,0.70),cloth)      # cushion
+    add_box((0.98,0.22,1.15),(0,0.36,0.98),stone)      # tall back (north side)
+    add_box((0.74,0.10,0.88),(0,0.23,0.96),cloth)      # back cushion
+    add_cone(0.40,0.34,(0,0.36,1.70),dark,vertices=4,rotation=(0,0,math.pi/4))
+    for dx in (-0.43,0.43):
+        add_box((0.22,0.70,0.52),(dx,0.02,0.66),dark)  # armrests
+        add_sphere(0.09,(dx,-0.24,0.94),gold)
+        add_cylinder(0.045,0.34,(dx,0.36,1.66),gold,vertices=8)
+        add_sphere(0.09,(dx,0.36,1.88),gold)
+    add_sphere(0.14,(0,0.20,1.42),gold,scale=(1,0.45,1))  # crest medallion
+    bevel(0.007)
+
+def build_blender_dark_altar():
+    """Stepped obsidian altar, violet runner, glowing crystal, candles."""
+    stone = material("altar_stone",(0.24,0.22,0.27),0.85)
+    dark = material("altar_dark",(0.13,0.12,0.16),0.85)
+    cloth = material("altar_cloth",(0.32,0.12,0.48),0.8)
+    crystal = material("altar_crystal",(0.40,0.14,0.82),0.25,0.0,emission=0.9)
+    wax = material("altar_wax",(0.88,0.82,0.68),0.7)
+    flame = material("altar_flame",(1.0,0.65,0.15),0.4,0.0,emission=2.4)
+    add_box((1.10,0.80,0.16),(0,0,0.08),dark)
+    add_box((0.94,0.66,0.34),(0,0,0.33),stone)
+    add_box((1.04,0.76,0.14),(0,0,0.57),dark)          # top slab
+    add_box((0.52,0.80,0.05),(0,0,0.66),cloth)         # runner
+    add_box((0.52,0.06,0.42),(0,-0.37,0.43),cloth)     # runner drop, south face
+    add_cone(0.16,0.52,(0,0.08,0.95),crystal,vertices=6)
+    add_cone(0.09,0.32,(-0.16,0.10,0.85),crystal,vertices=6,rotation=(0,0.35,0))
+    add_cone(0.09,0.32,(0.16,0.10,0.85),crystal,vertices=6,rotation=(0,-0.35,0))
+    for dx in (-0.30,0.30):
+        add_cylinder(0.09,0.04,(dx,0.22,0.66),dark,vertices=10)
+        add_cylinder(0.055,0.18,(dx,0.22,0.77),wax,vertices=10)
+        add_cone(0.032,0.11,(dx,0.22,0.92),flame,vertices=8)
+    bevel(0.006)
+
+def build_blender_portal_ring():
+    """Standing-stone portal: rune ring, glowing teal disc, crystal feet."""
+    stone = material("portal_stone",(0.34,0.33,0.36),0.9)
+    dark = material("portal_dark",(0.20,0.19,0.22),0.9)
+    glow = material("portal_glow",(0.10,0.75,0.80),0.25,0.0,emission=1.5)
+    violet = material("portal_violet",(0.50,0.25,0.90),0.3,0.0,emission=1.2)
+    for dx in (-0.48,0.48):
+        add_box((0.34,0.42,0.22),(dx,0,0.11),dark)     # feet
+        add_box((0.24,0.30,0.85),(dx,0,0.62),stone)    # jambs
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.52,minor_radius=0.11,
+        location=(0,0,1.18),rotation=(math.pi/2,0,0))
+    bpy.context.object.data.materials.append(stone)    # ring facing south
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.43,minor_radius=0.035,
+        location=(0,-0.06,1.18),rotation=(math.pi/2,0,0))
+    bpy.context.object.data.materials.append(glow)     # inner rune rim
+    add_cylinder(0.42,0.03,(0,0.02,1.18),glow,vertices=24).rotation_euler=(math.pi/2,0,0)
+    for i in range(6):  # rune studs around the ring
+        a=i/6*math.tau
+        add_sphere(0.055,(math.cos(a)*0.52,-0.10,1.18+math.sin(a)*0.52),violet)
+    add_cone(0.10,0.34,(-0.62,-0.10,0.17),violet,vertices=6,rotation=(0,0.3,0))
+    add_cone(0.10,0.34,(0.62,-0.10,0.17),violet,vertices=6,rotation=(0,-0.3,0))
+    bevel(0.006)
+
+
 BUILDERS = {
     "barrel": build_barrel,
     "street_lamp": build_street_lamp,
@@ -236,6 +352,11 @@ BUILDERS = {
     "hand_cart": build_hand_cart,
     "signpost": build_signpost,
     "campfire": build_campfire,
+    "blender_arena_pillar": build_blender_arena_pillar,
+    "blender_brazier": build_blender_brazier,
+    "blender_throne": build_blender_throne,
+    "blender_dark_altar": build_blender_dark_altar,
+    "blender_portal_ring": build_blender_portal_ring,
 }
 
 
@@ -362,7 +483,7 @@ def measure(path):
 
 def main():
     global OUT_DIR
-    argv = sys.argv[1:]
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else sys.argv[1:]
     if "--out" in argv:
         OUT_DIR = os.path.join(ROOT, argv[argv.index("--out") + 1])
     args = [a for a in argv if not a.startswith("--") and a != sys.argv[sys.argv.index("--out") + 1]] if "--out" in argv else argv

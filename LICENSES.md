@@ -4,6 +4,7 @@
 |---|---|---|---|
 | Store icon, feature graphic, lantern-sigil sprite (store-assets/) | Original procedural art by Pip for Walter Scott / Phatass (generate_eldmere_art.py, generate_lantern_sigil.py; Pixelorama v1.2.4, MIT tool) | Original work, free for commercial use in Eldmere | Play listing; launcher mipmaps derived from store icon |
 | Noto Serif Display / Noto Sans (rendered into feature graphic) | System fonts | SIL Open Font License 1.1 (no attribution required in image) | store-assets/feature-graphic-1024x500.png |
+| Store promo refresh 2026-12-25 (feature graphic + promo-01..04) | Original procedural art by Pip for Walter Scott / Phatass (store-assets/generate_store_promo.py, Pillow HPND; oxipng 9.1.5 MIT build tool only) | Original work, free for commercial use in Eldmere; fonts Noto Serif Display / Noto Sans SIL OFL 1.1 | Play listing key art + promo (headless compositions, not device screenshots — see store-assets/README.md) |
 | title_bg.jpg | Existing repo-owned painting; village sign repainted 2026-12-13 (it read "ELDORIA", now "ELDMERE / THE NINTH OATH"; lettering rendered in Noto Serif Display, SIL OFL 1.1, no font file ships), re-encoded 1200px progressive JPEG q82. Stray wrong-game copies removed the same day: `web/public/title_bg.jpg` ("Legend of the Dragon's Keep") and the two unreferenced `app/src/main/res/drawable/` title copies. | Original / repo-owned | web/src/assets/title_bg.jpg (StartupScreen) |
 | Lucide icons | — | ISC (approved by Walter 2026-12-09) | **Not used** in this placement set (0 imports); no attribution obligation. If added later, ISC requires including the copyright/permission notice. |
 | React / React DOM | npm | MIT | web bundle |
@@ -138,3 +139,106 @@ loader.
 | blender_banner_stand.webp (8,024 B) | Original Blender model (legion banner stand, 818 tris) | Original work | Starter Isle dock path + Brindle plaza |
 | blender_amphora_cluster.webp (12,452 B) | Original Blender model (terracotta amphora cluster, 1,476 tris) | Original work | Starter Isle well + Brindle dock/kitchen |
 | blender_scarecrow.webp (12,140 B) | Original Blender model (farm scarecrow, 840 tris) | Original work | Brindle wheat field |
+
+## Blender wave2 prop sprites (wired 2026-12-18)
+
+4 isometric sprites in `web/src/assets/props/` (65,232 B total, shipped
+as .webp), rendered in Blender 5.2.3 from original procedural models at
+the GameCanvas camera convention (ortho, 45° yaw, ~42° down, 512px,
+Cycles 48; anchors measured from rendered alpha). Original work created
+for Eldmere; no external assets, no attribution required. The source
+models are not shipped: the game is a 2D canvas renderer with no GLB
+loader.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_mushroom_cluster.webp (17,904 B) | Original Blender model (toadstool cluster, 2,684 tris) | Original work | Starter Isle west grass + Brindle chapel north |
+| blender_crystal_cluster.webp (10,456 B) | Original Blender model (essence crystal cluster, 600 tris) | Original work | Starter Isle altar row |
+| blender_beehive.webp (17,158 B) | Original Blender model (straw skep beehive, 2,912 tris) | Original work | Brindle wheat field east |
+| blender_fishing_rack.webp (19,714 B) | Original Blender model (fish-drying rack, 2,524 tris) | Original work | Starter Isle dock + Brindle dock |
+
+## Blender wave3 prop sprites (wired 2026-12-19)
+
+4 isometric sprites in `web/src/assets/props/` (69,060 B total, shipped
+as .webp), rendered in Blender 5.2.3 from original procedural models
+with procedural PIL albedo textures at the GameCanvas camera
+convention (ortho, 45° yaw, ~42° down, 512px, Cycles 48; anchors
+measured from rendered alpha), including a lantern-keeper NPC
+character. Original work created for Eldmere; no external assets, no
+attribution required. The source models are not shipped: the game is
+a 2D canvas renderer with no GLB loader.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_lantern_keeper.webp (13,698 B) | Original Blender model (hooded lantern-keeper NPC, 3,196 tris) | Original work | Starter Isle dock path + Brindle east plaza |
+| blender_rune_gate.webp (20,228 B) | Original Blender model (standing-stone rune gate, 1,292 tris) | Original work | Starter Isle north grass + Brindle north-west |
+| blender_alembic_still.webp (19,492 B) | Original Blender model (copper alembic still, 2,984 tris) | Original work | Starter Isle cooking area + Brindle west market |
+| blender_rowboat.webp (15,642 B) | Original Blender model (wooden rowboat, 1,836 tris) | Original work | Starter Isle departure dock + Brindle dock |
+
+<!-- art-pipeline:start -->
+## Art inventory (generated — do not hand-edit)
+
+Run `python3 scripts/art-pipeline.py --write` on a full checkout to
+populate this section (see ART-BUDGET.md). Last verified on main
+2026-12-25: `web/src/assets` = 847,245 B (827 KiB) after 2026-12-25 sweep + arena props (was 933,601 B) of the 1,572,864 B
+(1.5 MiB) budget.
+<!-- art-pipeline:end -->
+## Blender arena-wave prop sprites (wired 2026-12-25)
+
+5 isometric sprites in `web/src/assets/props/` (43,858 B total, shipped
+as .webp), rendered in Blender 5.2.3 LTS (Cycles CPU, 384px, 48 samples)
+from original procedural models in `art/blender/render_prop.py` at the
+GameCanvas camera convention (ortho, 45° yaw, ~42° down; anchors
+measured from rendered alpha). Shipped sprites are 320px WebP q82
+(Pillow/libwebp, method 6; each ≤12 KB); the 384px PNG render sources
+were oxipng 9.1.5 `-o 2` optimized (495,774 → 321,541 B) and are not
+shipped. Original work created for Eldmere; no external assets, no
+attribution required. The source models are not shipped: the game is a
+2D canvas renderer with no GLB loader. Arena dressing also reuses the
+already-ledgered banner/trophy/crystal/candle/gravestone/coin/torch/
+bookcase/bed/bench sprites above — no new external assets.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_arena_pillar.webp (6,496 B) | Original Blender model (fluted stone pillar, gold collar) | Original work | Boss/dungeon arena corners |
+| blender_brazier.webp (8,840 B) | Original Blender model (iron tripod brazier, emissive flame; non-blocking, glow) | Original work | Boss flanks / arena approach |
+| blender_throne.webp (10,952 B) | Original Blender model (stone throne, crimson cushion, gold finials) | Original work | Grimjaw / Chambers / Theatre boss stage |
+| blender_dark_altar.webp (8,926 B) | Original Blender model (obsidian altar, violet crystal + candles; glow) | Original work | Dragon/Slayer/Shattered Gods/Sunken shrines |
+| blender_portal_ring.webp (8,644 B) | Original Blender model (standing-stone portal ring, teal disc; glow) | Original work | Ember Caves / Chambers / Emberwilds / Shattered Gods |
+
+NPC role gear (cook's ladle, banker's ledger/coin, captain's telescope/
+anchor badge, tutor tools, villager outfits, chest badges) is original
+procedural canvas drawing in `web/src/GameCanvas.tsx` — no assets.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_boss_*.webp, blender_bloodfiend.webp, blender_fountain.webp, blender_herb_patch.webp, blender_egg_nest.webp (12 files, 167,950 B, Dec 26 2026) | Original Blender procedural models rendered Cycles CPU | Original work | Raid/Emberwilds bosses, bloodfiend, plaza fountain, herb patches, egg nest (replaces emoji) |
+| blender_bloodfiend.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_graardor.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_mutadile.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_tekton.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_ulm.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_ursalor.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_venomara.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_verza.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_zilyana.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_egg_nest.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_fountain.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_herb_patch.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_portal_swirl/reward_chest/agility_course/cave_entrance/ferry_ship/gem_stall.webp (6 files, 67,078 B, Dec 26 2026) | Original Blender procedural models, Cycles CPU | Original work | Portals/exits, reward chests, agility, cave entrances, ferries, gem stall (replaces emoji) |
+
+## Build tools adopted Dec 26 2026 (Walter; nothing of theirs ships)
+sharp 0.35.6 (Apache-2.0), free-tex-packer-core 0.5.0 (MIT),
+gltf-validator 2.0.0-dev.3.10 (Apache-2.0) — installed in
+~/workspace/tools/art-tools, driven by scripts/art-tools.mjs.
+axe-core (MPL-2.0, QA tool only, never shipped), meshoptimizer (MIT,
+via gltf-transform), bundletool (Apache-2.0, AAB inspection) — see TOOLS.md.
+| blender_portal_swirl.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_reward_chest.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_agility_course.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_cave_entrance.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_ferry_ship.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_gem_stall.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |

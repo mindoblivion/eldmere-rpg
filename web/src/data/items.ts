@@ -1,4 +1,4 @@
-import type { ItemDefinition, EquipmentSlot, ItemTier } from "../types";
+import type { ItemDefinition, ItemTier } from "../types";
 
 function item(
   id: string, name: string, examine: string, tier: ItemTier, value: number,
@@ -185,8 +185,8 @@ register(item("saradomin_brew_4", "Lantern Draught (4)", "Restores +16 HP and fo
 register(item("dawnlight_brew_4", "Dawnlight Brew (4)", "Raid supply brew. Restores +16 HP.", "RARE", 18000, { isConsumable: true, healAmount: 16, iconEmoji: "🍵" }));
 
 // Slayer Items
-register(item("slayer_gem", "Slayer Gem", "Gives status on your active Slayer monster bounty.", "COMMON", 100, { isConsumable: true, iconEmoji: "💎" }));
-register(item("slayer_ring", "Slayer Ring (8)", "Teleports directly to Slayer Masters & dungeons.", "RARE", 25000, { isConsumable: true, iconEmoji: "💍" }));
+register(item("slayer_gem", "Slayer Gem", "Use to check your active Slayer bounty. Not consumed.", "COMMON", 100, { isConsumable: true, iconEmoji: "💎" }));
+register(item("slayer_ring", "Slayer Ring", "Use once to teleport to Brindle, near Slayer Master Vannor.", "RARE", 25000, { isConsumable: true, iconEmoji: "💍" }));
 register(item("herb_sack", "Herb Sack", "Stores up to 400 grimy herbs safely.", "RARE", 500000, { iconEmoji: "🎒" }));
 register(item("slayer_helmet", "Hunter's Helm", "Grants +15% damage bonus against assigned Slayer targets!", "RARE", 1250000, { slot: "HEAD", defenceBonus: 30, defenceMelee: 30, defenceRanged: 30, defenceMagic: 30, levelRequirement: 20, skillRequirement: "Defence", iconEmoji: "🪖" }));
 
@@ -225,10 +225,10 @@ register(item("clue_scroll_medium", "Clue Scroll (Medium)", "A medium-tier treas
 register(item("clue_scroll_hard", "Clue Scroll (Hard)", "A challenging treasure trail clue scroll with crypts & bosses.", "LEGENDARY", 15000, { isConsumable: true, iconEmoji: "📜" }));
 register(item("clue_scroll_master", "Clue Scroll (Master)", "A masterwork cryptic clue requiring elite mastery!", "MYTHIC", 100000, { isConsumable: true, iconEmoji: "📜" }));
 
-register(item("reward_casket_easy", "Reward Casket (Easy)", "Printed odds: steel scimitar, iron full helm, prayer potion or cooked shark, plus air runes and coins.", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: steel scimitar, iron full helm, prayer potion or cooked shark, plus air runes and coins. Same table as Easy.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: dragon scimitar, dragon platelegs, trimmed rune armor or prayer potion, plus death runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
-register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: relic bow, elder warhammer, relic robe piece or dragon scimitar, plus blood runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
+register(item("reward_casket_easy", "Reward Casket (Easy)", "Printed odds: Steel scimitar, Iron full helm, Prayer potion(4) or Shark, plus Air runes and coins.", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: Graceful Gloves, Steel platebody, Prayer potion(4) or Shark, plus Wild runes and coins.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: Dragon Scimitar, Cindersteel Platelegs, Trimmed Rune Platebody or Prayer potion(4), plus Nether runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
+register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: Wyrmstring Bow, Primordial Maul, Archaic Robe Top, Archaic Robe Bottom or Dragon Scimitar, plus Crimson runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
 
 // Clue Unique Rewards
 register(item("ranger_boots", "Trailstrider Boots", "The most coveted ranged footwear, granting +8 Ranged attack!", "LEGENDARY", 35000000, { slot: "BOOTS", attackRanged: 8, defenceRanged: 2, iconEmoji: "🥾" }));
@@ -333,12 +333,12 @@ register(item("crandor_ticket", "Cindervale Ship Pass", "Boarding pass for Capta
 register(item("compost", "Compost", "Organic plant fertilizer increasing crop yields by +25%.", "COMMON", 35, { isStackable: true, iconEmoji: "🟤" }));
 register(item("supercompost", "Supercompost", "Rich pine ash compost increasing crop yields by +60% and preventing disease!", "UNCOMMON", 250, { isStackable: true, iconEmoji: "✨" }));
 register(item("plant_cure", "Plant Cure", "Medicinal potion spray restoring diseased plants to health.", "COMMON", 40, { isStackable: true, iconEmoji: "🧪" }));
-register(item("watermelon_seed", "Watermelon Seed", "Seed for juicy watermelons (Level 47 Farming).", "UNCOMMON", 150, { isStackable: true, iconEmoji: "🌱" }));
-register(item("snape_grass_seed", "Snape Grass Seed", "Seed for Snape Grass herb secondary (Level 61 Farming).", "RARE", 800, { isStackable: true, iconEmoji: "🌱" }));
-register(item("papaya_seed", "Papaya Tree Seed", "Seed for sweet papaya fruit trees (Level 57 Farming).", "RARE", 3500, { isStackable: true, iconEmoji: "🌱" }));
-register(item("watermelon", "Watermelon", "Juicy fresh watermelon slice healing 12 HP.", "UNCOMMON", 120, { isConsumable: true, healAmount: 12, iconEmoji: "🍉" }));
-register(item("snape_grass", "Snape Grass", "Vital potion herb secondary used for Prayer Potions.", "UNCOMMON", 450, { isStackable: true, iconEmoji: "🌿" }));
-register(item("papaya", "Papaya Fruit", "Delicious tropical papaya fruit restoring 18 HP.", "RARE", 1200, { isConsumable: true, healAmount: 18, iconEmoji: "🥭" }));
+register(item("watermelon_seed", "Watermelon Seed", "Plant in a herb patch to grow watermelons (Level 47 Farming).", "UNCOMMON", 150, { isStackable: true, isSeed: true, levelRequirement: 47, farmingXp: 60, iconEmoji: "🌱" }));
+register(item("snape_grass_seed", "Snape Grass Seed", "Plant in a herb patch to grow Snape Grass (Level 61 Farming).", "RARE", 800, { isStackable: true, isSeed: true, levelRequirement: 61, farmingXp: 90, iconEmoji: "🌱" }));
+register(item("papaya_seed", "Papaya Tree Seed", "Plant in a tree patch to grow papaya fruit (Level 57 Farming).", "RARE", 3500, { isStackable: true, isSeed: true, levelRequirement: 57, farmingXp: 120, iconEmoji: "🌱" }));
+register(item("watermelon", "Watermelon", "Juicy fresh watermelon slice healing 12 HP.", "UNCOMMON", 120, { isConsumable: true, healAmount: 12, herbalismXp: 8, iconEmoji: "🍉" }));
+register(item("snape_grass", "Snape Grass", "A farmed herb secondary.", "UNCOMMON", 450, { isStackable: true, herbalismXp: 10, iconEmoji: "🌿" }));
+register(item("papaya", "Papaya Fruit", "Delicious tropical papaya fruit restoring 18 HP.", "RARE", 1200, { isConsumable: true, healAmount: 18, herbalismXp: 12, iconEmoji: "🥭" }));
 
 // === Combat Achievements & Clan & Completionist ===
 register(item("combat_hilt", "Ghalak's Combat Hilt", "Awarded for completing Combat Achievements! Grants +5 All Atk & +4 Str.", "LEGENDARY", 500000, { slot: "WEAPON", attackSlash: 15, attackCrush: 15, attackStab: 15, strengthBonus: 8, iconEmoji: "⚔️" }));
@@ -353,7 +353,7 @@ register(item("dharoks_platelegs", "Mordrek's Platelegs", "Heavy crypt platelegs
 register(item("guthans_warspear", "Vashek's Warspear", "Ancient crypt spear. Chance to drain enemy HP on hit!", "RARE", 2800000, { slot: "WEAPON", attackStab: 75, attackSlash: 75, strengthBonus: 75, attackSpeedTicks: 5, levelRequirement: 70, iconEmoji: "🗡️" }));
 
 // === Crafting & Fletching Materials ===
-register(item("flax", "Flax", "Raw flax plant harvested from field allotments.", "COMMON", 5, { isStackable: true, iconEmoji: "🌾" }));
+register(item("flax", "Flax", "Raw flax from a herb patch. Spin it into bowstring (Crafting 10).", "COMMON", 5, { isStackable: true, herbalismXp: 2, iconEmoji: "🌾" }));
 register(item("green_dhide_body", "Cinderhide Body", "Tough dragonhide body armor (+40 Ranged Def).", "UNCOMMON", 12000, { slot: "BODY", defenceBonus: 40, levelRequirement: 40, iconEmoji: "🥋" }));
 register(item("black_dhide_body", "Umbrahide Body", "Supreme dragonhide body armor (+70 Ranged Def).", "RARE", 45000, { slot: "BODY", defenceBonus: 70, levelRequirement: 70, iconEmoji: "🥋" }));
 
@@ -393,10 +393,10 @@ register(item("duskfire_cape", "Duskfire Cape", "A cape of last light, sold in t
 register(item("wildheart_cape", "Wildheart Cape", "A cape of the deep wilds, sold in the Emberwilds sanctum.", "LEGENDARY", 250000, { slot: "CAPE", defenceBonus: 18, defenceMelee: 18, defenceRanged: 18, defenceMagic: 18, rangedStrengthBonus: 4, iconEmoji: "🌿" }));
 
 // Seeds & herbs sold by the seed master and leprechaun
-register(item("moonleaf_seed", "Moonleaf Seed", "Grows moonleaf, a rare herb.", "RARE", 25000, { isSeed: true, levelRequirement: 65, farmingXp: 120, iconEmoji: "🌱" }));
-register(item("frogflax_seed", "Frogflax Seed", "Grows frogflax, a swamp herb.", "UNCOMMON", 8000, { isSeed: true, levelRequirement: 45, farmingXp: 70, iconEmoji: "🌱" }));
-register(item("starwort_seed", "Starwort Seed", "Grows starwort under open sky.", "RARE", 75000, { isSeed: true, levelRequirement: 80, farmingXp: 180, iconEmoji: "🌱" }));
-register(item("moon_grass_seed", "Moon Grass Seed", "Grows moon grass in an allotment.", "UNCOMMON", 800, { isSeed: true, levelRequirement: 30, farmingXp: 45, iconEmoji: "🌱" }));
+register(item("moonleaf_seed", "Moonleaf Seed", "Plant in a herb patch to grow Grimy Mistleaf.", "RARE", 25000, { isSeed: true, levelRequirement: 65, farmingXp: 120, iconEmoji: "🌱" }));
+register(item("frogflax_seed", "Frogflax Seed", "Plant in a herb patch to grow Grimy Fenlily.", "UNCOMMON", 8000, { isSeed: true, levelRequirement: 45, farmingXp: 70, iconEmoji: "🌱" }));
+register(item("starwort_seed", "Starwort Seed", "Plant in a herb patch to grow Grimy Emberroot.", "RARE", 75000, { isSeed: true, levelRequirement: 80, farmingXp: 180, iconEmoji: "🌱" }));
+register(item("moon_grass_seed", "Moon Grass Seed", "Starter seed: plant in a herb patch to grow flax for bowstrings.", "COMMON", 50, { isSeed: true, levelRequirement: 1, farmingXp: 20, iconEmoji: "🌱" }));
 register(item("sweetroot_root", "Sweetroot", "A sweet root used in potion brewing.", "UNCOMMON", 150, { isHerb: true, herbalismXp: 6, iconEmoji: "🥕" }));
 
 // Granted or collection-logged ids that previously fell back to the

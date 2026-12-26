@@ -3,6 +3,7 @@ import { pushBackHandler } from "../backStack";
 import type { GameState, PlayerAppearance } from "../engine";
 import { updatePlayerAppearance, addChat } from "../engine";
 import { soundEngine } from "../audio";
+import { HeroFigure, CrestGlyph, originForClass } from "./HeroFigure";
 
 interface Props {
   state: GameState;
@@ -83,17 +84,24 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
-        padding: 12,
+        padding: 8,
         userSelect: "none",
       }}
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Hero Style and Wardrobe"
+        tabIndex={-1}
+        autoFocus
         onClick={e => e.stopPropagation()}
         style={{
-          width: "min(92vw, 360px)",
-          maxHeight: "86vh",
-          overflowY: "auto",
+          width: "min(94vw, 560px)",
+          maxHeight: "calc(100dvh - 16px)",
+          display: "flex",
+          flexDirection: "column",
+          overflow: "hidden",
           background: "linear-gradient(180deg, #2D231A 0%, #1C150F 100%)",
           border: "2px solid #C89B3C",
           borderRadius: 10,
@@ -103,17 +111,17 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
           fontFamily: "sans-serif",
         }}
       >
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10, borderBottom: "1px solid #4A3A2A", paddingBottom: 8 }}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 14 }}>🪞 Hero Style &amp; Wardrobe</span>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, borderBottom: "1px solid #4A3A2A", paddingBottom: 6, flex: "0 0 auto" }}>
+          <h2 style={{ color: "#FFD700", fontWeight: "bold", fontSize: 14 }}>🪞 Hero Style &amp; Wardrobe</h2>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label="Close Hero Style and Wardrobe"
             style={{
               background: "#4A2C22",
               color: "#FFF",
               border: "1px solid #8A5A4A",
               borderRadius: 6,
-              padding: "4px 10px",
+              padding: "4px 10px", minWidth: 44, minHeight: 44,
               fontSize: 12,
               fontWeight: "bold",
               cursor: "pointer",
@@ -123,49 +131,29 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
           </button>
         </div>
 
-        {/* Live CSS Preview Avatar */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12, background: "rgba(0,0,0,0.45)", borderRadius: 8, padding: 12, border: "1px solid #3D2E20" }}>
-          <div style={{ position: "relative", width: 54, height: 68, display: "flex", flexDirection: "column", alignItems: "center" }}>
-            {/* Hair preview */}
-            {app.hairStyle !== "bald" && (
-              <div style={{
-                width: app.hairStyle === "long" ? 28 : 24,
-                height: app.hairStyle === "spiky" ? 14 : 11,
-                background: app.hairColor,
-                borderRadius: app.hairStyle === "spiky" ? "2px 2px 0 0" : "12px 12px 2px 2px",
-                marginBottom: -4,
-                zIndex: 2,
-              }} />
-            )}
-            {/* Head */}
-            <div style={{
-              width: 22,
-              height: 22,
-              borderRadius: "50%",
-              background: app.skinColor,
-              border: "1px solid rgba(0,0,0,0.5)",
-              zIndex: 1,
-            }} />
-            {/* Robe/Tunic */}
-            <div style={{
-              width: 34,
-              height: 30,
-              marginTop: 2,
-              background: app.outfitColor,
-              borderTop: "1px solid rgba(0,0,0,0.5)",
-              borderLeft: "1px solid rgba(0,0,0,0.5)",
-              borderRight: "1px solid rgba(0,0,0,0.5)",
-              borderBottom: `5px solid ${app.trimColor}`,
-              borderRadius: "8px 8px 3px 3px",
-            }} />
-          </div>
-          <div style={{ marginLeft: 14, fontSize: 11, color: "#CFC2A8", lineHeight: 1.4 }}>
-            <div style={{ color: "#FFD700", fontWeight: "bold" }}>{state.player.name}</div>
-            <div>Hair: {app.hairStyle}</div>
+        {/* Live hero preview: same figure as creator/sheet, worn gear included */}
+        <div data-hero-preview style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginBottom: 8, background: "rgba(0,0,0,0.45)", borderRadius: 8, padding: "4px 10px", border: "1px solid #3D2E20", flex: "0 0 auto" }}>
+          <HeroFigure
+            appearance={app}
+            characterClass={state.player.class}
+            crestEmoji={state.player.emoji}
+            equipment={state.player.equipment}
+            size={64}
+          />
+          <div style={{ fontSize: 11, color: "#CFC2A8", lineHeight: 1.5 }}>
+            <div style={{ color: "#FFD700", fontWeight: "bold", display: "flex", alignItems: "center", gap: 6 }}>
+              <CrestGlyph emoji={state.player.emoji} size={17} color={app.trimColor} />
+              <span>{state.player.name}</span>
+            </div>
+            <div>{state.player.class || "Warrior"} · {originForClass(state.player.class).name}</div>
+            <div>Hair: {app.hairStyle}{state.player.equipment?.HEAD ? " (peeks under head gear)" : ""}</div>
             <div style={{ fontSize: 10, color: "#9C8E75" }}>Changes update live on the map!</div>
           </div>
         </div>
 
+        {/* Options scroll; preview above and Save below stay pinned. */}
+        <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", paddingRight: 4,
+          display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: "0 16px" }}>
         {/* Hair Style */}
         <div style={{ marginBottom: 10 }}>
           <div style={{ fontSize: 11, fontWeight: "bold", color: "#FFD700", marginBottom: 5 }}>Hair Style</div>
@@ -173,9 +161,10 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
             {HAIR_STYLES.map(s => (
               <button
                 key={s.id}
+                aria-pressed={app.hairStyle === s.id}
                 onClick={() => applyChange({ hairStyle: s.id })}
                 style={{
-                  padding: "6px 10px",
+                  padding: "6px 10px", minHeight: 44,
                   borderRadius: 6,
                   fontSize: 11,
                   fontWeight: "bold",
@@ -200,16 +189,19 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Hair ${c.name}`}
+                aria-pressed={app.hairColor === c.hex}
                 onClick={() => applyChange({ hairColor: c.hex })}
                 style={{
-                  width: 30,
-                  height: 30,
+                  width: 44,
+                  height: 44,
                   borderRadius: "50%",
                   background: c.hex,
                   cursor: "pointer",
                   border: app.hairColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.hairColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
@@ -223,16 +215,19 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Skin ${c.name}`}
+                aria-pressed={app.skinColor === c.hex}
                 onClick={() => applyChange({ skinColor: c.hex })}
                 style={{
-                  width: 30,
-                  height: 30,
+                  width: 44,
+                  height: 44,
                   borderRadius: "50%",
                   background: c.hex,
                   cursor: "pointer",
                   border: app.skinColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.skinColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
@@ -246,16 +241,19 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Outfit ${c.name}`}
+                aria-pressed={app.outfitColor === c.hex}
                 onClick={() => applyChange({ outfitColor: c.hex })}
                 style={{
-                  width: 30,
-                  height: 30,
+                  width: 44,
+                  height: 44,
                   borderRadius: 6,
                   background: c.hex,
                   cursor: "pointer",
                   border: app.outfitColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.outfitColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
@@ -269,20 +267,24 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Trim ${c.name}`}
+                aria-pressed={app.trimColor === c.hex}
                 onClick={() => applyChange({ trimColor: c.hex })}
                 style={{
-                  width: 30,
-                  height: 30,
+                  width: 44,
+                  height: 44,
                   borderRadius: 6,
                   background: c.hex,
                   cursor: "pointer",
                   border: app.trimColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.trimColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
 
+        </div>
         <button
           onClick={() => {
             setState(s => { addChat(s, "🪞 Updated hero style & outfit dyes!", "#FFD700"); });
@@ -291,9 +293,10 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
           }}
           style={{
             width: "100%",
+            minHeight: 48, flex: "0 0 auto", marginTop: 8,
             padding: "9px 0",
             borderRadius: 7,
-            background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
+            background: "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)",
             color: "#FFF",
             fontWeight: "bold",
             fontSize: 12,

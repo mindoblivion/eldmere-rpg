@@ -7,8 +7,9 @@
  * EN audio only; the game is English only.
  *
  * Lazy: fetched on dialogue open, one clip at a time, stops on close.
- * Respects settings: `npcVoice: false` disables, volumeSfx sets level,
- * volumeSfx 0 silences. Bundled OGG keeps the game offline/zero-permission.
+ * Respects settings: `npcVoice: false` disables, master mute silences,
+ * volumeSfx sets level and volumeSfx 0 silences. Bundled OGG keeps the
+ * game offline/zero-permission.
  */
 
 import { loadSettings } from "./settings";
@@ -31,7 +32,8 @@ export const NPC_VOICE_SLUGS: Record<string, string> = {
 export function npcVoiceUrl(entityType: string, kind: NpcVoiceKind): string | null {
   const slug = NPC_VOICE_SLUGS[entityType];
   if (!slug) return null;
-  return `${import.meta.env.BASE_URL}audio/voice/${slug}-${kind}.ogg`;
+  const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+  return `${base}audio/voice/${slug}-${kind}.ogg`;
 }
 
 /** First dialogue with this NPC greets; later opens rotate repeat/state. */
@@ -63,7 +65,7 @@ export function playNpcVoice(entityType: string): boolean {
   const url = npcVoiceUrl(entityType, kind);
   if (!url || typeof Audio === "undefined") return false;
   const settings = loadSettings();
-  if (settings.npcVoice === false || settings.volumeSfx <= 0) return false;
+  if (settings.muted || settings.npcVoice === false || settings.volumeSfx <= 0) return false;
   stopNpcVoice();
   const audio = new Audio(url);
   audio.preload = "auto";

@@ -11,16 +11,14 @@ This has already erased real features once: the daily oath, "Equip best", "Eat b
 Run the whole gate in `web/`:
 
 ```
-npx tsc --noEmit
+npm run test:all
 npm run build
-npm test
-npm run test:balance
-npm run test:first-ten
-npm run test:release
-npm run test:guard
 ```
 
-`npm run test:guard` fails when a feature goes missing. If it fails, fix the file, do not delete the check.
+`npm run test:all` is the complete gate CI runs (typecheck plus every node
+suite, including `test:guard` and `test:release`); a hand-picked subset is
+not enough. `npm run test:guard` fails when a feature goes missing. If it
+fails, fix the file, do not delete the check.
 
 ## Branches
 Start every branch from `main`. Merge back into `main` with `--no-ff`.

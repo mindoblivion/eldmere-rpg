@@ -20,7 +20,10 @@ export interface GameSettings {
   autoEat: boolean; // auto-eat best food below half HP in combat, default off
   screenFilter: ScreenFilter;
   textScale: TextScale; // HUD label size for players who need bigger text
-  batterySaver: boolean; // draw at 30 frames per second to save battery
+  batterySaver: boolean;
+  parryWindow: "standard"|"wide";
+  difficulty: "story"|"oathsworn"|"ashen"|"nightmare";
+  haptics: boolean; // draw at 30 frames per second to save battery
   playerName: string;
   language: Language; // always "en"
   plugins: {
@@ -45,6 +48,9 @@ const DEFAULT_SETTINGS: GameSettings = {
   screenFilter: "none",
   textScale: "normal",
   batterySaver: false,
+  parryWindow: "standard",
+  difficulty: "oathsworn",
+  haptics: true,
   playerName: "Adventurer",
   language: "en",
   plugins: {
@@ -99,6 +105,9 @@ export function sanitizeSettings(value: any): GameSettings {
       ? parsed.screenFilter : DEFAULT_SETTINGS.screenFilter) as ScreenFilter,
     textScale: TEXT_SCALES.includes(parsed.textScale) ? parsed.textScale : "normal",
     batterySaver: parsed.batterySaver === true,
+    parryWindow: parsed.parryWindow==="wide"?"wide":"standard",
+    difficulty: (["story","oathsworn","ashen","nightmare"].includes(parsed.difficulty)?parsed.difficulty:"oathsworn") as GameSettings["difficulty"],
+    haptics: parsed.haptics!==false,
     playerName: typeof parsed.playerName === "string" && parsed.playerName.trim() !== ""
       ? parsed.playerName.slice(0, 32) : DEFAULT_SETTINGS.playerName,
     language: "en",

@@ -137,7 +137,7 @@ check("cow is milkable while the quest needs milk", needsItemForActiveQuest(p, "
 check("milk cow", interact("cow_1", () => countItem(p, "fresh_milk") > 0, 50));
 check("collect egg", interact("egg_nest", () => countItem(p, "super_fresh_egg") > 0, 50));
 check("collect flour", interact("brindle_flour_bin", () => countItem(p, "top_quality_flour") > 0, 50));
-const rows = objectiveRows(s, STORY_QUESTS[0]);
+const rows = objectiveRows(s, STORY_QUESTS.find(q => q.id === "act1_the_unlit_hearth")!);
 check("objectives read done", rows.every(r => r.done) && rows.length === 3);
 const coinsBefore = countItem(p, "coins");
 check("complete The Unlit Hearth", completeQuest(s, "act1_the_unlit_hearth") && isQuestDone(p, "act1_the_unlit_hearth"));
@@ -214,7 +214,9 @@ check("journal rows carry rewards", vm.main.length === 8 && vm.main.every(r => t
 check("completed quest shows as done", vm.main.find(r => r.quest.id === "act1_the_unlit_hearth")?.status === "done");
 check("journal shows the next quest as available", vm.main.find(r => r.quest.id === "act3_the_ninth_lantern")?.status === "available");
 check("tracked flag is off by default", vm.main.length === 8 && vm.main.every(r => r.tracked === false));
-check("no choices on a plain quest", choiceOptions(STORY_QUESTS[0]).length === 0);
+check("available quest says who starts it", (vm.main.find(r => r.quest.id === "act3_the_ninth_lantern")?.startHint ?? "").includes("Guildmaster Brian"));
+check("locked quest names its prerequisite", (vm.main.find(r => r.quest.id === "act4_sigil_of_the_wild")?.lockedByTitle ?? "") === "The Ninth Lantern Ignited");
+check("no choices on a plain quest", choiceOptions(STORY_QUESTS.find(q => q.id === "act1_the_unlit_hearth")!).length === 0);
 check("choosing on a plain quest is a no-op", chooseOption(s, "act2_fall_of_embermaw", "nope") === false);
 
 // ---- Act 3 branch: the lantern is lit one way, and the choice sticks.
@@ -405,7 +407,7 @@ export function estimateActionRowWidth(labels: string[], fontSize = 9): number {
 }
 
 // The row at 860x400 holds the six primary actions plus the "More" drawer.
-const primaryActions = ["🧑 Character", "📜 Journal", "🏹 Bounties", "🐲 Bestiary", "🏠 POH", "🐉 CoX", "⋯ More"];
+const primaryActions = ["🧑 Character", "📜 Journal", "🏹 Bounties", "🐲 Bestiary", "🏠 Cottage", "🐉 Deep Raid", "⋯ More"];
 const hudSource = readFileSync(join(import.meta.dirname ?? ".", "..", "src", "Hud.tsx"), "utf8");
 check("HUD action labels match Hud.tsx", primaryActions.every(l => hudSource.includes(l.replace("⋯ ", ""))),
   primaryActions.filter(l => !hudSource.includes(l.replace("⋯ ", ""))).join(", "));
@@ -447,18 +449,20 @@ check("every shop item exists", missingShopItems.length === 0, missingShopItems.
 // ---- Content guards: Acts 4-5, the codex, the clue tiles and the endgame.
 // These read the data the page renders, so a broken entry fails here first.
 
-// Story shape: eight chapters in five acts, 27 quest points, one top rank.
-check("story has 8 quests", STORY_QUESTS.length === 8, `${STORY_QUESTS.length}`);
+// Story shape: 8 main chapters in five acts + 13 side quests (the
+// first-hour Toll-Taker arc included), 40 quest points in all (27 from
+// the main story), one top rank.
+check("story has 8 main + 13 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 21, `${STORY_QUESTS.length}`);
 check("story quest ids are unique", new Set(STORY_QUESTS.map(q => q.id)).size === STORY_QUESTS.length);
 const storyActs = new Set(STORY_QUESTS.map(q => q.act));
 check("story covers acts 1 to 5", [1, 2, 3, 4, 5].every(a => storyActs.has(a)), [...storyActs].join(","));
 const totalQp = STORY_QUESTS.reduce((n, q) => n + q.qp, 0);
-check("story offers 27 quest points", totalQp === 27, `${totalQp}`);
+check("quests offer 40 quest points", totalQp === 40, `${totalQp}`);
 const topRank = guildRank({ questPoints: 27 } as any);
 check("27 QP is the top rank", topRank.current.title === "Ninth Oathsworn" && topRank.next === null, topRank.current.title);
 
-// Codex: 20 full entries, and unlocks are quiet and idempotent.
-check("codex has 20 entries", CODEX_ENTRIES.length === 20, `${CODEX_ENTRIES.length}`);
+// Codex: 28 full entries (27 + Wisp Notes, Step Sideways lane C), and unlocks are quiet and idempotent.
+check("codex has 28 entries", CODEX_ENTRIES.length === 28, `${CODEX_ENTRIES.length}`);
 check("codex ids are unique", new Set(CODEX_ENTRIES.map(e => e.id)).size === CODEX_ENTRIES.length);
 check("every codex entry has text", CODEX_ENTRIES.every(e => !!e.title && !!e.category && !!e.body));
 const codexState = freshState();
