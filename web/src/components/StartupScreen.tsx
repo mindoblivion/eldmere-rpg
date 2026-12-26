@@ -10,11 +10,12 @@ import { particleCount } from "../mobile";
 import { readErrorLog, errorLogText } from "../errorLog";
 import titleBg from "../assets/title_bg.jpg";
 import { soundEngine, applyAudioSettings } from "../audio";
-import { DEFAULT_STARTUP_APPEARANCE, sanitizeStartupAppearance, type StartupAppearance } from "../startupCharacter";
+import { DEFAULT_STARTUP_APPEARANCE, sanitizeStartupAppearance, type StartupAppearance, type OathMode } from "../startupCharacter";
+import { OATH_MODE_DEFS, oathSummary, sanitizeOathModes, MEMORIAL_HALL_KEY, sanitizeMemorialHall, appendMemorial, memorialLines } from "../oathModes";
 import { HeroFigure, CrestGlyph } from "./HeroFigure";
 
 interface StartupScreenProps {
-  onPlay: (playerName: string, characterClass: string, characterEmoji: string, appearance?: StartupAppearance) => void;
+  onPlay: (playerName: string, characterClass: string, characterEmoji: string, appearance?: StartupAppearance, oathMode?: OathMode) => void;
   /** Warm the lazy game chunk (hover/focus on ENTER REALM). Optional. */
   onPrefetch?: () => void;
 }
@@ -99,6 +100,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
   const [selectedClass, setSelectedClass] = useState<"Warrior" | "Ranger" | "Wizard">("Wizard");
   const [selectedEmoji, setSelectedEmoji] = useState("🧙‍♂️");
   const [creatorStep, setCreatorStep] = useState(0);
+  const [oathMode, setOathMode] = useState<OathMode>("standard");
+  const [ashenConfirmed, setAshenConfirmed] = useState(false);
   const [appearance, setAppearance] = useState<StartupAppearance>({ ...DEFAULT_STARTUP_APPEARANCE });
   // A crash note on the next launch. The game sends nothing, so a dialog
   // with a Copy button is the only way an error reaches the developer.
@@ -133,6 +136,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         className: typeof s.class === "string" ? s.class : "Warrior",
         emoji: typeof s.emoji === "string" ? s.emoji : "🧙‍♂️",
         appearance: sanitizeStartupAppearance(s.appearance),
+        oath: sanitizeOathModes(s.oathModes, { heroName: s.name, heroClass: s.class }),
       };
     } catch (_e) {
       return null;
@@ -222,7 +226,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
   };
 
   const handlePlayNow = useCallback(() => {
-    onPlay(settings.playerName, selectedClass, selectedEmoji, appearance);
+    if (oathMode === "ashen" && !ashenConfirmed) { setAshenConfirmed(true); return; }
+    onPlay(settings.playerName, selectedClass, selectedEmoji, appearance, oathMode);
   }, [onPlay, settings.playerName, selectedClass, selectedEmoji, appearance]);
 
   const randomizeAppearance = useCallback(() => {
@@ -697,6 +702,20 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               <div>Gear: {selectedClassDef.gear}</div>
               <div>Appearance: {appearance.hairStyle} hair · outfit <span style={{ color: appearance.outfitColor }}>■</span> trim <span style={{ color: appearance.trimColor }}>■</span></div>
             </div>
+            <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ color: "#FFD700", fontSize: 10, fontWeight: 900, letterSpacing: 1 }}>🏮 CHOOSE YOUR OATH (new heroes only — cannot change later)</div>
+              {OATH_MODE_DEFS.map(def => (
+                <button key={def.id} type="button" aria-pressed={oathMode === def.id}
+                  onClick={() => { setOathMode(def.id as OathMode); setAshenConfirmed(false); }}
+                  style={{ minHeight: 44, textAlign: "left", borderRadius: 6, cursor: "pointer", padding: "8px 10px",
+                    background: oathMode === def.id ? "rgba(107,79,49,.85)" : "rgba(0,0,0,.45)",
+                    color: "#F5E6C8", border: oathMode === def.id ? "1.5px solid #FFD700" : "1px solid #4A3A2A", fontSize: 10, lineHeight: 1.5 }}>
+                  <strong>{def.emoji} {def.name}</strong> — {def.blurb}
+                  {oathMode === def.id && <div style={{ whiteSpace: "pre-line", color: "#D7CCC8", marginTop: 4 }}>{def.rules}</div>}
+                </button>
+              ))}
+              {oathMode === "ashen" && ashenConfirmed && <div style={{ color: "#FF8A80", fontSize: 10, fontWeight: 700 }}>🌑 One life. Death ends this hero. Tap BEGIN THE OATH again to confirm.</div>}
+            </div>
           </div>
           )}
           </div>
@@ -704,7 +723,13 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           {/* Pinned actions: CONTINUE first and biggest for a returning
               hero; new-hero / NEXT is the secondary path. */}
           <div className="eld-actions">
-          {showingSaved && savedHero && (
+          {showingSaved && savedHero && savedHero.oath.status === "fallen" && (
+            <div style={{ background: "rgba(0,0,0,.55)", border: "1px solid #6D4C41", borderRadius: 6, padding: 10, color: "#D7CCC8", fontSize: 10, lineHeight: 1.6, whiteSpace: "pre-line" }}>
+              {savedHero.oath.memorial ? memorialLines(savedHero.oath.memorial).join("\n") : `🕯️ ${savedHero.name} has fallen.`}
+              {"\n"}The Hall of the Fallen remembers. Begin a new hero below.
+            </div>
+          )}
+          {showingSaved && savedHero && savedHero.oath.status !== "fallen" && (
             <>
               <button
                 type="button"
