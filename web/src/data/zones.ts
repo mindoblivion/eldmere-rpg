@@ -197,6 +197,12 @@ function createBrindleMainland(): ZoneDefinition {
     // Agility Master Grace & Rooftop Wall
     { id: "npc_grace", entityType: "npc_grace", name: "Wren (Agility Master)", emoji: "🏃", tileX: 12, tileY: 17, examineText: "Sells lightweight Featherstep outfits for coins.", isNpc: true },
     { id: "brindle_agility_start", entityType: "agility_start_wall", name: "Rough Wall (Agility)", emoji: "🧗", tileX: 12, tileY: 14, examineText: "Climb the rough wall to begin the Brindle Rooftop Agility Course!", isInteractiveObject: true },
+    // Obstacles 2-4 (wave3 audit): only the start wall was placed, so laps,
+    // Rooftop Tokens and Wren's quest could never be completed.
+    { id: "brindle_agility_tightrope", entityType: "agility_tightrope", name: "Tightrope (Agility)", emoji: "🤸", tileX: 13, tileY: 11, examineText: "Walk the tightrope across the rooftops.", isInteractiveObject: true },
+    { id: "brindle_agility_vault", entityType: "agility_vault", name: "Rooftop Vault (Agility)", emoji: "🏃", tileX: 16, tileY: 11, examineText: "Vault over the roof gap.", isInteractiveObject: true },
+    { id: "brindle_agility_flagpole", entityType: "agility_flagpole", name: "Flagpole (Agility)", emoji: "🚩", tileX: 16, tileY: 14, examineText: "Slide down the flagpole to finish the lap.", isInteractiveObject: true },
+    { id: "brindle_gem_stall", entityType: "gem_stall", name: "Market Gem Stall", emoji: "💎", tileX: 19, tileY: 26, examineText: "A market gem stall. Stealing from it needs Thieving 75.", isInteractiveObject: true },
     // Housing & Raids & Emberwilds Portals
     { id: "house_portal_mainland", entityType: "house_portal", name: "House Portal", emoji: "🏠", tileX: 8, tileY: 20, examineText: "Enter your Hero's Cottage !", isInteractiveObject: true, isBlocked: true },
     { id: "raid_deep_portal", entityType: "raid_portal", name: "Chambers of the Deep Portal", emoji: "🐉", tileX: 34, tileY: 28, examineText: "Form a raid expedition and face Ferron, Mossasaur, and the Great Ulm!", isInteractiveObject: true, isBlocked: true },
@@ -975,7 +981,7 @@ function createTheatreOfThorns(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "thorns_verza", entityType: "boss_verza", name: "Verza Thorne", emoji: "🩸", tileX: 12, tileY: 8, examineText: "Sanguine queen of the Theatre of Thorns!", combatLevel: 1040, wanderRadius: 1, isCombatNpc: true },
+    { id: "thorns_verza", entityType: "boss_verza", name: "Verza Thorne", emoji: "🩸", tileX: 12, tileY: 8, examineText: "Sanguine queen of the Theatre of Thorns! Watch her marks: step off the Fireball square and the Rockfall tiles.", combatLevel: 150, wanderRadius: 1, isCombatNpc: true },
     { id: "tob_chest", entityType: "tob_chest", name: "Theatre Sanguine Chest", emoji: "🎁", tileX: 12, tileY: 18, examineText: "Contains Scythe of Thorne, Sanguine Staff, Ember Defender!", isInteractiveObject: true, isBlocked: true },
     { id: "tob_exit", entityType: "tob_exit", name: "Theatre Portal Exit", emoji: "🌀", tileX: 12, tileY: 22, examineText: "Exit Theatre of Thorns.", isInteractiveObject: true },
   ];
