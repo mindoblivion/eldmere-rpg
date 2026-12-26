@@ -555,6 +555,11 @@ export const RESOURCES: Record<string, ResourceNodeDefinition> = {
   copper_rock: { id: "copper_rock", skillName: "Mining", requiredLevel: 1, xpAwarded: 17.5, rewardedItem: "copper_ore", lowChance: 0.3, highChance: 0.85, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 4, actionName: "Mine" },
   tin_rock: { id: "tin_rock", skillName: "Mining", requiredLevel: 1, xpAwarded: 17.5, rewardedItem: "tin_ore", lowChance: 0.3, highChance: 0.85, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 4, actionName: "Mine" },
   iron_rock: { id: "iron_rock", skillName: "Mining", requiredLevel: 15, xpAwarded: 35, rewardedItem: "iron_ore", lowChance: 0.2, highChance: 0.6, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 6, actionName: "Mine" },
+  // Yew/coal nodes exist on the Brindle map (examine: 60 Woodcutting /
+  // 30 Mining) but had no resource config, so they were dead scenery and
+  // yew logs / coal (steel bars, yew bows) were unobtainable by gathering.
+  yew_tree: { id: "yew_tree", skillName: "Woodcutting", requiredLevel: 60, xpAwarded: 175, rewardedItem: "yew_logs", lowChance: 0.08, highChance: 0.35, baseIntervalTicks: 4, toolRequiredPrefix: "axe", depletionChance: 0.08, respawnTicks: 30, actionName: "Chop down" },
+  coal_rock: { id: "coal_rock", skillName: "Mining", requiredLevel: 30, xpAwarded: 50, rewardedItem: "coal_ore", lowChance: 0.2, highChance: 0.6, baseIntervalTicks: 3, toolRequiredPrefix: "pickaxe", depletionChance: 1.0, respawnTicks: 6, actionName: "Mine" },
 };
 
 export interface FishingSpotConfig {

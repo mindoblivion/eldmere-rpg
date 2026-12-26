@@ -225,10 +225,10 @@ register(item("clue_scroll_medium", "Clue Scroll (Medium)", "A medium-tier treas
 register(item("clue_scroll_hard", "Clue Scroll (Hard)", "A challenging treasure trail clue scroll with crypts & bosses.", "LEGENDARY", 15000, { isConsumable: true, iconEmoji: "📜" }));
 register(item("clue_scroll_master", "Clue Scroll (Master)", "A masterwork cryptic clue requiring elite mastery!", "MYTHIC", 100000, { isConsumable: true, iconEmoji: "📜" }));
 
-register(item("reward_casket_easy", "Reward Casket (Easy)", "Printed odds: steel scimitar, iron full helm, prayer potion or cooked shark, plus air runes and coins.", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: graceful gloves, steel platebody, prayer potion or cooked shark, plus wild runes and coins.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: dragon scimitar, dragon platelegs, trimmed rune armor or prayer potion, plus death runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
-register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: relic bow, elder warhammer, relic robe piece or dragon scimitar, plus blood runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
+register(item("reward_casket_easy", "Reward Casket (Easy)", "Printed odds: Steel scimitar, Iron full helm, Prayer potion(4) or Shark, plus Air runes and coins.", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: Graceful Gloves, Steel platebody, Prayer potion(4) or Shark, plus Wild runes and coins.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
+register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: Dragon Scimitar, Cindersteel Platelegs, Trimmed Rune Platebody or Prayer potion(4), plus Nether runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
+register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: Wyrmstring Bow, Primordial Maul, Archaic Robe Top, Archaic Robe Bottom or Dragon Scimitar, plus Crimson runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
 
 // Clue Unique Rewards
 register(item("ranger_boots", "Trailstrider Boots", "The most coveted ranged footwear, granting +8 Ranged attack!", "LEGENDARY", 35000000, { slot: "BOOTS", attackRanged: 8, defenceRanged: 2, iconEmoji: "🥾" }));
@@ -393,9 +393,9 @@ register(item("duskfire_cape", "Duskfire Cape", "A cape of last light, sold in t
 register(item("wildheart_cape", "Wildheart Cape", "A cape of the deep wilds, sold in the Emberwilds sanctum.", "LEGENDARY", 250000, { slot: "CAPE", defenceBonus: 18, defenceMelee: 18, defenceRanged: 18, defenceMagic: 18, rangedStrengthBonus: 4, iconEmoji: "🌿" }));
 
 // Seeds & herbs sold by the seed master and leprechaun
-register(item("moonleaf_seed", "Moonleaf Seed", "Grows moonleaf, a rare herb.", "RARE", 25000, { isSeed: true, levelRequirement: 65, farmingXp: 120, iconEmoji: "🌱" }));
-register(item("frogflax_seed", "Frogflax Seed", "Grows frogflax, a swamp herb.", "UNCOMMON", 8000, { isSeed: true, levelRequirement: 45, farmingXp: 70, iconEmoji: "🌱" }));
-register(item("starwort_seed", "Starwort Seed", "Grows starwort under open sky.", "RARE", 75000, { isSeed: true, levelRequirement: 80, farmingXp: 180, iconEmoji: "🌱" }));
+register(item("moonleaf_seed", "Moonleaf Seed", "Plant in a herb patch to grow Grimy Mistleaf.", "RARE", 25000, { isSeed: true, levelRequirement: 65, farmingXp: 120, iconEmoji: "🌱" }));
+register(item("frogflax_seed", "Frogflax Seed", "Plant in a herb patch to grow Grimy Fenlily.", "UNCOMMON", 8000, { isSeed: true, levelRequirement: 45, farmingXp: 70, iconEmoji: "🌱" }));
+register(item("starwort_seed", "Starwort Seed", "Plant in a herb patch to grow Grimy Emberroot.", "RARE", 75000, { isSeed: true, levelRequirement: 80, farmingXp: 180, iconEmoji: "🌱" }));
 register(item("moon_grass_seed", "Moon Grass Seed", "Grows moon grass in an allotment.", "UNCOMMON", 800, { isSeed: true, levelRequirement: 30, farmingXp: 45, iconEmoji: "🌱" }));
 register(item("sweetroot_root", "Sweetroot", "A sweet root used in potion brewing.", "UNCOMMON", 150, { isHerb: true, herbalismXp: 6, iconEmoji: "🥕" }));
 
