@@ -274,6 +274,11 @@ const newestFirst = CHANGELOG.every((entry, i) => {
 });
 check("changelog versions are newest-first", newestFirst,
   CHANGELOG.map(e => e.version).join(" > "));
+const pkgVersion = JSON.parse(readFileSync(join(ROOT, "web", "package.json"), "utf8")).version;
+const gradleVersion = GRADLE.match(/versionName\s*=.*?:\s*"([\d.]+)"/)?.[1];
+check("changelog newest version matches shipped versionName",
+  CHANGELOG[0]?.version === pkgVersion && pkgVersion === gradleVersion,
+  `changelog ${CHANGELOG[0]?.version}, package.json ${pkgVersion}, gradle ${gradleVersion}`);
 check("changelog lines fit the More drawer",
   CHANGELOG.every(e => e.lines.length >= 1 && e.lines.length <= 4 &&
     e.lines.every(l => l.length <= 80)),
