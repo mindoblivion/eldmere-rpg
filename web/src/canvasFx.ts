@@ -669,3 +669,122 @@ export function drawRevealSparkle(
   ctx.restore();
   return count;
 }
+
+// --- Step Sideways transition + Wisp Notes (Wave A, Dec 26 2026) ------------
+// Juice for stepping into/out of the Gloom (lane A owns the verb and its
+// state; this lane owns how the step feels) and for the authored wisp
+// lights. Zero new assets: gradient fills and motes, same budget class as
+// the lantern light above. Deterministic in (nowMs, seed) so tests can pin
+// bounds. settings.reduceMotion freezes everything: the wash holds at a
+// fixed soft alpha with no sweep and no drifting motes, and wisps stop
+// bobbing. Quality "low" keeps the wash (it is the readability cue that
+// the world changed) and only drops the motes.
+
+/** How long the step-sideways wash plays. Caller draws while in (0, 1). */
+export const SIDEWAYS_TRANSITION_MS = 650;
+
+/** Transition progress 0..1 from the step moment; clamps, never wraps. */
+export function sidewaysTransitionProgress(startedMs: number, nowMs: number): number {
+  if (!Number.isFinite(startedMs) || !Number.isFinite(nowMs)) return 1;
+  return Math.max(0, Math.min(1, (nowMs - startedMs) / SIDEWAYS_TRANSITION_MS));
+}
+
+/**
+ * Peak wash alpha for a progress value: rises fast, eases out, never
+ * strobes and never fully blacks out the world (telegraphs must stay
+ * readable through the step). Reduced motion holds a fixed soft alpha.
+ */
+export function sidewaysWashAlpha(progress: number, reducedMotion = false): number {
+  if (!(progress > 0 && progress < 1)) return 0;
+  if (reducedMotion) return 0.28;
+  return 0.55 * Math.sin(Math.PI * Math.min(1, progress * 1.08));
+}
+
+/**
+ * The step itself: a violet-teal wash sweeping across the screen (into
+ * the Gloom it closes from the edges; stepping out it opens back), a
+ * brief edge flash at the midpoint, and a few drifting motes. Returns
+ * motes drawn. Drawn over the world, under HUD/markers by call order.
+ */
+export function drawSidewaysTransition(
+  ctx: CanvasRenderingContext2D, width: number, height: number,
+  progress: number, direction: "in" | "out",
+  nowMs: number, quality: FxQuality, reducedMotion = false,
+): number {
+  const alpha = sidewaysWashAlpha(progress, reducedMotion);
+  if (alpha <= 0 || width <= 0 || height <= 0) return 0;
+  const into = direction === "in";
+  // Sweep position: into the Gloom the wash floods inward, out of it
+  // the wash drains away. Reduced motion: no sweep, centred wash.
+  const sweep = reducedMotion ? 0.5 : into ? progress : 1 - progress;
+  const cx = width / 2, cy = height / 2;
+  const radius = Math.max(width, height) * (0.35 + sweep * 0.75);
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+  const core = into ? "58, 38, 110" : "38, 96, 104";
+  const edge = into ? "16, 10, 38" : "10, 34, 40";
+  grad.addColorStop(0, `rgba(${core}, ${(alpha * 0.55).toFixed(3)})`);
+  grad.addColorStop(0.7, `rgba(${core}, ${(alpha * 0.8).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${edge}, ${alpha.toFixed(3)})`);
+  ctx.save();
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, width, height);
+  // Midpoint edge flash: a thin bright rim, strongest as the worlds swap.
+  const flash = reducedMotion ? 0.25 : Math.sin(Math.PI * progress);
+  ctx.strokeStyle = `rgba(${into ? "190, 160, 255" : "150, 240, 220"}, ${(0.5 * flash).toFixed(3)})`;
+  ctx.lineWidth = Math.max(2, height * 0.012);
+  ctx.strokeRect(ctx.lineWidth / 2, ctx.lineWidth / 2,
+    width - ctx.lineWidth, height - ctx.lineWidth);
+  // Motes drifting sideways — the namesake motion. Frozen (and fewer)
+  // under reduced motion; dropped entirely on low quality.
+  const count = quality === "low" ? 0 : reducedMotion ? 6 : 18;
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < count; i++) {
+    const h = tileHash(i, into ? 17 : 23, 61);
+    const drift = reducedMotion ? 0 : ((nowMs / 1400 + h) % 1);
+    const mx = ((h + drift * (into ? -0.25 : 0.25)) % 1 + 1) % 1 * width;
+    const my = tileHash(i, 41, 7) * height;
+    const s = Math.max(1.2, height * (0.006 + h * 0.008));
+    ctx.beginPath();
+    ctx.arc(mx, my, s, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(${into ? "205, 180, 255" : "170, 245, 225"}, ${(0.65 * flash).toFixed(3)})`;
+    ctx.fill();
+  }
+  ctx.restore();
+  return count;
+}
+
+/**
+ * One Wisp Note light: a small breathing orb with a halo. Unread wisps
+ * burn brighter with a slow bob; read wisps settle dimmer and still,
+ * so the world itself shows what is left to find. Tricksters burn
+ * green-gold instead of Keeper violet — a hint, never the only signal
+ * (the reading card names them plainly). Returns the alpha used.
+ */
+export function drawWispNote(
+  ctx: CanvasRenderingContext2D, cx: number, cy: number,
+  radius: number, nowMs: number, seed: number,
+  opts: { read?: boolean; trickster?: boolean; tutorial?: boolean; reducedMotion?: boolean } = {},
+): number {
+  const reduced = opts.reducedMotion === true;
+  const bob = reduced || opts.read || opts.tutorial ? 0 : Math.sin(nowMs / 620 + seed) * radius * 0.16;
+  const breathe = reduced ? 0.9 : 0.85 + Math.sin(nowMs / 480 + seed * 1.7) * 0.15;
+  const alpha = (opts.read ? 0.45 : 0.95) * breathe;
+  const rgb = opts.tutorial ? "255, 205, 110" : opts.trickster ? "168, 230, 140" : "196, 168, 255";
+  const r = Math.max(2, radius);
+  const grad = ctx.createRadialGradient(cx, cy + bob, 0, cx, cy + bob, r * 2.1);
+  grad.addColorStop(0, `rgba(255, 250, 235, ${(0.9 * alpha).toFixed(3)})`);
+  grad.addColorStop(0.35, `rgba(${rgb}, ${(0.55 * alpha).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${rgb}, 0)`);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.beginPath();
+  ctx.arc(cx, cy + bob, r * 2.1, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(cx, cy + bob, r * 0.42, 0, Math.PI * 2);
+  ctx.fillStyle = `rgba(255, 252, 240, ${(0.95 * alpha).toFixed(3)})`;
+  ctx.fill();
+  ctx.restore();
+  return alpha;
+}

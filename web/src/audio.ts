@@ -46,6 +46,37 @@ export const LANTERN_RELIGHT_NOTES: ReadonlyArray<{
   { type: "sine", f0: 1046.5, f1: 1046.5, dur: 0.3, vol: 0.1, delay: 0.22 },
   { type: "sine", f0: 1568, f1: 1568, dur: 0.36, vol: 0.08, delay: 0.36 },
 ];
+/**
+ * Step Sideways stinger (Wave A): stepping into the Gloom is a glassy
+ * fifth falling away under a low swell; stepping back out is the same
+ * shape rising into warmth. Under a second, quieter than the quest
+ * fanfare. Pure data so tests can pin length/volume; playback goes
+ * through blip(), so master mute, SFX volume and background
+ * suspension gate it exactly like every other one-shot.
+ */
+export const SIDEWAYS_IN_NOTES: typeof LANTERN_RELIGHT_NOTES = [
+  { type: "sine", f0: 1046.5, f1: 523.25, dur: 0.5, vol: 0.12, delay: 0 },
+  { type: "triangle", f0: 698.46, f1: 349.23, dur: 0.55, vol: 0.1, delay: 0.05 },
+  { type: "sine", f0: 130.81, f1: 98, dur: 0.7, vol: 0.14, delay: 0.08 },
+  { type: "sine", f0: 1568, f1: 1174.66, dur: 0.3, vol: 0.05, delay: 0.3 },
+];
+export const SIDEWAYS_OUT_NOTES: typeof LANTERN_RELIGHT_NOTES = [
+  { type: "sine", f0: 523.25, f1: 1046.5, dur: 0.45, vol: 0.11, delay: 0 },
+  { type: "triangle", f0: 349.23, f1: 698.46, dur: 0.5, vol: 0.09, delay: 0.05 },
+  { type: "sine", f0: 196, f1: 261.63, dur: 0.6, vol: 0.12, delay: 0.08 },
+  { type: "sine", f0: 1318.51, f1: 1568, dur: 0.32, vol: 0.06, delay: 0.28 },
+];
+/** Reading a Wisp Note: two soft glass notes; a trickster giggles up. */
+export const WISP_READ_NOTES: typeof LANTERN_RELIGHT_NOTES = [
+  { type: "sine", f0: 1318.51, f1: 1318.51, dur: 0.22, vol: 0.08, delay: 0 },
+  { type: "sine", f0: 1760, f1: 1760, dur: 0.3, vol: 0.06, delay: 0.1 },
+];
+export const WISP_TRICKSTER_NOTES: typeof LANTERN_RELIGHT_NOTES = [
+  { type: "sine", f0: 1568, f1: 1760, dur: 0.1, vol: 0.07, delay: 0 },
+  { type: "sine", f0: 1760, f1: 2093, dur: 0.1, vol: 0.07, delay: 0.09 },
+  { type: "sine", f0: 2093, f1: 2637, dur: 0.16, vol: 0.06, delay: 0.18 },
+];
+
 /** Placing a lantern down: one low wooden tap, no melody. */
 export const LANTERN_PLACE_NOTES: typeof LANTERN_RELIGHT_NOTES = [
   { type: "triangle", f0: 220, f1: 140, dur: 0.12, vol: 0.16, delay: 0 },
@@ -784,6 +815,20 @@ class SoundEngine {
   public playLanternStinger(kind: "relight" | "place" = "relight") {
     if (!canPlayAudio(this.isMuted, this.isPausedForBg, this.sfxVolume)) return;
     const notes = kind === "place" ? LANTERN_PLACE_NOTES : LANTERN_RELIGHT_NOTES;
+    for (const n of notes) this.blip(n.type, n.f0, n.f1, n.dur, n.vol, n.delay);
+  }
+
+  /** Step Sideways stinger: "in" to the Gloom, "out" back to the world. */
+  public playSidewaysStinger(direction: "in" | "out" = "in") {
+    if (!canPlayAudio(this.isMuted, this.isPausedForBg, this.sfxVolume)) return;
+    const notes = direction === "out" ? SIDEWAYS_OUT_NOTES : SIDEWAYS_IN_NOTES;
+    for (const n of notes) this.blip(n.type, n.f0, n.f1, n.dur, n.vol, n.delay);
+  }
+
+  /** Wisp Note chime; tricksters giggle upward so the ear learns too. */
+  public playWispChime(trickster = false) {
+    if (!canPlayAudio(this.isMuted, this.isPausedForBg, this.sfxVolume)) return;
+    const notes = trickster ? WISP_TRICKSTER_NOTES : WISP_READ_NOTES;
     for (const n of notes) this.blip(n.type, n.f0, n.f1, n.dur, n.vol, n.delay);
   }
 

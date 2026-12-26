@@ -10,8 +10,10 @@ import { weakestDefenceStyle, SKILL_GUIDE } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways } from "./engine";
 import { lanternSummary, tileDist, MAX_PLACED } from "./lantern";
+import { sidewaysSummary, nextEchoAtTicks } from "./sideways";
+import { shrineSummary } from "./shrines";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
 import { t } from "./i18n";
@@ -2255,6 +2257,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     where the belt is hidden, can always reach it. */}
                 <div style={{ background: "#0B120F", border: "1px solid #8A6A34", borderRadius: 4, padding: "5px 6px", display: "flex", flexDirection: "column", gap: 4 }}>
                   <div style={{ color: "#FFD98A", fontSize: 9, lineHeight: 1.35 }}>🏮 {lanternSummary(player.lantern)}</div>
+                  <div style={{ color: "#ECD3A0", fontSize: 9, lineHeight: 1.35 }}>🏮 {shrineSummary(player.sideways)} Tap a shrine to rest or travel; the journal lists every shrine.</div>
                   <div style={{ display: "flex", gap: 4 }}>
                     <button
                       onClick={() => { setState(st => { toggleLantern(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15); forceUpdate(); }}
@@ -2275,6 +2278,17 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       );
                     })()}
                   </div>
+                  <div style={{ color: "#CE93D8", fontSize: 9, lineHeight: 1.35 }}>{sidewaysSummary(player.sideways)}</div>
+                  <button
+                    onClick={() => { setState(st => { stepSideways(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20); forceUpdate(); }}
+                    style={{ width: "100%", minHeight: 44, background: player.sideways?.inGloom ? "linear-gradient(180deg, #4A2A6B 0%, #2A1745 100%)" : "linear-gradient(180deg, #241A38 0%, #140E24 100%)", border: "1.5px solid #9B6BD6", color: "#EBDFFF", borderRadius: 4, fontSize: 11, fontWeight: "bold", cursor: "pointer" }}
+                    title={player.sideways?.inGloom
+                      ? "Step back into the waking world. Always safe — Hollow Echoes cannot follow."
+                      : "Step sideways into the Gloom (lit lantern required; G key). Stronger, richer creatures; a Hollow Echo hunts after 250 ticks (2.5 min). Boss arenas refuse the step."}>
+                    {player.sideways?.inGloom
+                      ? `🌑 Step Back (Echo in ${nextEchoAtTicks(player.sideways.gloomTicks) - player.sideways.gloomTicks} ticks)`
+                      : "🌑 Step Sideways into the Gloom"}
+                  </button>
                 </div>
                 <div style={{ maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
                   {[
@@ -2657,6 +2671,27 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               </button>
             );
           })()}
+          <button
+            onClick={() => { setState(st => { stepSideways(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20); forceUpdate(); }}
+            style={{
+              background: player.sideways?.inGloom
+                ? "linear-gradient(180deg, #4A2A6B 0%, #2A1745 100%)"
+                : "linear-gradient(180deg, #241A38 0%, #140E24 100%)",
+              border: "1.5px solid #9B6BD6",
+              color: "#EBDFFF",
+              boxShadow: player.sideways?.inGloom ? "0 0 8px rgba(155,107,214,0.55)" : "none",
+              borderRadius: 4, padding: "4px 8px", minHeight: 44, cursor: "pointer",
+              display: "flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: "bold",
+            }}
+            title={player.sideways?.inGloom
+              ? "Step back into the waking world. Always safe — Hollow Echoes cannot follow."
+              : "Step sideways into the Gloom (lit lantern required; G key). Stronger, richer creatures; a Hollow Echo hunts after 250 ticks (2.5 min)."}
+          >
+            <span>🌑</span>
+            <span>{player.sideways?.inGloom
+              ? `Step Back (${nextEchoAtTicks(player.sideways.gloomTicks) - player.sideways.gloomTicks})`
+              : "Step Sideways"}</span>
+          </button>
           </>
           )}
         </div>}

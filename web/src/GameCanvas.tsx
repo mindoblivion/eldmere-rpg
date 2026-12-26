@@ -1,8 +1,11 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { GameState, WorldEntity, PlayerAppearance } from "./engine";
 import { activeObjective } from "./storyEngine";
-import { findPath, addChat, tutorialObjectiveEntityId, tutorialObjectiveTarget, tutorialObjectiveActTarget } from "./engine";
+import { findPath, addChat, readWispNote, tutorialObjectiveEntityId, tutorialObjectiveTarget, tutorialObjectiveActTarget } from "./engine";
+import { wispsInZone, wispAt, wispKindLabel, wispSignature, wispReadCount, WISP_NOTES, WISP_READ_RADIUS, type WispNote } from "./wisps";
 import { DARK_AREAS, LANTERN_SECRETS, CARRIED_RADIUS, PLACED_RADIUS, darkAreaAt, isTileLit, lightLevelAt } from "./lantern";
+import { GLOOM_SECRETS } from "./sideways";
+import { SHRINE_RADIUS, isShrineLit, shrineInZone, shrineLightSource } from "./shrines";
 import { DEPLETION_RESPAWN_TICKS } from "./tick";
 import { getItem } from "./data/items";
 import { SKILLS } from "./data/gameConfig";
@@ -16,6 +19,7 @@ import {
   drawSoftShadow, drawPropGrounding, drawGlowPool, glowPulse,
   drawEdgeShade, drawWaterSparkle, shadeVariation,
   drawLanternLight, drawRevealSparkle, lanternRevealProgress,
+  drawWispNote, drawSidewaysTransition, sidewaysTransitionProgress,
   telegraphCue, drawTelegraphPattern,
   darkenColour, lightenColour, groundCachePlan, staticTileLists,
   type StaticTile,
@@ -2630,7 +2634,13 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     ty: number;
     entities: WorldEntity[];
     items: any[];
+    wisp: WispNote | null;
   } | null>(null);
+  // Wisp Note reading card + walk-to-wisp intent (tap a far wisp and
+  // the hero walks over; the card opens on arrival).
+  const [wispCard, setWispCard] = useState<{ note: WispNote; firstRead: boolean; healed: number } | null>(null);
+  const wispCardTileRef = useRef<{ x: number; y: number } | null>(null);
+  const pendingWispRef = useRef<string | null>(null);
   const xpDropsRef = useRef<{ id: number; text: string; createdAt: number }[]>([]);
   // "Walk to Goal" arrival action (tutorial): armed when a path ends
   // beside the objective target, fired once per sub-target on arrival.
@@ -3331,9 +3341,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       // area are not drawn. Your goal, combat and skilling targets
       // stay visible so a fight or objective never goes invisible.
       if (darkAreaAt(state.zoneId, e.tileX, e.tileY)
+          && e.type !== "lantern_shrine"
           && e.id !== activeTargetId && e.type !== activeTargetId
           && e.id !== state.combatTargetId && e.id !== state.skillingTargetId
-          && !isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, e.tileX, e.tileY)) {
+          && !isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, e.tileX, e.tileY,
+            shrineLightSource(player.sideways, state.zoneId))) {
         continue;
       }
       if (hidePassive && e.isNpc && !e.isCombatNpc && e.type !== "npc_banker" && e.type !== "npc_shopkeeper_general" && e.type !== "npc_shopkeeper_weapons") {
@@ -3361,7 +3373,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
 
     for (const item of state.groundItems) {
       // Ground loot in unlit darkness is hidden with everything else.
-      if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, item.tileX, item.tileY)) continue;
+      if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, item.tileX, item.tileY,
+        shrineLightSource(player.sideways, state.zoneId))) continue;
       const s = toScreen(item.tileX, item.tileY);
       if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
       queue.push({ depth: item.tileX + item.tileY + 0.05, kind: "item", tx: item.tileX, ty: item.tileY, data: item });
@@ -3438,6 +3451,14 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         ctx.fill();
         drawWallBlock(ctx, cx, cy, TILE_W, TILE_H, h, color);
       } else if (obj.kind === "prop") {
+        // The Starter Isle lantern_shrine prop IS the Shrine of First
+        // Light: the shrine entity draws it (dim/glowing by lit state),
+        // so the static prop pass must not draw it a second time.
+        const shrineHere = shrineInZone(state.zoneId);
+        if (obj.data === "lantern_shrine" && shrineHere
+            && shrineHere.x === obj.tx && shrineHere.y === obj.ty) {
+          // drawn by the shrine entity
+        } else {
         const def = PROP_DEFS[obj.data as string];
         const img = def && propImage(obj.data as string);
         if (def && img) {
@@ -3467,6 +3488,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           } else {
             ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
           }
+        }
         }
       } else if (obj.kind === "pet") {
         const petDef = obj.data;
@@ -3540,7 +3562,43 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         }
 
         drawShadow(ctx, cx, cy + 2 * zoom, TILE_W * 0.3, TILE_H * 0.3);
-        const drawn = drawNature(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs, !!e.depleted)
+        // Lantern Shrine: the existing lantern_shrine prop, dim and
+        // cold while unlit, glowing once relit (shrines.ts). No new art.
+        let shrineDrawn = false;
+        if (e.type === "lantern_shrine") {
+          const shrine = shrineInZone(state.zoneId);
+          const lit = !!shrine && isShrineLit(player.sideways, shrine.id);
+          const def = PROP_DEFS["lantern_shrine"];
+          const img = propImage("lantern_shrine");
+          if (def && img) {
+            const dw = def.drawWidthTiles * TILE_W;
+            const dh = dw * (img.naturalHeight / img.naturalWidth);
+            // Light pillar: an unlit shrine advertises itself from
+            // afar (faint, cold); a lit one burns warm and steady.
+            const beamH = TILE_H * 3.2;
+            const beam = ctx.createLinearGradient(cx, cy - beamH, cx, cy);
+            beam.addColorStop(0, lit ? "rgba(255,213,79,0)" : "rgba(160,190,220,0)");
+            beam.addColorStop(1, lit ? "rgba(255,213,79,0.35)" : "rgba(160,190,220,0.22)");
+            ctx.fillStyle = beam;
+            ctx.beginPath();
+            ctx.moveTo(cx - TILE_W * 0.10, cy);
+            ctx.lineTo(cx, cy - beamH);
+            ctx.lineTo(cx + TILE_W * 0.10, cy);
+            ctx.closePath();
+            ctx.fill();
+            if (lit) {
+              drawLanternLight(ctx, cx, cy, TILE_W * SHRINE_RADIUS / 2,
+                nowMs, e.tileX * 3.1 + e.tileY * 1.7, settings.reduceMotion);
+            }
+            ctx.save();
+            if (!lit) ctx.globalAlpha = 0.45;
+            ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+            ctx.restore();
+            shrineDrawn = true;
+          }
+        }
+        const drawn = shrineDrawn
+          || drawNature(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs, !!e.depleted)
           || drawHumanoid(ctx, e.type, cx, cy, zoom, nowMs, { seed: e.tileX * 31 + e.tileY * 17 })
           || drawInteractiveFixture(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs)
           || drawMonster(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs, e);
@@ -3690,7 +3748,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       if (area.zoneId !== state.zoneId) continue;
       for (let ty = area.y; ty < area.y + area.h; ty++) {
         for (let tx = area.x; tx < area.x + area.w; tx++) {
-          const level = lightLevelAt(player.lantern, state.zoneId, player.tileX, player.tileY, tx, ty);
+          const level = lightLevelAt(player.lantern, state.zoneId, player.tileX, player.tileY, tx, ty,
+            shrineLightSource(player.sideways, state.zoneId));
           if (level >= 1) continue;
           // The hero is never hidden from the player, even doused in the dark.
           if (tx === player.tileX && ty === player.tileY) continue;
@@ -3710,9 +3769,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       const revealed = player.lantern?.revealed.includes(secret.id);
       if (!revealed) {
         for (const g of secret.gateTiles) {
-          if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, g.x, g.y)) continue;
+          if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, g.x, g.y,
+            shrineLightSource(player.sideways, state.zoneId))) continue;
           const s = toScreen(g.x, g.y);
-          drawDiamond(ctx, s.x, s.y, TILE_W * 0.92, TILE_H * 0.92, "rgba(38, 20, 64, 0.78)");
+          drawDiamond(ctx, s.x, s.y, TILE_W * 0.92, TILE_H * 0.92, "rgba(58, 32, 96, 0.82)");
+          drawDiamondStroke(ctx, s.x, s.y, TILE_W * 0.92, TILE_H * 0.92, "#C4B5FD", 1.75);
           ctx.font = `${Math.round(15 * zoom)}px serif`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
@@ -3768,6 +3829,101 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           state.lanternReveal.x * 3.1 + state.lanternReveal.y * 1.7,
           settings.videoQuality, settings.reduceMotion);
       }
+    }
+
+    // === PASS 2.6: Step Sideways — shadow stones, gloom secret, tint ===
+    // Stones draw in BOTH layers (faint in the waking world, so the
+    // barrier is never an invisible wall; bright violet in the Gloom,
+    // where they bear weight). The secret glints only in the Gloom.
+    {
+      const inGloom = !!player.sideways?.inGloom;
+      for (const secret of GLOOM_SECRETS) {
+        if (secret.zoneId !== state.zoneId) continue;
+        for (const stone of secret.stones) {
+          if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, stone.x, stone.y)) continue;
+          const sp = toScreen(stone.x, stone.y);
+          if (sp.x < -TILE_W || sp.x > W + TILE_W || sp.y < -TILE_H * 2 || sp.y > H + TILE_H * 2) continue;
+          drawDiamond(ctx, sp.x, sp.y, TILE_W * 0.92, TILE_H * 0.92,
+            inGloom ? "rgba(88, 52, 150, 0.85)" : "rgba(52, 38, 84, 0.55)");
+          drawDiamondStroke(ctx, sp.x, sp.y, TILE_W * 0.92, TILE_H * 0.92,
+            inGloom ? "#B388FF" : "rgba(155, 107, 214, 0.6)", inGloom ? 2 : 1);
+          ctx.font = `${Math.round(14 * zoom)}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.globalAlpha = inGloom ? 1 : 0.65;
+          ctx.fillText("◆", sp.x, sp.y - 4 * zoom);
+          ctx.globalAlpha = 1;
+        }
+        if (inGloom && !player.sideways?.gloomSecretsClaimed.includes(secret.id)) {
+          const sp = toScreen(secret.x, secret.y);
+          const pulse = settings.reduceMotion ? 0.7 : 0.5 + Math.sin(nowMs / 300) * 0.3;
+          drawDiamond(ctx, sp.x, sp.y, TILE_W * 0.8, TILE_H * 0.8, `rgba(179, 136, 255, ${(0.3 * pulse).toFixed(3)})`);
+          drawDiamondStroke(ctx, sp.x, sp.y, TILE_W * 0.8, TILE_H * 0.8, "#CE93D8", 1.5);
+          ctx.font = `${Math.round(17 * zoom)}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🌑", sp.x, sp.y - 6 * zoom);
+        }
+      }
+      if (inGloom) {
+        // Drained palette: multiply toward grey-violet, then a violet
+        // wash and vignette. No new art; the ground cache is untouched
+        // (this is a per-frame overlay, cheap on phone GPUs).
+        ctx.save();
+        ctx.globalCompositeOperation = "multiply";
+        ctx.fillStyle = "rgba(196, 188, 228, 0.34)";
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalCompositeOperation = "source-over";
+        ctx.fillStyle = "rgba(52, 34, 96, 0.10)";
+        ctx.fillRect(0, 0, W, H);
+        const vg = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.42, W / 2, H / 2, Math.max(W, H) * 0.72);
+        vg.addColorStop(0, "rgba(16, 8, 36, 0)");
+        vg.addColorStop(1, "rgba(16, 8, 36, 0.30)");
+        ctx.fillStyle = vg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+        // Telegraphs redrawn AFTER the tint, at full strength: a red
+        // tile in the Gloom reads exactly as it does in the waking
+        // world (pattern + icon + countdown, never colour-only).
+        if (state.dangerTiles) {
+          for (const d of state.dangerTiles) {
+            const sp = toScreen(d.x, d.y);
+            const cue = telegraphCue(d.label ?? "", d.explodeTick - state.tick, d.windupTicks ?? 3);
+            drawDiamond(ctx, sp.x, sp.y, TILE_W, TILE_H, `rgba(${cue.rgb}, 0.42)`);
+            drawTelegraphPattern(ctx, sp.x, sp.y, TILE_W, TILE_H, cue.pattern, cue.stroke, zoom);
+            drawDiamondStroke(ctx, sp.x, sp.y, TILE_W + 2, TILE_H + 2, cue.stroke, cue.urgent ? 3 : 2);
+            if (cue.urgent) drawDiamondStroke(ctx, sp.x, sp.y, TILE_W - 5, TILE_H - 3, "#FFF", 1.6);
+            const text = `${cue.icon} ${cue.countdown}`;
+            const fontPx = Math.max(cue.urgent ? 14 : 12, Math.round((cue.urgent ? 13 : 11) * zoom));
+            ctx.font = `bold ${fontPx}px monospace`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            const tw = ctx.measureText(text).width;
+            ctx.fillStyle = "rgba(0,0,0,0.82)";
+            ctx.fillRect(sp.x - tw / 2 - 4, sp.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
+            ctx.strokeStyle = cue.stroke;
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sp.x - tw / 2 - 4, sp.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
+            ctx.fillStyle = "#FFF";
+            ctx.fillText(text, sp.x, sp.y + 1);
+          }
+        }
+      }
+    }
+    // Wisp Notes (drawn after the Gloom tint, so a wisp light is
+    // never dimmed by the layer it waits in): authored Keeper lights near secrets/bosses/shrines/
+    // gloom gates (wisps.ts). Drawn after the darkness pass — a wisp is
+    // a light, so the dark never hides it; unread wisps burn brighter.
+    for (const wisp of wispsInZone(state.zoneId)) {
+      const s = toScreen(wisp.x, wisp.y);
+      if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
+      drawWispNote(ctx, s.x, s.y - TILE_H * 0.45, Math.max(5, 9 * zoom), nowMs,
+        wisp.x * 3.7 + wisp.y * 1.3, {
+          read: (player.sideways?.wispsRead ?? []).includes(wisp.id),
+          trickster: wisp.kind === "trickster",
+          tutorial: wisp.tutorial === true,
+          reducedMotion: settings.reduceMotion,
+        });
     }
 
     // === PASS 3: Overlays ===
@@ -3993,6 +4149,18 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     // stronger at night. Cached gradient (canvasFx.ts).
     drawVignette(ctx, W, H, atm.nightFactor);
 
+    // Step Sideways wash: violet-teal flood as the hero steps into or
+    // out of the Gloom (engine.markSidewaysTransition, lane A calls
+    // it). Under the boss bar/HUD so telegraphs stay readable;
+    // reduced motion holds a still soft wash (canvasFx).
+    if (state.sidewaysTransition) {
+      const progress = sidewaysTransitionProgress(state.sidewaysTransition.startedMs, nowMs);
+      if (progress > 0 && progress < 1) {
+        drawSidewaysTransition(ctx, W, H, progress, state.sidewaysTransition.direction,
+          nowMs, settings.videoQuality, settings.reduceMotion);
+      }
+    }
+
     // === PASS 5: Epic Boss Health Bar Overlay ===
     const activeBoss = state.entities.find(e => e.isBoss && !e.isDead);
     if (activeBoss) {
@@ -4174,11 +4342,67 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     if (!hit) return;
     const { sx, sy, w, h, tx, ty } = hit;
     if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) return;
-    const litHere = isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty);
-    const entities = litHere ? state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty) : [];
+    const litHere = isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty,
+      shrineLightSource(state.player.sideways, state.zoneId));
+    const entities = litHere ? state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty
+      && (!state.player.sideways?.inGloom || en.isCombatNpc)) : [];
     const items = litHere ? state.groundItems.filter(g => g.tileX === tx && g.tileY === ty) : [];
-    setTileMenu({ sx, sy, w, h, tx, ty, entities, items });
-  }, [screenToTile, state.zone.width, state.zone.height, state.entities, state.groundItems, state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY]);
+    // A wisp is a light: readable in the menu even in unlit darkness.
+    setTileMenu({ sx, sy, w, h, tx, ty, entities, items, wisp: wispAt(state.zoneId, tx, ty) });
+  }, [screenToTile, state.zone.width, state.zone.height, state.entities, state.groundItems, state.player.lantern, state.player.sideways, state.zoneId, state.player.tileX, state.player.tileY]);
+
+  // Read a wisp now if in reach, else walk to it and open on arrival.
+  const openWisp = useCallback((wisp: WispNote) => {
+    const dist = Math.max(
+      Math.abs(wisp.x - state.player.tileX), Math.abs(wisp.y - state.player.tileY));
+    if (dist <= WISP_READ_RADIUS) {
+      pendingWispRef.current = null;
+      let result: { note: WispNote; firstRead: boolean; healed: number } | null = null;
+      setState(s => { result = readWispNote(s, wisp.id); });
+      forceUpdate();
+      if (result) {
+        wispCardTileRef.current = { x: state.player.tileX, y: state.player.tileY };
+        setWispCard(result);
+      }
+      return;
+    }
+    pendingWispRef.current = wisp.id;
+    setState(s => {
+      s.combatTargetId = null; s.skillingTargetId = null;
+      s.path = findPath(s, s.player.tileX, s.player.tileY, wisp.x, wisp.y);
+      addChat(s, "🕯️ You drift toward the wisp light to read it.", "#B39DDB");
+    });
+    forceUpdate();
+  }, [state.player.tileX, state.player.tileY, setState, forceUpdate]);
+
+  // Arrival: a pending wisp opens its card once the hero is in reach.
+  useEffect(() => {
+    const pendingId = pendingWispRef.current;
+    if (!pendingId || wispCard) return;
+    const wisp = wispsInZone(state.zoneId).find(w => w.id === pendingId);
+    if (!wisp) { pendingWispRef.current = null; return; }
+    const dist = Math.max(
+      Math.abs(wisp.x - state.player.tileX), Math.abs(wisp.y - state.player.tileY));
+    if (dist <= WISP_READ_RADIUS) {
+      // Never auto-open in combat (research lane 3): the wisp waits.
+      if (state.combatTargetId) {
+        pendingWispRef.current = null;
+        setState(s => addChat(s, "🕯️ The wisp waits until the fight is done. Tap it again to read.", "#B39DDB"));
+        forceUpdate();
+        return;
+      }
+      openWisp(wisp);
+    }
+  }, [state.zoneId, state.player.tileX, state.player.tileY, state.combatTargetId, wispCard, openWisp, setState, forceUpdate]);
+
+  // Dismiss on move: walking away closes the reading card.
+  useEffect(() => {
+    if (!wispCard || !wispCardTileRef.current) return;
+    if (state.player.tileX !== wispCardTileRef.current.x
+        || state.player.tileY !== wispCardTileRef.current.y) {
+      setWispCard(null);
+    }
+  }, [state.player.tileX, state.player.tileY, wispCard]);
 
   const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (suppressClickRef.current) {
@@ -4202,12 +4426,24 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       return;
     }
 
+    // A tapped wisp reads (or walks the hero over) — checked before
+    // entities, since a creature may wander onto the wisp's tile.
+    const clickedWisp = wispAt(state.zoneId, tx, ty);
+    if (clickedWisp) { openWisp(clickedWisp); return; }
+
     const clickedEntity = state.entities.find(en => !en.isDead && en.tileX === tx && en.tileY === ty);
     if (clickedEntity) {
       // Something stands in unlit darkness there: name the problem
       // instead of starting a blind fight or conversation.
-      if (!isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty)) {
+      if (clickedEntity.type !== "lantern_shrine"
+          && !isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty,
+            shrineLightSource(state.player.sideways, state.zoneId))) {
         setState(s => { addChat(s, "🌑 Too dark to make out what stands there. Bring your lantern light closer, or place a lantern.", "#CE93D8"); });
+        forceUpdate();
+        return;
+      }
+      if (state.player.sideways?.inGloom && !clickedEntity.isCombatNpc) {
+        setState(s => { addChat(s, "🌑 They are only a shadow here. Step back to talk, trade or gather.", "#CE93D8"); });
         forceUpdate();
         return;
       }
@@ -4215,7 +4451,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     const clickedItem = state.groundItems.find(g => g.tileX === tx && g.tileY === ty);
-    if (clickedItem && isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty)) {
+    if (clickedItem && isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty,
+      shrineLightSource(state.player.sideways, state.zoneId))) {
       onGroundItemClick(clickedItem); return;
     }
 
@@ -4223,7 +4460,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       setState(s => { s.combatTargetId = null; s.skillingTargetId = null; s.path = findPath(s, s.player.tileX, s.player.tileY, tx, ty); });
       forceUpdate();
     }
-  }, [screenToTile, state, setState, forceUpdate, onEntityClick, onGroundItemClick]);
+  }, [screenToTile, state, setState, forceUpdate, onEntityClick, onGroundItemClick, openWisp]);
 
   const handlePointerDown = useCallback((e: React.PointerEvent<HTMLCanvasElement>) => {
     cancelLongPress();
@@ -4529,6 +4766,25 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
                 </button>
               </div>
             ))}
+            {tileMenu.wisp && (
+              <button
+                onClick={() => { const w = tileMenu.wisp; setTileMenu(null); if (w) openWisp(w); }}
+                style={{
+                  background: "linear-gradient(180deg, #2A2140 0%, #171126 100%)",
+                  border: "1px solid #9575CD",
+                  color: "#EDE7F6",
+                  fontSize: 11,
+                  fontWeight: "bold",
+                  padding: "6px 8px",
+                  minHeight: 44,
+                  borderRadius: 5,
+                  textAlign: "left",
+                  cursor: "pointer",
+                }}
+              >
+                🕯️ Read Wisp Note
+              </button>
+            )}
             <button
               onClick={() => {
                 setState(s => {
@@ -4565,6 +4821,71 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
               }}
             >
               Cancel
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Wisp Note reading card. Sized for the 844x390 landscape phone:
+          width capped, height scrolls, Close is a full 44px target. */}
+      {wispCard && (
+        <div
+          onClick={() => setWispCard(null)}
+          style={{
+            position: "absolute", inset: 0, zIndex: 95,
+            background: "rgba(8, 6, 18, 0.55)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            padding: 10, boxSizing: "border-box",
+          }}
+        >
+          <div
+            role="dialog" aria-modal="true" aria-label={wispCard.note.title}
+            onClick={e => e.stopPropagation()}
+            style={{
+              width: "min(92vw, 420px)",
+              maxHeight: "calc(100% - 8px)",
+              overflowY: "auto",
+              background: "linear-gradient(180deg, #1D1730 0%, #120E20 100%)",
+              border: `1.5px solid ${wispCard.note.kind === "trickster" ? "#AED581" : "#9575CD"}`,
+              borderRadius: 10,
+              boxShadow: "0 12px 32px rgba(0,0,0,0.85)",
+              padding: "12px 14px",
+              boxSizing: "border-box",
+              color: "#EDE7F6",
+            }}
+          >
+            <div style={{ fontSize: 13, fontWeight: "bold", color: "#D1C4E9" }}>
+              🕯️ {wispCard.note.title}
+            </div>
+            <div style={{
+              fontSize: 10, marginTop: 2,
+              color: wispCard.note.kind === "trickster" ? "#C5E1A5" : "#B39DDB",
+              fontWeight: wispCard.note.kind === "trickster" ? "bold" : "normal",
+            }}>
+              {wispKindLabel(wispCard.note.kind)}
+            </div>
+            <div style={{ fontSize: 12.5, lineHeight: 1.55, marginTop: 8 }}>
+              “{wispCard.note.text}”
+              <div style={{ fontSize: 10.5, color: "#B39DDB", marginTop: 4 }}>
+                {wispSignature(wispCard.note.kind)}
+              </div>
+            </div>
+            <div style={{ fontSize: 10, color: "#9E94B8", marginTop: 8 }}>
+              Wisp Notes read: {wispReadCount(state.player.sideways)}/{WISP_NOTES.length}
+              {wispCard.firstRead ? " · new note counted in your journal" : ""}
+              {wispCard.healed > 0 ? ` · the wisp brightens: +${wispCard.healed} HP` : ""}
+            </div>
+            <button
+              onClick={() => setWispCard(null)}
+              autoFocus
+              style={{
+                marginTop: 10, width: "100%", minHeight: 44,
+                background: "linear-gradient(180deg, #342A52 0%, #211A38 100%)",
+                border: "1px solid #9575CD", borderRadius: 6,
+                color: "#EDE7F6", fontSize: 12, fontWeight: "bold", cursor: "pointer",
+              }}
+            >
+              Close
             </button>
           </div>
         </div>

@@ -16,6 +16,9 @@ import {
 // Lane A carried-lantern summary vs lane B nine-lantern summary: same
 // name in their modules, aliased here so both survive integration.
 import { lanternSummary as carriedLanternSummary } from "./lantern";
+import { sidewaysSummary, GLOOM_RULES_TEXT } from "./sideways";
+import { LANTERN_SHRINES, isShrineLit, shrineSummary } from "./shrines";
+import { wispSummary } from "./wisps";
 import {
   errandAvailable, errandForNpc, phaseForTick, townIdleLine, townProfile,
   type TownErrand, type TownLineContext,
@@ -736,7 +739,8 @@ export const CODEX_ENTRIES = [
   { id: "codex_marks_of_grace", title: "Marks of Grace", category: "Lore", body: "Small tokens Wren awards for clean laps of the Brindle agility course. Runners trade them for Featherstep cloth, light enough to cross a rooftop without waking the tiles." },
   { id: "codex_dark_beast", title: "The Dark Beast", category: "Bestiary", body: "A ferocious predator from the underworld that prowls the deep floor of the Slayer Crypt. Even the restless dead keep clear of its hooves. Slayers who face it bring prayer and their best steel." },
   { id: "codex_ember_tokens", title: "Ember Tokens", category: "Lore", body: "Volcanic tokens paid out in the Ember Caves, where the Emberkin Champion keeps the count of every wave. Fifty tokens is the price of being known by name in the caves." },
-  { id: "codex_lantern_oath", title: "The Lantern Oath", category: "Magic", body: "Every oathsworn hero carries a lantern, kindled by the Starter Isle Guide. Lit, it lights 4 tiles around you. The gloom grove on Starter Isle, the Restless Graveyard Crypt, the Slayer Crypt and the Sunken Crypts are dark: beyond your light, creatures and loot stay hidden. You may set down up to 3 lanterns (Lantern controls in the Oaths tab); each lights 3 tiles where it stands until you stand beside it and pick it back up. A placed lantern — not carried light alone — burns away gloom gates and reveals the hidden path behind them for good. Four gloom secrets wait behind those gates; step onto one to claim its coins and Oathkeeping XP." },
+  { id: "codex_lantern_oath", title: "The Lantern Oath", category: "Magic", body: "Every oathsworn hero carries a lantern, kindled by the Starter Isle Guide. Lit, it lights 4 tiles around you. The gloom grove on Starter Isle, the Restless Graveyard Crypt, the Slayer Crypt and the Sunken Crypts are dark: beyond your light, creatures and loot stay hidden. You may set down up to 3 lanterns (Lantern controls in the Oaths tab); each lights 3 tiles where it stands until you stand beside it and pick it back up. A placed lantern — not carried light alone — burns away gloom gates and reveals the hidden path behind them for good. Four lantern-gate secrets wait behind those gates; step onto one to claim its coins and Oathkeeping XP. Thirteen lantern shrines stand near zone entrances (none in the Ember Caves, Chambers of the Deep or Theatre of Thorns expeditions): relight one with your lit lantern to rest there, travel shrine to shrine, and wake there after death instead of Brindle Plaza. Shrine travel is blocked in the Gloom, in combat and during boss fights; resting steps you out of the Gloom and resets its pressure, and dying resets pressure too. " + GLOOM_RULES_TEXT },
+  { id: "codex_wisp_notes", title: "Wisp Notes", category: "Magic", body: "Little lights left by the Lantern Keepers of old wait near secrets, bosses, shrines and gloom gates. Tap a wisp to read it: most hint true about what waits nearby, but a giggling trickster wisp may mislead, and its card says so plainly. No hero wrote these notes for you and none can answer them — they are old lights, kept offline, and your journal counts the ones you have read. The first read of each note restores 5% of max HP, once per note and never mid-boss-fight. Unread wisps burn brighter than read ones, and gold tutorial wisps never lie, so the world itself shows what is left to find and what to trust." },
   { id: "codex_oathsworn", title: "The Oathsworn", category: "Lore", body: "A hero who has lit the ninth lantern and kept the oath. No king gives this title; the eight lanterns accept it on their own. Oathsworn heroes are welcome in every hall and feared in every crypt." },
 ];
 
@@ -1714,11 +1718,28 @@ export function journalViewModel(state: GameState) {
     codex,
     // Lantern Oath state in one truthful line for the journal header.
     lantern: carriedLanternSummary(p.lantern),
+    // Step Sideways state + printed risks/rewards for the journal.
+    sideways: sidewaysSummary(p.sideways),
+    // Wisp Notes read count + what wisps are, for the journal codex tab.
+    wisps: wispSummary(p.sideways),
     factions,
     // The nine lanterns, derived from hand-ins (lanternWorld): the journal
     // Factions tab prints lit/unlit, the flame, and what lights next.
     lanterns: lanternState(p),
     lanternSummary: worldLanternSummary(lanternState(p)),
+    // Lantern Shrines (shrines.ts): lit/unlit per shrine plus the wake
+    // choice, for the journal Factions tab list.
+    shrines: {
+      summary: shrineSummary(p.sideways),
+      litCount: p.sideways?.shrinesLit.length ?? 0,
+      total: LANTERN_SHRINES.length,
+      respawnShrine: p.sideways?.respawnShrine ?? null,
+      list: LANTERN_SHRINES.map(shrine => ({
+        shrine,
+        lit: isShrineLit(p.sideways, shrine.id),
+        wake: p.sideways?.respawnShrine === shrine.id,
+      })),
+    },
     guild: guildRank(p),
     titles: p.titles ?? ["Squire of the Ninth Oath"],
     activeTitle: p.activeTitle ?? "Squire of the Ninth Oath",

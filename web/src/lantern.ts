@@ -163,9 +163,12 @@ export function lightSources(
   zoneId: string,
   playerX: number,
   playerY: number,
+  extra: LightSource[] = [],
 ): LightSource[] {
-  if (!lantern?.taught) return [];
-  const out: LightSource[] = [];
+  // Extra sources (a lit lantern shrine, shrines.ts) burn whether or
+  // not the carried lantern was ever taught.
+  const out: LightSource[] = [...extra];
+  if (!lantern?.taught) return out;
   if (lantern.lit) out.push({ x: playerX, y: playerY, radius: CARRIED_RADIUS });
   for (const p of lantern.placed) {
     if (p.zoneId === zoneId) out.push({ x: p.x, y: p.y, radius: PLACED_RADIUS });
@@ -185,10 +188,11 @@ export function lightLevelAt(
   playerY: number,
   x: number,
   y: number,
+  extra: LightSource[] = [],
 ): number {
   if (!darkAreaAt(zoneId, x, y)) return 1;
   let best = 0;
-  for (const s of lightSources(lantern, zoneId, playerX, playerY)) {
+  for (const s of lightSources(lantern, zoneId, playerX, playerY, extra)) {
     const d = tileDist(x, y, s.x, s.y);
     const level = d <= s.radius ? 1 : Math.max(0, 1 - (d - s.radius) / 2);
     if (level > best) best = level;
@@ -204,8 +208,9 @@ export function isTileLit(
   playerY: number,
   x: number,
   y: number,
+  extra: LightSource[] = [],
 ): boolean {
-  return lightLevelAt(lantern, zoneId, playerX, playerY, x, y) >= 1;
+  return lightLevelAt(lantern, zoneId, playerX, playerY, x, y, extra) >= 1;
 }
 
 /** The secret whose unrevealed gloom gate covers this tile, if any. */
@@ -241,5 +246,5 @@ export function lanternSummary(lantern: LanternState | undefined): string {
   const found = lantern.claimed.length;
   return `Carried lantern ${lantern.lit ? `lit (lights ${CARRIED_RADIUS} tiles)` : "unlit"}`
     + ` · ${placed}/${MAX_PLACED} lanterns placed (each lights ${PLACED_RADIUS} tiles)`
-    + ` · ${found}/${LANTERN_SECRETS.length} gloom secrets found.`;
+    + ` · ${found}/${LANTERN_SECRETS.length} lantern-gate secrets found.`;
 }

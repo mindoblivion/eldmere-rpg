@@ -1,11 +1,11 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, type GameState, type WorldEntity } from "./engine";
+import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, type GameState, type WorldEntity } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";
 import { GameCanvas } from "./GameCanvas";
 import { Hud } from "./Hud";
-import { NpcDialog } from "./Dialogs";
+import { NpcDialog, ShrineDialog } from "./Dialogs";
 import { LevelUpCelebration } from "./components/LevelUpCelebration";
 import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, saveSettings, type GameSettings } from "./settings";
@@ -246,6 +246,17 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (isEditable(e.target)) return;
+      // G steps sideways into the Gloom / back (same action as the
+      // Step Sideways buttons; engine prints refusals). A dialog keeps
+      // the hero still, like walking.
+      if (e.key === "g" || e.key === "G") {
+        if (dialogEntity || exitPrompt) return;
+        e.preventDefault();
+        stepSideways(stateRef.current);
+        saveGameState(stateRef.current);
+        forceUpdate();
+        return;
+      }
       if (!KEY_DIRS[e.key]) return;
       // A dialog or an open HUD panel keeps the hero still; Escape closes it.
       if (dialogEntity || activeTab) {
@@ -284,7 +295,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       window.removeEventListener("blur", onBlur);
       document.removeEventListener("visibilitychange", onHide);
     };
-  }, [dialogEntity, activeTab, forceUpdate]);
+  }, [dialogEntity, activeTab, exitPrompt, forceUpdate]);
 
   // Apply the startup-screen choices exactly once, on entry. This is the
   // former handlePlay body, unchanged apart from running on mount.
@@ -399,6 +410,26 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         s.skillingTargetId = entity.id;
         s.combatTargetId = null;
         s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+      });
+      forceUpdate();
+      return;
+    }
+    // Lantern Shrine: walk beside it, then open its dialog (relight /
+    // rest / travel), like talking to an NPC.
+    if (entity.type === "lantern_shrine") {
+      const d = Math.max(
+        Math.abs(state.player.tileX - entity.tileX),
+        Math.abs(state.player.tileY - entity.tileY),
+      );
+      if (d <= 1) {
+        setDialogEntity(entity);
+        return;
+      }
+      pendingDialogRef.current = entity.id;
+      setState(s => {
+        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.combatTargetId = null;
+        s.skillingTargetId = null;
       });
       forceUpdate();
       return;
@@ -591,7 +622,16 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
           <span>{showJoystick ? "Thumbstick ON" : "Thumbstick OFF"}</span>
         </button>
       </div>
-      {dialogEntity && (
+      {dialogEntity && dialogEntity.type === "lantern_shrine" ? (
+        <ShrineDialog
+          key={dialogEntity.id}
+          state={stateRef.current}
+          setState={setState}
+          forceUpdate={forceUpdate}
+          entity={dialogEntity}
+          onClose={() => setDialogEntity(null)}
+        />
+      ) : dialogEntity && (
         <NpcDialog
           key={dialogEntity.id}
           state={stateRef.current}

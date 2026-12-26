@@ -3,7 +3,7 @@
 // Quests live in storyEngine.ts. This module only holds the step-based
 // onboarding on Starter Isle, which is not a quest and has no rewards.
 import type { GameState } from "./engine";
-import { countItem, teachLantern } from "./engine";
+import { countItem, teachLantern, teachSideways } from "./engine";
 
 export type TutorialNpc = "npc_guide" | "npc_fishing_tutor" | "npc_mining_tutor" | "npc_combat_tutor";
 
@@ -18,8 +18,12 @@ export function talkTutorialNpc(state: GameState, npc: TutorialNpc): void {
   const step = p.tutorialStep ?? 0;
   if (npc === "npc_guide") {
     // The lantern lesson rides the first Guide talk, before any dark
-    // area matters; teachLantern is idempotent for later talks.
+    // area matters; teachLantern is idempotent for later talks. The
+    // sideways step is taught in the same breath (teachLantern calls
+    // teachSideways; the direct call covers heroes whose lantern was
+    // already taught by an older save).
     teachLantern(state);
+    teachSideways(state);
     if (step === 0) p.tutorialStep = 1;
     else if (step === 1 && countItem(p, "logs") > 0) p.tutorialStep = 2;
   } else if (npc === "npc_fishing_tutor") {

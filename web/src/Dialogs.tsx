@@ -5,7 +5,8 @@ import {
   countItem, addChat, changeZone, assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
   finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, summonPet, interactPet,
-  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice, pickpocketTarget
+  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice, pickpocketTarget,
+  relightShrine, restAtShrine, travelToShrine, setRespawnShrine, shrineBlocker
 } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
@@ -43,6 +44,7 @@ import {
   lanternState, ARENA_LANTERN_RULE,
 } from "./storyEngine";
 import { flameLabel } from "./lanternWorld";
+import { LANTERN_SHRINES, SHRINE_RULES, isShrineLit, shrineById, shrineInZone } from "./shrines";
 import { playNpcVoice, stopNpcVoice } from "./npcVoice";
 import { t } from "./i18n";
 import { PANEL_BACKGROUND, CARD_BACKGROUND } from "./theme";
@@ -765,6 +767,8 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               })}
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>📖 {t("Lore Codex")}</div>
               <div style={{ color: "#FFD98A", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>🏮 {vm.lantern}</div>
+              <div style={{ color: "#CE93D8", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>{vm.sideways}</div>
+              <div style={{ color: "#D1C4E9", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>🕯️ {vm.wisps}</div>
             </>
           )}
           {tab === "codex" && vm.codex.map(({ entry, unlocked }) => (
@@ -803,6 +807,43 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                 </div>
                 <div style={{ color: "#63C7B2", fontSize: 9.5, marginTop: 5, lineHeight: 1.4 }}>{ARENA_LANTERN_RULE}</div>
               </div>
+              {/* Lantern Shrines (shrines.ts): every shrine lit/unlit,
+                  its lore, and the wake-after-death choice. */}
+              <div style={{ background: "#0E1612", border: "1px solid #B98A4E", borderRadius: 6, padding: 8, marginBottom: 6 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+                  <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>🏮 {t("Lantern Shrines")}</span>
+                  <span style={{ color: "#FFD54F", fontSize: 10, whiteSpace: "nowrap" }}>
+                    {vm.shrines.litCount}/{vm.shrines.total} {t("lit")}
+                  </span>
+                </div>
+                <div style={{ color: "#AAA", fontSize: 9.5, marginTop: 3, lineHeight: 1.4 }}>{vm.shrines.summary}</div>
+                <div style={{ color: "#9DB8A6", fontSize: 9.5, marginTop: 3, lineHeight: 1.4 }}>{SHRINE_RULES}</div>
+                <div style={{ marginTop: 5, display: "flex", flexDirection: "column", gap: 4 }}>
+                  {vm.shrines.list.map(({ shrine, lit, wake }) => (
+                    <div key={shrine.id} style={{ display: "flex", gap: 6, alignItems: "flex-start", fontSize: 9.5, lineHeight: 1.35, color: lit ? "#ECD3A0" : "#777" }}>
+                      <span aria-hidden>{lit ? "🏮" : "🌑"}</span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <b>{shrine.name}</b> — {shrine.zoneName}, {lit ? t("lit") : t("unlit")}
+                        {wake ? ` · 🌅 ${t("you wake here")}` : ""}
+                        <span style={{ display: "block", color: lit ? "#AAA" : "#666" }}>{shrine.lore}</span>
+                      </span>
+                      {lit && !wake && (
+                        <button style={{ ...tabBtn, padding: "5px 10px", fontSize: 10, color: "#E0A458" }}
+                          aria-label={`Wake at the ${shrine.name} after death`}
+                          onClick={() => act(s => { setRespawnShrine(s, shrine.id); })}>
+                          🌅 {t("Wake here")}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                  <button style={{ ...tabBtn, padding: "5px 10px", fontSize: 10, color: vm.shrines.respawnShrine ? "#E0A458" : "#8FBC6A", alignSelf: "flex-start" }}
+                    aria-pressed={!vm.shrines.respawnShrine}
+                    aria-label="Wake in Brindle Plaza after death"
+                    onClick={() => act(s => { setRespawnShrine(s, null); })}>
+                    🌅 {vm.shrines.respawnShrine ? t("Wake in Brindle Plaza instead") : t("You wake in Brindle Plaza")}
+                  </button>
+                </div>
+              </div>
               {vm.factions.map(({ faction, rep, tier, nextTier, nextAt, toNext, howToEarn }) => (
                 <div key={faction.id} style={{ background: "#0E1612", border: "1px solid #263B30", borderRadius: 6, padding: 8, marginBottom: 6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
@@ -837,6 +878,113 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                   </button>
                 </div>
               ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Lantern Shrine dialog: relight / rest / travel / wake choice. Sized
+// for the 844x390 landscape phone: header + one scrolling column,
+// every action a 44px touch target with an accessible name.
+export const ShrineDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ state, setState, forceUpdate, onClose, entity }) => {
+  const shrine = shrineById(entity.id);
+  if (!shrine) return null;
+  const sideways = state.player.sideways;
+  const lit = isShrineLit(sideways, shrine.id);
+  const wakeHere = sideways?.respawnShrine === shrine.id;
+  const lantern = state.player.lantern;
+  const blocker = shrineBlocker(state);
+  const restBlocker = shrineBlocker(state, true);
+  const act = (fn: (s: GameState) => boolean, closeOnSuccess = false) => {
+    let ok = false;
+    setState(s => { ok = fn(s); });
+    forceUpdate();
+    if (ok && closeOnSuccess) onClose();
+  };
+  const actionBtn = (enabled: boolean): React.CSSProperties => ({
+    ...buyBtn, width: "100%", minHeight: 44, textAlign: "left",
+    opacity: enabled ? 1 : 0.55, cursor: enabled ? "pointer" : "not-allowed",
+  });
+  return (
+    <div style={overlayStyle}>
+      <div role="dialog" aria-modal="true" aria-label={`${shrine.name}, lantern shrine in ${shrine.zoneName}`} tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 440px)" }}>
+        <div style={dialogHeader}>
+          <h2 style={dialogTitle}>
+            {lit ? "🏮" : "🌑"} {shrine.name}
+            <span style={{ color: lit ? "#FFD54F" : "#888", fontSize: 10 }}>
+              {" "}· {lit ? t("lit") : t("unlit")} · {sideways?.shrinesLit.length ?? 0}/{LANTERN_SHRINES.length} {t("shrines lit")}
+            </span>
+          </h2>
+          <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
+        </div>
+        <div style={{ ...listStyle, maxHeight: "68vh", padding: 10, display: "flex", flexDirection: "column", gap: 8 }}>
+          <div style={{ color: "#ECD3A0", fontSize: 10.5, lineHeight: 1.45 }}>{shrine.lore}</div>
+          <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45 }}>{SHRINE_RULES}</div>
+          {blocker && (
+            <div role="status" style={{ color: "#FF9800", fontSize: 10, lineHeight: 1.4 }}>⚠️ {blocker}</div>
+          )}
+          {!lit && (
+            <button
+              style={actionBtn(!!lantern?.taught && !!lantern?.lit && !sideways?.inGloom)}
+              aria-label={`Relight the ${shrine.name} with your oath lantern`}
+              onClick={() => act(s => relightShrine(s, shrine.id))}>
+              🏮 {t("Relight with your oath lantern")}
+              {!lantern?.taught
+                ? ` — ${t("speak to the Starter Isle Guide first")}`
+                : !lantern?.lit
+                  ? ` — ${t("your lantern is doused; relight it in the Oaths tab")}`
+                  : ""}
+            </button>
+          )}
+          {lit && (
+            <>
+              <button
+                style={actionBtn(!restBlocker)}
+                aria-label={`Rest at the ${shrine.name}: refill Hitpoints, Oath Radiance, Special Attack and Run Energy. Resting wakes the wilds: ordinary creatures return to their posts.`}
+                onClick={() => act(s => restAtShrine(s, shrine.id), true)}>
+                🛌 {t("Rest")} — {t("Hitpoints")} {Math.ceil(state.player.hp)}/{state.player.maxHp}
+                {" · "}{t("Radiance")} {Math.ceil(state.player.prayer)}/{state.player.maxPrayer}
+                {" · "}{t("Special")} {Math.floor(state.player.specEnergy)}%
+                {" · "}{t("Run")} {Math.floor(state.player.runEnergy)}%
+                <span style={{ display: "block", fontSize: 9, fontWeight: "normal" }}>
+                  ⚠️ {t("Resting wakes the wilds: ordinary creatures return to their posts (bosses do not reset).")}
+                </span>
+              </button>
+              <button
+                style={actionBtn(true)}
+                aria-pressed={wakeHere}
+                aria-label={wakeHere
+                  ? `Wake in Brindle Plaza after death instead of the ${shrine.name}`
+                  : `Wake at the ${shrine.name} after death`}
+                onClick={() => act(s => setRespawnShrine(s, wakeHere ? null : shrine.id))}>
+                {wakeHere
+                  ? `🌅 ${t("You wake here after death — tap to wake in Brindle Plaza instead")}`
+                  : `🌅 ${t("Wake here after death")}`}
+              </button>
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold" }}>
+                🏮 {t("Travel to a lit shrine")}
+              </div>
+              {LANTERN_SHRINES.filter(other => other.id !== shrine.id).map(other => {
+                const otherLit = isShrineLit(sideways, other.id);
+                const warded = shrine.zoneId === "deep_emberwilds";
+                const enabled = otherLit && !blocker && !warded;
+                return (
+                  <button
+                    key={other.id}
+                    style={actionBtn(enabled)}
+                    aria-label={otherLit
+                      ? `Travel to the ${other.name} in ${other.zoneName}`
+                      : `The ${other.name} in ${other.zoneName} is unlit`}
+                    onClick={() => act(s => travelToShrine(s, other.id), true)}>
+                    {otherLit ? "🏮" : "🌑"} {other.name} — {other.zoneName}
+                    {otherLit ? "" : ` (${t("unlit")})`}
+                    {warded && otherLit ? ` (${t("Deep Emberwilds wards block travel out")})` : ""}
+                  </button>
+                );
+              })}
+            </>
           )}
         </div>
       </div>
@@ -1019,6 +1167,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
       if (tutorialStep === 0) {
         lines.push("🧙 Starter Isle Guide: 'Greetings, adventurer! Welcome to Eldmere!'");
         lines.push("🏮 Guide: 'First, your oath lantern. Lit, it lights the dark around you; the Oaths tab (🕯️) douses, relights and places lanterns. A placed lantern reveals paths the gloom hides — the dark grove north-west is good practice.'");
+        lines.push("🏮 Guide: 'And mind the lantern shrines — 13 across Eldmere, the first by the altar north-east of here. Relight one with your lit lantern to rest there, travel shrine to shrine, and wake there after death instead of Brindle. The journal lists them all.'");
         lines.push("🎯 NEXT STEP: Chop down one of the nearby Trees (🌲) to the east to obtain some standard logs.");
         lines.push("I have marked the Tree with a glowing golden target on your map! Speak to me once you have logs in your inventory.");
         advanceTutorialOnce(setState, "npc_guide", tutorialStep);
@@ -2449,6 +2598,19 @@ export const ZoneMapDialog: React.FC<DialogProps> = ({ state, setState, forceUpd
                       </g>
                     );
                   })}
+                  {(() => {
+                    const shrine = shrineInZone(zone.id);
+                    if (!shrine) return null;
+                    const lit = isShrineLit(state.player.sideways, shrine.id);
+                    const cx = shrine.x + 0.5, cy = shrine.y + 0.5;
+                    return (
+                      <g>
+                        <path d={`M ${cx} ${cy - 1} L ${cx + 1} ${cy} L ${cx} ${cy + 1} L ${cx - 1} ${cy} Z`}
+                          fill={lit ? "#FFD54F" : "#555"} stroke="#1A1206" strokeWidth={0.18} />
+                        <title>{`${shrine.name} — ${lit ? "lit" : "unlit"}`}</title>
+                      </g>
+                    );
+                  })()}
                   <circle cx={state.player.tileX + 0.5} cy={state.player.tileY + 0.5} r={0.95} fill="rgba(99,199,178,0.32)" />
                   <circle cx={state.player.tileX + 0.5} cy={state.player.tileY + 0.5} r={0.55} fill="#FFF" stroke="#63C7B2" strokeWidth={0.3} />
                 </svg>
@@ -2463,6 +2625,7 @@ export const ZoneMapDialog: React.FC<DialogProps> = ({ state, setState, forceUpd
                 <span>🔴 Enemy</span>
                 <span>🔵 NPC</span>
                 <span>🟢 Resource</span>
+                <span>🏮 Lantern shrine ({state.player.sideways?.shrinesLit.length ?? 0}/{LANTERN_SHRINES.length} lit)</span>
                 <span style={{ color: "#63C7B2" }}>Tap map to walk</span>
               </div>
             </>
@@ -2489,6 +2652,20 @@ export const ZoneMapDialog: React.FC<DialogProps> = ({ state, setState, forceUpd
                   <div style={{ color: "#CBBFA3", fontSize: 9.5, marginTop: 3 }}>
                     {ZONE_CONNECTIONS[z.id] ?? "Accessible realm region."}
                   </div>
+                  {(() => {
+                    const shrine = shrineInZone(z.id);
+                    if (!shrine) return (
+                      <div style={{ color: "#777", fontSize: 9.5, marginTop: 2 }}>🌑 {t("Expedition arena — no lantern shrine")}</div>
+                    );
+                    const lit = isShrineLit(state.player.sideways, shrine.id);
+                    const wake = state.player.sideways?.respawnShrine === shrine.id;
+                    return (
+                      <div style={{ color: lit ? "#FFD54F" : "#888", fontSize: 9.5, marginTop: 2 }}>
+                        {lit ? "🏮" : "🌑"} {shrine.name} — {lit ? t("lit") : t("unlit")}
+                        {wake ? ` · 🌅 ${t("you wake here")}` : ""}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })

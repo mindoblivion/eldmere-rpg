@@ -5,7 +5,7 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, finishRaidAndReward,
   doAgilityObstacle, pickpocketTarget, crossWildernessDitch, offerBonesAtPohAltar,
-  handlePlayerDeath, mitigatePlayerDamage, eatBestFood, claimLanternSecrets,
+  handlePlayerDeath, mitigatePlayerDamage, eatBestFood, claimLanternSecrets, tickSideways,
   markLanternReveal
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
@@ -144,7 +144,8 @@ export function gameTick(state: GameState): string | null {
     for (const d of state.dangerTiles) {
       if (state.tick >= d.explodeTick) {
         // Danger tile detonates!
-        if (player.tileX === d.x && player.tileY === d.y) {
+        if (player.tileX === d.x && player.tileY === d.y
+            && state.tick >= (state.shrineProtectionUntilTick ?? 0)) {
           // A telegraphed hit must never one-shot the hero: a dodging player
           // lives, and a careless one still loses most of their health.
           let dmg = Math.min(d.damage, Math.max(3, Math.floor(player.maxHp * 0.45)));
@@ -156,6 +157,7 @@ export function gameTick(state: GameState): string | null {
             dmg = mitigatePlayerDamage(player, dmg, d.label.includes("Dragonfire") ? "fire" : undefined);
             addChat(state, `💥 ${d.sourceNpcName}'s ${d.label} struck you for ${dmg} damage!`, "#FF1744");
           }
+          if (dmg > 0) state.lastPlayerDamageTick = state.tick;
           player.hp = Math.max(0, player.hp - dmg);
           soundEngine.playHitSound(false, true);
           addHitsplat(state, player.tileX, player.tileY, dmg);
@@ -213,6 +215,10 @@ export function gameTick(state: GameState): string | null {
   // Lantern secrets claim on the tile the hero ends the tick on
   // (idempotent; a full bag leaves the secret for later).
   claimLanternSecrets(state);
+
+  // Step Sideways: gloom secret claims, Hollow Echo pressure/spawns
+  // while in the Gloom, pressure decay while back in the waking world.
+  tickSideways(state);
 
   // Combat: player attacks target
   if (state.combatTargetId) {
@@ -291,6 +297,17 @@ export function gameTick(state: GameState): string | null {
       }
     }
   }
+
+  // Gloom aggro cap set: nearest 3 aggressive combat creatures in
+  // notice range may chase; the rest hold off (research density rule).
+  const gloomChaserIds: Set<string> | null = player.sideways?.inGloom
+    ? new Set(state.entities
+        .filter(e => !e.isDead && e.isCombatNpc && e.aggressive
+          && dist(player.tileX, player.tileY, e.tileX, e.tileY) <= Math.max(e.aggroRange, 3))
+        .sort((a, b) => dist(player.tileX, player.tileY, a.tileX, a.tileY)
+          - dist(player.tileX, player.tileY, b.tileX, b.tileY))
+        .slice(0, 3).map(e => e.id))
+    : null;
 
   // NPC AI: Boss abilities, aggression, attacks, wandering, respawns
   const spawnedMinions: WorldEntity[] = [];
@@ -647,10 +664,16 @@ export function gameTick(state: GameState): string | null {
     // used to stand still and die). Ranged/magic creatures keep distance.
     const engaged = state.combatTargetId === npc.id;
     const npcRange = npc.attackRange ?? ((npc.attackStyle === "RANGED" || npc.attackStyle === "MAGIC") ? 4 : 1);
-    if (player.hp > 0 && (engaged || (config.aggressive && d <= (config.aggroRange ?? 3)))) {
+    // Gloom aggro cap (research): at most 3 creatures actively chase
+    // in the Gloom; the hero's own target and Hollow Echoes always may.
+    const gloomAggroCapped = !!player.sideways?.inGloom && !engaged
+      && !(npc as any).hollowEchoTier && gloomChaserIds !== null
+      && !gloomChaserIds.has(npc.id);
+    if (player.hp > 0 && !gloomAggroCapped && (engaged || (config.aggressive && d <= (config.aggroRange ?? 3)))) {
       if (d > npcRange) {
-        // Move toward player
-        if (state.tick % 2 === 0) {
+        // Move toward player. Hollow Echoes move 3 tiles per 4 ticks
+        // (research hunter speed: gains on a dawdler, escapable at a run).
+        if ((npc as any).hollowEchoTier ? state.tick % 4 !== 0 : state.tick % 2 === 0) {
           const dx = Math.sign(player.tileX - npc.tileX);
           const dy = Math.sign(player.tileY - npc.tileY);
           const nx = npc.tileX + dx, ny = npc.tileY + dy;
