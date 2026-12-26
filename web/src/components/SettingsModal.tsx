@@ -37,10 +37,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
 
   return (
     <div style={overlayStyle}>
-      <div style={modalStyle}>
+      <div role="dialog" aria-modal="true" aria-label={t("Game Options")} tabIndex={-1} autoFocus style={modalStyle}>
         {/* Header */}
         <div style={headerStyle}>
-          <span style={{ fontSize: 18 }}>⚙️ {t("Game Options")}</span>
+          <h2 style={{ fontSize: 18 }}>⚙️ {t("Game Options")}</h2>
           <button style={closeButtonStyle} onClick={onClose} aria-label="Close">✕</button>
         </div>
 
@@ -51,6 +51,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
             {tabs.map(tab => (
               <button
                 key={tab.id}
+                aria-pressed={activeTab === tab.id}
                 onClick={() => setActiveTab(tab.id)}
                 style={{
                   ...tabButtonStyle,
@@ -74,8 +75,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
               <div>
                 <h3 style={sectionTitleStyle}>{t("Video & Quality Settings")}</h3>
                 <div style={controlRowStyle}>
-                  <label style={labelStyle}>{t("Player Display Name:")}</label>
+                  <label htmlFor="eld-settings-name" style={labelStyle}>{t("Player Display Name:")}</label>
                   <input
+                    id="eld-settings-name"
                     type="text"
                     value={settings.playerName}
                     onChange={(e) => updateSetting(s => { s.playerName = e.target.value; })}
@@ -85,7 +87,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={controlRowStyle}>
-                  <label style={labelStyle}>{t("Video Quality Level:")}</label>
+                  <div style={labelStyle}>{t("Video Quality Level:")}</div>
                   {/* A narrow pane wraps the row. Four squeezed buttons cut the
                       word ULTRA in half; a whole button on row two does not. */}
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -93,6 +95,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       <button
                         key={quality}
                         data-quality={quality}
+                        aria-pressed={settings.videoQuality === quality}
                         onClick={() => updateSetting(s => { s.videoQuality = quality; })}
                         style={{
                           ...buttonStyle,
@@ -109,7 +112,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Custom Screen Filter:")}</label>
+                  <div style={labelStyle}>{t("Custom Screen Filter:")}</div>
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                     {([
                       { id: "none", name: "Normal (3D Dynamic)" },
@@ -119,6 +122,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     ] as const).map(filter => (
                       <button
                         key={filter.id}
+                        aria-pressed={settings.screenFilter === filter.id}
                         onClick={() => updateSetting(s => { s.screenFilter = filter.id; })}
                         style={{
                           ...buttonStyle,
@@ -133,10 +137,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Reduce Motion:")}</label>
+                  <div style={labelStyle}>{t("Reduce Motion:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.reduceMotion = true; })}
+                      aria-pressed={settings.reduceMotion} onClick={() => updateSetting(s => { s.reduceMotion = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.reduceMotion ? "#2E7D32" : "#2e251f",
@@ -146,7 +150,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.reduceMotion = false; })}
+                      aria-pressed={!settings.reduceMotion} onClick={() => updateSetting(s => { s.reduceMotion = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.reduceMotion ? "#1565C0" : "#2e251f",
@@ -162,10 +166,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Show FPS:")}</label>
+                  <div style={labelStyle}>{t("Show FPS:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.showFps = true; })}
+                      aria-pressed={settings.showFps} onClick={() => updateSetting(s => { s.showFps = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.showFps ? "#2E7D32" : "#2e251f",
@@ -175,7 +179,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.showFps = false; })}
+                      aria-pressed={!settings.showFps} onClick={() => updateSetting(s => { s.showFps = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.showFps ? "#1565C0" : "#2e251f",
@@ -191,11 +195,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Text size:")}</label>
+                  <div style={labelStyle}>{t("Text size:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     {TEXT_SCALES.map(scale => (
                       <button
                         key={scale}
+                        aria-pressed={settings.textScale === scale}
                         onClick={() => updateSetting(s => { s.textScale = scale; })}
                         style={{
                           ...buttonStyle,
@@ -213,10 +218,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </div>
 
                 <div style={{ ...controlRowStyle, marginTop: 16 }}>
-                  <label style={labelStyle}>{t("Battery saver:")}</label>
+                  <div style={labelStyle}>{t("Battery saver:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.batterySaver = true; })}
+                      aria-pressed={settings.batterySaver} onClick={() => updateSetting(s => { s.batterySaver = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.batterySaver ? "#2E7D32" : "#2e251f",
@@ -226,7 +231,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.batterySaver = false; })}
+                      aria-pressed={!settings.batterySaver} onClick={() => updateSetting(s => { s.batterySaver = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.batterySaver ? "#1565C0" : "#2e251f",
@@ -246,7 +251,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </p>
 
                 <div style={{ marginTop: 24, borderTop: "1px solid #42372A", paddingTop: 12 }}>
-                  <label style={{ ...labelStyle, color: "#FF4444" }}>{t("⚠️ Reset Character State:")}</label>
+                  <div style={{ ...labelStyle, color: "#FF4444" }}>{t("⚠️ Reset Character State:")}</div>
                   <p style={{ fontSize: 9, color: "#9E8F80", margin: "2px 0 6px 0" }}>
                     {t("Permanently wipe your adventurer save, items, equipment, and levels to start fresh.")}
                   </p>
@@ -283,6 +288,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     type="range"
                     min="0"
                     max="100"
+                    aria-label={t("Music Volume")}
                     value={settings.volumeMusic}
                     onChange={(e) => updateSetting(s => { s.volumeMusic = parseInt(e.target.value); })}
                     style={sliderStyle}
@@ -298,6 +304,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     type="range"
                     min="0"
                     max="100"
+                    aria-label={t("SFX Volume")}
                     value={settings.volumeSfx}
                     onChange={(e) => updateSetting(s => { s.volumeSfx = parseInt(e.target.value); })}
                     style={sliderStyle}
@@ -356,8 +363,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                     }} />
                   </label>
                   {fileMsg && (
-                    <p style={{ fontSize: 10, color: fileMsg.startsWith(t("Save copied")) ? "#8BC34A" : "#FF8A80", margin: 0 }}>
-                      {fileMsg}
+                    <p role="status" style={{ fontSize: 10, color: fileMsg.startsWith(t("Save copied")) ? "#8BC34A" : "#FF8A80", margin: 0 }}>
+                      {fileMsg.startsWith(t("Save copied")) ? "✓ " : "⚠ "}{fileMsg}
                     </p>
                   )}
                   {hasSaveBackup() && (
@@ -412,10 +419,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                 </p>
 
                 <div style={{ ...controlRowStyle, marginBottom: 10 }}>
-                  <label style={labelStyle}>{t("Auto-eat:")}</label>
+                  <div style={labelStyle}>{t("Auto-eat:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
                     <button
-                      onClick={() => updateSetting(s => { s.autoEat = true; })}
+                      aria-pressed={settings.autoEat} onClick={() => updateSetting(s => { s.autoEat = true; })}
                       style={{
                         ...buttonStyle,
                         background: settings.autoEat ? "#2E7D32" : "#2e251f",
@@ -425,7 +432,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       {t("ON")}
                     </button>
                     <button
-                      onClick={() => updateSetting(s => { s.autoEat = false; })}
+                      aria-pressed={!settings.autoEat} onClick={() => updateSetting(s => { s.autoEat = false; })}
                       style={{
                         ...buttonStyle,
                         background: !settings.autoEat ? "#1565C0" : "#2e251f",
@@ -482,6 +489,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                         </div>
                         <div style={{ alignSelf: "center" }}>
                           <button
+                            aria-pressed={enabled}
+                            aria-label={`${t(plugin.title)}: ${enabled ? t("ACTIVE") : t("DISABLED")}`}
                             onClick={() => updateSetting(s => {
                               const key = plugin.id as keyof typeof settings.plugins;
                               s.plugins[key] = !enabled;
@@ -568,6 +577,7 @@ const sidebarStyle: React.CSSProperties = {
 };
 
 const tabButtonStyle: React.CSSProperties = {
+  minHeight: 44,
   border: "1px solid transparent",
   borderRadius: 4,
   padding: "8px 10px",
@@ -617,10 +627,10 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 4,
   fontSize: 11,
   fontFamily: "monospace",
-  outline: "none",
 };
 
 const buttonStyle: React.CSSProperties = {
+  minHeight: 44,
   border: "1.5px solid #5a4a3a",
   color: "#FFF",
   padding: "5px 10px",
@@ -628,7 +638,6 @@ const buttonStyle: React.CSSProperties = {
   fontSize: 10,
   fontWeight: "bold",
   cursor: "pointer",
-  outline: "none",
 };
 
 const sliderContainerStyle: React.CSSProperties = {
@@ -643,7 +652,6 @@ const sliderStyle: React.CSSProperties = {
   background: "#120D0A",
   height: 5,
   borderRadius: 3,
-  outline: "none",
   cursor: "pointer",
 };
 
@@ -666,6 +674,7 @@ const socialLinkBtnStyle: React.CSSProperties = {
   borderRadius: 4,
   cursor: "pointer",
   minWidth: 105,
+  minHeight: 44,
   textAlign: "center",
 };
 
@@ -687,6 +696,7 @@ const pluginToggleBtnStyle: React.CSSProperties = {
   borderRadius: 4,
   cursor: "pointer",
   minWidth: 70,
+  minHeight: 44,
   textAlign: "center",
 };
 
@@ -699,6 +709,7 @@ const footerStyle: React.CSSProperties = {
 };
 
 const saveButtonStyle: React.CSSProperties = {
+  minHeight: 44,
   background: "#5A4833",
   border: "1.5px solid #FFEE33",
   color: "#FFEE33",

@@ -90,6 +90,11 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
       onClick={onClose}
     >
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="Hero Style and Wardrobe"
+        tabIndex={-1}
+        autoFocus
         onClick={e => e.stopPropagation()}
         style={{
           width: "min(94vw, 560px)",
@@ -107,10 +112,10 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, borderBottom: "1px solid #4A3A2A", paddingBottom: 6, flex: "0 0 auto" }}>
-          <span style={{ color: "#FFD700", fontWeight: "bold", fontSize: 14 }}>🪞 Hero Style &amp; Wardrobe</span>
+          <h2 style={{ color: "#FFD700", fontWeight: "bold", fontSize: 14 }}>🪞 Hero Style &amp; Wardrobe</h2>
           <button
             onClick={onClose}
-            aria-label="Close"
+            aria-label="Close Hero Style and Wardrobe"
             style={{
               background: "#4A2C22",
               color: "#FFF",
@@ -156,6 +161,7 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
             {HAIR_STYLES.map(s => (
               <button
                 key={s.id}
+                aria-pressed={app.hairStyle === s.id}
                 onClick={() => applyChange({ hairStyle: s.id })}
                 style={{
                   padding: "6px 10px", minHeight: 44,
@@ -183,6 +189,7 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Hair ${c.name}`}
+                aria-pressed={app.hairColor === c.hex}
                 onClick={() => applyChange({ hairColor: c.hex })}
                 style={{
                   width: 44,
@@ -191,8 +198,10 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                   background: c.hex,
                   cursor: "pointer",
                   border: app.hairColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.hairColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
@@ -206,6 +215,7 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Skin ${c.name}`}
+                aria-pressed={app.skinColor === c.hex}
                 onClick={() => applyChange({ skinColor: c.hex })}
                 style={{
                   width: 44,
@@ -214,8 +224,10 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                   background: c.hex,
                   cursor: "pointer",
                   border: app.skinColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.skinColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
@@ -229,6 +241,7 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Outfit ${c.name}`}
+                aria-pressed={app.outfitColor === c.hex}
                 onClick={() => applyChange({ outfitColor: c.hex })}
                 style={{
                   width: 44,
@@ -237,8 +250,10 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                   background: c.hex,
                   cursor: "pointer",
                   border: app.outfitColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.outfitColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
@@ -252,6 +267,7 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                 key={c.hex}
                 title={c.name}
                 aria-label={`Trim ${c.name}`}
+                aria-pressed={app.trimColor === c.hex}
                 onClick={() => applyChange({ trimColor: c.hex })}
                 style={{
                   width: 44,
@@ -260,8 +276,10 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
                   background: c.hex,
                   cursor: "pointer",
                   border: app.trimColor === c.hex ? "2.5px solid #FFD700" : "1.5px solid #666",
+                  color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                  textShadow: "0 1px 2px #000, 0 0 3px #000",
                 }}
-              />
+              >{app.trimColor === c.hex ? "✓" : ""}</button>
             ))}
           </div>
         </div>
@@ -278,7 +296,7 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
             minHeight: 48, flex: "0 0 auto", marginTop: 8,
             padding: "9px 0",
             borderRadius: 7,
-            background: "linear-gradient(180deg, #4CAF50 0%, #2E7D32 100%)",
+            background: "linear-gradient(180deg, #2E7D32 0%, #1B5E20 100%)",
             color: "#FFF",
             fontWeight: "bold",
             fontSize: 12,

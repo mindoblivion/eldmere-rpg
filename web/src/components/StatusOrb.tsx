@@ -41,7 +41,8 @@ export const StatusOrb: React.FC<Props> = ({
       title={tooltip}
       role={onClick ? "button" : undefined}
       tabIndex={onClick ? 0 : undefined}
-      aria-label={tooltip}
+      aria-label={tooltip ? `${tooltip}: ${currentVal} of ${maxVal}${low ? ", low" : ""}` : `${currentVal} of ${maxVal}`}
+      aria-pressed={isActive === undefined ? undefined : isActive}
       onKeyDown={onClick ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onClick(); } } : undefined}
       style={{
         width: hit,

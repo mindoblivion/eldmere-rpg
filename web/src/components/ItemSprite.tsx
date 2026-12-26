@@ -79,6 +79,7 @@ const CREATURE_ALIASES: Record<string, string> = {
   skeleton: "armored_skeleton",
   cave_bat: "bat",
   boss_grimjaw: "goblin",
+  boss_snagtooth: "goblin",
   boss_malakor: "armored_skeleton",
 };
 const PROGRESSION = new Set(["health", "leaf", "star", "blue_gem", "key", "treasure_map", "treasure_chest", "skull", "crown", "settings_gear", "quest_alert"]);

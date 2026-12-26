@@ -70,7 +70,7 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
           {(() => {
             const targetId = activeObjective(state)?.targetEntityId;
             if (!targetId) return null;
-            const target = state.entities.find(e => e.id === targetId && !e.isDead);
+            const target = state.entities.find(e => (e.id === targetId || e.type === targetId) && !e.isDead);
             if (!target) return null;
             const qx = 4 + target.tileX * scale;
             const qy = 4 + target.tileY * scale;

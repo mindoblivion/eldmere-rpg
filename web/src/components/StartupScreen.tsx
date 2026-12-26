@@ -375,7 +375,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           }
           .eld-lore, .eld-emblem, .eld-divider, .eld-tagline { display: none !important; }
           .eld-title { font-size: 25px !important; letter-spacing: 3px !important; }
-          .eld-subtitle { font-size: 8px !important; letter-spacing: 3px !important; margin-top: 4px !important; }
+          .eld-subtitle { font-size: 9px !important; letter-spacing: 3px !important; margin-top: 4px !important; }
           .eld-creator {
             flex: 1 1 auto !important; max-width: none !important; width: auto !important;
             max-height: calc(100dvh - 12px) !important;
@@ -399,7 +399,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
             display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important;
           }
           .eld-class { padding: 6px 8px !important; min-height: 44px !important; }
-          .eld-class-desc { font-size: 8.5px !important; }
+          .eld-class-desc { font-size: 9px !important; }
           .eld-class-origin { display: none !important; }
           .eld-selected-pill { position: absolute; top: 5px; right: 6px; margin-top: 0 !important; }
         }
@@ -415,7 +415,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
       />
 
       {/* Warm aura behind the title, so the art reads as lit from the hearth */}
-      <div className="eld-aurora" style={auroraStyle} />
+      <div className="eld-aurora" aria-hidden="true" style={auroraStyle} />
 
       {/* Dynamic Animated Ember Canvas */}
       <canvas
@@ -432,7 +432,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
       />
 
       {/* Dark Vignette Overlay for Cinematic Contrast */}
-      <div style={vignetteOverlayStyle} />
+      <div aria-hidden="true" style={vignetteOverlayStyle} />
 
       {/* Top Bar with Settings and World Indicator */}
       <div className="eld-topbar" style={topBarStyle}>
@@ -500,14 +500,14 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         <div className="eld-creator" style={creatorBoxStyle}>
           <div className="eld-creator-head" style={creatorHeaderStyle}>
             <span style={{ fontSize: 16 }}>📜</span>
-            <span style={creatorTitleStyle}>{showingSaved ? "WELCOME BACK" : t("CREATE YOUR HERO")}</span>
+            <h2 style={creatorTitleStyle}>{showingSaved ? "WELCOME BACK" : t("CREATE YOUR HERO")}</h2>
             <span style={{ fontSize: 16 }}>🗡️</span>
           </div>
 
           {/* Pinned live preview: OUTSIDE the scrolling fields, so the hero
               is visible on every creator step (and on the continue screen,
               where it shows the saved hero) while options are chosen. */}
-          <div className="eld-preview" data-hero-preview aria-live="polite" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14,
+          <div className="eld-preview" data-hero-preview role="region" aria-label="Hero preview" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14,
             background: "radial-gradient(90% 120% at 50% 0%, rgba(255,180,80,0.14), rgba(0,0,0,0.45) 70%)",
             border: "1px solid #5A442E", borderRadius: 8, padding: "8px 10px", marginBottom: 10 }}>
             <div className="eld-preview-figure">
@@ -540,9 +540,9 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
             </div>
           )}
           {creatingNew && (
-          <div role="tablist" aria-label="Character creation steps" style={{ display: "flex", gap: 4, marginBottom: 10 }}>
+          <div role="group" aria-label="Character creation steps" style={{ display: "flex", gap: 4, marginBottom: 10 }}>
             {CREATOR_STEPS.map((label, i) => (
-              <button key={label} type="button" role="tab" aria-selected={creatorStep === i}
+              <button key={label} type="button" aria-pressed={creatorStep === i} aria-current={creatorStep === i ? "step" : undefined}
                 onClick={() => setCreatorStep(i)}
                 style={{ flex: 1, minHeight: 44, borderRadius: 6, cursor: "pointer", fontSize: 9, fontWeight: 900, letterSpacing: 0.4,
                   background: creatorStep === i ? "#6B4F31" : "#140F0B",
@@ -556,8 +556,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
 
           {creatingNew && creatorStep === 0 && (
           <div style={{ marginBottom: 12 }}>
-            <label style={labelStyle}>{t("SELECT STARTER COMBAT DISCIPLINE:")}</label>
-            <div className="eld-class-list" style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            <div id="eld-class-label" style={labelStyle}>{t("SELECT STARTER COMBAT DISCIPLINE:")}</div>
+            <div className="eld-class-list" role="group" aria-labelledby="eld-class-label" style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               {CLASS_OPTIONS.map((opt) => {
                 const isSelected = selectedClass === opt.id;
                 return (
@@ -612,8 +612,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                 🎲 Randomize
               </button>
             </div>
-            <label style={labelStyle}>HAIR STYLE:</label>
-            <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 8 }}>
+            <div id="eld-hair-label" style={labelStyle}>HAIR STYLE:</div>
+            <div role="group" aria-labelledby="eld-hair-label" style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 8 }}>
               {HAIR_STYLES.map((s) => (
                 <button key={s.id} type="button" aria-pressed={appearance.hairStyle === s.id}
                   onClick={() => setAppearance((a) => ({ ...a, hairStyle: s.id }))}
@@ -621,26 +621,30 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                     background: appearance.hairStyle === s.id ? "#8B5E2A" : "#2D2218",
                     color: appearance.hairStyle === s.id ? "#FFD700" : "#DDD",
                     border: appearance.hairStyle === s.id ? "1.5px solid #FFD700" : "1px solid #4A3A2A" }}>
-                  {s.label}
+                  {appearance.hairStyle === s.id ? "✓ " : ""}{s.label}
                 </button>
               ))}
             </div>
             {([["hairColor","HAIR COLOR"],["skinColor","SKIN TONE"],["outfitColor","OUTFIT DYE"],["trimColor","TRIM DYE"]] as const).map(([key, label]) => (
               <div key={key} style={{ marginBottom: 8 }}>
-                <label style={labelStyle}>{label}:</label>
-                <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                <div id={`eld-swatch-${key}`} style={labelStyle}>{label}:</div>
+                <div role="group" aria-labelledby={`eld-swatch-${key}`} style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
                   {SWATCHES[key].map(([name, hex]) => (
                     <button key={hex} type="button" title={name} aria-label={`${label} ${name}`}
                       aria-pressed={appearance[key] === hex}
                       onClick={() => setAppearance((a) => ({ ...a, [key]: hex }))}
                       style={{ width: 44, height: 44, borderRadius: "50%", background: hex, cursor: "pointer",
-                        border: appearance[key] === hex ? "3px solid #FFD700" : "1.5px solid #666" }} />
+                        border: appearance[key] === hex ? "3px solid #FFD700" : "1.5px solid #666",
+                        color: "#FFF", fontSize: 16, fontWeight: 900, lineHeight: 1,
+                        textShadow: "0 1px 2px #000, 0 0 3px #000" }}>
+                      {appearance[key] === hex ? "✓" : ""}
+                    </button>
                   ))}
                 </div>
               </div>
             ))}
-            <label style={labelStyle}>{t("CHOOSE YOUR CREST / AVATAR:")}</label>
-            <div style={avatarRowStyle}>
+            <div id="eld-crest-label" style={labelStyle}>{t("CHOOSE YOUR CREST / AVATAR:")}</div>
+            <div role="group" aria-labelledby="eld-crest-label" style={avatarRowStyle}>
               {AVATAR_OPTIONS.map((opt) => {
                 const isSelected = selectedEmoji === opt.emoji;
                 return (
@@ -1071,7 +1075,6 @@ const inputStyle: React.CSSProperties = {
   borderRadius: 6,
   fontSize: 11,
   fontFamily: "monospace",
-  outline: "none",
   textAlign: "left",
   boxShadow: "inset 0 2px 6px rgba(0,0,0,0.6)",
 };
@@ -1091,7 +1094,6 @@ const avatarBtnStyle: React.CSSProperties = {
   display: "flex",
   alignItems: "center",
   justifyContent: "center",
-  outline: "none",
   transition: "transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease",
 };
 
@@ -1118,7 +1120,6 @@ const classCardStyle: React.CSSProperties = {
   cursor: "pointer",
   transition: "transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease",
   position: "relative",
-  outline: "none",
 };
 
 const classTitleStyle: React.CSSProperties = {
