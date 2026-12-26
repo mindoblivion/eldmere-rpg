@@ -53,6 +53,9 @@
          Dense rows scroll horizontally where they already did. */
       @media (pointer: coarse) {
         button { min-height: 44px; min-width: 44px; touch-action: manipulation; }
+        /* Div-based controls (creator class cards, status orbs) get the
+           same 44px floor as real buttons. */
+        [role="button"] { min-height: 44px; min-width: 44px; touch-action: manipulation; }
         input, select, textarea { min-height: 44px; }
         input[type="range"] { min-height: 44px; }
       }
@@ -60,8 +63,34 @@
          so tabs must keep their natural width. Without this they shrink to
          ~50px and their labels overlap unreadably (Dec 25 playtest). */
       [role="dialog"][aria-label="Treasure Album"] button { flex: 0 0 auto; }
-      button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
-        outline: 2px solid #FFD700; outline-offset: 1px;
+      /* One visible keyboard focus everywhere. !important beats the inline
+         outline:none several legacy style objects still carry; the dark
+         outer ring keeps the gold visible on parchment as well as pine. */
+      button:focus-visible, input:focus-visible, select:focus-visible,
+      textarea:focus-visible, a:focus-visible, [tabindex]:focus-visible,
+      [role="button"]:focus-visible {
+        outline: 3px solid #FFD700 !important; outline-offset: 1px;
+        box-shadow: 0 0 0 5px rgba(0,0,0,0.85) !important;
+      }
+      /* A dialog container takes programmatic focus on open so screen
+         readers announce its label; it is not itself a control, so it
+         gets no ring (its first Tab stop does). */
+      [role="dialog"]:focus { outline: none; }
+      @media (forced-colors: active) {
+        button:focus-visible, input:focus-visible, [tabindex]:focus-visible,
+        [role="button"]:focus-visible { outline-color: Highlight !important; box-shadow: none !important; }
+      }
+      /* Reduced motion, globally: every CSS animation/transition in the
+         creator, HUD and dialogs stops, not just the ones each component
+         remembered to guard. Canvas motion is gated separately in JS
+         (settings.reduceMotion / particleCount / lootBeam). */
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
       }
     </style>
   </head>
