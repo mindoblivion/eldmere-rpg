@@ -1,7 +1,7 @@
 import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { GameState, WorldEntity, PlayerAppearance } from "./engine";
 import { activeObjective } from "./storyEngine";
-import { findPath, addChat } from "./engine";
+import { findPath, addChat, tutorialObjectiveEntityId, tutorialObjectiveTarget, tutorialObjectiveActTarget } from "./engine";
 import { DEPLETION_RESPAWN_TICKS } from "./tick";
 import { getItem } from "./data/items";
 import { SKILLS } from "./data/gameConfig";
@@ -2586,6 +2586,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     items: any[];
   } | null>(null);
   const xpDropsRef = useRef<{ id: number; text: string; createdAt: number }[]>([]);
+  // "Walk to Goal" arrival action (tutorial): armed when a path ends
+  // beside the objective target, fired once per sub-target on arrival.
+  const goalWalkRef = useRef<{ step: number; actedFor: string | null; retries: number } | null>(null);
+  const prevPathRef = useRef<{ x: number; y: number }[] | null>(null);
+  const prevTileRef = useRef<{ x: number; y: number } | null>(null);
   const prevSkillsXpRef = useRef<Record<string, number> | null>(null);
   const nextDropIdRef = useRef(1);
 
@@ -2641,15 +2646,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   let activeTargetId: string | null = null;
   const player = state.player;
   if (state.zoneId === "starter_isle") {
-    const step = player.tutorialStep ?? 0;
-    if (step === 0) activeTargetId = "tut_guide";
-    else if (step === 1) activeTargetId = "tut_tree_1";
-    else if (step === 2) activeTargetId = "tut_fish_spot";
-    else if (step === 3) activeTargetId = "tut_copper_rock";
-    else if (step === 4) activeTargetId = "tut_anvil";
-    else if (step === 5) activeTargetId = "tut_combat";
-    else if (step === 6) activeTargetId = "tut_rat_1";
-    else if (step >= 7) activeTargetId = "tut_dock";
+    activeTargetId = tutorialObjectiveEntityId(state);
   } else if (state.zoneId === "brindle_mainland") {
     activeTargetId = activeObjective(state)?.targetEntityId ?? null;
   } else if (state.zoneId === "skeleton_crypt") {
@@ -2659,6 +2656,80 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   } else if (state.zoneId === "grimjaw_lair") {
     activeTargetId = "boss_grimjaw_1";
   }
+
+  // Walk-to-Goal completes the tutorial objective, not just the walk.
+  // The Hud button only sets a path; this watches for a path that ends
+  // beside the objective target (or a Walk press while already beside
+  // it, which sets an empty path) and acts on arrival — talk, chop,
+  // fish, cook, mine, smelt, forge, fight, board — via the same
+  // onEntityClick a direct tap uses. Sub-targets within a step chain
+  // (fish -> range, copper -> tin -> furnace); a new step needs a new
+  // Walk press, and a deliberate walk elsewhere cancels.
+  useEffect(() => {
+    const objective = tutorialObjectiveTarget(state);
+    const step = state.player.tutorialStep ?? 0;
+    const pathChanged = prevPathRef.current !== state.path;
+    prevPathRef.current = state.path;
+    const tileChanged = !prevTileRef.current
+      || prevTileRef.current.x !== state.player.tileX
+      || prevTileRef.current.y !== state.player.tileY;
+    prevTileRef.current = { x: state.player.tileX, y: state.player.tileY };
+    if (!objective) { goalWalkRef.current = null; return; }
+    const dObj = Math.max(
+      Math.abs(state.player.tileX - objective.tileX),
+      Math.abs(state.player.tileY - objective.tileY),
+    );
+    const acting = state.skillingTargetId === objective.id
+      || state.combatTargetId === objective.id;
+    if (state.path.length > 0) {
+      const last = state.path[state.path.length - 1];
+      const destBesideObjective = Math.max(
+        Math.abs(last.x - objective.tileX), Math.abs(last.y - objective.tileY)) <= 1;
+      if (destBesideObjective) {
+        if (!goalWalkRef.current || goalWalkRef.current.step !== step) {
+          goalWalkRef.current = { step, actedFor: null, retries: 0 };
+        }
+      } else if (pathChanged) {
+        goalWalkRef.current = null; // deliberate walk elsewhere cancels
+      }
+    } else if (pathChanged && !tileChanged && dObj <= 1 && !acting) {
+      // Walk pressed while already beside the target: empty path.
+      if (!goalWalkRef.current || goalWalkRef.current.step !== step) {
+        goalWalkRef.current = { step, actedFor: null, retries: 0 };
+      } else if (goalWalkRef.current.actedFor === objective.id && !objective.depleted) {
+        goalWalkRef.current.actedFor = null; // explicit re-press re-acts
+      }
+    }
+    const armed = goalWalkRef.current;
+    if (!armed) return;
+    if (armed.step !== step) { goalWalkRef.current = null; return; }
+    // Combat must not hijack a goal walk: auto-retaliate against a
+    // non-objective (the Giant rat en route) is cleared, and the walk
+    // or action below resumes. The rat may still nip; it cannot divert.
+    if (state.combatTargetId && state.combatTargetId !== objective.id) {
+      setState(s => { s.combatTargetId = null; });
+    }
+    if (acting) { armed.actedFor = objective.id; return; }
+    if (armed.actedFor === objective.id) {
+      // Once per sub-target: no dialogue re-open loop. Exception: the
+      // marked node depleted before yielding (tree fell, no logs) —
+      // act on its stand-in instead of stalling.
+      const standIn = objective.depleted ? tutorialObjectiveActTarget(state) : null;
+      if (!standIn || standIn.id === objective.id
+          || state.skillingTargetId === standIn.id || state.path.length > 0) return;
+      onEntityClick(standIn);
+      return;
+    }
+    if (state.path.length > 0) return; // still walking there
+    if (tileChanged && dObj > 1 && armed.actedFor !== null) {
+      goalWalkRef.current = null; // manual step away cancels the chain
+      return;
+    }
+    if (dObj > 1 && ++armed.retries > 60) { goalWalkRef.current = null; return; }
+    armed.actedFor = objective.id;
+    const actTarget = tutorialObjectiveActTarget(state) ?? objective;
+    onEntityClick(actTarget);
+  });
 
   const draw = useCallback(() => {
     const canvas = canvasRef.current;
@@ -3868,6 +3939,19 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const hit = screenToTile(e.clientX, e.clientY);
     if (!hit) return;
     const { tx, ty } = hit;
+
+    // Centre-tap prioritises the tutorial objective: tapping the hero's
+    // own tile (where the Guide, a rat or the bank booth also stand)
+    // used to re-open Guide dialogue or start a fight instead of
+    // heading for the marked goal. A deliberate tap on a distant
+    // entity still does what it says.
+    const objective = tutorialObjectiveTarget(state);
+    const centreTap = Math.max(
+      Math.abs(tx - state.player.tileX), Math.abs(ty - state.player.tileY)) <= 1;
+    if (objective && centreTap) {
+      onEntityClick(tutorialObjectiveActTarget(state) ?? objective);
+      return;
+    }
 
     const clickedEntity = state.entities.find(en => !en.isDead && en.tileX === tx && en.tileY === ty);
     if (clickedEntity) { onEntityClick(clickedEntity); return; }

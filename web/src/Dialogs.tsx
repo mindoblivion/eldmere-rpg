@@ -105,6 +105,9 @@ const closeBtn: React.CSSProperties = {
 const tabBtn: React.CSSProperties = {
   padding: "5px 12px", minHeight: 44, border: "1px solid #263B30", background: "#121C17",
   color: "#CBBFA3", fontSize: 10.5, cursor: "pointer", borderRadius: 6,
+  // Tab rows scroll sideways instead of squeezing labels into each other
+  // (playtest Dec 25: Treasure Album tabs overlapped unreadably on phone).
+  flexShrink: 0, whiteSpace: "nowrap",
 };
 
 const activeTabBtn: React.CSSProperties = {
@@ -612,8 +615,8 @@ export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forc
   );
 };
 
-export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
-  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles">("quests");
+export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" | "codex" }> = ({ state, setState, forceUpdate, onClose, initialTab }) => {
+  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles">(initialTab ?? "quests");
   const vm = journalViewModel(state);
   const act = (fn: (s: GameState) => void) => { setState(fn); forceUpdate(); };
   const statusColor = (st: string) =>
@@ -666,21 +669,24 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
       <div style={{ ...dialogStyle, width: "min(94vw, 440px)" }}>
         <div style={dialogHeader}>
           <span style={dialogTitle}>
-            📜 {t("Quest Journal")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} QP</span>
+            📜 {t("Quest Journal")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>⭐ {state.player.questPoints ?? 0} {t("Quest Points")}</span>
             {vm.guild.current && <span style={{ color: "#E040FB", fontSize: 10 }}> · {rankName(vm.guild.current)}</span>}
           </span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 6, flexWrap: "wrap" }}>
           {(["quests", "codex", "factions", "titles"] as const).map(tabKey => (
-            <button key={tabKey} onClick={() => setTab(tabKey)} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
-              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("📖 Codex") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
+            <button key={tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
+              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
             </button>
           ))}
         </div>
         <div style={{ ...listStyle, maxHeight: "68vh", padding: 8 }}>
           {tab === "quests" && (
             <>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>
+                {t("This journal is the full quest list. Out in the world, the gold OBJECTIVE bar always shows your next step — tap “Track on HUD” on a quest to pin it there.")}
+              </div>
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>{t("⭐ Main Story")}</div>
               {acts.map(actNo => (
                 <div key={actNo}>
@@ -708,6 +714,9 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
             <>
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>
                 🏆 {t("Boss Codex")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>{(state.player.defeatedBosses ?? []).length}/{BOSS_CODEX.length} {t("defeated")}</span>
+              </div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>
+                {t("Every boss in Eldmere. Defeat one to unlock its lore, its tactic, and a trophy for your Hero's Cottage. (Rare drops live in the Treasure Album — the 📖 Album button.)")}
               </div>
               {BOSS_CODEX.map(boss => {
                 const defeated = (state.player.defeatedBosses ?? []).includes(boss.id);
@@ -767,8 +776,8 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
               <div style={{ background: "#0E1612", border: "1px solid #263B30", borderRadius: 6, padding: 8 }}>
                 <div style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{t("⚔️ Adventurers' Guild Rank")}</div>
                 <div style={{ color: "#AAA", fontSize: 10, marginTop: 4 }}>
-                  {vm.guild.current ? `${rankName(vm.guild.current)} — ${state.player.questPoints ?? 0} QP` : "Unranked"}
-                  {vm.guild.next ? ` · ${t("Next")}: ${rankName(vm.guild.next)} @ ${vm.guild.next.questPoints} QP` : ` · ${t("Highest rank reached")}`}
+                  {vm.guild.current ? `${rankName(vm.guild.current)} — ${state.player.questPoints ?? 0} Quest Points` : "Unranked"}
+                  {vm.guild.next ? ` · ${t("Next")}: ${rankName(vm.guild.next)} at ${vm.guild.next.questPoints} Quest Points` : ` · ${t("Highest rank reached")}`}
                 </div>
               </div>
             </>
@@ -1333,11 +1342,14 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: "min(94vw, 400px)" }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 12 }}>{t("🏠 Estate Architecture Workshop")}</span>
-          <span style={{ color: "#63C7B2", fontSize: 10, marginLeft: 8 }}>Con Lvl: {conLevel}</span>
+          <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 12 }}>{t("🏠 Hero's Cottage — Build & Furnish")}</span>
+          <span style={{ color: "#63C7B2", fontSize: 10, marginLeft: 8 }} title={t("Your Construction skill level")}>{t("Construction level")}: {conLevel}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
 
+        <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, padding: "6px 10px 0" }}>
+          {t("Your own house (the 🏠 POH button): build rooms and furniture here for lasting bonuses, then visit it in the world.")}
+        </div>
         <div style={{ display: "flex", gap: 4, padding: 4, flexWrap: "wrap" }}>
           <button onClick={() => setTab("rooms")} style={tab === "rooms" ? activeTabBtn : tabBtn}>{t("Build Rooms 🏛️")}</button>
           <button onClick={() => setTab("furniture")} style={tab === "furniture" ? activeTabBtn : tabBtn}>{t("Craft Furniture 🪚")}</button>
@@ -1356,7 +1368,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <span style={{ color: "#FFF", fontSize: 10, fontWeight: "bold" }}>{r.name}</span>
                     <span style={{ color: conLevel >= r.reqLvl ? "#8FBC6A" : "#FF4444", fontSize: 9 }}>
-                      Req: Lvl {r.reqLvl} Construction • Cost: {r.cost.toLocaleString()}gp
+                      Requires Construction level {r.reqLvl} • Cost: {r.cost.toLocaleString()} coins
                     </span>
                   </div>
                   <button
@@ -1389,7 +1401,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>{f.name}</span>
                     <span style={{ color: meetsLevel ? "#8FBC6A" : "#FF4444", fontSize: 9 }}>
-                      Req: Lvl {f.levelReq} Con • {matList} • +{f.xp} XP
+                      Requires Construction level {f.levelReq} • {matList} • +{f.xp} XP
                     </span>
                     <span style={{ color: "#AAA", fontSize: 9 }}>{f.bonusDescription}</span>
                   </div>
@@ -1602,7 +1614,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
 
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
           <p style={{ color: "#FFF", fontSize: 9.5, lineHeight: 1.4 }}>
-            Head deep into the ancient Mount Quillmere ruins. Battle through 3 chambers of mythical titans to claim legendary rewards!
+            {t("The 🐉 CoX raid: fight through 3 boss chambers deep in the Mount Quillmere ruins, then claim the spoils chest. Boss tactics are in Journal → 🏆 Boss Codex.")}
           </p>
 
           <div style={{ background: "#120D1A", padding: 8, borderRadius: 4, border: "1px solid #7B1FA2" }}>
@@ -1905,11 +1917,14 @@ export const TreasureAlbumDialog: React.FC<DialogProps> = ({ state, onClose }) =
     <div style={overlayStyle}>
       <div style={{ ...dialogStyle, width: "min(94vw, 420px)" }}>
         <div style={dialogHeader}>
-          <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("📖 Universal Treasure Album")}</span>
+          <span style={{ color: "#E0A458", fontWeight: "bold", fontSize: 13, flex: 1 }}>{t("📖 Treasure Album")}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ padding: 10, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
-          <div style={{ display: "flex", gap: 4, overflowX: "auto", paddingBottom: 4 }}>
+          <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45 }}>
+            {t("Rare drops you have found, grouped by where they drop. Swipe the tabs sideways for more. (The bosses themselves are in Journal → 🏆 Boss Codex.)")}
+          </div>
+          <div style={{ display: "flex", gap: 4, overflowX: "auto", paddingBottom: 4, scrollbarWidth: "thin" }}>
             {TREASURE_ALBUM_CATEGORIES.map(c => (
               <button
                 key={c.id}

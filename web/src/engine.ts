@@ -1128,6 +1128,15 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
     }
     return [];
   }
+  // Tutorial safety: before the combat lesson (step 6) the Giant rat is
+  // aggressive (aggro 3) and sits beside the west smithy route. A goal
+  // walk that brushes its pit used to end in a fight the new hero never
+  // chose, so pathing keeps out of aggro range unless the goal itself is
+  // in there (the Combat Instructor stands next to the pit).
+  const tutorialRats = state.zoneId === "starter_isle" && (state.player.tutorialStep ?? 0) < 6
+    ? state.entities.filter(e => e.type === "giant_rat" && !e.isDead
+        && dist(gx, gy, e.tileX, e.tileY) > 3)
+    : [];
   const startKey = `${sx},${sy}`;
   const openSet = new Set<string>([startKey]);
   const cameFrom = new Map<string, string>();
@@ -1169,6 +1178,7 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
     ];
 
     for (const n of neighbors) {
+      if (tutorialRats.some(r => dist(n.x, n.y, r.tileX, r.tileY) <= 3)) continue;
       if (n.x !== gx || n.y !== gy) {
         if (isBlocked(state, n.x, n.y)) continue;
         // No diagonal corner-cutting through walls.
@@ -1195,6 +1205,55 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
   // Unreachable (or search budget spent): no path. The old straight-line
   // fallback walked the hero through walls and out of the zone.
   return [];
+}
+
+/**
+ * The Starter Isle objective the banner points at, as an entity id.
+ * Mirrors the Hud banner's sub-targets (raw shrimp -> range, copper ->
+ * tin -> furnace) so "Walk to Goal", the GOAL marker and the canvas
+ * arrival action can never disagree about where the hero is headed.
+ * Null off the island or once the ferry step is done.
+ */
+export function tutorialObjectiveEntityId(state: GameState): string | null {
+  if (state.zoneId !== "starter_isle") return null;
+  const player = state.player;
+  const step = player.tutorialStep ?? 0;
+  if (step === 0) return "tut_guide";
+  if (step === 1) return "tut_tree_1";
+  if (step === 2) {
+    return countItem(player, "raw_shrimp") > 0 || countItem(player, "raw_anchovies") > 0
+      ? "tut_cooking_range" : "tut_fish_spot";
+  }
+  if (step === 3) {
+    const hasCopper = countItem(player, "copper_ore") > 0;
+    const hasTin = countItem(player, "tin_ore") > 0;
+    if (hasCopper && hasTin) return "tut_furnace";
+    return hasCopper ? "tut_tin_rock" : "tut_copper_rock";
+  }
+  if (step === 4) return "tut_anvil";
+  if (step === 5) return "tut_combat";
+  if (step === 6) return "tut_rat_1";
+  if (step === 7) return "tut_dock";
+  return null;
+}
+
+export function tutorialObjectiveTarget(state: GameState): WorldEntity | null {
+  const id = tutorialObjectiveEntityId(state);
+  if (!id) return null;
+  return state.entities.find(e => e.id === id && !e.isDead) ?? null;
+}
+
+/**
+ * The entity a goal-walk arrival should act on: the objective itself, or
+ * a live same-type stand-in when the objective node is depleted (the
+ * marked tree can fall before it drops logs; the next tree still counts).
+ */
+export function tutorialObjectiveActTarget(state: GameState): WorldEntity | null {
+  const objective = tutorialObjectiveTarget(state);
+  if (!objective) return null;
+  if (!objective.depleted) return objective;
+  return state.entities.find(e => e.type === objective.type && !e.depleted && !e.isDead)
+    ?? objective;
 }
 
 export function recalcCombatLevel(player: PlayerState) {
