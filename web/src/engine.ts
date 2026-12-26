@@ -5,6 +5,7 @@ import type {
   GuildState, GrandMarketOffer, StoryQuestState, BountyState
 } from "./types";
 import { getZone, ZONES } from "./data/zones";
+import { bossCodexEntry, isBossCodexId } from "./data/bossCodex";
 import {
   COMBAT_NPCS, SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
   RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
@@ -128,6 +129,10 @@ export interface PlayerState {
   titles: string[];
   activeTitle?: string | null;
   codexUnlocked: string[];
+  // Boss Codex + cottage trophy (add-only save fields; default empty/null
+  // on old saves, sanitized in ensureStoryState).
+  defeatedBosses: string[];
+  displayedTrophy: string | null;
   bounties: Record<string, BountyState>;
   storyTrackedQuestId?: string | null;
   clockOffsetTicks?: number; // inn rest shifts the cosmetic day/night clock
@@ -296,6 +301,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "zoneId", "tutorialStep", "questPoints", "activePet", "autocastSpell", "autoRetaliate",
   "farmingPatches", "slayerTask", "slayerPoints", "emberCave", "house",
   "storyQuests", "factionRep", "titles", "activeTitle", "codexUnlocked",
+  "defeatedBosses", "displayedTrophy",
   "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
   "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount",
   "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
@@ -353,6 +359,8 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       titles: state.player.titles ?? [],
       activeTitle: state.player.activeTitle ?? null,
       codexUnlocked: state.player.codexUnlocked ?? [],
+      defeatedBosses: state.player.defeatedBosses ?? [],
+      displayedTrophy: state.player.displayedTrophy ?? null,
       bounties: state.player.bounties ?? {},
       storyTrackedQuestId: state.player.storyTrackedQuestId ?? null,
       clockOffsetTicks: state.player.clockOffsetTicks ?? 0,
@@ -440,10 +448,10 @@ const LEGACY_SAVE_IDS: Record<string, string> = {
 // untouched: a hero actually called "clan" stays "clan".
 const ID_VALUE_KEYS = new Set([
   "itemId", "zoneId", "id", "activePet", "autocastSpell", "storyTrackedQuestId",
-  "seedId", "harvestItemId", "monsterType", "targetZone", "targetEntityId",
+  "seedId", "harvestItemId", "monsterType", "targetZone", "targetEntityId", "displayedTrophy",
 ]);
 const ID_CONTAINER_KEYS = new Set([
-  "equipment", "codexUnlocked", "activeSigils", "housedPets", "completedTasks",
+  "equipment", "codexUnlocked", "defeatedBosses", "activeSigils", "housedPets", "completedTasks",
   "furniture",
 ]);
 const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -644,6 +652,11 @@ export function ensureStoryState(player: PlayerState): PlayerState {
     p.activeTitle = strOrNull(p.activeTitle);
   }
   p.codexUnlocked = stringList(p.codexUnlocked, 500);
+  // Boss Codex: keep only known boss ids, de-duplicated; a displayed
+  // trophy must be a boss actually defeated, else the plinth is empty.
+  p.defeatedBosses = [...new Set(stringList(p.defeatedBosses, 64).filter(isBossCodexId))];
+  p.displayedTrophy = isBossCodexId(p.displayedTrophy) && p.defeatedBosses.includes(p.displayedTrophy)
+    ? p.displayedTrophy : null;
   if (!isRecord(p.bounties)) p.bounties = {};
   for (const [id, v] of Object.entries<any>(p.bounties)) {
     if (!isRecord(v)) { p.bounties[id] = { progress: 0 }; continue; }
@@ -983,6 +996,8 @@ export function createInitialState(): GameState {
     titles: saved?.titles ?? [],
     activeTitle: saved?.activeTitle ?? null,
     codexUnlocked: saved?.codexUnlocked ?? [],
+    defeatedBosses: saved?.defeatedBosses ?? [],
+    displayedTrophy: saved?.displayedTrophy ?? null,
     bounties: saved?.bounties ?? {},
     storyTrackedQuestId: saved?.storyTrackedQuestId ?? null,
     clockOffsetTicks: saved?.clockOffsetTicks ?? 0,
@@ -1738,6 +1753,7 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   const config = COMBAT_NPCS[npc.npcId ?? npc.type];
   if (!config) return;
   addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
+  recordBossDefeat(state, npc.type);
   // Hunting (companion skill): tracking/quarry knowledge from every kill,
   // paced by the same kills that pace combat/Slayer.
   addXp(state.player, "hunting", Math.max(1, Math.floor(config.hp * 0.5)));
@@ -1809,6 +1825,45 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   // Drops: loot.ts tables (always + boss/legacy table + rare table +
   // riddle scrolls + affixed gear), announced by rarity in lootEngine.
   rollAndDropKillLoot(state, npc.type, npc.tileX, npc.tileY);
+}
+
+/**
+ * Boss Codex unlock: first defeat of a catalogued boss records it in
+ * defeatedBosses (and mirrors a "boss:<id>" entry into codexUnlocked).
+ * Repeat kills are no-ops. Returns true only on the first defeat.
+ */
+export function recordBossDefeat(state: GameState, bossType: string): boolean {
+  const entry = bossCodexEntry(bossType);
+  if (!entry) return false;
+  const player = state.player;
+  if (!Array.isArray(player.defeatedBosses)) player.defeatedBosses = [];
+  if (player.defeatedBosses.includes(entry.id)) return false;
+  player.defeatedBosses.push(entry.id);
+  if (!Array.isArray(player.codexUnlocked)) player.codexUnlocked = [];
+  const codexKey = `boss:${entry.id}`;
+  if (!player.codexUnlocked.includes(codexKey)) player.codexUnlocked.push(codexKey);
+  addChat(state, `📖 Boss Codex unlocked: ${entry.name}. Display ${entry.trophyName} in your Hero's Cottage Trophy Hall.`, "#FFD700");
+  return true;
+}
+
+/**
+ * Choose which defeated boss's trophy stands on the cottage plinth
+ * (null clears it). Only defeated bosses may be displayed; the choice
+ * is saved immediately so it survives a crash before the next autosave.
+ */
+export function setDisplayedTrophy(state: GameState, bossId: string | null): boolean {
+  const player = state.player;
+  if (bossId !== null && !(isBossCodexId(bossId) && (player.defeatedBosses ?? []).includes(bossId))) {
+    addChat(state, "🏆 Defeat that boss first — only earned trophies can be displayed.", "#FF9800");
+    return false;
+  }
+  player.displayedTrophy = bossId;
+  if (bossId) {
+    const entry = bossCodexEntry(bossId);
+    addChat(state, `🏆 ${entry?.trophyName ?? "Trophy"} now stands in your cottage Trophy Hall.`, "#FFD700");
+  }
+  saveGameState(state);
+  return true;
 }
 
 /** Items that are never lost on death because the story depends on them. */

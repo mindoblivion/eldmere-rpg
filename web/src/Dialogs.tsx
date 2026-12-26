@@ -5,13 +5,15 @@ import {
   countItem, addChat, changeZone, assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
   finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, summonPet, interactPet,
-  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath
+  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy
 } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
 import { AppearanceModal } from "./components/AppearanceModal";
 import { CreatureSprite } from "./components/CreatureSprite";
+import { ProceduralSprite } from "./components/ProceduralSprite";
+import { BOSS_CODEX, bossCodexEntry } from "./data/bossCodex";
 import { dialogWidthCss, dialogMaxHeightCss } from "./hudLayout";
 
 // Tutorial speech is rebuilt on every render and the game renders once per
@@ -700,6 +702,46 @@ export const QuestJournalDialog: React.FC<DialogProps> = ({ state, setState, for
                   ))}
                 </>
               )}
+            </>
+          )}
+          {tab === "codex" && (
+            <>
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>
+                🏆 {t("Boss Codex")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>{(state.player.defeatedBosses ?? []).length}/{BOSS_CODEX.length} {t("defeated")}</span>
+              </div>
+              {BOSS_CODEX.map(boss => {
+                const defeated = (state.player.defeatedBosses ?? []).includes(boss.id);
+                const displayed = state.player.displayedTrophy === boss.id;
+                return (
+                  <div key={boss.id} style={{ background: "#0E1612", border: `1px solid ${displayed ? "#B98A4E" : "#263B30"}`, borderRadius: 6, padding: 8, marginBottom: 6, opacity: defeated ? 1 : 0.65 }}>
+                    <div style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
+                      <CreatureSprite creatureId={boss.id} size={44}
+                        style={{ padding: 3, borderRadius: 4, background: "rgba(0,0,0,.28)", border: "1px solid rgba(190,151,82,.45)", filter: defeated ? undefined : "grayscale(1) brightness(0.35)" }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ color: defeated ? "#FFF" : "#888", fontSize: 11, fontWeight: "bold", lineHeight: 1.3 }}>
+                          {defeated ? boss.name : `🔒 ${t("Undiscovered boss")}`}
+                          <span style={{ color: "#888", fontSize: 9, fontWeight: "normal" }}> · {t("Combat")} {boss.combatLevel}</span>
+                          {displayed && <span style={{ color: "#E0A458", fontSize: 9 }}> · 🏆 {t("On display")}</span>}
+                        </div>
+                        <div style={{ color: "#63C7B2", fontSize: 9.5, marginTop: 2 }}>🧭 {boss.haunt}</div>
+                        {defeated ? (
+                          <>
+                            <div style={{ color: "#CCC", fontSize: 10, marginTop: 4, lineHeight: 1.5 }}>{boss.lore}</div>
+                            <div style={{ color: "#FF9800", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}</div>
+                            <button style={{ ...tabBtn, marginTop: 6, padding: "5px 10px", fontSize: 10, color: displayed ? "#8FBC6A" : "#E0A458" }}
+                              onClick={() => act(st => { setDisplayedTrophy(st, displayed ? null : boss.id); })}>
+                              {displayed ? `🏆 ${t("Displayed in cottage — tap to clear")}` : `🏆 ${t("Display")} ${boss.trophyName} ${t("in cottage")}`}
+                            </button>
+                          </>
+                        ) : (
+                          <div style={{ color: "#888", fontSize: 9.5, marginTop: 3 }}>{t("Defeat this boss to unlock its lore, tactic and cottage trophy.")}</div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>📖 {t("Lore Codex")}</div>
             </>
           )}
           {tab === "codex" && vm.codex.map(({ entry, unlocked }) => (
@@ -1487,6 +1529,46 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                     {cottageBonuses.hasDragonTrophy
                       ? "🐲 Cinderwyrm Dragon Trophy Mounted! (+5% Attack Power & +2% Crit)"
                       : "🔒 Craft the Cinderwyrm Dragon Trophy (Lvl 40 Con) to mount it here."}
+                  </div>
+                  {/* Boss trophy plinth: reuses the blender_trophy_cup prop
+                      concept (guildhall dressing) as a procedural cup — no
+                      new binary art. Choice persists via displayedTrophy. */}
+                  <div style={{ borderTop: "1px solid #263B30", paddingTop: 6, marginTop: 2 }}>
+                    <div style={{ color: "#E0A458", fontSize: 10, fontWeight: "bold", marginBottom: 4 }}>🏆 {t("Boss Trophy Plinth")}</div>
+                    {(() => {
+                      const shown = player.displayedTrophy ? bossCodexEntry(player.displayedTrophy) : undefined;
+                      return shown ? (
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", background: "rgba(0,0,0,.25)", border: "1px solid #B98A4E", borderRadius: 6, padding: 6 }}>
+                          <ProceduralSprite id="blender_trophy_cup" size={40} />
+                          <CreatureSprite creatureId={shown.id} size={40} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ color: "#FFD700", fontSize: 10.5, fontWeight: "bold" }}>{shown.trophyName}</div>
+                            <div style={{ color: "#AAA", fontSize: 9 }}>{shown.name} · {t("Combat")} {shown.combatLevel}</div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ display: "flex", gap: 8, alignItems: "center", color: "#888", fontSize: 9.5 }}>
+                          <ProceduralSprite id="blender_trophy_cup" size={32} style={{ opacity: 0.35, filter: "grayscale(1)" }} />
+                          <span>{t("The plinth stands empty. Defeat a boss, then display its trophy here.")}</span>
+                        </div>
+                      );
+                    })()}
+                    {(player.defeatedBosses ?? []).length > 0 && (
+                      <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
+                        {(player.defeatedBosses ?? []).map(bossId => {
+                          const boss = bossCodexEntry(bossId);
+                          if (!boss) return null;
+                          const active = player.displayedTrophy === bossId;
+                          return (
+                            <button key={bossId}
+                              onClick={() => { setState(st => { setDisplayedTrophy(st, active ? null : bossId); }); forceUpdate(); }}
+                              style={{ ...tabBtn, padding: "4px 8px", fontSize: 9.5, color: active ? "#8FBC6A" : "#E0A458" }}>
+                              {active ? "🏆 " : ""}{boss.trophyName}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

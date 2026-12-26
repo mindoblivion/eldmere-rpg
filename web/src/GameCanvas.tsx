@@ -15,6 +15,7 @@ import {
   drawEdgeShade, drawWaterSparkle, shadeVariation,
 } from "./canvasFx";
 import type { GameSettings } from "./settings";
+import { crestKindForEmoji, originForClass, headKindForItem, type CrestKind } from "./components/HeroFigure";
 import barrelUrl from "./assets/props/barrel.webp";
 import crateWoodenUrl from "./assets/props/crate_wooden.webp";
 import chestWoodUrl from "./assets/props/chest_wood.webp";
@@ -87,6 +88,14 @@ import blenderLanternKeeperUrl from "./assets/props/blender_lantern_keeper.webp"
 import blenderRuneGateUrl from "./assets/props/blender_rune_gate.webp";
 import blenderAlembicStillUrl from "./assets/props/blender_alembic_still.webp";
 import blenderRowboatUrl from "./assets/props/blender_rowboat.webp";
+// Blender arena wave (Dec 25 2026, original procedural models — see
+// LICENSES.md). Boss-arena set pieces rendered at this file's camera
+// convention; anchors measured from rendered alpha.
+import blenderArenaPillarUrl from "./assets/props/blender_arena_pillar.webp";
+import blenderBrazierUrl from "./assets/props/blender_brazier.webp";
+import blenderThroneUrl from "./assets/props/blender_throne.webp";
+import blenderDarkAltarUrl from "./assets/props/blender_dark_altar.webp";
+import blenderPortalRingUrl from "./assets/props/blender_portal_ring.webp";
 
 
 
@@ -155,6 +164,13 @@ const PROP_DEFS: Record<string, PropDef> = {
   blender_rune_gate: { url: blenderRuneGateUrl, anchorX: 0.498, anchorY: 0.9443, drawWidthTiles: 0.906, glow: 0.5 },
   blender_alembic_still: { url: blenderAlembicStillUrl, anchorX: 0.5059, anchorY: 0.9365, drawWidthTiles: 0.95, glow: 0.6 },
   blender_rowboat: { url: blenderRowboatUrl, anchorX: 0.5361, anchorY: 0.8389, drawWidthTiles: 1.05, glow: 0.55 },
+  // Arena wave anchors measured from rendered alpha (384px Cycles render,
+  // shipped 320px WebP q82). Braziers/portals glow like the other lit props.
+  blender_arena_pillar: { url: blenderArenaPillarUrl, anchorX: 0.4987, anchorY: 0.9544, drawWidthTiles: 0.679 },
+  blender_brazier: { url: blenderBrazierUrl, anchorX: 0.5, anchorY: 0.9336, drawWidthTiles: 0.878, glow: 0.9 },
+  blender_throne: { url: blenderThroneUrl, anchorX: 0.5, anchorY: 0.9544, drawWidthTiles: 1.224 },
+  blender_dark_altar: { url: blenderDarkAltarUrl, anchorX: 0.4883, anchorY: 0.9518, drawWidthTiles: 0.825, glow: 0.55 },
+  blender_portal_ring: { url: blenderPortalRingUrl, anchorX: 0.5, anchorY: 0.9492, drawWidthTiles: 1.13, glow: 0.8 },
 };
 
 const propImages = new Map<string, HTMLImageElement>();
@@ -449,7 +465,15 @@ const VILLAGER_PALETTES: HumanoidPalette[] = [
   { robe: "#7a5b3a", trim: "#d6c8a8", skin: "#e3b58f", hair: "#4a3220", head: 0 },
   { robe: "#5a6b7a", trim: "#cfd6dc", skin: "#d9a273", hair: "#5a4630", head: 0 },
   { robe: "#7a4a52", trim: "#e0cdb8", skin: "#dfae86", hair: "#3a2a1c", head: 0 },
+  { robe: "#3f6b5e", trim: "#e8d9a8", skin: "#c98d5f", hair: "#1d1714", head: 0 },
+  { robe: "#6b4a7a", trim: "#d8c8e8", skin: "#e8c39b", hair: "#7a3a1c", head: 0 },
 ];
+
+/** Stable 0..1 hash of an entity seed (villager palette/variant picker). */
+function seedHash(seed: number, salt: number): number {
+  const n = Math.sin(seed * salt) * 43758.5453;
+  return Math.abs(n) % 1;
+}
 
 const PLAYER_PALETTES: Record<string, HumanoidPalette> = {
   Warrior: { robe: "#7f8c9b", trim: "#b23b3b", skin: "#e3b58f", hair: "#3a2a1c", head: 2 },
@@ -504,6 +528,342 @@ function placeLabelY(
   return ty;
 }
 
+/**
+ * The creator crest as a drawn chest emblem (same mapping as HeroFigure's
+ * SVG glyphs, simplified for canvas scale). r is the medallion radius.
+ */
+function drawCrestEmblem(
+  ctx: CanvasRenderingContext2D,
+  kind: CrestKind,
+  x: number, y: number, r: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(20,14,8,0.88)";
+  ctx.fill();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(0.7, r * 0.22);
+  ctx.stroke();
+  ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  const s = r / 10; // glyphs authored in a 20x20 box, like HeroFigure
+  const P = (px: number, py: number): [number, number] => [x + px * s, y + py * s];
+  if (kind === "mage") {
+    ctx.beginPath(); ctx.arc(...P(-1, 0), 7.5 * s, Math.PI * 0.35, Math.PI * 1.65); ctx.lineWidth = 3 * s; ctx.stroke();
+    ctx.beginPath(); ctx.arc(...P(5.5, -4), 2 * s, 0, Math.PI * 2); ctx.fill();
+  } else if (kind === "knight") {
+    ctx.beginPath(); ctx.arc(...P(0, 1), 6.5 * s, Math.PI, Math.PI * 2); ctx.fill();
+    ctx.fillRect(...P(-6.5, 1), 13 * s, 6 * s);
+    ctx.fillStyle = "rgba(20,14,8,0.9)";
+    ctx.fillRect(...P(-1.2, -4), 2.4 * s, 11 * s);
+  } else if (kind === "rogue") {
+    ctx.beginPath(); ctx.moveTo(...P(0, 8)); ctx.lineTo(...P(-2.6, -2)); ctx.lineTo(...P(2.6, -2)); ctx.closePath(); ctx.fill();
+    ctx.fillRect(...P(-5.5, -4.6), 11 * s, 2.6 * s);
+    ctx.fillRect(...P(-1.4, -9), 2.8 * s, 4.6 * s);
+  } else if (kind === "hero") {
+    ctx.beginPath();
+    ctx.moveTo(...P(-8, 6)); ctx.lineTo(...P(-9, -5)); ctx.lineTo(...P(-3.5, 0));
+    ctx.lineTo(...P(0, -8)); ctx.lineTo(...P(3.5, 0)); ctx.lineTo(...P(9, -5)); ctx.lineTo(...P(8, 6));
+    ctx.closePath(); ctx.fill();
+    ctx.fillRect(...P(-8, 7), 16 * s, 2.6 * s);
+  } else if (kind === "ranger") {
+    ctx.beginPath(); ctx.moveTo(...P(-7, 8)); ctx.lineTo(...P(6, -5));
+    ctx.lineWidth = 2.6 * s; ctx.lineCap = "round"; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(...P(1, -9)); ctx.lineTo(...P(8, -8)); ctx.lineTo(...P(7, -1)); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(...P(-5, 4), 4.4 * s, 2.6 * s, -0.7, 0, Math.PI * 2); ctx.fill();
+  } else {
+    // lantern (fallback / legacy crest)
+    ctx.fillRect(...P(-5, -5.4), 10 * s, 11 * s);
+    ctx.beginPath(); ctx.moveTo(...P(-3, -9)); ctx.lineTo(...P(3, -9)); ctx.lineTo(...P(5, -5.4)); ctx.lineTo(...P(-5, -5.4)); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(20,14,8,0.9)";
+    ctx.beginPath(); ctx.ellipse(...P(0, 0.4), 2.6 * s, 3.6 * s, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+
+/**
+ * Role gear for NPCs (Dec 25 2026): a held tool plus a big chest badge, so
+ * who someone is reads at phone size from silhouette alone — no emoji.
+ * Villagers get one of four seed-picked outfits (basket/hat/shawl/satchel).
+ * Drawn after the body/head, before any equipped weapon.
+ */
+function drawNpcRoleGear(
+  ctx: CanvasRenderingContext2D, type: string,
+  cx: number, base: number, u: number, armSwing: number,
+  seed: number, pal: HumanoidPalette,
+): void {
+  if (type === "player" || pal.ghost) return;
+  const ink = "rgba(0,0,0,0.5)";
+  const hxR = cx + 6.1 * u, hyR = base - 10 * u - armSwing; // right hand
+  const hxL = cx - 6.1 * u, hyL = base - 10 * u + armSwing; // left hand
+  const line = (x1: number, y1: number, x2: number, y2: number, color: string, w: number) => {
+    ctx.strokeStyle = color; ctx.lineWidth = Math.max(0.8, w * u); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+  };
+  const disc = (x: number, y: number, r: number, fill: string) => {
+    ctx.beginPath(); ctx.arc(x, y, r * u, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.stroke();
+  };
+  const box = (x: number, y: number, w: number, h: number, fill: string) => {
+    ctx.fillStyle = fill; ctx.fillRect(x, y, w * u, h * u);
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.strokeRect(x, y, w * u, h * u);
+  };
+  // Big chest badge with a simple painted icon (shape, not text).
+  const badge = (fill: string, icon: string) => {
+    const bx = cx + 3.6 * u, by = base - 18.6 * u;
+    disc(bx, by, 2.8, fill);
+    ctx.strokeStyle = "#fff8e6"; ctx.fillStyle = "#fff8e6";
+    ctx.lineWidth = Math.max(0.8, 1.1 * u); ctx.lineCap = "round";
+    if (icon === "coin") { ctx.beginPath(); ctx.arc(bx, by, 1.3 * u, 0, Math.PI * 2); ctx.stroke(); }
+    else if (icon === "anchor") {
+      line(bx, by - 1.7 * u, bx, by + 1.5 * u, "#fff8e6", 1.1);
+      line(bx - 1.2 * u, by - 0.7 * u, bx + 1.2 * u, by - 0.7 * u, "#fff8e6", 1.1);
+      ctx.beginPath(); ctx.arc(bx, by + 0.4 * u, 1.4 * u, Math.PI * 0.15, Math.PI * 0.85); ctx.stroke();
+    } else if (icon === "sword") {
+      line(bx - 1.3 * u, by + 1.4 * u, bx + 1.4 * u, by - 1.5 * u, "#fff8e6", 1.3);
+      line(bx - 0.2 * u, by + 1.5 * u, bx - 1.4 * u, by + 0.2 * u, "#fff8e6", 1.0);
+    } else if (icon === "flame") {
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 1.9 * u);
+      ctx.quadraticCurveTo(bx + 1.5 * u, by + 0.2 * u, bx + 0.7 * u, by + 1.4 * u);
+      ctx.quadraticCurveTo(bx, by + 2.0 * u, bx - 0.7 * u, by + 1.4 * u);
+      ctx.quadraticCurveTo(bx - 1.5 * u, by + 0.2 * u, bx, by - 1.9 * u);
+      ctx.fill();
+    } else if (icon === "fish") {
+      ctx.beginPath(); ctx.ellipse(bx - 0.3 * u, by, 1.5 * u, 0.9 * u, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(bx + 1.0 * u, by); ctx.lineTo(bx + 2.0 * u, by - 1.0 * u); ctx.lineTo(bx + 2.0 * u, by + 1.0 * u);
+      ctx.closePath(); ctx.fill();
+    } else if (icon === "book") {
+      box(bx - 1.4 * u, by - 1.6 * u, 2.8, 3.2, "#fff8e6");
+      line(bx, by - 1.6 * u, bx, by + 1.6 * u, fill, 0.9);
+    } else if (icon === "leaf") {
+      ctx.beginPath(); ctx.ellipse(bx, by, 1.0 * u, 1.7 * u, 0.6, 0, Math.PI * 2); ctx.fill();
+    } else if (icon === "sun") {
+      disc(bx, by, 1.1, "#fff8e6");
+      for (let i = 0; i < 6; i++) {
+        const a = i / 6 * Math.PI * 2;
+        line(bx + Math.cos(a) * 1.5 * u, by + Math.sin(a) * 1.5 * u,
+             bx + Math.cos(a) * 2.1 * u, by + Math.sin(a) * 2.1 * u, "#fff8e6", 0.9);
+      }
+    } else if (icon === "skull") {
+      disc(bx, by - 0.2 * u, 1.5, "#f2ede2");
+      ctx.fillStyle = fill;
+      ctx.beginPath(); ctx.arc(bx - 0.6 * u, by - 0.3 * u, 0.38 * u, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(bx + 0.6 * u, by - 0.3 * u, 0.38 * u, 0, Math.PI * 2); ctx.fill();
+    } else if (icon === "key") {
+      ctx.beginPath(); ctx.arc(bx - 0.7 * u, by - 0.7 * u, 1.0 * u, 0, Math.PI * 2); ctx.stroke();
+      line(bx, by, bx + 1.6 * u, by + 1.6 * u, "#fff8e6", 1.1);
+      line(bx + 1.0 * u, by + 1.6 * u, bx + 1.6 * u, by + 1.0 * u, "#fff8e6", 1.0);
+    } else if (icon === "crystal") {
+      ctx.beginPath();
+      ctx.moveTo(bx, by - 2.0 * u); ctx.lineTo(bx + 1.2 * u, by + 0.4 * u);
+      ctx.lineTo(bx, by + 1.8 * u); ctx.lineTo(bx - 1.2 * u, by + 0.4 * u);
+      ctx.closePath(); ctx.fill();
+    } else { disc(bx, by, 1.2, "#fff8e6"); }
+  };
+  const sword = (big = false) => {
+    const len = big ? 15 : 12;
+    line(hxR, hyR + 2 * u, hxR + 4.5 * u, hyR - len * u, "#cfd8dc", big ? 2.6 : 2.0);
+    line(hxR - 1.6 * u, hyR - 1.2 * u, hxR + 2.2 * u, hyR + 1.4 * u, "#c9a227", 1.6);
+  };
+  const book = (x: number, y: number, cover: string) => {
+    box(x - 3.2 * u, y - 2.6 * u, 6.4, 5.2, cover);
+    box(x - 2.7 * u, y - 2.1 * u, 5.4, 4.2, "#f2ede2");
+    line(x, y - 2.1 * u, x, y + 2.1 * u, cover, 0.8);
+  };
+  const apron = (color: string) => {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(cx - 3.6 * u, base - 20 * u); ctx.lineTo(cx + 3.6 * u, base - 20 * u);
+    ctx.lineTo(cx + 4.8 * u, base - 7 * u); ctx.lineTo(cx - 4.8 * u, base - 7 * u);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.stroke();
+  };
+
+  switch (type) {
+    case "npc_cook": {
+      // Red neckerchief + a ladle held high (chef hat/apron already drawn).
+      ctx.fillStyle = "#b23b3b";
+      ctx.beginPath();
+      ctx.moveTo(cx - 3.4 * u, base - 22.6 * u); ctx.lineTo(cx + 3.4 * u, base - 22.6 * u);
+      ctx.lineTo(cx, base - 18.6 * u); ctx.closePath(); ctx.fill();
+      line(hxR, hyR + 1 * u, hxR + 5 * u, hyR - 9 * u, "#8a8a83", 1.6);
+      ctx.beginPath(); ctx.ellipse(hxR + 6 * u, hyR - 10 * u, 2.6 * u, 1.9 * u, -0.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#b9bec4"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke();
+      badge("#b23b3b", "flame");
+      break;
+    }
+    case "npc_banker": case "npc_ge_clerk": {
+      book(hxL - 1 * u, hyL - 1 * u, type === "npc_banker" ? "#5a3a22" : "#1f4a3a");
+      disc(hxR + 1 * u, hyR - 2 * u, 2.2, "#e0b528"); // held coin
+      badge("#c9a227", "coin");
+      break;
+    }
+    case "npc_guild_clerk": {
+      // Rolled charter scroll in the left hand.
+      box(hxL - 4.6 * u, hyL - 1.6 * u, 7.5, 3.2, "#e8dcc0");
+      disc(hxL - 4.6 * u, hyL, 1.6, "#cbb98f");
+      badge("#3f3a6b", "book");
+      break;
+    }
+    case "npc_estate_agent": {
+      disc(hxR + 1 * u, hyR - 3 * u, 1.8, "#c9a227"); // key ring
+      line(hxR + 1 * u, hyR - 1.4 * u, hxR + 1 * u, hyR + 2.6 * u, "#c9a227", 1.4);
+      badge("#232323", "key");
+      break;
+    }
+    case "npc_captain_bram": {
+      // Gold epaulettes + brass telescope raised to scan the harbour.
+      ctx.fillStyle = "#d9b84e";
+      ctx.beginPath(); ctx.ellipse(cx - 6.4 * u, base - 21.6 * u, 3.0 * u, 1.6 * u, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 6.4 * u, base - 21.6 * u, 3.0 * u, 1.6 * u, 0, 0, Math.PI * 2); ctx.fill();
+      line(hxR, hyR, hxR + 7 * u, hyR - 6 * u, "#8a6a2a", 3.0);
+      line(hxR + 4.4 * u, hyR - 3.8 * u, hxR + 8.6 * u, hyR - 7.4 * u, "#d9b84e", 2.2);
+      badge("#1f2f4a", "anchor");
+      break;
+    }
+    case "npc_combat_tutor": {
+      sword();
+      box(hxL - 3.4 * u, hyL - 5 * u, 6.2, 8.5, "#7a2e2e"); // practice shield
+      disc(hxL - 0.3 * u, hyL - 0.8 * u, 1.5, "#c9a227");
+      badge("#b23b3b", "sword");
+      break;
+    }
+    case "npc_mining_tutor": {
+      line(hxR, hyR + 3 * u, hxR + 3.4 * u, hyR - 8 * u, "#7a5230", 2.0); // pick handle
+      ctx.strokeStyle = "#9aa4ad"; ctx.lineWidth = Math.max(1, 2.2 * u); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(hxR + 3.4 * u, hyR - 6.4 * u, 5.2 * u, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+      badge("#7a5230", "crystal");
+      break;
+    }
+    case "npc_fishing_tutor": {
+      line(hxR, hyR + 2 * u, hxR + 10 * u, hyR - 13 * u, "#c9a86a", 2.2); // rod
+      line(hxR + 10 * u, hyR - 13 * u, hxR + 10.6 * u, hyR - 5 * u, "rgba(240,240,240,0.85)", 0.7);
+      disc(hxR + 10.6 * u, hyR - 4.4 * u, 0.9, "#b23b3b"); // bobber
+      badge("#2f6f73", "fish");
+      break;
+    }
+    case "npc_guide": {
+      book(cx, base - 12.5 * u, "#8e2f36"); // open guidebook held in front
+      badge("#6b4c9a", "book");
+      break;
+    }
+    case "npc_seed_master": {
+      // Seed sack in the left hand, sprout badge.
+      ctx.beginPath(); ctx.ellipse(hxL - 1 * u, hyL + 2.4 * u, 3.4 * u, 4.0 * u, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#a8895a"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke();
+      line(hxL - 2.4 * u, hyL - 1.2 * u, hxL + 0.4 * u, hyL - 1.2 * u, "#7a5f3a", 1.6);
+      badge("#5d6b3a", "leaf");
+      break;
+    }
+    case "npc_slayer_master": sword(true); badge("#3a2b30", "skull"); break;
+    case "npc_town_guard": {
+      line(hxR + 1 * u, hyR + 9 * u, hxR + 1 * u, hyR - 17 * u, "#7a5230", 1.8); // spear
+      ctx.beginPath();
+      ctx.moveTo(hxR + 1 * u, hyR - 21 * u); ctx.lineTo(hxR + 2.8 * u, hyR - 16.4 * u);
+      ctx.lineTo(hxR - 0.8 * u, hyR - 16.4 * u); ctx.closePath();
+      ctx.fillStyle = "#cfd8dc"; ctx.fill();
+      box(hxL - 3.2 * u, hyL - 5 * u, 6.0, 8.5, "#2f4a6b");
+      badge("#2f4a6b", "sword");
+      break;
+    }
+    case "npc_priest": {
+      book(hxL - 1 * u, hyL - 1 * u, "#8a6a2a");
+      badge("#c9a227", "sun");
+      break;
+    }
+    case "npc_shopkeeper_general": {
+      ctx.beginPath(); ctx.ellipse(hxR + 1 * u, hyR + 2.2 * u, 2.8 * u, 3.2 * u, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#7a5230"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke(); // coin purse
+      badge("#6b5336", "coin");
+      break;
+    }
+    case "npc_shopkeeper_weapons": sword(); badge("#4f5560", "sword"); break;
+    case "npc_grace": {
+      // Teal scarf streaming behind + feather badge.
+      ctx.fillStyle = "#2f8a8a";
+      ctx.beginPath();
+      ctx.moveTo(cx - 3 * u, base - 22 * u); ctx.lineTo(cx + 3 * u, base - 22 * u);
+      ctx.lineTo(cx - 8.5 * u, base - 13 * u); ctx.lineTo(cx - 5 * u, base - 12 * u);
+      ctx.closePath(); ctx.fill();
+      badge("#2f8a8a", "leaf");
+      break;
+    }
+    case "npc_emberkin_master": {
+      line(hxR, hyR + 3 * u, hxR + 1.6 * u, hyR - 7 * u, "#4a3220", 2.2); // torch
+      ctx.beginPath();
+      ctx.moveTo(hxR + 1.6 * u, hyR - 13.5 * u);
+      ctx.quadraticCurveTo(hxR + 4.6 * u, hyR - 9 * u, hxR + 1.6 * u, hyR - 6.6 * u);
+      ctx.quadraticCurveTo(hxR - 1.4 * u, hyR - 9 * u, hxR + 1.6 * u, hyR - 13.5 * u);
+      ctx.fillStyle = "#ff8a3d"; ctx.fill();
+      badge("#4a221a", "flame");
+      break;
+    }
+    case "npc_kolvar": {
+      line(hxR + 1 * u, hyR + 9 * u, hxR + 1 * u, hyR - 15 * u, "#3a2a4a", 2.0); // staff
+      disc(hxR + 1 * u, hyR - 17.5 * u, 2.7, "#9a5fe0");
+      badge("#432a63", "crystal");
+      break;
+    }
+    case "npc_leprechaun": {
+      ctx.beginPath(); ctx.ellipse(hxL - 1 * u, hyL + 3 * u, 3.6 * u, 3.0 * u, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "#2b2b2b"; ctx.fill(); ctx.strokeStyle = ink; ctx.stroke(); // gold pot
+      disc(hxL - 1 * u, hyL + 0.6 * u, 1.6, "#e0b528");
+      badge("#2f6b36", "coin");
+      break;
+    }
+    case "npc_villager": {
+      const variant = Math.floor(seedHash(seed, 78.233) * 4);
+      if (variant === 0) {
+        apron("#e8dcc0");
+        // Market basket in the left hand with greens poking out.
+        ctx.strokeStyle = "#7a5f3a"; ctx.lineWidth = Math.max(0.8, 1.2 * u);
+        ctx.beginPath(); ctx.arc(hxL - 1 * u, hyL + 1 * u, 3.4 * u, Math.PI, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#b08954";
+        ctx.beginPath();
+        ctx.moveTo(hxL - 4.6 * u, hyL + 1 * u); ctx.lineTo(hxL + 2.6 * u, hyL + 1 * u);
+        ctx.lineTo(hxL + 1.6 * u, hyL + 6.4 * u); ctx.lineTo(hxL - 3.6 * u, hyL + 6.4 * u);
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = ink; ctx.stroke();
+        disc(hxL - 2.4 * u, hyL + 0.6 * u, 1.5, "#5d8a3a");
+        disc(hxL + 0.6 * u, hyL + 0.6 * u, 1.4, "#c9573a");
+      } else if (variant === 1) {
+        // Straw hat + red scarf.
+        ctx.fillStyle = "#d9b84e";
+        ctx.beginPath(); ctx.ellipse(cx, base - 30.4 * u, 8.2 * u, 2.0 * u, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = ink; ctx.stroke();
+        ctx.beginPath(); ctx.arc(cx, base - 30.6 * u, 4.2 * u, Math.PI, Math.PI * 2); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#b23b3b";
+        ctx.fillRect(cx - 4.4 * u, base - 23.4 * u, 8.8 * u, 2.4 * u);
+        ctx.fillRect(cx + 2.2 * u, base - 21.4 * u, 2.6 * u, 6.5 * u);
+      } else if (variant === 2) {
+        // Shawl over the shoulders + a tied bundle in the right hand.
+        ctx.fillStyle = "#a85a3a";
+        ctx.beginPath();
+        ctx.moveTo(cx - 6.8 * u, base - 22.5 * u); ctx.lineTo(cx + 6.8 * u, base - 22.5 * u);
+        ctx.lineTo(cx, base - 13.5 * u); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = ink; ctx.lineWidth = Math.max(0.6, 0.7 * u); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(hxR + 1.4 * u, hyR + 3.4 * u, 3.6 * u, 4.2 * u, 0, 0, Math.PI * 2);
+        ctx.fillStyle = "#a8895a"; ctx.fill(); ctx.stroke();
+        line(hxR - 1.6 * u, hyR + 0.6 * u, hxR + 4.4 * u, hyR + 6 * u, "#8a7a5a", 1.0);
+      } else {
+        // Flat cap + satchel on a diagonal strap.
+        ctx.fillStyle = darken(pal.robe, 0.35);
+        ctx.beginPath(); ctx.ellipse(cx, base - 30.8 * u, 5.6 * u, 2.2 * u, 0, Math.PI, Math.PI * 2); ctx.fill();
+        ctx.fillRect(cx - 1 * u, base - 30.2 * u, 7.6 * u, 1.5 * u);
+        line(cx - 5 * u, base - 22 * u, cx + 5.4 * u, base - 10.5 * u, "#5a4028", 2.0);
+        box(cx + 3.4 * u, base - 11.5 * u, 5.6, 5.0, "#7a5230");
+      }
+      break;
+    }
+    default:
+      if (type.startsWith("npc_")) badge(pal.trim, "dot");
+  }
+}
+
 function drawHumanoid(
   ctx: CanvasRenderingContext2D,
   type: string,
@@ -517,6 +877,8 @@ function drawHumanoid(
     weaponId?: string | null;
     shieldId?: string | null;
     headId?: string | null;
+    /** Saved crest emoji; drawn as a chest emblem, never as emoji. */
+    crestEmoji?: string | null;
     seed?: number;
   } = {},
 ): boolean {
@@ -524,16 +886,25 @@ function drawHumanoid(
   if (type === "player") {
     const basePal = PLAYER_PALETTES[opts.playerClass ?? "Hero"] ?? PLAYER_PALETTES.Hero;
     const app = opts.appearance;
+    // Head gear shape comes from the equipped item, not the class, so a
+    // wizard in a helmet and a warrior in a hood both read correctly.
+    // No head item + a chosen hairstyle = hair fully visible.
+    const headKind = headKindForItem(opts.headId);
+    const headFromItem: HumanoidPalette["head"] =
+      headKind === "hood" ? 1
+      : headKind === "helmet" || headKind === "mask" ? 2
+      : headKind === "hat" || headKind === "wizardHat" || headKind === "cap" ? 3
+      : 0; // crown / none: hair shows, crown drawn over it below
     pal = app ? {
       ...basePal,
       robe: app.outfitColor || basePal.robe,
       trim: app.trimColor || basePal.trim,
       skin: app.skinColor || basePal.skin,
       hair: app.hairColor || basePal.hair,
-      head: opts.headId ? basePal.head : 0,
+      head: opts.headId ? headFromItem : 0,
     } : basePal;
   } else if (type === "npc_villager") {
-    pal = VILLAGER_PALETTES[Math.abs(opts.seed ?? 0) % VILLAGER_PALETTES.length];
+    pal = VILLAGER_PALETTES[Math.floor(seedHash(opts.seed ?? 0, 12.9898) * VILLAGER_PALETTES.length)];
   } else if (type.startsWith("npc_")) {
     pal = NPC_PALETTES[type] ?? { robe: "#6b6355", trim: "#c9bfa8", skin: "#e3b58f", hair: "#3a2a1c", head: 0 };
   }
@@ -564,8 +935,15 @@ function drawHumanoid(
     ctx.closePath();
     ctx.fillStyle = darken(pal.trim, 0.35);
     ctx.fill();
-    ctx.strokeStyle = ink;
-    ctx.lineWidth = line;
+    // Trim dye reads on the cape edge, not just the hem.
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(1, line * 1.7);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 9 * u, base - 2.2 * u);
+    ctx.lineTo(cx + 9 * u, base - 2.2 * u);
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(0.8, 1.5 * u);
     ctx.stroke();
   }
 
@@ -635,6 +1013,51 @@ function drawHumanoid(
   ctx.beginPath(); ctx.arc(cx - 6.1 * u, base - 10 * u + armSwing, 1.5 * u, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(cx + 6.1 * u, base - 10 * u - armSwing, 1.5 * u, 0, Math.PI * 2); ctx.fill();
 
+  // Hero identity on the chest: origin sash (derived from class) with its
+  // hip badge, the chosen crest as a medallion over it, and a trim cape
+  // clasp + chain. NPCs keep their plainer silhouettes.
+  if (type === "player") {
+    const origin = originForClass(opts.playerClass);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4.6 * u, base - 22 * u);
+    ctx.lineTo(cx + 5 * u, base - 9.5 * u);
+    ctx.strokeStyle = origin.sashDark;
+    ctx.lineWidth = Math.max(1.4, 4.4 * u);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx - 4.6 * u, base - 22 * u);
+    ctx.lineTo(cx + 5 * u, base - 9.5 * u);
+    ctx.strokeStyle = origin.sash;
+    ctx.lineWidth = Math.max(1.1, 3.2 * u);
+    ctx.stroke();
+    // Origin badge at the hip end of the sash.
+    ctx.beginPath();
+    ctx.arc(cx + 5 * u, base - 9.5 * u, 2.1 * u, 0, Math.PI * 2);
+    ctx.fillStyle = origin.sashDark;
+    ctx.fill();
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(0.7, 0.9 * u);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx + 5 * u, base - 9.5 * u, 0.9 * u, 0, Math.PI * 2);
+    ctx.fillStyle = "#f5e6c8";
+    ctx.fill();
+    // Crest medallion, centre chest over the sash.
+    drawCrestEmblem(ctx, crestKindForEmoji(opts.crestEmoji), cx, base - 16.5 * u, 3 * u, pal.trim);
+    // Cape clasp: trim discs at both shoulders + a chain between them.
+    ctx.beginPath();
+    ctx.moveTo(cx - 5 * u, base - 22.6 * u);
+    ctx.quadraticCurveTo(cx, base - 20.4 * u, cx + 5 * u, base - 22.6 * u);
+    ctx.strokeStyle = pal.trim;
+    ctx.lineWidth = Math.max(0.7, 0.9 * u);
+    ctx.stroke();
+    ctx.fillStyle = pal.trim;
+    ctx.beginPath(); ctx.arc(cx - 5 * u, base - 22.6 * u, 1.3 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(cx + 5 * u, base - 22.6 * u, 1.3 * u, 0, Math.PI * 2); ctx.fill();
+    ctx.lineCap = "butt";
+  }
+
   // Neck and head.
   const headY = base - 27 * u;
   ctx.fillStyle = pal.skin;
@@ -643,6 +1066,34 @@ function drawHumanoid(
   ctx.strokeStyle = ink;
   ctx.lineWidth = line;
   ctx.stroke();
+
+  // Hair under head gear: locks/fringe drawn before the hood, helmet or
+  // hat, extending below its edge so the chosen style + colour survive
+  // equipping head gear. (Bare-headed hair is drawn in the else below.)
+  if (type === "player" && pal.head !== 0) {
+    const hs = opts.appearance?.hairStyle ?? "short";
+    if (hs !== "bald") {
+      ctx.fillStyle = pal.hair;
+      const lockLen = hs === "long" ? 10.5 : 6.5;
+      ctx.beginPath(); ctx.ellipse(cx - 4.5 * u, headY + (lockLen / 2) * u, 1.5 * u, (lockLen / 2) * u, 0.08, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(cx + 4.5 * u, headY + (lockLen / 2) * u, 1.5 * u, (lockLen / 2) * u, -0.08, 0, Math.PI * 2); ctx.fill();
+      if (hs === "ponytail") {
+        ctx.beginPath(); ctx.ellipse(cx - 5.6 * u, headY + 4.5 * u, 1.7 * u, 4.6 * u, 0.22, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(cx - 4.9 * u, headY - 0.6 * u, 1.1 * u, 0, Math.PI * 2);
+        ctx.fillStyle = pal.trim; ctx.fill();
+      } else if (hs === "spiky") {
+        ctx.beginPath();
+        ctx.moveTo(cx - 3.6 * u, headY + 0.4 * u);
+        ctx.lineTo(cx - 1.8 * u, headY + 3.2 * u);
+        ctx.lineTo(cx, headY + 0.6 * u);
+        ctx.lineTo(cx + 1.8 * u, headY + 3.2 * u);
+        ctx.lineTo(cx + 3.6 * u, headY + 0.4 * u);
+        ctx.lineTo(cx + 3.6 * u, headY - 1.6 * u);
+        ctx.lineTo(cx - 3.6 * u, headY - 1.6 * u);
+        ctx.closePath(); ctx.fill();
+      }
+    }
+  }
 
   if (pal.head === 1) {
     // Hood: a cap over the top and a roll at the shoulders.
@@ -745,10 +1196,31 @@ function drawHumanoid(
     }
   }
 
+  // Equipped crown/circlet sits over the hair instead of replacing it.
+  if (type === "player" && headKindForItem(opts.headId) === "crown") {
+    ctx.fillStyle = "#e0b53c";
+    ctx.beginPath();
+    ctx.moveTo(cx - 4.4 * u, headY - 3.2 * u);
+    ctx.lineTo(cx - 4.8 * u, headY - 7 * u);
+    ctx.lineTo(cx - 2 * u, headY - 4.6 * u);
+    ctx.lineTo(cx, headY - 8 * u);
+    ctx.lineTo(cx + 2 * u, headY - 4.6 * u);
+    ctx.lineTo(cx + 4.8 * u, headY - 7 * u);
+    ctx.lineTo(cx + 4.4 * u, headY - 3.2 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(0.6, 0.7 * u);
+    ctx.stroke();
+  }
+
   // Eyes. The ghost keeps two pale, cold points.
   ctx.fillStyle = pal.ghost ? "#5f93a8" : "#2a1f18";
   ctx.beginPath(); ctx.arc(cx - 1.6 * u, headY + 1 * u, pal.ghost ? 0.8 * u : 0.6 * u, 0, Math.PI * 2); ctx.fill();
   ctx.beginPath(); ctx.arc(cx + 1.6 * u, headY + 1 * u, pal.ghost ? 0.8 * u : 0.6 * u, 0, Math.PI * 2); ctx.fill();
+
+  // Role gear: held tool + chest badge / villager outfit (no emoji).
+  drawNpcRoleGear(ctx, type, cx, base, u, armSwing, opts.seed ?? 0, pal);
 
   // Weapon in main hand (right side)
   if (opts.weaponId) {
@@ -2972,6 +3444,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           weaponId: state.player.equipment?.WEAPON,
           shieldId: state.player.equipment?.SHIELD,
           headId: state.player.equipment?.HEAD,
+          crestEmoji: state.player.emoji,
           seed: 3,
         });
         if (!heroDrawn) {

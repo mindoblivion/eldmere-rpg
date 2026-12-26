@@ -16,6 +16,7 @@ import { t } from "./i18n";
 import { Chatbox } from "./components/Chatbox";
 import { SettingsModal } from "./components/SettingsModal";
 import { AppearanceModal } from "./components/AppearanceModal";
+import { HeroFigure } from "./components/HeroFigure";
 import { pushBackHandler } from "./backStack";
 import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog, ArtisanWorkshopDialog, ZoneMapDialog } from "./Dialogs";
 import { soundEngine } from "./audio";
@@ -1786,6 +1787,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {/* Worn Equipment Tab */}
             {activeTab === "worn_equipment" && (
               <div>
+                {/* The hero as worn, so equipping reads on the figure too */}
+                <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, marginBottom: 6 }}>
+                  <HeroFigure
+                    appearance={player.appearance}
+                    characterClass={player.class}
+                    crestEmoji={player.emoji}
+                    equipment={player.equipment}
+                    size={84}
+                  />
+                  <div style={{ color: "#E8D9BC", fontSize: 9, fontWeight: "bold" }}>
+                    {player.name} · {player.class || "Warrior"}
+                  </div>
+                </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 2 }}>
                   {EQUIP_SLOTS.map(({ slot, label, emoji }) => {
                     const itemId = player.equipment[slot];
