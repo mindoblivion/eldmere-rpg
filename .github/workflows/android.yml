@@ -318,6 +318,14 @@ jobs:
           # (it stalls while software rendering runs); it is read from the crash
           # buffer only for the failure message.
           MARKER=/sdcard/Android/data/com.phatass.eldmere/files/eldmere-ready
+          PACKAGE=com.phatass.eldmere
+          # Fail when the marker takes longer than this after launch.
+          READY_LIMIT=90
+          # Seconds the app must stay alive after the marker.
+          LIVE_WAIT=30
+          FAULT=""
+          MARKER_SECS=0
+          CRASH_BASE=0
           APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -n 1 || true)
           DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
 
@@ -487,6 +495,114 @@ jobs:
             return 1
           }
 
+          # Turn on airplane mode and confirm it from the system setting. adb
+          # uses the emulator pipe, not the radio, so it keeps working. The
+          # game reads only bundled files, so the marker must still appear.
+          airplane_on() {
+            local i mode
+            timeout -k 5 30 "$ADB" shell cmd connectivity airplane-mode enable >/dev/null 2>&1 || true
+            for i in 1 2 3 4 5; do
+              sleep 1
+              mode=$(timeout -k 5 20 "$ADB" shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r' || true)
+              if [ "$mode" = "1" ]; then return 0; fi
+            done
+            return 1
+          }
+
+          # PID of the app process, or empty when adb gave no answer.
+          app_pid() {
+            timeout -k 5 25 "$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | tr -s ' ' | sed 's/^ //; s/ $//' || true
+          }
+
+          # 0 = a crash record exists for the app since the launch, 1 = none.
+          # The crash buffer is cleared just before launch. The system crash
+          # record (dropbox) is not cleared, so compare it with the count taken
+          # before launch; an older crash from an earlier try is not new.
+          crash_record() {
+            local buf drop
+            buf=$(timeout -k 5 40 "$ADB" shell logcat -b crash -d 2>/dev/null | tr -d '\r' || true)
+            if printf '%s' "$buf" | grep -qF "$PACKAGE"; then return 0; fi
+            drop=$(timeout -k 5 40 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | grep -c "$PACKAGE" || true)
+            [ "${drop:-0}" -gt "${CRASH_BASE:-0}" ]
+          }
+
+          # After the marker: the app must stay alive for LIVE_WAIT seconds
+          # with no crash record, then survive Home and resume in the same
+          # process. 0 = pass, 2 = emulator fault, 3 = app fault (FAULT set).
+          post_marker_checks() {
+            local pid pid2 top i backed r
+            STAGE=alive
+            sleep "$LIVE_WAIT"
+            kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator exited during the ${LIVE_WAIT}s liveness check: $(diag). kvm: $KVM_STATE"; return 2; }
+            pid=$(app_pid)
+            if [ -z "$pid" ]; then
+              device_state; r=$?
+              if [ "$r" -eq 0 ]; then
+                FAULT="The app process is gone ${LIVE_WAIT}s after the marker: $(diag)"
+                return 3
+              fi
+              note "adb did not answer the pid check ${LIVE_WAIT}s after the marker: $(diag). kvm: $KVM_STATE"
+              return 2
+            fi
+            if crash_record; then
+              FAULT="A crash record appeared within ${LIVE_WAIT}s after the marker: $(diag)"
+              return 3
+            fi
+            echo "::notice::[alive] process $pid is alive ${LIVE_WAIT}s after the marker, with no crash record."
+
+            STAGE=home
+            timeout -k 5 30 "$ADB" shell input keyevent KEYCODE_HOME >/dev/null 2>&1 || true
+            backed=no
+            top=""
+            for i in 1 2 3 4 5 6; do
+              sleep 1
+              top=$(timeout -k 5 25 "$ADB" shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m 1 -E 'ResumedActivity' || true)
+              if [ -n "$top" ] && ! printf '%s' "$top" | grep -qF "$PACKAGE"; then backed=yes; break; fi
+            done
+            if [ "$backed" != yes ]; then
+              kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator exited when Home was pressed: $(diag). kvm: $KVM_STATE"; return 2; }
+              note "The app was still the front activity 6s after Home. resumed='$top'"
+              return 2
+            fi
+            echo "::notice::[home] the app left the front after Home."
+
+            STAGE=resume
+            timeout -k 5 90 "$ADB" shell am start -W -n "$PACKAGE/.MainActivity" > "$RUNNER_TEMP/resume.log" 2>&1 || true
+            sleep 3
+            pid2=$(app_pid)
+            if [ -z "$pid2" ]; then
+              kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator exited during resume: $(diag). kvm: $KVM_STATE"; return 2; }
+              device_state; r=$?
+              if [ "$r" -eq 0 ]; then
+                FAULT="The app process was gone after Home and resume: $(diag)"
+                return 3
+              fi
+              note "adb did not answer the pid check after resume: $(diag). kvm: $KVM_STATE"
+              return 2
+            fi
+            if [ "$pid2" != "$pid" ]; then
+              FAULT="The app process changed after Home and resume (pid $pid -> $pid2); it restarted or crashed: $(diag)"
+              return 3
+            fi
+            if crash_record; then
+              FAULT="A crash record appeared after Home and resume: $(diag)"
+              return 3
+            fi
+            backed=no
+            top=""
+            for i in 1 2 3 4 5 6; do
+              top=$(timeout -k 5 25 "$ADB" shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m 1 -E 'ResumedActivity' || true)
+              if printf '%s' "$top" | grep -qF "$PACKAGE"; then backed=yes; break; fi
+              sleep 1
+            done
+            if [ "$backed" != yes ]; then
+              note "The app did not return to the front after resume. resumed='$top'"
+              return 2
+            fi
+            echo "::notice::[resume] process $pid is back in front after Home and resume."
+            return 0
+          }
+
           diag() {
             local pid drop crash oom status
             local alive devs
@@ -508,7 +624,7 @@ jobs:
           # One full try on a fresh emulator.
           # 0 = pass, 1 = app fault (do not retry), 2 = runner fault (retry).
           attempt() {
-            local r gpu
+            local r gpu installed
             # Try 2 falls back to the other software renderer, in case the
             # default one crashes on this runner.
             case "${1:-1}" in
@@ -524,17 +640,46 @@ jobs:
               timeout -k 10 300 "$ADB" install -r "$APK" > "$RUNNER_TEMP/install.log" 2>&1 \
                 || { note "adb install failed: $(tr '\r\n' '  ' < "$RUNNER_TEMP/install.log" | tail -c 500)"; return 2; }
             fi
+            # A stale or wrong package must not pass the smoke as this build.
+            STAGE=verify
+            installed=$(timeout -k 5 40 "$ADB" shell dumpsys package "$PACKAGE" 2>/dev/null | tr -d '\r' | sed -nE 's/.*versionCode=([0-9]+).*/\1/p' | head -n 1 || true)
+            if [ -z "$installed" ]; then
+              note "Could not read the installed versionCode."
+              return 2
+            fi
+            if [ "$installed" != "$VERSION_CODE" ]; then
+              FAULT="Installed versionCode $installed does not match the built versionCode $VERSION_CODE."
+              return 3
+            fi
+            echo "::notice::[verify] installed versionCode $installed matches the build."
+
+            STAGE=offline
+            if ! airplane_on; then
+              note "Could not enable airplane mode before launch."
+              return 2
+            fi
+            echo "::notice::[offline] airplane mode is on before launch."
+
             timeout -k 5 40 "$ADB" logcat -c >/dev/null 2>&1 || true
+            timeout -k 5 40 "$ADB" logcat -b crash -c >/dev/null 2>&1 || true
+            CRASH_BASE=$(timeout -k 5 40 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | grep -c "$PACKAGE" || true)
             STAGE=launch
-            timeout -k 5 120 "$ADB" shell am start -W -n com.phatass.eldmere/.MainActivity > "$RUNNER_TEMP/start.log" 2>&1 || true
+            LAUNCH_AT=$SECONDS
+            timeout -k 5 120 "$ADB" shell am start -W -n "$PACKAGE/.MainActivity" > "$RUNNER_TEMP/start.log" 2>&1 || true
             sleep 3
-            echo "::notice::[launch] pid after start: $(timeout -k 3 10 "$ADB" shell pidof com.phatass.eldmere 2>/dev/null | tr -d '\r' || true)"
+            echo "::notice::[launch] pid after start: $(timeout -k 3 10 "$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' || true)"
             STAGE=ready
             wait_ready
             r=$?
             if [ "$r" -eq 0 ]; then
-              echo "::notice::[ready] marker seen ${READY_ELAPSED}s after launch."
-              return 0
+              MARKER_SECS=$((SECONDS - LAUNCH_AT))
+              echo "::notice::[ready] marker seen ${MARKER_SECS}s after launch (limit ${READY_LIMIT}s)."
+              if [ "$MARKER_SECS" -gt "$READY_LIMIT" ]; then
+                FAULT="The release APK rendered, but the marker took ${MARKER_SECS}s after launch (limit ${READY_LIMIT}s)."
+                return 3
+              fi
+              post_marker_checks
+              return $?
             fi
             if [ "$r" -eq 2 ]; then
               note "The emulator or adb went away ${READY_ELAPSED}s after launch: $(diag). kvm: $KVM_STATE"
@@ -572,7 +717,12 @@ jobs:
             {
               echo "### Emulator smoke: passed"
               echo ""
-              echo "The release APK rendered the game on an Android 34 emulator."
+              echo "The release APK rendered the game on an Android 34 emulator in airplane mode."
+              echo ""
+              echo "- Marker time: ${MARKER_SECS} s after launch (limit ${READY_LIMIT} s)."
+              echo "- Installed versionCode: ${VERSION_CODE} (matches the build)."
+              echo "- The app process stayed alive ${LIVE_WAIT} s after the marker, with no crash record."
+              echo "- Home sent the app to the background and resume returned it to the front."
             } >> "$GITHUB_STEP_SUMMARY"
             stop_emulator
             exit 0
@@ -595,6 +745,15 @@ jobs:
             echo "device_check=skipped" >> "$GITHUB_OUTPUT"
             stop_emulator
             exit 0
+          fi
+
+          # The release APK did render, or passed the install checks, but a
+          # later check failed: the problem is not a missing marker, so do not
+          # start the debug APK.
+          if [ "$RESULT" -eq 3 ]; then
+            echo "::error::[verify] $FAULT"
+            stop_emulator
+            exit 1
           fi
 
           # The emulator was healthy and the release APK never wrote the marker.

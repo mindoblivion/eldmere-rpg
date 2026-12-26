@@ -208,6 +208,16 @@ check("a refused save warns in chat",
     WORKFLOW.includes('45 "$ADB" shell cat "$MARKER"') && WORKFLOW.includes("device_state") && WORKFLOW.includes("reconnect offline"));
   check("the emulator smoke avoids the crashing SwiftShader GL path by default",
     WORKFLOW.includes("gpu=swangle_indirect") && WORKFLOW.includes("2) gpu=swiftshader_indirect"));
+  check("the emulator smoke launches in airplane mode",
+    WORKFLOW.includes("airplane-mode enable") && WORKFLOW.includes("airplane_mode_on"));
+  check("the emulator smoke checks the installed versionCode",
+    WORKFLOW.includes("versionCode=([0-9]+)") && WORKFLOW.includes("does not match the built versionCode"));
+  check("the emulator smoke waits 30 s after the marker and checks for a crash",
+    WORKFLOW.includes("LIVE_WAIT=30") && WORKFLOW.includes("logcat -b crash -d") && WORKFLOW.includes("data_app_crash"));
+  check("the emulator smoke presses Home and resumes the app",
+    WORKFLOW.includes("KEYCODE_HOME") && WORKFLOW.includes("$RUNNER_TEMP/resume.log"));
+  check("the emulator smoke fails when the marker is too slow",
+    WORKFLOW.includes("READY_LIMIT=90") && WORKFLOW.includes("limit ${READY_LIMIT}s") && WORKFLOW.includes("Marker time:"));
   check("the R8 guard covers the ready and exit bridge methods",
     R8.includes("void ready") && R8.includes("exitToDesktop"));
 }

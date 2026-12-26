@@ -91,8 +91,7 @@ connection, a boot timeout or a failed install counts as a runner fault and is
 retried. If all 3 tries hit a runner fault, the step emits a warning and passes,
 because the smoke did not run and the app is not proven bad. It also writes
 **Emulator smoke: SKIPPED** in the run summary, with the line "The release APK
-was not checked on a device in this run". A passing run writes **Emulator
-smoke: passed** there instead. A skipped smoke also marks the release artifact:
+was not checked on a device in this run". A passing run writes **Emulator smoke: passed** there instead. The smoke checks more than the first frame. Before launch it turns on airplane mode and confirms it, and checks that the installed `versionCode` matches the version the workflow built. After the marker appears, it records the marker time in the run summary and fails without a retry when the marker took more than 90 s. It then waits 30 s and fails when the app process is gone or when the crash buffer or the system crash record holds an entry for the app. Last, it presses Home, starts the app again and checks that the same process returns to the front with no new crash record. These checks do not start the debug APK: the release APK did render, so the cause is not the minified build. A passing run lists the marker time, the checked `versionCode` and the other checks in the run summary. A skipped smoke also marks the release artifact:
 the last step of the job adds **Release artifact NOT device-checked** to the run
 summary and a warning named after the artifact (`eldmere-release-aab-<code>` or,
 without signing secrets, the rehearsal APK). It says that the file was not
