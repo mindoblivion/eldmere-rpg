@@ -13,6 +13,7 @@ import { soundEngine, applyAudioSettings } from "../audio";
 import { DEFAULT_STARTUP_APPEARANCE, sanitizeStartupAppearance, type StartupAppearance, type OathMode } from "../startupCharacter";
 import { OATH_MODE_DEFS, oathSummary, sanitizeOathModes, MEMORIAL_HALL_KEY, sanitizeMemorialHall, appendMemorial, memorialLines } from "../oathModes";
 import { HeroFigure, CrestGlyph } from "./HeroFigure";
+import { deleteSave } from "../saveSlots";
 
 interface StartupScreenProps {
   onPlay: (playerName: string, characterClass: string, characterEmoji: string, appearance?: StartupAppearance, oathMode?: OathMode) => void;
@@ -102,6 +103,8 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
   const [creatorStep, setCreatorStep] = useState(0);
   const [oathMode, setOathMode] = useState<OathMode>("standard");
   const [ashenConfirmed, setAshenConfirmed] = useState(false);
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const [overwriteError, setOverwriteError] = useState("");
   const [appearance, setAppearance] = useState<StartupAppearance>({ ...DEFAULT_STARTUP_APPEARANCE });
   // A crash note on the next launch. The game sends nothing, so a dialog
   // with a Copy button is the only way an error reaches the developer.
@@ -225,10 +228,25 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
     applyAudioSettings(newSettings); // title music obeys Options at once
   };
 
-  const handlePlayNow = useCallback(() => {
+  const beginNewHero = useCallback(() => {
     if (oathMode === "ashen" && !ashenConfirmed) { setAshenConfirmed(true); return; }
     onPlay(settings.playerName, selectedClass, selectedEmoji, appearance, oathMode);
-  }, [onPlay, settings.playerName, selectedClass, selectedEmoji, appearance]);
+  }, [onPlay, settings.playerName, selectedClass, selectedEmoji, appearance, oathMode, ashenConfirmed]);
+  // With a saved hero, BEGIN must never silently discard the new hero
+  // (the engine keeps the saved identity authoritative): ask first, and
+  // only delete the old save on an explicit confirm.
+  const handlePlayNow = useCallback(() => {
+    if (savedHero && creatingNew) { setOverwriteError(""); setConfirmOverwrite(true); return; }
+    beginNewHero();
+  }, [savedHero, creatingNew, beginNewHero]);
+  const confirmReplaceSave = useCallback(() => {
+    if (!deleteSave()) {
+      setOverwriteError("Could not delete the saved hero on this device. Nothing was changed — try Options & Audio → Save, or keep your saved hero.");
+      return;
+    }
+    setConfirmOverwrite(false);
+    beginNewHero();
+  }, [beginNewHero]);
 
   const randomizeAppearance = useCallback(() => {
     const pick = <T,>(arr: readonly T[]) => arr[Math.floor(Math.random() * arr.length)];
@@ -366,7 +384,18 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
            ribbon (hidden here) or the fields. */
         @media (max-height: 560px) {
           .eld-startup { padding: 6px 10px !important; justify-content: flex-start !important; overflow: hidden !important; }
-          .eld-topbar { top: 6px !important; left: 10px !important; right: auto !important; justify-content: flex-start !important; }
+          .eld-topbar { top: 6px !important; left: 10px !important; right: auto !important; justify-content: flex-start !important; z-index: 40 !important; }
+          /* The brand column is decoration only; it must never swallow
+             taps meant for the Options button above it. */
+          .eld-left { pointer-events: none !important; }
+          /* Step 3 on a short phone: shrink the pinned preview so the
+             irreversible oath choice fits above BEGIN, three across. */
+          .eld-creator-step2 .eld-preview-figure { height: 46px !important; }
+          .eld-creator-step2 .eld-preview-figure svg { transform: scale(0.34) !important; }
+          .eld-creator-step2 .eld-preview-crest, .eld-creator-step2 .eld-preview-gear { display: none !important; }
+          .eld-oath-list { display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important; }
+          .eld-oath-btn { padding: 6px 7px !important; font-size: 9px !important; line-height: 1.35 !important; }
+          .eld-oath-rules { display: none !important; }
           .eld-offline, .eld-footer, .eld-badges, .eld-hint { display: none !important; }
           .eld-options { min-height: 44px !important; padding: 6px 12px !important; }
           .eld-grid {
@@ -503,7 +532,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         </div>
 
         {/* Right Column: Ornate Stone Character Creator */}
-        <div className="eld-creator" style={creatorBoxStyle}>
+        <div className={`eld-creator eld-creator-step${creatingNew ? creatorStep : "saved"}`} style={creatorBoxStyle}>
           <div className="eld-creator-head" style={creatorHeaderStyle}>
             <span style={{ fontSize: 16 }}>📜</span>
             <h2 style={creatorTitleStyle}>{showingSaved ? "WELCOME BACK" : t("CREATE YOUR HERO")}</h2>
@@ -525,7 +554,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               </div>
               <div>{previewClassLabel}</div>
               {previewAvatar && (
-                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <div className="eld-preview-crest" style={{ display: "flex", alignItems: "center", gap: 5 }}>
                   <CrestGlyph emoji={previewEmoji} size={16} color={previewAppearance.trimColor} />
                   <span>{previewAvatar.title}</span>
                 </div>
@@ -542,7 +571,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
             <div style={{ background: "rgba(0,0,0,0.45)", border: "1px solid #4A3A2A", borderRadius: 6, padding: "8px 10px", fontSize: 10, color: "#D7CCC8", lineHeight: 1.6 }}>
               <div style={{ color: "#FFD700", fontWeight: 900 }}>Your saved hero is ready.</div>
               <div>Combat Lv {savedHero!.level} is {savedHero!.name}&rsquo;s overall fighting level (from Attack, Strength, Defence and Hitpoints).</div>
-              <div style={{ color: "#A1887F" }}>Saved on this device. Making a new hero needs deleting this save first (Options &amp; Audio).</div>
+              <div style={{ color: "#A1887F" }}>Saved on this device. Making a new hero will ask before replacing this save — nothing is deleted until you confirm.</div>
             </div>
           )}
           {creatingNew && (
@@ -689,7 +718,23 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); handlePlayNow(); } }}
               style={{ ...inputStyle, minHeight: 44, fontSize: 16 }}
               placeholder={t("Enter character name...")} maxLength={15} autoComplete="off" />
-            <div aria-live="polite" style={{ marginTop: 10, background: "rgba(0,0,0,0.45)", border: "1px solid #8D6E63", borderRadius: 6, padding: "10px 12px", fontSize: 10, color: "#D7CCC8", lineHeight: 1.7 }}>
+            <div className="eld-oath-choice" style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ color: "#FFD700", fontSize: 10, fontWeight: 900, letterSpacing: 1 }}>🏮 CHOOSE YOUR OATH (new heroes only — cannot change later) <span style={{ color: "#A1887F", fontWeight: 700 }}>· scroll ↓ for summary</span></div>
+              <div className="eld-oath-list" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+              {OATH_MODE_DEFS.map(def => (
+                <button key={def.id} type="button" className="eld-oath-btn" data-oath-choice={def.id} aria-pressed={oathMode === def.id}
+                  onClick={() => { setOathMode(def.id as OathMode); setAshenConfirmed(false); }}
+                  style={{ minHeight: 44, textAlign: "left", borderRadius: 6, cursor: "pointer", padding: "8px 10px",
+                    background: oathMode === def.id ? "rgba(107,79,49,.85)" : "rgba(0,0,0,.45)",
+                    color: "#F5E6C8", border: oathMode === def.id ? "1.5px solid #FFD700" : "1px solid #4A3A2A", fontSize: 10, lineHeight: 1.5 }}>
+                  <strong>{def.emoji} {def.name}</strong> — {def.blurb}
+                  {oathMode === def.id && <div className="eld-oath-rules" style={{ whiteSpace: "pre-line", color: "#D7CCC8", marginTop: 4 }}>{def.rules}</div>}
+                </button>
+              ))}
+              </div>
+              {oathMode === "ashen" && ashenConfirmed && <div style={{ color: "#FF8A80", fontSize: 10, fontWeight: 700 }}>🌑 One life. Death ends this hero. Tap BEGIN THE OATH again to confirm.</div>}
+            </div>
+            <div className="eld-creator-summary" aria-live="polite" style={{ marginTop: 10, background: "rgba(0,0,0,0.45)", border: "1px solid #8D6E63", borderRadius: 6, padding: "10px 12px", fontSize: 10, color: "#D7CCC8", lineHeight: 1.7 }}>
               <div style={{ color: "#FFD700", fontWeight: 900, letterSpacing: 1 }}>✦ THE NINTH OATH</div>
               <div>Name: <strong style={{ color: "#FFF" }}>{settings.playerName.trim() || "Adventurer"}</strong></div>
               <div>Class: {selectedClassDef.icon} {selectedClassDef.name} · {selectedClassDef.origin}</div>
@@ -701,20 +746,6 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               <div>Stats: {Object.entries(selectedClassDef.stats).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
               <div>Gear: {selectedClassDef.gear}</div>
               <div>Appearance: {appearance.hairStyle} hair · outfit <span style={{ color: appearance.outfitColor }}>■</span> trim <span style={{ color: appearance.trimColor }}>■</span></div>
-            </div>
-            <div style={{ marginTop: 10, display: "flex", flexDirection: "column", gap: 6 }}>
-              <div style={{ color: "#FFD700", fontSize: 10, fontWeight: 900, letterSpacing: 1 }}>🏮 CHOOSE YOUR OATH (new heroes only — cannot change later)</div>
-              {OATH_MODE_DEFS.map(def => (
-                <button key={def.id} type="button" aria-pressed={oathMode === def.id}
-                  onClick={() => { setOathMode(def.id as OathMode); setAshenConfirmed(false); }}
-                  style={{ minHeight: 44, textAlign: "left", borderRadius: 6, cursor: "pointer", padding: "8px 10px",
-                    background: oathMode === def.id ? "rgba(107,79,49,.85)" : "rgba(0,0,0,.45)",
-                    color: "#F5E6C8", border: oathMode === def.id ? "1.5px solid #FFD700" : "1px solid #4A3A2A", fontSize: 10, lineHeight: 1.5 }}>
-                  <strong>{def.emoji} {def.name}</strong> — {def.blurb}
-                  {oathMode === def.id && <div style={{ whiteSpace: "pre-line", color: "#D7CCC8", marginTop: 4 }}>{def.rules}</div>}
-                </button>
-              ))}
-              {oathMode === "ashen" && ashenConfirmed && <div style={{ color: "#FF8A80", fontSize: 10, fontWeight: 700 }}>🌑 One life. Death ends this hero. Tap BEGIN THE OATH again to confirm.</div>}
             </div>
           </div>
           )}
@@ -820,6 +851,38 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         </div>
       </div>
 
+      {confirmOverwrite && savedHero && (
+        <div data-overwrite-confirm style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, zIndex: 2100,
+          background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center", justifyContent: "center", padding: 10 }}>
+          <div role="alertdialog" aria-modal="true" aria-label="Replace saved hero" style={{
+            width: "min(380px, calc(100vw - 24px))", background: "#1E1813", border: "2px solid #C9A227",
+            borderRadius: 8, padding: "12px 14px", color: "#FFF", fontFamily: "monospace, sans-serif",
+            boxShadow: "0 10px 25px rgba(0,0,0,0.8)" }}>
+            <div style={{ color: "#FFD700", fontSize: 13, fontWeight: "bold", marginBottom: 4 }}>
+              Replace {savedHero.name}?
+            </div>
+            <p style={{ color: "#C0B29F", fontSize: 11, margin: "0 0 10px", lineHeight: 1.5 }}>
+              Beginning this new hero permanently deletes your saved hero {savedHero.name}
+              {" "}(Combat Lv {savedHero.level}) and its backup on this device. This cannot be undone.
+              Keep {savedHero.name} to go back with nothing changed.
+            </p>
+            {overwriteError && <p style={{ color: "#FF8A80", fontSize: 11, margin: "0 0 8px", lineHeight: 1.4 }}>{overwriteError}</p>}
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+              <button type="button" data-overwrite-keep onClick={() => setConfirmOverwrite(false)}
+                style={{ flex: 1, minHeight: 48, borderRadius: 6, cursor: "pointer", background: "#2e251f",
+                  border: "1.5px solid #8D6E63", color: "#F5E6C8", fontSize: 11, fontWeight: "bold" }}>
+                Keep {savedHero.name}
+              </button>
+              <button type="button" data-overwrite-delete onClick={confirmReplaceSave}
+                style={{ flex: 1, minHeight: 48, borderRadius: 6, cursor: "pointer", background: "#5A1F1A",
+                  border: "1.5px solid #FF8A80", color: "#FFD7D2", fontSize: 11, fontWeight: "bold" }}>
+                Delete {savedHero.name} and begin new hero
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Settings Modal Dialog Overlay */}
       {showSettings && (
         <Suspense fallback={null}>
@@ -911,7 +974,7 @@ const topBarStyle: React.CSSProperties = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
-  zIndex: 10,
+  zIndex: 40,
 };
 
 const offlineBadgeStyle: React.CSSProperties = {

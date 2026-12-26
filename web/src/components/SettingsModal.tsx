@@ -66,7 +66,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
               </button>
             ))}
             <div style={{ marginTop: "auto", padding: 8, fontSize: 10, color: "#8C8070", textAlign: "center" }}>
-              v1.0.0
+              v1.1.0
             </div>
           </div>
 
@@ -452,12 +452,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                       <button key={d.id} aria-pressed={settings.difficulty===d.id}
                         onClick={()=>updateSetting(s=>{s.difficulty=d.id;})}
                         style={{...buttonStyle,minHeight:52,textAlign:"left",background:settings.difficulty===d.id?"#5A3A12":"#2e251f",borderColor:settings.difficulty===d.id?"#FFEE33":"#5a4a3a"}}>
-                        <b>{d.name}</b><br/><span style={{fontSize:9}}>{d.blurb} Taken ×{d.damageTaken} · Dealt ×{d.damageDealt} · Loot ×{d.loot} · XP ×{d.xp}</span>
+                        <b>{d.name}</b><br/><span style={{fontSize:9}}>{d.blurb} Taken ×{d.damageTaken} · Dealt ×{d.damageDealt} · Loot ×{d.loot} (non-coin chance, coin qty) · XP ×{d.xp}</span>
                       </button>))}
                   </div>
-                  <p style={{fontSize:9,color:"#9E8F80"}}>Nothing is locked by difficulty. Story is relaxed; Nightmare is brutal with double loot/XP.</p>
+                  <p style={{fontSize:9,color:"#9E8F80"}}>Nothing is locked by difficulty. Story is relaxed; Nightmare is brutal with double loot (non-coin chance, coin quantity) and XP.</p>
                   <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
-                    <button aria-pressed={settings.parryWindow==="wide"} style={buttonStyle} onClick={()=>updateSetting(s=>{s.parryWindow=s.parryWindow==="wide"?"standard":"wide";})}>🛡️ Parry window: {settings.parryWindow==="wide"?"Wide (3 ticks)":"Standard (2 ticks)"}</button>
+                    <button aria-pressed={settings.parryWindow==="wide"} style={buttonStyle} onClick={()=>updateSetting(s=>{s.parryWindow=s.parryWindow==="wide"?"standard":"wide";})}>🛡️ Parry window: {settings.parryWindow==="wide"?"Wide (tap tick + 3)":"Standard (tap tick + 2)"}</button>
                     <button aria-pressed={settings.haptics} style={buttonStyle} onClick={()=>updateSetting(s=>{s.haptics=!s.haptics;})}>📳 Haptics: {settings.haptics?"ON":"OFF"}</button>
                   </div>
                 </div>
