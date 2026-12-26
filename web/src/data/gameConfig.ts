@@ -175,7 +175,7 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     attackLevel: 22, strengthLevel: 24, defenceLevel: 20, defBonus: 15, rangedDefBonus: 15, magicDefBonus: -5,
     attackStyle: "MELEE", aggressive: true, aggroRange: 4, wanderRange: 2, respawnTicks: 80,
     emoji: "💀", examineText: "An ancient fallen warlord cursed to guard the crypt.", isBoss: true, bossTitle: "Restless Crypt Guardian",
-    // The Golden Skull comes from the crypt altar only, so the story item
+    // Sella's oath medallion comes from the offering altar only, so the story item
     // cannot be duplicated by a boss drop.
     alwaysDrops: ["big_bones"],
     dropTable: [
@@ -227,10 +227,10 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
   },
   // Slayer Monsters
   bloodveld: {
-    id: "bloodveld", name: "Bloodveld", combatLevel: 76, hp: 120, attackSpeed: 4, maxHit: 12,
+    id: "bloodveld", name: "Crypt Sump-Leech", combatLevel: 76, hp: 120, attackSpeed: 4, maxHit: 12,
     attackLevel: 65, strengthLevel: 70, defenceLevel: 60, defBonus: 20, magicDefBonus: -20,
     attackStyle: "MELEE", aggressive: true, aggroRange: 4, wanderRange: 2, respawnTicks: 40,
-    emoji: "👅", examineText: "A disgusting mutated blood beast from the Slayer Crypt.",
+    emoji: "👅", examineText: "A bloated sump-dweller from the Slayer Crypt.",
     alwaysDrops: ["bones"],
     dropTable: [
       { itemId: "coins", qtyMin: 200, qtyMax: 1200, chance: 0.9 },
@@ -240,10 +240,10 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
     ],
   },
   dark_beast: {
-    id: "dark_beast", name: "Dark Beast", combatLevel: 182, hp: 220, attackSpeed: 4, maxHit: 22,
+    id: "dark_beast", name: "The Hollowhorn", combatLevel: 182, hp: 220, attackSpeed: 4, maxHit: 22,
     attackLevel: 120, strengthLevel: 130, defenceLevel: 110, defBonus: 45,
     attackStyle: "MELEE", aggressive: true, aggroRange: 5, wanderRange: 3, respawnTicks: 50,
-    emoji: "🐂", examineText: "A ferocious predator from the underworld, deep in the Slayer Crypt.",
+    emoji: "🐂", examineText: "A horned predator of the deep dark, low in the Slayer Crypt.",
     alwaysDrops: ["big_bones"],
     dropTable: [
       { itemId: "coins", qtyMin: 1500, qtyMax: 6000, chance: 1.0 },
@@ -554,7 +554,7 @@ export const SLAYER_BOUNTY_OPTIONS = [
   // The monster ids must be the ids that really spawn in a zone (or in the
   // Ember Caves waves). Older names here were stat-block aliases, so those
   // tasks could never make progress.
-  { monsterType: "bloodfiend", monsterName: "Mutated Bloodfiends", minCount: 4, maxCount: 8, minLevel: 40, xpPerKill: 150, points: 15 },
+  { monsterType: "bloodfiend", monsterName: "Crypt Sump-Leeches", minCount: 4, maxCount: 8, minLevel: 40, xpPerKill: 150, points: 15 },
   { monsterType: "boss_grimjaw", monsterName: "Grimjaw the Warlord", minCount: 1, maxCount: 1, minLevel: 25, xpPerKill: 450, points: 25 },
   { monsterType: "boss_embermaw", monsterName: "Embermaw the Cinderwyrm", minCount: 1, maxCount: 1, minLevel: 50, xpPerKill: 850, points: 40 },
   { monsterType: "boss_magmaw", monsterName: "Magmaw the Titan (Ember Caves)", minCount: 1, maxCount: 1, minLevel: 70, xpPerKill: 2500, points: 100 },
@@ -669,8 +669,8 @@ export const CLUE_STEPS_DATABASE: Record<string, any[]> = {
     { id: "easy_3", tier: "EASY", type: "COORDINATE", clueText: "Dig near the sparkling shore where trout leap in the river.", targetZone: "brindle_mainland", targetX: 32, targetY: 24, hint: "The river bank by the fly fishing spot, east of town." },
   ],
   MEDIUM: [
-    { id: "med_1", tier: "MEDIUM", type: "RIDDLE", clueText: "Seek the priest who guards the sanctum of the restless spirit.", targetZone: "brindle_mainland", targetEntityId: "brindle_priest", hint: "Father Joshua at the church." },
-    { id: "med_2", tier: "MEDIUM", type: "ANAGRAM", clueText: "Anagram: 'NARVON' assigns bloody combat bounties across the realm.", targetZone: "brindle_mainland", targetEntityId: "npc_slayer_master", hint: "Vannor the Slayer Master, near the Champions Guildhall." },
+    { id: "med_1", tier: "MEDIUM", type: "RIDDLE", clueText: "Seek the priest who keeps the graves where Sella walks her watch.", targetZone: "brindle_mainland", targetEntityId: "brindle_priest", hint: "Father Joshua at the church." },
+    { id: "med_2", tier: "MEDIUM", type: "ANAGRAM", clueText: "Anagram: 'NARVON' assigns bloody combat bounties across the realm.", targetZone: "brindle_mainland", targetEntityId: "npc_slayer_master", hint: "Vannor the Slayer Master, near the Oath Guildhall." },
     { id: "med_3", tier: "MEDIUM", type: "SEARCH", clueText: "Search deep in the Goblin Den where Grimjaw hoards his stolen treasures.", targetZone: "grimjaw_lair", targetX: 10, targetY: 10, hint: "The boss chamber of Grimjaw's Lair." },
   ],
   HARD: [

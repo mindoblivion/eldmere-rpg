@@ -161,7 +161,7 @@ function createBrindleMainland(): ZoneDefinition {
   buildHouse(13, 22, 5, 5, 15, 26); // General Store
   buildHouse(23, 22, 5, 5, 25, 26); // Weapon Shop
   buildHouse(13, 8, 5, 5, 15, 12); // Church
-  buildHouse(23, 8, 5, 5, 25, 12); // Champions Guildhall
+  buildHouse(23, 8, 5, 5, 25, 12); // Oath Guildhall
 
   // Cow pasture
   for (let x = 9; x <= 17; x++) { customTiles.set(key(x, 30), "FENCE"); blocked.add(key(x, 30)); customTiles.set(key(x, 37), "FENCE"); blocked.add(key(x, 37)); }
@@ -187,7 +187,7 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "brindle_bank_booth_2", entityType: "bank_booth", name: "Bank Booth", emoji: "🏦", tileX: 26, tileY: 15, examineText: "A secure bank counter.", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_cook", entityType: "npc_cook", name: "Head Cook", emoji: "👨‍🍳", tileX: 15, tileY: 16, examineText: "The head chef of Brindle. Has a quest!", isNpc: true },
     { id: "brindle_kitchen_range", entityType: "cooking_range", name: "Cook's Range", emoji: "🍳", tileX: 14, tileY: 15, examineText: "A top-tier culinary range.", isInteractiveObject: true, isBlocked: true },
-    { id: "brindle_flour_bin", entityType: "flour_bin", name: "Flour Dispenser", emoji: "🌾", tileX: 14, tileY: 16, examineText: "Collect fine Top-quality Flour for the Cook.", isInteractiveObject: true },
+    { id: "brindle_flour_bin", entityType: "flour_bin", name: "Flour Dispenser", emoji: "🌾", tileX: 14, tileY: 16, examineText: "Stone-milled hearth flour for Bram's ember loaves.", isInteractiveObject: true },
     // Farming & Agriculture
     { id: "farming_herb_patch", entityType: "farming_herb_patch", name: "Herb Farming Patch", emoji: "🌱", tileX: 10, tileY: 10, examineText: "A fertile farming patch for growing medicinal herbs.", isInteractiveObject: true },
     { id: "farming_tree_patch", entityType: "farming_tree_patch", name: "Tree Farming Patch", emoji: "🌳", tileX: 10, tileY: 6, examineText: "A large soil plot for cultivating Magic and Oak trees.", isInteractiveObject: true },
@@ -212,14 +212,14 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "emberwilds_boundary", entityType: "emberwilds_boundary", name: "Emberwilds Boundary", emoji: "🚧", tileX: 20, tileY: 2, examineText: "Cross into Deep Emberwilds (dangerous bosses)!", isInteractiveObject: true },
     // Minigame & Crypt Portals
     { id: "emberkin_arena_portal", entityType: "emberkin_portal", name: "Emberkin Ember Caves Portal", emoji: "🌋", tileX: 29, tileY: 28, examineText: "Step into the Emberkin Wave Survival Arena for the Ember Cape!", isInteractiveObject: true, isBlocked: true },
-    { id: "slayer_dungeon_portal", entityType: "slayer_dungeon_portal", name: "Slayer Dungeon Cave", emoji: "🕳️", tileX: 4, tileY: 28, examineText: "Enter the depths of the Slayer Crypt (Bloodfiends & Dark Beasts).", isInteractiveObject: true, isBlocked: true },
+    { id: "slayer_dungeon_portal", entityType: "slayer_dungeon_portal", name: "Slayer Dungeon Cave", emoji: "🕳️", tileX: 4, tileY: 28, examineText: "Enter the depths of the Slayer Crypt (sump-leeches and the Hollowhorn).", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_general_shopkeeper", entityType: "npc_shopkeeper_general", name: "Shopkeeper", emoji: "🏪", tileX: 15, tileY: 24, examineText: "Runs the General Store.", isNpc: true },
     { id: "brindle_weapon_shopkeeper", entityType: "npc_shopkeeper_weapons", name: "Guildmaster Brian", emoji: "⚔️", tileX: 25, tileY: 24, examineText: "Sells weaponry and offers the legendary Embermaw's Fall quest!", isNpc: true },
     { id: "brindle_furnace", entityType: "furnace", name: "Furnace", emoji: "🔥", tileX: 26, tileY: 23, examineText: "A roaring town furnace.", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_anvil", entityType: "anvil", name: "Anvil", emoji: "⚒️", tileX: 27, tileY: 24, examineText: "A heavy iron anvil.", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_altar", entityType: "altar", name: "Altar of Eldmere", emoji: "✨", tileX: 15, tileY: 9, examineText: "Pray here to recharge prayer.", isInteractiveObject: true, isBlocked: true },
-    { id: "brindle_priest", entityType: "npc_priest", name: "Father Joshua", emoji: "👴", tileX: 14, tileY: 9, examineText: "Priest of the Church. Has a quest about a Restless Spirit!", isNpc: true },
-    { id: "brindle_ghost", entityType: "npc_ghost", name: "Restless Spirit", emoji: "👻", tileX: 6, tileY: 8, examineText: "A translucent spirit wandering among the graves.", isNpc: true },
+    { id: "brindle_priest", entityType: "npc_priest", name: "Father Joshua", emoji: "👴", tileX: 14, tileY: 9, examineText: "Keeper of the chapel graves. Sella's unfinished watch weighs on him.", isNpc: true },
+    { id: "brindle_ghost", entityType: "npc_ghost", name: "Sella, Unquiet Warden", emoji: "👻", tileX: 6, tileY: 8, examineText: "A warden's shade, still walking the watch she cannot close.", isNpc: true },
     { id: "crypt_entrance", entityType: "crypt_entrance", name: "Graveyard Crypt", emoji: "🕳️", tileX: 7, tileY: 5, examineText: "Descend into the Restless Crypt (Skeleton Warlord Boss).", isInteractiveObject: true, isBlocked: true },
     { id: "cindervale_ferry_dock", entityType: "cindervale_ferry", name: "Cindervale Expedition Ship", emoji: "⛵", tileX: 33, tileY: 9, examineText: "Sail to the Cindervale Volcano Crypt (Embermaw Boss).", isInteractiveObject: true, isBlocked: true },
     { id: "brindle_town_guard", entityType: "npc_town_guard", name: "Town Guard", emoji: "💂", tileX: 20, tileY: 28, examineText: "A vigilant town watchman.", isNpc: true },
@@ -240,11 +240,11 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "brindle_fish_net_1", entityType: "net_spot", name: "Net Fishing Spot", emoji: "🐟", tileX: 33, tileY: 16, examineText: "Fresh shrimps and anchovies.", isResource: true },
     { id: "brindle_fish_fly_1", entityType: "fly_fishing_spot", name: "Fly Fishing Spot", emoji: "🎣", tileX: 33, tileY: 24, examineText: "River trout and salmon!", isResource: true },
     // Cows & Milk
-    { id: "cow_1", entityType: "cow", name: "Dairy Cow", emoji: "🐄", tileX: 12, tileY: 32, examineText: "A dairy cow. Click to milk Fresh Milk!", combatLevel: 2, wanderRadius: 2, isCombatNpc: true },
-    { id: "cow_2", entityType: "cow", name: "Dairy Cow", emoji: "🐄", tileX: 15, tileY: 33, examineText: "A dairy cow. Click to milk Fresh Milk!", combatLevel: 2, wanderRadius: 2, isCombatNpc: true },
+    { id: "cow_1", entityType: "cow", name: "Dairy Cow", emoji: "🐄", tileX: 12, tileY: 32, examineText: "A pasture cow. Click to draw a pail of morning milk.", combatLevel: 2, wanderRadius: 2, isCombatNpc: true },
+    { id: "cow_2", entityType: "cow", name: "Dairy Cow", emoji: "🐄", tileX: 15, tileY: 33, examineText: "A pasture cow. Click to draw a pail of morning milk.", combatLevel: 2, wanderRadius: 2, isCombatNpc: true },
     // Chickens & Eggs
-    { id: "chicken_1", entityType: "chicken", name: "Hen", emoji: "🐔", tileX: 24, tileY: 31, examineText: "A laying hen. Spawns Super-fresh Eggs!", combatLevel: 1, wanderRadius: 1, isCombatNpc: true },
-    { id: "egg_nest", entityType: "egg_nest", name: "Egg Nest", emoji: "🪺", tileX: 27, tileY: 31, examineText: "Collect a Super-fresh Egg.", isInteractiveObject: true },
+    { id: "chicken_1", entityType: "chicken", name: "Hen", emoji: "🐔", tileX: 24, tileY: 31, examineText: "A laying hen. Her eggs stay warm in the roost.", combatLevel: 1, wanderRadius: 1, isCombatNpc: true },
+    { id: "egg_nest", entityType: "egg_nest", name: "Egg Nest", emoji: "🪺", tileX: 27, tileY: 31, examineText: "Collect a warm roost egg.", isInteractiveObject: true },
     // Goblins & South Cave
     { id: "goblin_1", entityType: "goblin", name: "Goblin", emoji: "🧌", tileX: 19, tileY: 36, examineText: "An ugly goblin scout.", combatLevel: 5, wanderRadius: 2, isCombatNpc: true },
     { id: "goblin_2", entityType: "goblin", name: "Goblin", emoji: "🧌", tileX: 22, tileY: 36, examineText: "A grumpy green goblin.", combatLevel: 5, wanderRadius: 2, isCombatNpc: true },
@@ -290,7 +290,7 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "clue_casket", tileX: 8, tileY: 9 },
     { id: "lantern_signpost", tileX: 22, tileY: 27 },
     // Kenney CC0 dressing (Dec 13): the Brindle graveyard gets its graves —
-    // crypt, gravestones, coffin and candles around the Restless Spirit —
+    // crypt, gravestones, coffin and candles around Sella's watch —
     // plus mushrooms by the farming patches, an oak north, hay by the barn.
     { id: "kenney_crypt_small", tileX: 5, tileY: 5 },
     { id: "kenney_gravestone_round", tileX: 4, tileY: 7 },
@@ -379,7 +379,7 @@ function createBrindleMainland(): ZoneDefinition {
     { x: 13, y: 22, w: 5, h: 5, style: "shop", name: "General Store" },
     { x: 23, y: 22, w: 5, h: 5, style: "smithy", name: "Weapon Shop" },
     { x: 13, y: 8, w: 5, h: 5, style: "chapel", name: "Chapel of the Ninth Oath" },
-    { x: 23, y: 8, w: 5, h: 5, style: "guild", name: "Champions Guildhall" },
+    { x: 23, y: 8, w: 5, h: 5, style: "guild", name: "Oath Guildhall" },
     { x: 2, y: 13, w: 6, h: 6, style: "castle", name: "Castle Brindle" },
   ];
 
@@ -457,12 +457,12 @@ function createSkeletonCrypt(): ZoneDefinition {
     { id: "boss_malakor_1", entityType: "boss_malakor", name: "Malakor, the Skeletal Warlord", emoji: "💀", tileX: 12, tileY: 9, examineText: "Ancient fallen warlord cursed to guard the crypt.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
     { id: "crypt_skel_1", entityType: "skeleton", name: "Restless Skeleton", emoji: "💀", tileX: 9, tileY: 12, examineText: "A crypt guardian.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
     { id: "crypt_skel_2", entityType: "skeleton", name: "Restless Skeleton", emoji: "💀", tileX: 15, tileY: 12, examineText: "A crypt guardian.", combatLevel: 22, wanderRadius: 2, isCombatNpc: true },
-    { id: "crypt_altar_skull", entityType: "crypt_altar", name: "Dark Skull Altar", emoji: "✨", tileX: 12, tileY: 6, examineText: "Contains the stolen Golden Skull of the restless spirit.", isInteractiveObject: true, isBlocked: true },
+    { id: "crypt_altar_skull", entityType: "crypt_altar", name: "Reavers' Offering Altar", emoji: "✨", tileX: 12, tileY: 6, examineText: "The reavers left Sella's stolen oath medallion here.", isInteractiveObject: true, isBlocked: true },
     { id: "crypt_exit_ladder", entityType: "crypt_exit", name: "Crypt Ladder", emoji: "🪜", tileX: 12, tileY: 20, examineText: "Climb up to the Graveyard.", isInteractiveObject: true, isBlocked: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 
-  // Arena dressing (Dec 25 2026): Malakor's crypt: pillars + braziers frame the skull altar, banners and graves line the hall.
+  // Arena dressing (Dec 25 2026): Malakor's crypt: pillars + braziers frame the offering altar, banners and graves line the hall.
   // Braziers/banners/candles are blocks:false so boss wander and
   // player pathing are never pinched; solid set pieces sit at the
   // arena edges, clear of spawn, exit and boss tiles.
@@ -617,9 +617,9 @@ function createSlayerCrypt(): ZoneDefinition {
   }
 
   const spawns: ZoneEntitySpawn[] = [
-    { id: "slayer_bloodfiend_1", entityType: "bloodfiend", name: "Mutated Bloodfiend", emoji: "👅", tileX: 9, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
-    { id: "slayer_bloodfiend_2", entityType: "bloodfiend", name: "Mutated Bloodfiend", emoji: "👅", tileX: 16, tileY: 9, examineText: "A disgusting mutated blood beast.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
-    { id: "slayer_darkbeast_1", entityType: "dark_beast", name: "Dark Beast", emoji: "🐂", tileX: 13, tileY: 14, examineText: "A ferocious predator from the underworld.", combatLevel: 182, wanderRadius: 3, isCombatNpc: true },
+    { id: "slayer_bloodfiend_1", entityType: "bloodfiend", name: "Crypt Sump-Leech", emoji: "👅", tileX: 9, tileY: 9, examineText: "A bloated sump-dweller, swollen on crypt water.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
+    { id: "slayer_bloodfiend_2", entityType: "bloodfiend", name: "Crypt Sump-Leech", emoji: "👅", tileX: 16, tileY: 9, examineText: "A bloated sump-dweller, swollen on crypt water.", combatLevel: 76, wanderRadius: 3, isCombatNpc: true },
+    { id: "slayer_darkbeast_1", entityType: "dark_beast", name: "The Hollowhorn", emoji: "🐂", tileX: 13, tileY: 14, examineText: "A horned predator of the deep dark. Even the dead keep clear.", combatLevel: 182, wanderRadius: 3, isCombatNpc: true },
     // Cave bats were a bounty and a slayer task with no bat anywhere in the
     // world, so the bounty could never be done. They roost in the Slayer Crypt.
     { id: "slayer_cave_bat_1", entityType: "cave_bat", name: "Cave Bat", emoji: "🦇", tileX: 6, tileY: 7, examineText: "A venomous bat roosting in the dark.", combatLevel: 5, wanderRadius: 3, isCombatNpc: true },
@@ -832,7 +832,7 @@ function createCindervaleIsle(): ZoneDefinition {
 
   const spawns: ZoneEntitySpawn[] = [
     { id: "embermaw_dragon", entityType: "boss_embermaw", name: "Embermaw the Cinderwyrm", emoji: "🐉", tileX: 12, tileY: 12, examineText: "The legendary dragon of Cindervale Isle!", combatLevel: 60, wanderRadius: 2, isCombatNpc: true },
-    { id: "cindervale_return_ship", entityType: "cindervale_return_ship", name: "Lady Brindle Ship (Return to Port)", emoji: "⛵", tileX: 12, tileY: 22, examineText: "Board Captain Bram's ship to return to Brindle Port.", isInteractiveObject: true },
+    { id: "cindervale_return_ship", entityType: "cindervale_return_ship", name: "Lantern Ferry (Return to Port)", emoji: "⛵", tileX: 12, tileY: 22, examineText: "Board Captain Bram's ship to return to Brindle Port.", isInteractiveObject: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 

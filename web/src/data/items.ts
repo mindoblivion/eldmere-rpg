@@ -30,7 +30,7 @@ register(item("blood_rune", "Crimson rune", "A pulsing rune soaked in vital esse
 
 // Bones & Drops
 register(item("bones", "Bones", "Bones are for burying.", "COMMON", 10, { prayerXp: 4.5, iconEmoji: "🦴" }));
-register(item("big_bones", "Big bones", "Bones are for burying.", "COMMON", 120, { prayerXp: 15.0, iconEmoji: "🦴" }));
+register(item("big_bones", "Heavy Chapel Bones", "Heavy bones the chapel will lay to rest with prayer.", "COMMON", 120, { prayerXp: 15.0, iconEmoji: "🦴" }));
 register(item("bat_bones", "Bat bones", "Bones from a bat.", "COMMON", 35, { prayerXp: 5.3, iconEmoji: "🦴" }));
 register(item("dragon_bones", "Dragon bones", "Bones of a fearsome dragon.", "RARE", 2500, { prayerXp: 72.0, iconEmoji: "🦴" }));
 register(item("green_dragonhide", "Cinderhide", "Tough, fire-resistant dragon scales.", "UNCOMMON", 1500, { iconEmoji: "🐉" }));
@@ -53,6 +53,7 @@ register(item("trout", "Trout", "Some cooked trout.", "COMMON", 60, { isConsumab
 register(item("salmon", "Salmon", "Some cooked salmon.", "COMMON", 100, { isConsumable: true, healAmount: 9, iconEmoji: "🐟" }));
 register(item("cooked_shark", "Shark", "Freshly cooked shark. Restores 20 Hitpoints.", "COMMON", 1800, { isConsumable: true, healAmount: 20, iconEmoji: "🦈" }));
 register(item("bread", "Bread", "Freshly baked bread.", "COMMON", 12, { isConsumable: true, healAmount: 5, iconEmoji: "🍞" }));
+register(item("burnt_meat", "Burnt Meat", "Some burnt meat.", "COMMON", 0, { iconEmoji: "🍖" }));
 register(item("burnt_fish", "Burnt Fish", "Some burnt fish.", "COMMON", 0, { iconEmoji: "🐟" }));
 
 // Potions
@@ -81,11 +82,11 @@ register(item("bucket", "Bucket", "An empty wooden bucket for collecting milk.",
 register(item("pot", "Pot", "An empty ceramic pot for collecting flour.", "COMMON", 10, { iconEmoji: "🏺" }));
 
 // Quest Items
-register(item("top_quality_flour", "Top-quality Flour", "Extra fine milled flour for the Chef's feast.", "UNCOMMON", 100, { iconEmoji: "🌾" }));
-register(item("super_fresh_egg", "Super-fresh Egg", "A pristine fresh egg from the chicken coop.", "UNCOMMON", 100, { iconEmoji: "🥚" }));
-register(item("fresh_milk", "Fresh Milk", "A bucket of creamy milk fresh from the dairy cow.", "UNCOMMON", 100, { iconEmoji: "🥛" }));
-register(item("ghostspeak_amulet", "Ghostspeak Amulet", "Allows clear communication with restless spirits.", "RARE", 5000, { slot: "AMULET", prayerBonus: 2, iconEmoji: "🧿" }));
-register(item("golden_skull", "Golden Skull", "The stolen sacred skull of the restless spirit.", "RARE", 15000, { iconEmoji: "💀" }));
+register(item("top_quality_flour", "Stone-milled Hearth Flour", "Flour sifted for Bram's ember loaves and the hearth-lantern.", "UNCOMMON", 100, { iconEmoji: "🌾" }));
+register(item("super_fresh_egg", "Warm Roost Egg", "Still warm from the roost; Bram swears ember loaves rise better with one.", "UNCOMMON", 100, { iconEmoji: "🥚" }));
+register(item("fresh_milk", "Pail of Morning Milk", "A pail drawn from the pasture cow at first light.", "UNCOMMON", 100, { iconEmoji: "🥛" }));
+register(item("ghostspeak_amulet", "Warden's Listening Charm", "Lets the wearer hear a warden's oath-words, however faint.", "RARE", 5000, { slot: "AMULET", prayerBonus: 2, iconEmoji: "🧿" }));
+register(item("golden_skull", "Sella's Oath Medallion", "The medallion Sella must present to be relieved of her watch.", "RARE", 15000, { iconEmoji: "🏅" }));
 register(item("draconic_visage", "Cindercrest Visage", "A legendary dragon skeletal faceplate.", "LEGENDARY", 25000000, { iconEmoji: "🐲" }));
 
 // Tools
@@ -111,13 +112,13 @@ register(item("staff_basic", "Staff", "A basic wooden staff.", "COMMON", 15, { s
 
 // High-tier weapons with Special Attacks
 register(item("granite_maul", "Granite Maul", "A hefty two-handed warhammer carved from solid granite.", "RARE", 75000, { slot: "WEAPON", attackCrush: 55, strengthBonus: 58, attackSpeedTicks: 5, specialAttackCost: 50, specialAttackName: "Quick Smash", specialAttackDescription: "Instantly delivers a crushing blow with +10% strength!", iconEmoji: "🔨" }));
-register(item("dragon_scimitar", "Dragon Scimitar", "A legendary scimitar forged in the calderas of Cindervale.", "RARE", 100000, { slot: "WEAPON", attackSlash: 45, attackStab: 8, strengthBonus: 44, attackSpeedTicks: 4, specialAttackCost: 55, specialAttackName: "Sever", specialAttackDescription: "Strikes with +25% accuracy and pierces through enemy defenses!", iconEmoji: "🗡️" }));
+register(item("dragon_scimitar", "Cinderwyrm Scimitar", "A scimitar quenched in Cindervale's caldera springs.", "RARE", 100000, { slot: "WEAPON", attackSlash: 45, attackStab: 8, strengthBonus: 44, attackSpeedTicks: 4, specialAttackCost: 55, specialAttackName: "Sever", specialAttackDescription: "Strikes with +25% accuracy and pierces through enemy defenses!", iconEmoji: "🗡️" }));
 register(item("dragon_dagger_p", "Venomfang Dagger (p++)", "A deadly poisoned dragon dagger.", "UNCOMMON", 120000, { slot: "WEAPON", attackStab: 40, attackSlash: 25, strengthBonus: 40, attackSpeedTicks: 4, specialAttackCost: 25, specialAttackName: "Puncture", specialAttackDescription: "Attacks twice rapidly with +15% accuracy and +15% max damage!", iconEmoji: "🗡️" }));
 register(item("abyssal_whip_blood", "Umbral Spine Whip", "A barbed spine whip pulsing with umbral fury.", "RARE", 3500000, { slot: "WEAPON", attackSlash: 88, strengthBonus: 84, attackSpeedTicks: 4, specialAttackCost: 50, specialAttackName: "Energy Drain", specialAttackDescription: "Attacks with +25% accuracy and restores player run energy!", iconEmoji: "🪢" }));
 register(item("armadyl_godsword", "Stormcaller Godblade", "A heavy holy two-handed blade.", "LEGENDARY", 25000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 132, prayerBonus: 8, attackSpeedTicks: 6, specialAttackCost: 50, specialAttackName: "The Judgement", specialAttackDescription: "Unleashes holy wrath with +25% accuracy and +37.5% maximum damage!", iconEmoji: "⚡" }));
 register(item("ancient_godsword", "Voidforged Godblade", "A terrifying blade dedicated to the Nameless Dark.", "LEGENDARY", 45000000, { slot: "WEAPON", attackSlash: 132, attackCrush: 80, strengthBonus: 136, prayerBonus: 8, attackSpeedTicks: 6, specialAttackCost: 50, specialAttackName: "Blood Sacrifice", specialAttackDescription: "Strikes for immense damage and siphons health back to the wielder!", iconEmoji: "⚔️" }));
 
-// Shields & Anti-Dragon
+// Shields & emberward gear
 // The anti_dragon_shield is registered once, with the quest values, further
 // down: the old duplicate here silently replaced them.
 
@@ -227,8 +228,8 @@ register(item("clue_scroll_master", "Clue Scroll (Master)", "A masterwork crypti
 
 register(item("reward_casket_easy", "Reward Casket (Easy)", "Printed odds: Steel scimitar, Iron full helm, Prayer potion(4) or Shark, plus Air runes and coins.", "UNCOMMON", 10000, { isConsumable: true, iconEmoji: "🧰" }));
 register(item("reward_casket_medium", "Reward Casket (Medium)", "Printed odds: Graceful Gloves, Steel platebody, Prayer potion(4) or Shark, plus Wild runes and coins.", "RARE", 75000, { isConsumable: true, iconEmoji: "🧰" }));
-register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: Dragon Scimitar, Cindersteel Platelegs, Trimmed Rune Platebody or Prayer potion(4), plus Nether runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
-register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: Wyrmstring Bow, Primordial Maul, Archaic Robe Top, Archaic Robe Bottom or Dragon Scimitar, plus Crimson runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
+register(item("reward_casket_hard", "Reward Casket (Hard)", "Printed odds: Cinderwyrm Scimitar, Cindersteel Platelegs, Trimmed Rune Platebody or Prayer potion(4), plus Nether runes and coins.", "LEGENDARY", 500000, { isConsumable: true, iconEmoji: "💎" }));
+register(item("reward_casket_master", "Reward Casket (Master)", "Printed odds: Wyrmstring Bow, Primordial Maul, Archaic Robe Top, Archaic Robe Bottom or Cinderwyrm Scimitar, plus Crimson runes and coins.", "MYTHIC", 5000000, { isConsumable: true, iconEmoji: "👑" }));
 
 // Clue Unique Rewards
 register(item("ranger_boots", "Trailstrider Boots", "The most coveted ranged footwear, granting +8 Ranged attack!", "LEGENDARY", 35000000, { slot: "BOOTS", attackRanged: 8, defenceRanged: 2, iconEmoji: "🥾" }));
@@ -322,12 +323,12 @@ register(item("clue_scroll", "Clue Scroll (Elite)", "An elite clue scroll!", "LE
 register(item("eldorath_mystery_box", "Eldorath Mystery Box", "A custom mythic mystery box!", "LEGENDARY", 25000000, { isMysteryBox: true, iconEmoji: "🎁" }));
 
 // === Embermaw Quest & Dragonfire Armour ===
-register(item("anti_dragon_shield", "Anti-Dragon Shield", "Ancient runic shield protecting against Embermaw's incinerating dragonfire!", "RARE", 2500, { slot: "SHIELD", defenceBonus: 18, levelRequirement: 32, iconEmoji: "🛡️" }));
+register(item("anti_dragon_shield", "Emberward Shield", "A warded shield that turns Embermaw's breath aside.", "RARE", 2500, { slot: "SHIELD", defenceBonus: 18, levelRequirement: 32, iconEmoji: "🛡️" }));
 register(item("rune_platebody", "Rune Platebody", "Forged runite chest armor requiring the Embermaw quest (+82 Def).", "RARE", 65000, { slot: "BODY", defenceBonus: 82, levelRequirement: 40, iconEmoji: "🛡️" }));
 register(item("map_piece_1", "Sella's Map Piece", "First piece of Bram's ancient Cindervale sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
 register(item("map_piece_2", "Corvin's Map Piece", "Second piece of Bram's ancient Cindervale sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
 register(item("map_piece_3", "Mira's Map Piece", "Third piece of Bram's ancient Cindervale sea chart.", "UNCOMMON", 500, { iconEmoji: "📜" }));
-register(item("crandor_ticket", "Cindervale Ship Pass", "Boarding pass for Captain Bram's vessel, the Lady Brindle.", "UNCOMMON", 1000, { iconEmoji: "🎟️" }));
+register(item("crandor_ticket", "Cindervale Ship Pass", "Passage token for Captain Bram's lantern ferry to Cindervale.", "UNCOMMON", 1000, { iconEmoji: "🎟️" }));
 
 // === Farming Guild & Supplies ===
 register(item("compost", "Compost", "Organic plant fertilizer increasing crop yields by +25%.", "COMMON", 35, { isStackable: true, iconEmoji: "🟤" }));
