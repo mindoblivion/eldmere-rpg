@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
 import type { GameState } from "./engine";
-import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, claimDailyObjective, dailyOathView, dailyOathCoinsForStreak } from "./storyEngine";
+import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, claimDailyObjective, dailyOathView, dailyOathCoinsForStreak, lanternState, lanternSummary as worldLanternSummary } from "./storyEngine";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { ItemSprite } from "./components/ItemSprite";
 import { LootUI } from "./components/LootUI";
@@ -10,7 +10,8 @@ import { weakestDefenceStyle, SKILL_GUIDE } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern } from "./engine";
+import { lanternSummary, tileDist, MAX_PLACED } from "./lantern";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
 import { t } from "./i18n";
@@ -1264,6 +1265,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <span title="Coins in your bag" style={{ color: "#E0A458", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>🪙 {countCoins(player)}</span>
           <span title="Combat Level — your overall fighting level" style={{ color: "#63C7B2", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>Combat Lv {player.combatLevel}</span>
           <span title="Quest Points — earned by finishing quests" style={{ color: "#8FBC6A", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>⭐ Quest pts {player.questPoints ?? 0}</span>
+          {/* Lantern count (Lane B): derived from hand-ins, shown even on
+              compact phones where the flavour line is hidden. */}
+          <span title={`Lanterns lit — ${worldLanternSummary(lanternState(player))}`} style={{ color: "#FFD54F", fontSize: 9, textShadow: "1px 1px 1px #000", whiteSpace: "nowrap" }}>🕯️ {lanternState(player).litCount}/9</span>
           {player.slayerPoints > 0 && (
             <span style={{ color: "#E040FB", fontSize: 9, textShadow: "1px 1px 1px #000" }}>💀 Pts: {player.slayerPoints}</span>
           )}
@@ -2246,6 +2250,32 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     Active: {(player.activeSigils ?? []).length}
                   </span>
                 </div>
+                {/* Lantern Oath controls: carried light + placed lanterns.
+                    Lives here (not only the quick belt) so compact phones,
+                    where the belt is hidden, can always reach it. */}
+                <div style={{ background: "#0B120F", border: "1px solid #8A6A34", borderRadius: 4, padding: "5px 6px", display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ color: "#FFD98A", fontSize: 9, lineHeight: 1.35 }}>🏮 {lanternSummary(player.lantern)}</div>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button
+                      onClick={() => { setState(st => { toggleLantern(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15); forceUpdate(); }}
+                      style={{ flex: 1, minHeight: 44, background: player.lantern?.lit ? "linear-gradient(180deg, #6B4E1E 0%, #3D2C10 100%)" : "linear-gradient(180deg, #15211B 0%, #0D1410 100%)", border: "1px solid #E0A458", color: "#FFE9BC", borderRadius: 4, fontSize: 10, fontWeight: "bold", cursor: "pointer" }}
+                      title="Oath lantern: tap to douse or relight the light you carry (lights 4 tiles in dark places)">
+                      🏮 Lantern {player.lantern?.taught ? (player.lantern.lit ? "ON" : "OFF") : "—"}
+                    </button>
+                    {(() => {
+                      const nearPlaced = (player.lantern?.placed ?? []).some(pl =>
+                        pl.zoneId === state.zoneId && tileDist(player.tileX, player.tileY, pl.x, pl.y) <= 2);
+                      return (
+                        <button
+                          onClick={() => { setState(st => { if (nearPlaced) retrieveLantern(st); else placeLantern(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15); forceUpdate(); }}
+                          style={{ flex: 1, minHeight: 44, background: "linear-gradient(180deg, #203128 0%, #111A15 100%)", border: "1px solid #8A6A34", color: "#FFE9BC", borderRadius: 4, fontSize: 10, fontWeight: "bold", cursor: "pointer" }}
+                          title={nearPlaced ? "Pick this placed lantern back up (revealed paths stay open)" : `Set a lantern down here (lights 3 tiles; reveals gloom-hidden paths; ${player.lantern?.placed.length ?? 0}/${MAX_PLACED} placed)`}>
+                          {nearPlaced ? "🏮 Pick up" : `🏮 Place (${player.lantern?.placed.length ?? 0}/${MAX_PLACED})`}
+                        </button>
+                      );
+                    })()}
+                  </div>
+                </div>
                 <div style={{ maxHeight: 180, overflowY: "auto", display: "flex", flexDirection: "column", gap: 3 }}>
                   {[
                     { id: "sigil_hearth", name: "Sigil of the Hearth", emoji: "🕯️", levelReq: 1, desc: "Restores +2 HP every 5 ticks while active.", color: "#E8B878" },
@@ -2407,7 +2437,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
         {/* Mobile Quick Combat Action Belt. Hidden on phones: it crowded the
             chat window and the tab bar. The same actions live in the pack. */}
-        {!compact && (hasFood || hasPotion || hasSpecial || (player.activeSigils ?? []).length > 0 || (player.skills["prayer"]?.level ?? 1) > 1) && <div style={{
+        {!compact && (hasFood || hasPotion || hasSpecial || player.lantern?.taught || (player.activeSigils ?? []).length > 0 || (player.skills["prayer"]?.level ?? 1) > 1) && <div style={{
           display: "flex",
           gap: 4,
           marginBottom: 3,
@@ -2585,6 +2615,50 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               </button>
             );
           })()}
+
+          {/* Oath lantern: carried light toggle + place/pick-up. Same
+              actions as the Oaths tab card (the belt is hidden on
+              compact phones, so the tab card is the guaranteed route). */}
+          {player.lantern?.taught && (
+          <>
+          <button
+            onClick={() => { setState(st => { toggleLantern(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15); forceUpdate(); }}
+            style={{
+              background: player.lantern.lit
+                ? "linear-gradient(180deg, #6B4E1E 0%, #3D2C10 100%)"
+                : "linear-gradient(180deg, #15211B 0%, #0D1410 100%)",
+              border: player.lantern.lit ? "1.5px solid #E0A458" : "1px solid #2E483B",
+              color: "#FFE9BC",
+              boxShadow: player.lantern.lit ? "0 0 8px rgba(224,164,88,0.5)" : "none",
+              borderRadius: 4, padding: "4px 8px", minHeight: 44, cursor: "pointer",
+              display: "flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: "bold",
+            }}
+            title="Oath lantern: tap to douse or relight the light you carry (lights 4 tiles in dark places)"
+          >
+            <span>🏮</span>
+            <span>Lantern {player.lantern.lit ? "ON" : "OFF"}</span>
+          </button>
+          {(() => {
+            const nearPlaced = (player.lantern?.placed ?? []).some(pl =>
+              pl.zoneId === state.zoneId && tileDist(player.tileX, player.tileY, pl.x, pl.y) <= 2);
+            return (
+              <button
+                onClick={() => { setState(st => { if (nearPlaced) retrieveLantern(st); else placeLantern(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(15); forceUpdate(); }}
+                style={{
+                  background: "linear-gradient(180deg, #203128 0%, #111A15 100%)",
+                  border: "1px solid #8A6A34", color: "#FFE9BC",
+                  borderRadius: 4, padding: "4px 8px", minHeight: 44, cursor: "pointer",
+                  display: "flex", alignItems: "center", gap: 3, fontSize: 10, fontWeight: "bold",
+                }}
+                title={nearPlaced ? "Pick this placed lantern back up (revealed paths stay open)" : `Set a lantern down here (lights 3 tiles; reveals gloom-hidden paths; ${player.lantern?.placed.length ?? 0}/${MAX_PLACED} placed)`}
+              >
+                <span>🏮</span>
+                <span>{nearPlaced ? "Pick up" : `Place (${player.lantern?.placed.length ?? 0}/${MAX_PLACED})`}</span>
+              </button>
+            );
+          })()}
+          </>
+          )}
         </div>}
 
         {/* No duplicate Eat Food / Home Tele / Retaliate bar: Eat is in the

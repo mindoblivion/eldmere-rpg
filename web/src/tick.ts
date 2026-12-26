@@ -5,9 +5,13 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, finishRaidAndReward,
   doAgilityObstacle, pickpocketTarget, crossWildernessDitch, offerBonesAtPohAltar,
-  handlePlayerDeath, mitigatePlayerDamage, eatBestFood
+  handlePlayerDeath, mitigatePlayerDamage, eatBestFood, claimLanternSecrets,
+  markLanternReveal
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
+import {
+  lanternState, bossLanternReaction, canKindleArenaLantern,
+} from "./lanternWorld";
 import { phaseForTick, villagerAnchor } from "./townLife";
 import { getCottageBonuses, deriveStats } from "./characterStats";
 import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, PETS_DATABASE } from "./data/gameConfig";
@@ -206,6 +210,10 @@ export function gameTick(state: GameState): string | null {
     state.isMoving = false;
   }
 
+  // Lantern secrets claim on the tile the hero ends the tick on
+  // (idempotent; a full bag leaves the secret for later).
+  claimLanternSecrets(state);
+
   // Combat: player attacks target
   if (state.combatTargetId) {
     const target = state.entities.find(e => e.id === state.combatTargetId && !e.isDead);
@@ -249,6 +257,41 @@ export function gameTick(state: GameState): string | null {
     }
   }
 
+  // Arena lantern kindling (Lane B): once per zone visit, stepping beside
+  // a boss-arena brazier kindles it from the lanterns already lit and
+  // restores Oath Radiance in full. Printed rule: journal Factions tab.
+  // Telegraph timing/damage are untouched — the reward is for the dodge
+  // to the brazier, never a moved red tile.
+  if (state.arenaLanternKindledZone && state.arenaLanternKindledZone !== state.zoneId) {
+    state.arenaLanternKindledZone = null;
+  }
+  {
+    const braziers = (state.zone.props ?? []).filter(p => p.id === "blender_brazier");
+    if (braziers.length > 0 && player.hp > 0) {
+      const kindleBrazier = braziers.find(p =>
+        Math.max(Math.abs(p.tileX - player.tileX), Math.abs(p.tileY - player.tileY)) <= 1);
+      const nearBrazier = !!kindleBrazier;
+      const bossAlive = state.entities.some(e =>
+        !e.isDead && e.type.startsWith("boss_"));
+      if (canKindleArenaLantern({
+        litCount: lanternState(player).litCount,
+        prayer: player.prayer,
+        maxPrayer: player.maxPrayer,
+        alreadyKindledThisVisit: state.arenaLanternKindledZone === state.zoneId,
+        bossAliveInZone: bossAlive,
+        nearBrazier,
+      })) {
+        state.arenaLanternKindledZone = state.zoneId;
+        player.prayer = player.maxPrayer;
+        addChat(state,
+          "🕯️ You kindle the arena lantern from the lanterns you have lit — Oath Radiance restored in full. (Once per visit.)",
+          "#FFD54F");
+        soundEngine.playLanternStinger("relight");
+        if (kindleBrazier) markLanternReveal(state, kindleBrazier.tileX, kindleBrazier.tileY);
+      }
+    }
+  }
+
   // NPC AI: Boss abilities, aggression, attacks, wandering, respawns
   const spawnedMinions: WorldEntity[] = [];
   for (const npc of state.entities) {
@@ -261,6 +304,7 @@ export function gameTick(state: GameState): string | null {
         npc.tileX = npc.spawnTileX;
         npc.tileY = npc.spawnTileY;
         (npc as any).phase2Triggered = false;
+        (npc as any).lanternReacted = false;
       }
       continue;
     }
@@ -280,6 +324,19 @@ export function gameTick(state: GameState): string | null {
       boss_chaos_wisp: "boss_chaos_elemental", boss_venomara: "boss_venenatis",
       boss_ursalor: "boss_callisto",
     } as Record<string, string>)[npc.type] ?? npc.type;
+    // Boss lantern reaction (Lane B): once per spawn, on first engage —
+    // never for passers-by, and only to lanterns actually lit. Entity
+    // type first (Verza), canonical stat-block id as the alias fallback.
+    if (player.hp > 0 && bossNear && state.combatTargetId === npc.id
+        && !(npc as any).lanternReacted && npc.type.startsWith("boss_")) {
+      const lanterns = lanternState(player);
+      const line = bossLanternReaction(npc.type, lanterns)
+        ?? (bossType !== npc.type ? bossLanternReaction(bossType, lanterns) : null);
+      if (line) {
+        (npc as any).lanternReacted = true;
+        addChat(state, `🕯️ ${line}`, "#E0D7FF");
+      }
+    }
     if (bossType === "boss_snagtooth" && player.hp > 0 && bossNear
         // Open-world mini-boss: he only winds up for a hero who picked the
         // fight (or stands toe-to-toe), never for passers-by on the road.

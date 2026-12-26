@@ -10,6 +10,7 @@
 
 import type { DayPhase } from "./canvasFx";
 import { sanitizeDayKey } from "./dailyOath";
+import { npcLanternReaction, type LanternState } from "./lanternWorld";
 
 export type { DayPhase };
 
@@ -289,6 +290,8 @@ export interface TownLineContext {
   questPoints?: number;
   /** Stable seed (e.g. day ordinal) so a conversation does not flicker. */
   seed?: number;
+  /** Derived lantern state, so townsfolk react to the oath (Lane B). */
+  lantern?: LanternState;
 }
 
 function hashSeed(text: string): number {
@@ -309,7 +312,13 @@ export function townIdleLine(npcType: string, ctx: TownLineContext): string | nu
   const earned = (profile.progression ?? [])
     .filter(p => qp >= p.minQuestPoints)
     .sort((a, b) => b.minQuestPoints - a.minQuestPoints)[0];
+  // Lantern reaction (Lane B): how the Ninth was lit is town news. It
+  // alternates with the progression line by day seed so neither the oath
+  // reaction nor the rank line is ever permanently buried.
+  const reaction = ctx.lantern ? npcLanternReaction(npcType, ctx.lantern) : null;
+  if (reaction && (!earned || (ctx.seed ?? 0) % 2 === 0)) return reaction;
   if (earned) return earned.line;
+  if (reaction) return reaction;
   const lines = profile.idle[ctx.phase];
   if (!lines.length) return null;
   const seed = (ctx.seed ?? 0) + hashSeed(npcType + ctx.phase);

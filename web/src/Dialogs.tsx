@@ -40,7 +40,9 @@ import {
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
   townLineContext, townScheduleLine, townIdleLine, townErrandView, completeTownErrand,
   rankName, isQuestDone, endgameGoalsFor, activeObjective, questCompleteLines, rewardLine, type StoryQuest,
+  lanternState, ARENA_LANTERN_RULE,
 } from "./storyEngine";
+import { flameLabel } from "./lanternWorld";
 import { playNpcVoice, stopNpcVoice } from "./npcVoice";
 import { t } from "./i18n";
 import { PANEL_BACKGROUND, CARD_BACKGROUND } from "./theme";
@@ -762,6 +764,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                 );
               })}
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>📖 {t("Lore Codex")}</div>
+              <div style={{ color: "#FFD98A", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>🏮 {vm.lantern}</div>
             </>
           )}
           {tab === "codex" && vm.codex.map(({ entry, unlocked }) => (
@@ -775,6 +778,31 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
           ))}
           {tab === "factions" && (
             <>
+              {/* The nine lanterns (Lane B): derived from hand-ins, so this
+                  list, Brindle's lamps and the cottage pair always agree. */}
+              <div style={{ background: "#0E1612", border: "1px solid #B98A4E", borderRadius: 6, padding: 8, marginBottom: 6 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", gap: 6, flexWrap: "wrap" }}>
+                  <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>🕯️ {t("The Nine Lanterns")}</span>
+                  <span style={{ color: "#FFD54F", fontSize: 10, whiteSpace: "nowrap" }}>
+                    {vm.lanterns.litCount}/{vm.lanterns.total} {t("lit")}
+                    {vm.lanterns.ninthFlame ? ` · ${flameLabel(vm.lanterns.ninthFlame)}` : ""}
+                  </span>
+                </div>
+                <div style={{ color: "#AAA", fontSize: 9.5, marginTop: 3, lineHeight: 1.4 }}>{vm.lanternSummary}</div>
+                <div style={{ marginTop: 5, display: "flex", flexDirection: "column", gap: 2 }}>
+                  {vm.lanterns.lanterns.map(l => (
+                    <div key={l.id} style={{ display: "flex", gap: 6, fontSize: 9.5, lineHeight: 1.35, color: l.lit ? "#ECD3A0" : "#777" }}>
+                      <span aria-hidden>{l.lit ? "🕯️" : "🌑"}</span>
+                      <span style={{ flex: 1, minWidth: 0 }}>
+                        <b>{l.name}</b> — {l.lit
+                          ? `${t("lit")}${l.flame ? ` (${flameLabel(l.flame)})` : ""}, ${l.where}`
+                          : `${t("dark")}; ${t("finish")} "${l.questTitle}"`}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <div style={{ color: "#63C7B2", fontSize: 9.5, marginTop: 5, lineHeight: 1.4 }}>{ARENA_LANTERN_RULE}</div>
+              </div>
               {vm.factions.map(({ faction, rep, tier, nextTier, nextAt, toNext, howToEarn }) => (
                 <div key={faction.id} style={{ background: "#0E1612", border: "1px solid #263B30", borderRadius: 6, padding: 8, marginBottom: 6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
@@ -990,6 +1018,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
     if (entity.type === "npc_guide") {
       if (tutorialStep === 0) {
         lines.push("🧙 Starter Isle Guide: 'Greetings, adventurer! Welcome to Eldmere!'");
+        lines.push("🏮 Guide: 'First, your oath lantern. Lit, it lights the dark around you; the Oaths tab (🕯️) douses, relights and places lanterns. A placed lantern reveals paths the gloom hides — the dark grove north-west is good practice.'");
         lines.push("🎯 NEXT STEP: Chop down one of the nearby Trees (🌲) to the east to obtain some standard logs.");
         lines.push("I have marked the Tree with a glowing golden target on your map! Speak to me once you have logs in your inventory.");
         advanceTutorialOnce(setState, "npc_guide", tutorialStep);
@@ -1402,6 +1431,9 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
   const player = state.player;
   const conLevel = getSkillLevel(player, "construction");
   const cottageBonuses = getCottageBonuses(player);
+  // Cottage lantern display (Lane B): same derived state as the physical
+  // lamp pair flanking the cottage altar and Brindle's plaza lamps.
+  const cottageLanterns = lanternState(player);
 
   const availableRooms: { type: HouseRoomType; name: string; reqLvl: number; cost: number; emoji: string }[] = [
     { type: "GARDEN", name: "Formal Garden", reqLvl: 1, cost: 1000, emoji: "🌳" },
@@ -1428,6 +1460,28 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
           <button aria-pressed={tab === "rooms"} onClick={() => setTab("rooms")} style={tab === "rooms" ? activeTabBtn : tabBtn}>{t("Build Rooms 🏛️")}</button>
           <button aria-pressed={tab === "furniture"} onClick={() => setTab("furniture")} style={tab === "furniture" ? activeTabBtn : tabBtn}>{t("Craft Furniture 🪚")}</button>
           <button aria-pressed={tab === "workshop"} onClick={() => setTab("workshop")} style={tab === "workshop" ? activeTabBtn : tabBtn}>{t("Workshop & Portals 🌀")}</button>
+        </div>
+
+        {/* Lantern display: nine lamps, lit exactly as the world shows.
+            Wraps on a phone; the list below keeps the scroll. */}
+        <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", padding: "5px 10px", borderTop: "1px solid #1E2E26", borderBottom: "1px solid #1E2E26" }}
+          title={t("The lamp pair by your cottage altar mirrors the Hearth and Ninth lanterns")}>
+          <span style={{ fontSize: 13, letterSpacing: 1 }} aria-label={`${cottageLanterns.litCount} of 9 lanterns lit`}>
+            {cottageLanterns.lanterns.map(l => (
+              <span key={l.id} title={`${l.name}: ${l.lit ? "lit" : `dark — finish "${l.questTitle}"`}`} style={{ opacity: l.lit ? 1 : 0.35 }}>
+                {l.lit ? "🕯️" : "🌑"}
+              </span>
+            ))}
+          </span>
+          <span style={{ color: "#FFD54F", fontSize: 9.5, fontWeight: "bold", whiteSpace: "nowrap" }}>
+            {cottageLanterns.litCount}/9 {t("lanterns lit")}
+            {cottageLanterns.ninthFlame ? ` · ${flameLabel(cottageLanterns.ninthFlame)}` : ""}
+          </span>
+          <span style={{ color: "#9DB8A6", fontSize: 9, lineHeight: 1.35, flex: "1 1 140px", minWidth: 0 }}>
+            {cottageLanterns.next
+              ? `${t("Next")}: ${cottageLanterns.next.name} — "${cottageLanterns.next.questTitle}"`
+              : t("All nine burn. The cottage lamps answer.")}
+          </span>
         </div>
 
         <div style={listStyle}>

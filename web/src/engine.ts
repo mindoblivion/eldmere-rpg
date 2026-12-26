@@ -13,7 +13,13 @@ import {
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
-import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave } from "./storyEngine";
+import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave, unlockCodex } from "./storyEngine";
+import {
+  defaultLanternState, gloomGateAt, secretsRevealedBy, tileDist,
+  LANTERN_SECRETS, SECRET_IDS, MAX_PLACED, PLACED_RADIUS,
+  type LanternState,
+} from "./lantern";
+export type { LanternState } from "./lantern";
 import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage, getCottageBonuses } from "./characterStats";
 import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
 import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem } from "./lootEngine";
@@ -151,6 +157,9 @@ export interface PlayerState {
   dailyOathObjectiveId?: string;
   townErrandsDone?: TownErrandsDone;
   gravestone?: Gravestone | null; // death penalty: reclaimable lost items
+  // Lantern Oath (add-only; sanitized in ensureStoryState). Absent on
+  // old saves: a hero past the Guide lesson loads already taught.
+  lantern?: LanternState;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
@@ -172,6 +181,12 @@ export interface GameState {
   isMoving: boolean;
   activeEmote?: { emoji: string; label: string; untilMs: number } | null;
   homeTeleportReadyTick?: number;
+  /** Runtime only (never saved): zone whose arena lantern was kindled
+   *  this visit, so kindling is once per visit (lanternWorld, Lane B). */
+  arenaLanternKindledZone?: string | null;
+  /** Runtime only (never saved): last lantern relight/place moment, so
+   *  GameCanvas can play the lane-C reveal sparkle (canvasFx). */
+  lanternReveal?: { zoneId: string; x: number; y: number; startedMs: number } | null;
 }
 
 export interface ShopItem {
@@ -321,7 +336,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
   "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
   "dailyOathTalkedTo", "dailyOathObjectiveId",
-  "townErrandsDone",
+  "townErrandsDone", "lantern",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -411,6 +426,7 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       dailyOathTalkedTo: state.player.dailyOathTalkedTo ?? [],
       dailyOathObjectiveId: state.player.dailyOathObjectiveId ?? null,
       townErrandsDone: state.player.townErrandsDone ?? {},
+      lantern: state.player.lantern ?? defaultLanternState((state.player.tutorialStep ?? 0) > 0),
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -676,6 +692,48 @@ function sanitizeGravestone(v: any): Gravestone | null {
 }
 
 /**
+ * Coerce the add-only lantern field. Placed lanterns must name a real
+ * zone and sit inside it; revealed/claimed keep only known secret ids;
+ * duplicates and overflow past MAX_PLACED are dropped. `fallbackTaught`
+ * covers old saves with no field at all (past the Guide = taught).
+ * Recorded progress (a placed lantern, a revealed path) implies taught,
+ * so a hand-edited `taught:false` cannot strand a placed lantern.
+ */
+export function sanitizeLantern(v: any, fallbackTaught: boolean): LanternState {
+  const rec = isRecord(v) ? v : {};
+  const seenTiles = new Set<string>();
+  const placed: LanternState["placed"] = [];
+  if (Array.isArray(rec.placed)) {
+    for (const raw of rec.placed) {
+      if (!isRecord(raw) || typeof raw.zoneId !== "string") continue;
+      const zone = ZONES[raw.zoneId];
+      if (!zone) continue;
+      const x = int(raw.x, -1, -1, zone.width - 1);
+      const y = int(raw.y, -1, -1, zone.height - 1);
+      if (x < 0 || y < 0) continue;
+      const key = `${raw.zoneId},${x},${y}`;
+      if (seenTiles.has(key)) continue;
+      seenTiles.add(key);
+      placed.push({ zoneId: raw.zoneId, x, y });
+      if (placed.length >= MAX_PLACED) break;
+    }
+  }
+  const secretList = (raw: any): string[] =>
+    [...new Set((Array.isArray(raw) ? raw : []).filter((id: any) => SECRET_IDS.has(id)))];
+  const revealed = secretList(rec.revealed);
+  const claimed = secretList(rec.claimed);
+  // A claimed secret was necessarily revealed first.
+  for (const id of claimed) if (!revealed.includes(id)) revealed.push(id);
+  const taught = typeof rec.taught === "boolean" ? rec.taught : fallbackTaught;
+  const hasProgress = placed.length > 0 || revealed.length > 0;
+  return {
+    taught: taught || hasProgress,
+    lit: (taught || hasProgress) && (typeof rec.lit === "boolean" ? rec.lit : true),
+    placed, revealed, claimed,
+  };
+}
+
+/**
  * Default-init / sanitize story + expanded-skill state. Safe on old saves,
  * imported saves, and partially-shaped objects; never wipes valid progress.
  */
@@ -714,6 +772,7 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.storyTrackedQuestId = strOrNull(p.storyTrackedQuestId);
   sanitizeDailyOathFields(p);
   p.townErrandsDone = sanitizeTownErrands(p.townErrandsDone);
+  p.lantern = sanitizeLantern(p.lantern, (p.tutorialStep ?? 0) > 0);
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
   p.gravestone = sanitizeGravestone(p.gravestone);
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
@@ -1106,6 +1165,11 @@ export function createInitialState(): GameState {
     clockOffsetTicks: saved?.clockOffsetTicks ?? 0,
     storyToast: null,
     gravestone: saved?.gravestone ?? null,
+    // Old saves have no lantern field: past the Guide (or off Starter
+    // Isle) means the lesson already happened; a step-0 hero still
+    // gets taught by the Guide like a fresh one.
+    lantern: sanitizeLantern(saved?.lantern,
+      !!saved && ((saved.tutorialStep ?? 0) > 0 || zoneId !== "starter_isle")),
     equipmentAffixes: saved?.equipmentAffixes ?? {},
   };
   ensureStoryState(player);
@@ -1203,6 +1267,10 @@ export function isBlocked(state: GameState, tx: number, ty: number): boolean {
   if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) return true;
   const key = `${tx},${ty}`;
   if (state.zone.blockedTiles.has(key)) return true;
+  // Unrevealed gloom gates seal the lantern secret alcoves. Once a
+  // placed lantern reveals a path it stays open (lantern.ts), so this
+  // can never re-seal under a hero standing in the alcove.
+  if (gloomGateAt(state.player.lantern, state.zoneId, tx, ty)) return true;
   for (const e of state.entities) {
     if (e.isBlocked && !e.depleted && !e.isDead && e.tileX === tx && e.tileY === ty) return true;
   }
@@ -1507,6 +1575,127 @@ export function swapInventorySlots(state: GameState, a: number, b: number) {
 export function addChat(state: GameState, message: string, color = "#FFF") {
   state.chatLogs.push({ id: chatIdCounter++, message, color });
   if (state.chatLogs.length > 50) state.chatLogs.shift();
+}
+
+// ---- Lantern Oath actions (rules and data in lantern.ts) -----------------
+
+export function ensureLantern(player: PlayerState): LanternState {
+  if (!player.lantern) {
+    player.lantern = sanitizeLantern(undefined, (player.tutorialStep ?? 0) > 0);
+  }
+  return player.lantern;
+}
+
+/** Record a lantern relight/place for the canvas reveal sparkle. */
+export function markLanternReveal(state: GameState, x: number, y: number): void {
+  state.lanternReveal = { zoneId: state.zoneId, x, y, startedMs: Date.now() };
+}
+
+/** The Guide kindles the oath lantern. Idempotent; true only first time. */
+export function teachLantern(state: GameState): boolean {
+  const lantern = ensureLantern(state.player);
+  if (lantern.taught) return false;
+  lantern.taught = true;
+  lantern.lit = true;
+  unlockCodex(state, ["codex_lantern_oath"]);
+  addChat(state, "🏮 The Guide kindles your oath lantern. It lights the dark around you — tap Lantern in the Oaths tab (or the quick belt) to douse or relight it.", "#FFD98A");
+  addChat(state, `🏮 You can also set down up to ${MAX_PLACED} lanterns. A placed lantern reveals gloom-hidden paths nearby — try the dark grove north-west of here.`, "#FFD98A");
+  soundEngine.playLanternStinger("relight");
+  markLanternReveal(state, state.player.tileX, state.player.tileY);
+  return true;
+}
+
+export function toggleLantern(state: GameState): boolean {
+  const lantern = ensureLantern(state.player);
+  if (!lantern.taught) {
+    addChat(state, "🏮 You have no lit lantern yet. Speak to the Starter Isle Guide.", "#FF9800");
+    return false;
+  }
+  lantern.lit = !lantern.lit;
+  if (lantern.lit) {
+    soundEngine.playLanternStinger("relight");
+    markLanternReveal(state, state.player.tileX, state.player.tileY);
+  }
+  addChat(state, lantern.lit
+    ? "🏮 You relight your oath lantern."
+    : "🏮 You douse your oath lantern. The dark closes in.", "#FFD98A");
+  return true;
+}
+
+/**
+ * Set a lantern down on the hero's tile. Reveals any gloom-hidden path
+ * whose gate is within PLACED_RADIUS, permanently.
+ */
+export function placeLantern(state: GameState): boolean {
+  const lantern = ensureLantern(state.player);
+  const { tileX, tileY } = state.player;
+  if (!lantern.taught) {
+    addChat(state, "🏮 You have no lantern to place yet. Speak to the Starter Isle Guide.", "#FF9800");
+    return false;
+  }
+  if (lantern.placed.some(p => p.zoneId === state.zoneId && p.x === tileX && p.y === tileY)) {
+    addChat(state, "🏮 A lantern already burns on this tile.", "#FF9800");
+    return false;
+  }
+  if (lantern.placed.length >= MAX_PLACED) {
+    addChat(state, `🏮 All ${MAX_PLACED} of your lanterns are placed. Stand beside one and tap Lantern to pick it back up.`, "#FF9800");
+    return false;
+  }
+  lantern.placed.push({ zoneId: state.zoneId, x: tileX, y: tileY });
+  soundEngine.playLanternStinger("place");
+  markLanternReveal(state, tileX, tileY);
+  addChat(state, `🏮 You set a lantern down (${lantern.placed.length}/${MAX_PLACED} placed). It lights ${PLACED_RADIUS} tiles around it.`, "#FFD98A");
+  for (const secret of secretsRevealedBy(lantern, state.zoneId, tileX, tileY)) {
+    lantern.revealed.push(secret.id);
+    addChat(state, `✨ The placed light burns the gloom away: a hidden path to ${secret.name} stands open.`, "#00E5FF");
+  }
+  return true;
+}
+
+/** Pick back up the nearest placed lantern within 2 tiles, same zone. */
+export function retrieveLantern(state: GameState): boolean {
+  const lantern = ensureLantern(state.player);
+  const { tileX, tileY } = state.player;
+  let best = -1; let bestDist = Infinity;
+  lantern.placed.forEach((p, i) => {
+    if (p.zoneId !== state.zoneId) return;
+    const d = tileDist(tileX, tileY, p.x, p.y);
+    if (d <= 2 && d < bestDist) { best = i; bestDist = d; }
+  });
+  if (best < 0) {
+    const elsewhere = lantern.placed.length;
+    addChat(state, elsewhere > 0
+      ? `🏮 No placed lantern within reach here (${elsewhere} placed elsewhere). Stand beside one to pick it up.`
+      : "🏮 You have no lantern placed. Tap Place to set one down.", "#FF9800");
+    return false;
+  }
+  lantern.placed.splice(best, 1);
+  addChat(state, `🏮 You pick the lantern back up (${lantern.placed.length}/${MAX_PLACED} placed). Revealed paths stay open.`, "#FFD98A");
+  return true;
+}
+
+/**
+ * Claim any lantern secret the hero is standing on. Called every tick;
+ * a full bag (no room for the coins) leaves the secret unclaimed.
+ */
+export function claimLanternSecrets(state: GameState): boolean {
+  const lantern = state.player.lantern;
+  if (!lantern?.taught) return false;
+  let claimedAny = false;
+  for (const secret of LANTERN_SECRETS) {
+    if (secret.zoneId !== state.zoneId || lantern.claimed.includes(secret.id)) continue;
+    if (state.player.tileX !== secret.x || state.player.tileY !== secret.y) continue;
+    if (!addToInventory(state.player, "coins", secret.coins)) {
+      addChat(state, `🏮 ${secret.name} holds ${secret.coins} coins, but your bag is full. Make room and step back in.`, "#FF9800");
+      continue;
+    }
+    lantern.claimed.push(secret.id);
+    addXp(state.player, "oathkeeping", secret.xp);
+    unlockCodex(state, ["codex_lantern_oath"]);
+    addChat(state, `🏮 ${secret.lore} (+${secret.coins} coins, +${secret.xp} Oathkeeping XP; ${lantern.claimed.length}/${LANTERN_SECRETS.length} gloom secrets found)`, "#FFD98A");
+    claimedAny = true;
+  }
+  return claimedAny;
 }
 
 export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false, label?: string) {

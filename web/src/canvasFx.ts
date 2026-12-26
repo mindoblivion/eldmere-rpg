@@ -236,12 +236,16 @@ export function drawPropGrounding(
 export function drawGlowPool(
   ctx: CanvasRenderingContext2D, cx: number, cy: number,
   radius: number, pulse: number,
+  // Lantern flame tint (lanternWorld.flameTint); default is the authored
+  // amber every existing lit prop already used.
+  tint: [number, number, number] = [255, 190, 96],
 ): void {
+  const [r, g, b] = tint;
   const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
-  grad.addColorStop(0, `rgba(255, 202, 112, ${(0.34 * pulse).toFixed(3)})`);
-  grad.addColorStop(0.45, `rgba(255, 178, 80, ${(0.16 * pulse).toFixed(3)})`);
-  grad.addColorStop(0.78, `rgba(255, 160, 60, ${(0.06 * pulse).toFixed(3)})`);
-  grad.addColorStop(1, "rgba(255, 150, 50, 0)");
+  grad.addColorStop(0, `rgba(${r}, ${Math.min(255, g + 12)}, ${Math.min(255, b + 16)}, ${(0.34 * pulse).toFixed(3)})`);
+  grad.addColorStop(0.45, `rgba(${r}, ${g}, ${b}, ${(0.16 * pulse).toFixed(3)})`);
+  grad.addColorStop(0.78, `rgba(${r}, ${Math.max(0, g - 18)}, ${Math.max(0, b - 36)}, ${(0.06 * pulse).toFixed(3)})`);
+  grad.addColorStop(1, `rgba(${r}, ${Math.max(0, g - 40)}, ${Math.max(0, b - 46)}, 0)`);
   ctx.save();
   ctx.globalCompositeOperation = "lighter";
   ctx.beginPath();
@@ -551,4 +555,117 @@ export function staticTileLists(
     }
   }
   return { animated, elevated };
+}
+
+// --- Lantern light (Lantern Oath, Dec 26 2026) -------------------------------
+// Juice for the carried/placeable lantern (lanes A/B own the mechanic and
+// its state; this lane owns only how its light looks). Zero new assets:
+// one additive gradient fill per lantern, same budget class as
+// drawGlowPool. Deterministic in (nowMs, seed) like everything above, so
+// two lanterns never flicker in sync and tests can pin the bounds.
+// settings.reduceMotion freezes the flame; videoQuality "low" keeps the
+// light itself (it is gameplay readability in dark zones, not decoration)
+// and only drops the reveal sparkles.
+
+/**
+ * Flame flicker in [0.78, 1]. Slower and deeper than glowPulse (which
+ * suits fixed lamps/campfires): a hand-carried flame breathes at ~1 Hz
+ * with a faster shimmer on top, never strobing. Frozen at 0.9 when
+ * reduced motion is on.
+ */
+export function lanternFlicker(nowMs: number, seed: number, reducedMotion = false): number {
+  if (reducedMotion) return 0.9;
+  const t = nowMs / 1000;
+  const breathe = Math.sin(t * 6.1 + seed) * 0.06;
+  const shimmer = Math.sin(t * 15.7 + seed * 2.3) * 0.035;
+  const sway = Math.sin(t * 2.3 + seed * 0.7) * 0.025;
+  return Math.max(0.78, Math.min(1, 0.9 + breathe + shimmer + sway));
+}
+
+/**
+ * Light pool for one lit lantern (carried or placed). Radius breathes
+ * ±4% with the flame so the dark-zone edge visibly lives; alpha follows
+ * lanternFlicker. Returns the flicker used, for callers that also scale
+ * a flame sprite. One gradient + one fill, state restored.
+ */
+export function drawLanternLight(
+  ctx: CanvasRenderingContext2D, cx: number, cy: number,
+  radius: number, nowMs: number, seed: number,
+  reducedMotion = false,
+): number {
+  const flicker = lanternFlicker(nowMs, seed, reducedMotion);
+  const r = Math.max(1, radius) * (0.96 + flicker * 0.04);
+  const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  grad.addColorStop(0, `rgba(255, 216, 140, ${(0.42 * flicker).toFixed(3)})`);
+  grad.addColorStop(0.4, `rgba(255, 190, 96, ${(0.24 * flicker).toFixed(3)})`);
+  grad.addColorStop(0.75, `rgba(255, 168, 72, ${(0.09 * flicker).toFixed(3)})`);
+  grad.addColorStop(1, "rgba(255, 156, 56, 0)");
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2);
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+  return flicker;
+}
+
+/** How long the relight reveal plays. Caller draws while progress is in (0, 1). */
+export const LANTERN_REVEAL_MS = 900;
+
+/** Reveal progress 0..1 from the relight moment; clamps, never wraps. */
+export function lanternRevealProgress(startedMs: number, nowMs: number): number {
+  if (!Number.isFinite(startedMs) || !Number.isFinite(nowMs)) return 1;
+  return Math.max(0, Math.min(1, (nowMs - startedMs) / LANTERN_REVEAL_MS));
+}
+
+/**
+ * Relight reveal: one expanding warm ring plus a ring of sparkle
+ * diamonds that drift outward and fade — the "dark gives way" beat when
+ * a lantern is relit. Deterministic per seed. Returns sparkles drawn.
+ * - progress <= 0 or >= 1: draws nothing (caller stops).
+ * - reducedMotion: geometry frozen at the mid-state (ring at 70% radius,
+ *   sparkles static, fixed alpha) — it appears, holds, then the caller
+ *   stops at progress 1; nothing moves.
+ * - quality "low": ring + 4 sparkles instead of 12.
+ */
+export function drawRevealSparkle(
+  ctx: CanvasRenderingContext2D, cx: number, cy: number,
+  radius: number, progress: number, seed: number,
+  quality: FxQuality, reducedMotion = false,
+): number {
+  if (!(progress > 0 && progress < 1)) return 0;
+  const p = reducedMotion ? 0.5 : progress;
+  const ease = 1 - (1 - p) * (1 - p);
+  const alpha = reducedMotion ? 0.5 : Math.sin(Math.PI * p);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  // Expanding ring.
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, radius * (0.25 + ease * 0.75), radius * (0.25 + ease * 0.75) * 0.62,
+    0, 0, Math.PI * 2);
+  ctx.strokeStyle = `rgba(255, 214, 140, ${(0.55 * alpha).toFixed(3)})`;
+  ctx.lineWidth = Math.max(1, radius * 0.03);
+  ctx.stroke();
+  // Sparkle diamonds on a seeded ring, drifting out with the reveal.
+  const count = quality === "low" ? 4 : 12;
+  const baseAngle = tileHash(Math.floor(seed), 7, 31) * Math.PI * 2;
+  for (let i = 0; i < count; i++) {
+    const h = tileHash(i, Math.floor(seed), 47);
+    const angle = baseAngle + (i / count) * Math.PI * 2 + (h - 0.5) * 0.35;
+    const dist = radius * (0.3 + ease * (0.45 + h * 0.3));
+    const sx = cx + Math.cos(angle) * dist;
+    const sy = cy + Math.sin(angle) * dist * 0.62;
+    const s = Math.max(1.2, radius * (0.035 + h * 0.03) * (reducedMotion ? 1 : 1 - p * 0.4));
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - s);
+    ctx.lineTo(sx + s * 0.55, sy);
+    ctx.lineTo(sx, sy + s);
+    ctx.lineTo(sx - s * 0.55, sy);
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255, 232, 168, ${(0.8 * alpha).toFixed(3)})`;
+    ctx.fill();
+  }
+  ctx.restore();
+  return count;
 }

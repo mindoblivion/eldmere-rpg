@@ -18,7 +18,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     lines: [
       "Thirteen side quests from the people of Brindle and beyond.",
       "First boss Snagtooth, Daily Oath streaks and Brindle errands.",
-      "New skills Endurance, Hunting and Lore; new sights and codex entries.",
+      "New skills Endurance, Hunting and Lore; lanterns relight crypts and Brindle.",
       "Enemy panel, quest reward card, and save-to-file backup.",
     ],
   },

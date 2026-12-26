@@ -4,7 +4,7 @@
 // separate Embermaw step machine were removed; every quest, its objectives,
 // rewards, gating and the HUD tracker live here.
 import type { GameState, PlayerState } from "./engine";
-import { addChat, addToInventory, addXp, countItem, removeFromInventory } from "./engine";
+import { addChat, addToInventory, addXp, countItem, removeFromInventory, markLanternReveal } from "./engine";
 import { soundEngine } from "./audio";
 import { getItem } from "./data/items";
 import { bossCodexEntry } from "./data/bossCodex";
@@ -13,6 +13,9 @@ import {
   nextStreak, recordDailyDeed, dailyOathCoinsForStreak,
   type DailyObjectiveKind,
 } from "./dailyOath";
+// Lane A carried-lantern summary vs lane B nine-lantern summary: same
+// name in their modules, aliased here so both survive integration.
+import { lanternSummary as carriedLanternSummary } from "./lantern";
 import {
   errandAvailable, errandForNpc, phaseForTick, townIdleLine, townProfile,
   type TownErrand, type TownLineContext,
@@ -22,6 +25,13 @@ export { dailyOathView, dailyObjectiveFor, localDayKey, dailyOathCoinsForStreak 
 export type { DailyOathView, DailyObjective } from "./dailyOath";
 export { errandForNpc, phaseForTick, townIdleLine, townScheduleLine } from "./townLife";
 export type { TownErrand, TownLineContext } from "./townLife";
+import {
+  lanternState, lanternForQuest, lanternSummary as worldLanternSummary, lanternTopicLines,
+  TOWN_LANTERN_PROPS,
+  flameForChoice, flameLabel, ARENA_LANTERN_RULE,
+} from "./lanternWorld";
+export { lanternState, lanternSummary, ARENA_LANTERN_RULE } from "./lanternWorld";
+export type { LanternState, LanternView } from "./lanternWorld";
 
 export const INN_REST_COST = 10;
 
@@ -726,6 +736,7 @@ export const CODEX_ENTRIES = [
   { id: "codex_marks_of_grace", title: "Marks of Grace", category: "Lore", body: "Small tokens Wren awards for clean laps of the Brindle agility course. Runners trade them for Featherstep cloth, light enough to cross a rooftop without waking the tiles." },
   { id: "codex_dark_beast", title: "The Dark Beast", category: "Bestiary", body: "A ferocious predator from the underworld that prowls the deep floor of the Slayer Crypt. Even the restless dead keep clear of its hooves. Slayers who face it bring prayer and their best steel." },
   { id: "codex_ember_tokens", title: "Ember Tokens", category: "Lore", body: "Volcanic tokens paid out in the Ember Caves, where the Emberkin Champion keeps the count of every wave. Fifty tokens is the price of being known by name in the caves." },
+  { id: "codex_lantern_oath", title: "The Lantern Oath", category: "Magic", body: "Every oathsworn hero carries a lantern, kindled by the Starter Isle Guide. Lit, it lights 4 tiles around you. The gloom grove on Starter Isle, the Restless Graveyard Crypt, the Slayer Crypt and the Sunken Crypts are dark: beyond your light, creatures and loot stay hidden. You may set down up to 3 lanterns (Lantern controls in the Oaths tab); each lights 3 tiles where it stands until you stand beside it and pick it back up. A placed lantern — not carried light alone — burns away gloom gates and reveals the hidden path behind them for good. Four gloom secrets wait behind those gates; step onto one to claim its coins and Oathkeeping XP." },
   { id: "codex_oathsworn", title: "The Oathsworn", category: "Lore", body: "A hero who has lit the ninth lantern and kept the oath. No king gives this title; the eight lanterns accept it on their own. Oathsworn heroes are welcome in every hall and feared in every crypt." },
 ];
 
@@ -937,12 +948,20 @@ export function needsItemForActiveQuest(player: PlayerState, itemId: string): bo
 }
 
 export function worldFlavor(state: GameState): { label: string } {
-  const qp = state.player.questPoints ?? 0;
-  if (qp >= 27) return { label: "👑 The Ninth Oath burns in your chest. All nine lanterns answer." };
-  if (qp >= 18) return { label: "🔥 The wild sigil smoulders, and two lanterns still wait in the dark." };
-  if (qp >= 5) return { label: "✨ The Ninth Lantern radiates warmly across Eldmere." };
-  if (qp >= 2) return { label: "🕯️ The Lantern of Brindle glows bright against the mist." };
-  return { label: "🌫️ A cool autumn wind whispers through Brindle Plaza." };
+  // Derived from handed-in quests (lanternWorld), never from quest points:
+  // the old QP tiers claimed lanterns were lit (or still dark) that the
+  // player's actual story progress did not support.
+  const lanterns = lanternState(state.player);
+  if (lanterns.litCount >= lanterns.total) {
+    return { label: `👑 All nine lanterns burn${lanterns.ninthFlame ? ` — the Ninth with a ${flameLabel(lanterns.ninthFlame)}` : ""}.` };
+  }
+  if (lanterns.ninthFlame) {
+    return { label: `🕯️ ${lanterns.litCount}/9 lanterns lit — the Ninth burns with a ${flameLabel(lanterns.ninthFlame)}.` };
+  }
+  if (lanterns.litCount > 0) {
+    return { label: `🕯️ ${lanterns.litCount}/9 lanterns lit. Next: the ${lanterns.next?.name}.` };
+  }
+  return { label: "🌫️ 0/9 lanterns lit. A cool autumn wind whispers through Brindle Plaza." };
 }
 
 export function guildRank(player: PlayerState): {
@@ -1132,6 +1151,23 @@ export function completeQuest(state: GameState, questId: string): boolean {
 
   soundEngine.playLevelUpJingle();
   addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} QP)`, "#00FF80");
+  // Relighting, in the open: this hand-in lights one of the nine lanterns
+  // in the world (Brindle's lamps, the cottage pair, arena braziers).
+  const litLantern = lanternForQuest(questId);
+  if (litLantern) {
+    const now = lanternState(player);
+    const flame = litLantern.id === "ninth" && now.ninthFlame
+      ? ` It burns with a ${flameLabel(now.ninthFlame)} — Brindle and your cottage show it.`
+      : "";
+    addChat(state,
+      `🕯️ The ${litLantern.name} is lit (${litLantern.where}). ${now.litCount}/9 lanterns burn in Eldmere.${flame}`,
+      "#FFD54F");
+    // Lane C juice at the relight moment: stinger + reveal sparkle on
+    // the physical lantern when it stands in this zone, else the hero.
+    soundEngine.playLanternStinger("relight");
+    const prop = TOWN_LANTERN_PROPS.find(t => t.zoneId === state.zoneId && t.lanternId === litLantern.id);
+    markLanternReveal(state, prop?.tileX ?? player.tileX, prop?.tileY ?? player.tileY);
+  }
   // A branch changes the closing lines of the quest, and of the story when
   // this is the last quest.
   const closing = questCompleteLines(state, q);
@@ -1181,6 +1217,10 @@ export function choiceConsequence(opt: StoryChoice): string {
   const faction = opt.factionId ? FACTIONS.find(f => f.id === opt.factionId) : undefined;
   const parts: string[] = [];
   if (faction) parts.push(`${faction.name} +${opt.rep ?? 50} reputation`);
+  const flame = flameForChoice(opt.id);
+  if (flame) {
+    parts.push(`lights the Ninth Lantern with a ${flameLabel(flame)} — Brindle, your cottage and the arena braziers will show it`);
+  }
   parts.push("remembered in the final oath scene");
   parts.push("cannot be changed");
   return parts.join(" · ");
@@ -1231,6 +1271,12 @@ export function chooseOption(state: GameState, questId: string, optId: string): 
       "#E040FB");
   }
   if (opt.lines?.length) addChat(state, opt.lines.join(" "), "#E0D7FF");
+  const flame = flameForChoice(optId);
+  if (flame) {
+    addChat(state,
+      `🕯️ Hand this in and the Ninth Lantern burns with a ${flameLabel(flame)} — the town will react to how you lit it.`,
+      "#FFD54F");
+  }
   return true;
 }
 
@@ -1308,16 +1354,27 @@ function npcBaseDialogueLines(npcId: string, npcType?: string): string[] {
 export function npcDialogueTopics(
   npcId: string,
   npcType?: string,
-  _ctx?: TownLineContext,
+  ctx?: TownLineContext,
 ): { id: string; label: string; lines: string[] }[] {
   const profile = townProfile(npcType ?? npcId);
   const generic = [
     { id: "rumors", label: "Hear local rumors", lines: ["They say a great green wyrm sleeps atop Cindervale caldera.", "Bandits in the deep woods fear the Ninth Oath."] },
     { id: "advice", label: "Ask for adventure advice", lines: ["Cook your catches on a roaring fire to restore hitpoints.", "Equip shields that counter elemental damage."] },
   ];
+  // Lantern topic (Lane B): every townsfolk can report the true count,
+  // the flame, and which lantern lights next — derived, never scripted.
+  const lanternTopic = ctx?.lantern
+    ? [{
+        id: "lanterns",
+        label: `Ask about the lanterns (${ctx.lantern.litCount}/9 lit)`,
+        lines: lanternTopicLines(ctx.lantern),
+      }]
+    : [];
   // A person with their own topics leads with them; the shared rumours stay
   // as the last word instead of every NPC reciting the same two lines.
-  return profile ? [...profile.topics, generic[0]] : generic;
+  return profile
+    ? [...profile.topics, ...lanternTopic, generic[0]]
+    : [...lanternTopic, ...generic];
 }
 
 /** Count one deed toward today's Daily Oath objective, once per deed. */
@@ -1655,7 +1712,13 @@ export function journalViewModel(state: GameState) {
     main,
     side,
     codex,
+    // Lantern Oath state in one truthful line for the journal header.
+    lantern: carriedLanternSummary(p.lantern),
     factions,
+    // The nine lanterns, derived from hand-ins (lanternWorld): the journal
+    // Factions tab prints lit/unlit, the flame, and what lights next.
+    lanterns: lanternState(p),
+    lanternSummary: worldLanternSummary(lanternState(p)),
     guild: guildRank(p),
     titles: p.titles ?? ["Squire of the Ninth Oath"],
     activeTitle: p.activeTitle ?? "Squire of the Ninth Oath",
@@ -1916,5 +1979,6 @@ export function townLineContext(state: GameState, now: Date = new Date()): TownL
     questPoints: state.player.questPoints ?? 0,
     // One seed per local day: lines feel daily, never flicker mid-talk.
     seed: Math.floor(now.getTime() / 86_400_000),
+    lantern: lanternState(state.player),
   };
 }

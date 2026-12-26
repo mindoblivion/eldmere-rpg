@@ -2,17 +2,20 @@ import React, { useRef, useEffect, useCallback, useState } from "react";
 import type { GameState, WorldEntity, PlayerAppearance } from "./engine";
 import { activeObjective } from "./storyEngine";
 import { findPath, addChat, tutorialObjectiveEntityId, tutorialObjectiveTarget, tutorialObjectiveActTarget } from "./engine";
+import { DARK_AREAS, LANTERN_SECRETS, CARRIED_RADIUS, PLACED_RADIUS, darkAreaAt, isTileLit, lightLevelAt } from "./lantern";
 import { DEPLETION_RESPAWN_TICKS } from "./tick";
 import { getItem } from "./data/items";
 import { SKILLS } from "./data/gameConfig";
 import { NEW_SKILLS } from "./characterStats";
 import type { ZoneTileType, ZoneDefinition } from "./types";
 import { lootBeamFor, drawLootBeam } from "./lootBeam";
+import { lanternState, propLanternView } from "./lanternWorld";
 import { shouldDrawFrame, dprForQuality, adaptiveRenderScale } from "./mobile";
 import {
   atmosphereFor, drawAtmosphere, drawSkyBackground, drawVignette,
   drawSoftShadow, drawPropGrounding, drawGlowPool, glowPulse,
   drawEdgeShade, drawWaterSparkle, shadeVariation,
+  drawLanternLight, drawRevealSparkle, lanternRevealProgress,
   telegraphCue, drawTelegraphPattern,
   darkenColour, lightenColour, groundCachePlan, staticTileLists,
   type StaticTile,
@@ -2806,6 +2809,10 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     drawSkyBackground(ctx, W, H, atm.phase);
 
     const zone = state.zone;
+    // Lantern world (Lane B): derived once per frame from handed-in
+    // quests; Brindle/cottage lantern props and arena braziers burn (or
+    // stand dark) exactly as the player's oath progress says.
+    const lanterns = lanternState(state.player);
 
     // Building footprints: their wall tiles are drawn as one whole structure
     // below, so the town shows houses and a castle, not rows of wall blocks.
@@ -3320,6 +3327,15 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const hidePassive = settings.plugins.entityHider;
     for (const e of state.entities) {
       if (e.isDead) continue;
+      // Lantern Oath darkness: creatures beyond your light in a dark
+      // area are not drawn. Your goal, combat and skilling targets
+      // stay visible so a fight or objective never goes invisible.
+      if (darkAreaAt(state.zoneId, e.tileX, e.tileY)
+          && e.id !== activeTargetId && e.type !== activeTargetId
+          && e.id !== state.combatTargetId && e.id !== state.skillingTargetId
+          && !isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, e.tileX, e.tileY)) {
+        continue;
+      }
       if (hidePassive && e.isNpc && !e.isCombatNpc && e.type !== "npc_banker" && e.type !== "npc_shopkeeper_general" && e.type !== "npc_shopkeeper_weapons") {
         continue;
       }
@@ -3344,6 +3360,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     for (const item of state.groundItems) {
+      // Ground loot in unlit darkness is hidden with everything else.
+      if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, item.tileX, item.tileY)) continue;
       const s = toScreen(item.tileX, item.tileY);
       if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
       queue.push({ depth: item.tileX + item.tileY + 0.05, kind: "item", tx: item.tileX, ty: item.tileY, data: item });
@@ -3428,13 +3446,27 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           // A lit lamp/fire lays an additive pool of amber on the road,
           // gently flickering (frozen under reduced motion). This makes
           // the lamp a guide at night instead of only a decoration.
-          if (def.glow) {
-            drawGlowPool(ctx, cx, cy, def.glow * TILE_W,
-              glowPulse(nowMs, obj.tx * 3.1 + obj.ty * 1.7, settings.reduceMotion));
+          // Tracked lanterns (Lane B) override the authored glow: unlit
+          // they cast no pool and stand dim; lit they burn with the
+          // flame the player chose for the Ninth.
+          const lanternView = propLanternView(
+            state.zoneId, obj.data as string, obj.tx, obj.ty, lanterns);
+          if (def.glow && (!lanternView || lanternView.lit)) {
+            drawGlowPool(ctx, cx, cy,
+              def.glow * TILE_W * (lanternView?.glowScale ?? 1),
+              glowPulse(nowMs, obj.tx * 3.1 + obj.ty * 1.7, settings.reduceMotion),
+              lanternView?.tint);
           }
           // Footprint contact shadow so the prop sits on the ground.
           drawPropGrounding(ctx, cx, cy, dw, TILE_H, zoom);
-          ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+          if (lanternView && !lanternView.lit) {
+            ctx.save();
+            ctx.globalAlpha = 0.5;
+            ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+            ctx.restore();
+          } else {
+            ctx.drawImage(img, cx - def.anchorX * dw, cy - def.anchorY * dh, dw, dh);
+          }
         }
       } else if (obj.kind === "pet") {
         const petDef = obj.data;
@@ -3647,6 +3679,94 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.fillStyle = "#00FF00";
           ctx.fillRect(cx - bw / 2, by, bw * (state.player.hp / state.player.maxHp), bh);
         }
+      }
+    }
+
+    // === PASS 2.5: Lantern Oath darkness ===
+    // Dark-area tiles dim by distance from the nearest light (carried
+    // radius 4, placed radius 3; lantern.ts). Drawn over the world but
+    // under markers/splats, so combat feedback stays readable.
+    for (const area of DARK_AREAS) {
+      if (area.zoneId !== state.zoneId) continue;
+      for (let ty = area.y; ty < area.y + area.h; ty++) {
+        for (let tx = area.x; tx < area.x + area.w; tx++) {
+          const level = lightLevelAt(player.lantern, state.zoneId, player.tileX, player.tileY, tx, ty);
+          if (level >= 1) continue;
+          // The hero is never hidden from the player, even doused in the dark.
+          if (tx === player.tileX && ty === player.tileY) continue;
+          const s = toScreen(tx, ty);
+          if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
+          drawDiamond(ctx, s.x, s.y, TILE_W + 2, TILE_H + 1,
+            `rgba(4, 6, 14, ${((1 - level) * 0.82).toFixed(3)})`);
+        }
+      }
+    }
+    // Gloom gates you can see (lit tile) read as dark violet thickets;
+    // a revealed secret cache glints until claimed; placed lanterns
+    // burn with a warm pool. All after the darkness so light sources
+    // and what they reveal are never dimmed by their own shadow.
+    for (const secret of LANTERN_SECRETS) {
+      if (secret.zoneId !== state.zoneId) continue;
+      const revealed = player.lantern?.revealed.includes(secret.id);
+      if (!revealed) {
+        for (const g of secret.gateTiles) {
+          if (!isTileLit(player.lantern, state.zoneId, player.tileX, player.tileY, g.x, g.y)) continue;
+          const s = toScreen(g.x, g.y);
+          drawDiamond(ctx, s.x, s.y, TILE_W * 0.92, TILE_H * 0.92, "rgba(38, 20, 64, 0.78)");
+          ctx.font = `${Math.round(15 * zoom)}px serif`;
+          ctx.textAlign = "center";
+          ctx.textBaseline = "middle";
+          ctx.fillText("🌑", s.x, s.y - 4 * zoom);
+        }
+      } else if (!player.lantern?.claimed.includes(secret.id)) {
+        const s = toScreen(secret.x, secret.y);
+        const pulse = 0.5 + Math.sin(nowMs / 300) * 0.3;
+        drawDiamond(ctx, s.x, s.y, TILE_W * 0.8, TILE_H * 0.8, `rgba(255, 217, 138, ${(0.25 * pulse).toFixed(3)})`);
+        drawDiamondStroke(ctx, s.x, s.y, TILE_W * 0.8, TILE_H * 0.8, "#FFD98A", 1.5);
+        ctx.font = `${Math.round(17 * zoom)}px serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("✨", s.x, s.y - 6 * zoom);
+      }
+    }
+    for (const placed of player.lantern?.placed ?? []) {
+      if (placed.zoneId !== state.zoneId) continue;
+      const s = toScreen(placed.x, placed.y);
+      if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 3 || s.y > H + TILE_H * 2) continue;
+      // Lane C flickering light; radius = PLACED_RADIUS tiles on screen
+      // (iso tile step is TILE_W/2 horizontally).
+      const flicker = drawLanternLight(ctx, s.x, s.y, TILE_W * PLACED_RADIUS / 2,
+        nowMs, placed.x * 3.1 + placed.y * 1.7, settings.reduceMotion);
+      ctx.globalAlpha = flicker;
+      ctx.font = `${Math.round(20 * zoom)}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🏮", s.x, s.y - 8 * zoom);
+      ctx.globalAlpha = 1;
+    }
+    // Carried lantern glow on the hero in dark areas (the indoor torch
+    // pool in PASS 4 covers non-dark interiors).
+    if (player.lantern?.taught && player.lantern.lit
+        && darkAreaAt(state.zoneId, player.tileX, player.tileY)) {
+      const ps = toScreen(player.tileX, player.tileY);
+      const flicker = drawLanternLight(ctx, ps.x, ps.y, TILE_W * CARRIED_RADIUS / 2,
+        nowMs, player.tileX * 3.1 + player.tileY * 1.7, settings.reduceMotion);
+      ctx.globalAlpha = flicker;
+      ctx.font = `${Math.round(15 * zoom)}px serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🏮", ps.x + TILE_W * 0.32, ps.y - TILE_H * 0.55);
+      ctx.globalAlpha = 1;
+    }
+    // Lane C relight reveal: 900ms ring + sparkles from the recorded
+    // relight/place/kindle moment (engine.markLanternReveal).
+    if (state.lanternReveal && state.lanternReveal.zoneId === state.zoneId) {
+      const progress = lanternRevealProgress(state.lanternReveal.startedMs, nowMs);
+      if (progress > 0 && progress < 1) {
+        const rs = toScreen(state.lanternReveal.x, state.lanternReveal.y);
+        drawRevealSparkle(ctx, rs.x, rs.y, TILE_W * 1.6, progress,
+          state.lanternReveal.x * 3.1 + state.lanternReveal.y * 1.7,
+          settings.videoQuality, settings.reduceMotion);
       }
     }
 
@@ -4054,10 +4174,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     if (!hit) return;
     const { sx, sy, w, h, tx, ty } = hit;
     if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) return;
-    const entities = state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty);
-    const items = state.groundItems.filter(g => g.tileX === tx && g.tileY === ty);
+    const litHere = isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty);
+    const entities = litHere ? state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty) : [];
+    const items = litHere ? state.groundItems.filter(g => g.tileX === tx && g.tileY === ty) : [];
     setTileMenu({ sx, sy, w, h, tx, ty, entities, items });
-  }, [screenToTile, state.zone.width, state.zone.height, state.entities, state.groundItems]);
+  }, [screenToTile, state.zone.width, state.zone.height, state.entities, state.groundItems, state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY]);
 
   const handleClick = useCallback((e: React.MouseEvent<HTMLCanvasElement>) => {
     if (suppressClickRef.current) {
@@ -4082,10 +4203,21 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     const clickedEntity = state.entities.find(en => !en.isDead && en.tileX === tx && en.tileY === ty);
-    if (clickedEntity) { onEntityClick(clickedEntity); return; }
+    if (clickedEntity) {
+      // Something stands in unlit darkness there: name the problem
+      // instead of starting a blind fight or conversation.
+      if (!isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty)) {
+        setState(s => { addChat(s, "🌑 Too dark to make out what stands there. Bring your lantern light closer, or place a lantern.", "#CE93D8"); });
+        forceUpdate();
+        return;
+      }
+      onEntityClick(clickedEntity); return;
+    }
 
     const clickedItem = state.groundItems.find(g => g.tileX === tx && g.tileY === ty);
-    if (clickedItem) { onGroundItemClick(clickedItem); return; }
+    if (clickedItem && isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty)) {
+      onGroundItemClick(clickedItem); return;
+    }
 
     if (tx >= 0 && ty >= 0 && tx < state.zone.width && ty < state.zone.height) {
       setState(s => { s.combatTargetId = null; s.skillingTargetId = null; s.path = findPath(s, s.player.tileX, s.player.tileY, tx, ty); });

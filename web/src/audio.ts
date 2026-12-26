@@ -29,6 +29,29 @@ export function clampAudioVolume(value: number, fallback: number = 0): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(1, value)) : safeFallback;
 }
 
+/**
+ * Lantern relight stinger (Lantern Oath): a soft glass strike, a warm
+ * fifth swelling under it, then two quiet sparkle notes — under a second,
+ * quieter than the quest fanfare, because relighting is a moment, not a
+ * victory. Pure data so tests can pin length/volume; playback goes
+ * through blip(), so master mute, SFX volume and background suspension
+ * all gate it exactly like every other one-shot.
+ */
+export const LANTERN_RELIGHT_NOTES: ReadonlyArray<{
+  type: OscillatorType; f0: number; f1: number; dur: number; vol: number; delay: number;
+}> = [
+  { type: "triangle", f0: 1568, f1: 1319, dur: 0.28, vol: 0.14, delay: 0 },
+  { type: "sine", f0: 523.25, f1: 523.25, dur: 0.55, vol: 0.16, delay: 0.04 },
+  { type: "sine", f0: 783.99, f1: 783.99, dur: 0.55, vol: 0.12, delay: 0.04 },
+  { type: "sine", f0: 1046.5, f1: 1046.5, dur: 0.3, vol: 0.1, delay: 0.22 },
+  { type: "sine", f0: 1568, f1: 1568, dur: 0.36, vol: 0.08, delay: 0.36 },
+];
+/** Placing a lantern down: one low wooden tap, no melody. */
+export const LANTERN_PLACE_NOTES: typeof LANTERN_RELIGHT_NOTES = [
+  { type: "triangle", f0: 220, f1: 140, dur: 0.12, vol: 0.16, delay: 0 },
+  { type: "sine", f0: 659.25, f1: 659.25, dur: 0.18, vol: 0.07, delay: 0.05 },
+];
+
 class SoundEngine {
   private ctx: AudioContext | null = null;
   private musicGain: GainNode | null = null;
@@ -755,6 +778,14 @@ class SoundEngine {
   public playPickup() { this.blip("sine", 520, 780, 0.08, 0.14); }
   public playPlayerDeath() { this.blip("sawtooth", 320, 55, 0.7, 0.3); this.blip("triangle", 160, 40, 0.7, 0.25, 0.05); }
   public playError() { this.blip("square", 160, 110, 0.14, 0.16); }
+
+
+  /** Lantern stinger: "relight" for kindling, "place" for setting it down. */
+  public playLanternStinger(kind: "relight" | "place" = "relight") {
+    if (!canPlayAudio(this.isMuted, this.isPausedForBg, this.sfxVolume)) return;
+    const notes = kind === "place" ? LANTERN_PLACE_NOTES : LANTERN_RELIGHT_NOTES;
+    for (const n of notes) this.blip(n.type, n.f0, n.f1, n.dur, n.vol, n.delay);
+  }
 
   public playDangerWarning(kind: "fire" | "void" | "lightning" | "seismic" = "seismic") {
     if (!canPlayAudio(this.isMuted, this.isPausedForBg, this.sfxVolume)) return;
