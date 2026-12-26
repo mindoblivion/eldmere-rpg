@@ -29,7 +29,7 @@ it says so with a date.
   **13 Boss Codex bosses** (`web/src/data/bossCodex.ts`; Magmaw is a
   further boss stat block outside the Codex, so always say "Boss Codex
   bosses", never "13 bosses" flat), **28 lore codex entries**,
-  24 skills + 3 oath skills, 16 regions, 292 items, 7 bounties, 8 pets.
+  24 skills + 3 oath skills, 16 regions, 293 items, 7 bounties, 8 pets.
 - [x] `npm run test:release` now checks total/side quests, OP, Boss
   Codex and lore codex counts and the store-promo captions, not just
   story quests/skills (45 checks, green 2026-12-26). Promo captions that
@@ -71,8 +71,8 @@ it says so with a date.
   game chunks load on ENTER REALM.
 - `dist/` total 3,071,280 B after lossless oxipng of the three PWA icons
   (460,321 → 152,352 B, pixels identical). Voice audio (~1.17 MB) is now
-  the largest payload block; game art 1,082,273 B of the 1.5 MiB budget
-  (68.8%, 490,591 B headroom, Dec 26 Deepening wave — see `ART-BUDGET.md`).
+  the largest payload block; game art 1,175,109 B of the 1.5 MiB budget
+  (74.7%, 397,755 B headroom, Dec 26 Hearth & visual waves — see `ART-BUDGET.md`).
 - Headless zone p95 (860×400, recreated `test:perf`, throttled build
   machine — treat as a regression rail, not a phone verdict): Starter
   Isle 51.3 ms, Brindle 77.8 ms, Ember Caves 47.6 ms, Cindervale Isle
@@ -189,7 +189,7 @@ it says so with a date.
 ## Art budget gate
 
 - [ ] `python3 scripts/art-pipeline.py --check` passes on the RC commit
-  (game art < 1.5 MiB; currently 1,082,273 B). Any new binary art has a
+  (game art < 1.5 MiB; currently 1,175,109 B). Any new binary art has a
   `LICENSES.md` row in the same change and a reason a procedural sprite
   could not serve. `web/public/**` (icons, voice) ships too but sits
   outside that gate — check its total separately before upload.
