@@ -106,8 +106,11 @@ the real 1280×720 captures above until a fresh capture pass (device,
 or Playwright against the built game on a full checkout) replaces
 them; the promo set is for listing drafts, social posts, and as a
 composition reference for that capture pass. Caption claims were kept
-to shipped facts (offline, 20 quests, 27 skills, three factions,
-twelve Codex bosses).
+to shipped facts (offline, 21 quests, 27 skills, three factions,
+thirteen Codex bosses). Corrected 2026-12-26: the promo captions
+previously said 20 quests / twelve bosses and promo-01 said "MMORPG";
+generator fixed and promo-01/02/04 regenerated + oxipng. Promo images
+remain compositions, not screenshots — do not upload as gameplay shots.
 
 Generation: `python3 generate_store_promo.py`, then
 `oxipng -o 4 --strip safe` (MIT build tool; output art is original).

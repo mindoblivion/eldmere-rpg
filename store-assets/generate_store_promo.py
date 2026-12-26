@@ -185,7 +185,7 @@ def shot_title() -> Image.Image:
     three_lanterns(d, w // 2, int(h * 0.30), 52)
     text_center(d, w // 2, int(h * 0.56), "ELDMERE", font(SERIF, 170), CREAM)
     text_center(d, w // 2, int(h * 0.56) + 185, "T H E   N I N T H   O A T H", font(SANS, 54), GOLD)
-    caption_bar(img, "A cute fantasy MMORPG that plays offline",
+    caption_bar(img, "A cute fantasy RPG that plays offline",
                 "Three lanterns. Nine oaths. One Hollow King.")
     return img
 
@@ -195,7 +195,7 @@ def shot_codex() -> Image.Image:
     img = sky(w, h)
     forest(img, 0.84)
     d = ImageDraw.Draw(img)
-    panel(d, [180, 90, w - 180, int(h * 0.80)], "Boss Codex  ·  3/12 defeated")
+    panel(d, [180, 90, w - 180, int(h * 0.80)], "Boss Codex  ·  3/13 defeated")
     rows = [("Malakor, the Skeletal Warlord", "Combat 22 · trophy on display", GOLD, True),
             ("Grimjaw, the Goblin Warlord", "Combat 45 · lore + tactic unlocked", TEAL, True),
             ("Embermaw the Cinderwyrm", "Combat 60 · lore + tactic unlocked", EMBER, True),
@@ -210,7 +210,7 @@ def shot_codex() -> Image.Image:
         d.text((370, y + 62), sub, font=font(SANS_R, 30), fill=MUTED)
         y += 122
     caption_bar(img, "Every boss you fell joins the Codex",
-                "Lore, tactics and a trophy for your cottage — twelve bosses to hunt.")
+                "Lore, tactics and a trophy for your cottage — thirteen Codex bosses to hunt.")
     return img
 
 
@@ -267,7 +267,7 @@ def shot_village() -> Image.Image:
     hero(d, w // 2, int(h * 0.86), 380)
     three_lanterns(d, w // 2, int(h * 0.22), 44)
     caption_bar(img, "Brindle, Starter Isle and beyond",
-                "20 quests, 27 skills, three factions — and a clear next step, always.")
+                "21 quests, 27 skills, three factions — and a clear next step, always.")
     return img
 
 
