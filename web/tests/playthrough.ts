@@ -407,7 +407,7 @@ export function estimateActionRowWidth(labels: string[], fontSize = 9): number {
 }
 
 // The row at 860x400 holds the six primary actions plus the "More" drawer.
-const primaryActions = ["🧑 Character", "📜 Journal", "🏹 Bounties", "🐲 Bestiary", "🏠 POH", "🐉 CoX", "⋯ More"];
+const primaryActions = ["🧑 Character", "📜 Journal", "🏹 Bounties", "🐲 Bestiary", "🏠 Cottage", "🐉 Deep Raid", "⋯ More"];
 const hudSource = readFileSync(join(import.meta.dirname ?? ".", "..", "src", "Hud.tsx"), "utf8");
 check("HUD action labels match Hud.tsx", primaryActions.every(l => hudSource.includes(l.replace("⋯ ", ""))),
   primaryActions.filter(l => !hudSource.includes(l.replace("⋯ ", ""))).join(", "));
