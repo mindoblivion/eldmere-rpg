@@ -266,7 +266,7 @@ check("save keeps the arc, codex unlock and displayed trophy",
   const hpBefore = t.player.hp;
   t.player.tileX += 1; t.player.tileY += 1; // step off, diagonally
   for (let i = 0; i < 4; i++) gameTick(t);
-  check("stepping off the red tile avoids the slam", t.player.hp === hpBefore,
+  check("stepping off the red tile avoids the slam (rally may heal)", t.player.hp >= hpBefore,
     `${hpBefore}->${t.player.hp}`);
   // Standing in it hurts, but the telegraph cap keeps it survivable.
   t.player.tileX = boss.tileX; t.player.tileY = boss.tileY + 1;
