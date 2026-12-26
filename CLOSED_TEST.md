@@ -35,8 +35,9 @@ days**. Consequences that drive the whole schedule:
 
 All of these are Walter-side or device-side; none is done by this pack.
 
-- [ ] Version call made (`RELEASE-CANDIDATE.md`: 1.1.0 vs changelog 1.4)
-      and the tested artifact's versionName/versionCode recorded.
+- [x] Version call made 2026-12-26: keep versionName **1.1.0**;
+      changelog folded to match (see `RELEASE-CANDIDATE.md`).
+- [ ] Tested artifact's versionName/versionCode recorded.
 - [ ] Permanent upload keystore created/custodied by Walter; four GitHub
       signing secrets set; signed AAB built from `main`, signature and R8
       mapping verified. Never a disposable-key rehearsal build.
@@ -129,9 +130,9 @@ Update this list from the RC build before rollout; as of 2026-12-26:
   visual/audio only.
 - English only. Landscape only. No cloud save: the hero lives on the
   phone; export a backup before uninstalling or switching phones.
-- Version shown in the in-game changelog may not match the installed
-  version number until Walter's version call is applied — report the
-  version from Play / app info, not the changelog.
+- In-game changelog and installed version both read **1.1.0**
+  (aligned 2026-12-26); still report the versionCode from Play / app
+  info when filing a bug.
 - Emoji can render as boxes on some devices/fonts in a few labels; note
   where, with a screenshot, rather than treating it as a crash.
 

@@ -7,18 +7,20 @@ only tracks state: check a box when there is evidence, not intention.
 Prepared 2026-12-26 (Lane C, wave 2). Nothing below is checked yet unless
 it says so with a date.
 
-## ⚠️ Walter call first: version number
+## Version number — decided 2026-12-26: keep 1.1.0
 
-- `versionName` is **1.1.0** (`app/build.gradle.kts` default,
-  `web/package.json`, `LISTING.md` screenshot note) but the in-game
-  changelog's newest entry is **1.4** (`web/src/changelog.ts`, shown in
-  the HUD More drawer). Players would install "1.1.0" and read "What's
-  new in 1.4".
-- **Decision needed from Walter** (not changed silently): either bump
-  `versionName` to 1.4.0 (and the listing screenshot note) for the RC, or
-  renumber the changelog entries to match 1.1.0. `versionCode` is
-  separate: CI builds `max(run number + 100, 104)`; never upload a code
-  at or below the last shipped one (103).
+- [x] Walter's call: **keep `versionName` 1.1.0** (no bump). It matches
+  `app/build.gradle.kts` default, `web/package.json` and the `LISTING.md`
+  screenshot note. The in-game changelog's old 1.2/1.3/1.4 entries were
+  development milestones that never shipped as separate releases; their
+  contents are folded into the single **1.1.0** entry in
+  `web/src/changelog.ts` (1.0.x entries remain as pre-release history),
+  so players install "1.1.0" and read "What's new in 1.1.0".
+  `npm run test:release` now fails if the newest changelog version,
+  `web/package.json` version and the Gradle `versionName` default drift
+  apart. `versionCode` is separate: CI builds
+  `max(run number + 100, 104)`; never upload a code at or below the
+  last shipped one (103).
 
 ## Content truthfulness (verified 2026-12-26, from code)
 

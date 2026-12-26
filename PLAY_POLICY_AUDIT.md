@@ -144,8 +144,9 @@ All of it is `localStorage` in the WebView, on-device only:
    Android. Not changed in this lane.
 3. **Contact email + policy deletion wording** (above). Policy edits
    happen on the privacy site, not in this repo; nothing was posted.
-4. Version number: still Walter's call in `RELEASE-CANDIDATE.md`
-   (1.1.0 vs changelog 1.4). Untouched here, as instructed.
+4. Version number: resolved 2026-12-26 — Walter kept versionName
+   **1.1.0** and the changelog was folded to match; see
+   `RELEASE-CANDIDATE.md`. `test:release` guards the match.
 
 ## What this audit changed
 

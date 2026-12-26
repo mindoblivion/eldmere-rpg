@@ -26,6 +26,11 @@ change the answer in the same wave.
 
 ## Store listing
 
+- **Version:** versionName **1.1.0** for the first release (Walter's
+  call 2026-12-26; in-game changelog matches). Release notes for 1.1.0
+  should describe the whole game, not an update — there is no earlier
+  public version.
+
 - **Title:** Eldmere: The Ninth Oath
 - **Short description:** Squire of the Ninth Oath — offline RPG of quests, skills & loot in Eldmere.
   (Same text as `LISTING.md`; keep the two in step.)
