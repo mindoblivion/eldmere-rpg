@@ -31,6 +31,9 @@ out and the dead are restless.
 • Kindled combat: Lantern Parry, Ember Rally, boss Poise Breaks and an
   Oath Flask; four difficulty tiers (Story to Nightmare) with printed
   damage/loot/XP multipliers, changeable any time
+• 6 Sigil Arts (weapon skills) earned from bosses and quests: slot one
+  at a lit shrine or your cottage, arm it for your next attack at a
+  printed Special Attack cost and cooldown — works with any weapon or spell
 • Hearth & Dimming: cottage museum (9 display slots), town deed memory,
   Realm Dimming per region with printed shop/loot/elite effects, and
   Gloom Sight upgrades that never gate the story.
@@ -46,9 +49,9 @@ out and the dead are restless.
   tricksters may mislead
 
 The world: 16 regions, 293 items, 24 skills + 3 oath skills, 8 story quests + 13 side quests
-(21 quests, 40 quest points in all), 7 bounties, 8 pets, 13 Boss Codex bosses,
+(21 quests, 40 oath points in all), 7 bounties, 8 pets, 13 Boss Codex bosses,
 13 lantern shrines, 10 gloom secrets, 37 wisp notes, 28 lore codex entries,
-26 boss remnants, 7 lantern ledgers (109 tasks) and expedition keys to Depth 10.
+26 boss remnants, 6 Sigil Arts, 7 lantern ledgers (109 tasks) and expedition keys to Depth 10.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
 There are no accounts, no ads, and no in-app purchases. Your hero and progress

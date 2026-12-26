@@ -48,7 +48,7 @@ against a mid-range Android phone, not a desktop browser.
   code read `riddleText`, so riddles rendered empty text. Both fixed.
 - **locale**: superseded — Spanish was removed and the game is English only
   (`i18n.ts` is the identity; old `"es"` saves load as English).
-- **qa**: 26 checks added: 8 story quests, 27 QP, 20 codex entries, clue tiles
+- **qa**: 26 checks added: 8 story quests, 27 OP, 20 codex entries, clue tiles
   inside their zone, endgame clamping, boss stat blocks at combat 150 or lower.
 - **head dev**: clicking a riddle target NPC now really solves the step; the
   320 px chat no longer sits on the joystick; duplicate endgame code and a

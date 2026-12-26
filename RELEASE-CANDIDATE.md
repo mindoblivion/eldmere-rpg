@@ -25,12 +25,12 @@ it says so with a date.
 ## Content truthfulness (verified 2026-12-26, from code)
 
 - [x] Counts derive from data and match the listing: **21 quests**
-  (8 story + 13 side), **40 quest points** (27 story + 13 side),
+  (8 story + 13 side), **40 oath points** (27 story + 13 side),
   **13 Boss Codex bosses** (`web/src/data/bossCodex.ts`; Magmaw is a
   further boss stat block outside the Codex, so always say "Boss Codex
   bosses", never "13 bosses" flat), **28 lore codex entries**,
   24 skills + 3 oath skills, 16 regions, 292 items, 7 bounties, 8 pets.
-- [x] `npm run test:release` now checks total/side quests, QP, Boss
+- [x] `npm run test:release` now checks total/side quests, OP, Boss
   Codex and lore codex counts and the store-promo captions, not just
   story quests/skills (45 checks, green 2026-12-26). Promo captions that
   said "20 quests / twelve bosses / MMORPG" were fixed and regenerated;
@@ -129,7 +129,7 @@ it says so with a date.
 
 - [ ] Play, Home, reopen — hero intact. Swipe away, reopen — intact.
 - [ ] Settings → Save: export to file, delete save, import the file —
-  hero returns with quests/QP/skills unchanged.
+  hero returns with quests/OP/skills unchanged.
 - [ ] Kill the app mid-save and reopen; storage-full shows the red
   "Save failed" chat line instead of losing the hero silently.
 - [ ] Upgrade path: install RC over the previous build (same signing
