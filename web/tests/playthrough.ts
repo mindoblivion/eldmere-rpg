@@ -137,7 +137,7 @@ check("cow is milkable while the quest needs milk", needsItemForActiveQuest(p, "
 check("milk cow", interact("cow_1", () => countItem(p, "fresh_milk") > 0, 50));
 check("collect egg", interact("egg_nest", () => countItem(p, "super_fresh_egg") > 0, 50));
 check("collect flour", interact("brindle_flour_bin", () => countItem(p, "top_quality_flour") > 0, 50));
-const rows = objectiveRows(s, STORY_QUESTS[0]);
+const rows = objectiveRows(s, STORY_QUESTS.find(q => q.id === "act1_the_unlit_hearth")!);
 check("objectives read done", rows.every(r => r.done) && rows.length === 3);
 const coinsBefore = countItem(p, "coins");
 check("complete The Unlit Hearth", completeQuest(s, "act1_the_unlit_hearth") && isQuestDone(p, "act1_the_unlit_hearth"));
@@ -216,7 +216,7 @@ check("journal shows the next quest as available", vm.main.find(r => r.quest.id 
 check("tracked flag is off by default", vm.main.length === 8 && vm.main.every(r => r.tracked === false));
 check("available quest says who starts it", (vm.main.find(r => r.quest.id === "act3_the_ninth_lantern")?.startHint ?? "").includes("Guildmaster Brian"));
 check("locked quest names its prerequisite", (vm.main.find(r => r.quest.id === "act4_sigil_of_the_wild")?.lockedByTitle ?? "") === "The Ninth Lantern Ignited");
-check("no choices on a plain quest", choiceOptions(STORY_QUESTS[0]).length === 0);
+check("no choices on a plain quest", choiceOptions(STORY_QUESTS.find(q => q.id === "act1_the_unlit_hearth")!).length === 0);
 check("choosing on a plain quest is a no-op", chooseOption(s, "act2_fall_of_embermaw", "nope") === false);
 
 // ---- Act 3 branch: the lantern is lit one way, and the choice sticks.
@@ -449,14 +449,15 @@ check("every shop item exists", missingShopItems.length === 0, missingShopItems.
 // ---- Content guards: Acts 4-5, the codex, the clue tiles and the endgame.
 // These read the data the page renders, so a broken entry fails here first.
 
-// Story shape: 8 main chapters in five acts + 12 side quests, 39 quest
-// points in all (27 from the main story), one top rank.
-check("story has 8 main + 12 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 20, `${STORY_QUESTS.length}`);
+// Story shape: 8 main chapters in five acts + 13 side quests (the
+// first-hour Toll-Taker arc included), 40 quest points in all (27 from
+// the main story), one top rank.
+check("story has 8 main + 13 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 21, `${STORY_QUESTS.length}`);
 check("story quest ids are unique", new Set(STORY_QUESTS.map(q => q.id)).size === STORY_QUESTS.length);
 const storyActs = new Set(STORY_QUESTS.map(q => q.act));
 check("story covers acts 1 to 5", [1, 2, 3, 4, 5].every(a => storyActs.has(a)), [...storyActs].join(","));
 const totalQp = STORY_QUESTS.reduce((n, q) => n + q.qp, 0);
-check("quests offer 39 quest points", totalQp === 39, `${totalQp}`);
+check("quests offer 40 quest points", totalQp === 40, `${totalQp}`);
 const topRank = guildRank({ questPoints: 27 } as any);
 check("27 QP is the top rank", topRank.current.title === "Ninth Oathsworn" && topRank.next === null, topRank.current.title);
 

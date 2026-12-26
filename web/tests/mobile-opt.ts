@@ -31,5 +31,11 @@ check("font scale never shrinks game text", textZoomPercent(0.85) === 100);
 check("360 portrait is compact+tiny", layoutMode(360, 640).compact && layoutMode(360, 640).tiny && !layoutMode(360, 640).short);
 check("740x360 landscape is short, not compact", layoutMode(740, 360).short && !layoutMode(740, 360).compact);
 check("desktop is neither", !layoutMode(1280, 800).compact && !layoutMode(1280, 800).short);
+// 844x390 (Dec 25 playtest phone landscape) explicit checks.
+check("844x390 is short, not compact/tiny", layoutMode(844, 390).short && !layoutMode(844, 390).compact && !layoutMode(844, 390).tiny);
+check("844x390 touch floor still 44px", TOUCH_MIN === 44 && 390 / TOUCH_MIN > 8);
+check("844x390 title particles reduced vs desktop", particleCount(844, 390, false) < particleCount(1920, 1080, false), `${particleCount(844, 390, false)}`);
+check("844x390 reduced motion = no particles", particleCount(844, 390, true) === 0);
+check("text zoom honours 115% and caps at 130%", textZoomPercent(1.15) === 115 && textZoomPercent(1.3) === 130 && textZoomPercent(2) === 130);
 console.log(`\n${pass}/${pass + fail} checks passed`);
 process.exit(fail ? 1 : 0);

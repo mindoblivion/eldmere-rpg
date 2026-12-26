@@ -468,7 +468,7 @@ function restoreRandom() { Math.random = realRandom; }
   const s = fresh();
   const main = STORY_QUESTS.filter(q => q.main);
   const side = STORY_QUESTS.filter(q => !q.main);
-  check("8 main quests + 12 side quests", main.length === 8 && side.length === 12,
+  check("8 main quests + 13 side quests", main.length === 8 && side.length === 13,
     `${main.length}+${side.length}`);
   check("every side quest has a giver, objectives and rewards",
     side.every(q => q.giverNpc && q.objectives.length > 0 && q.rewardCoins > 0 && q.qp === 1));
@@ -479,7 +479,7 @@ function restoreRandom() { Math.random = realRandom; }
     side.flatMap(q => q.objectives).filter(o => o.kind === "item")
       .every(o => !!ITEMS[o.target ?? ""]));
   const vm = journalViewModel(s);
-  check("journal lists side quests separately", vm.main.length === 8 && vm.side.length === 12);
+  check("journal lists side quests separately", vm.main.length === 8 && vm.side.length === 13);
   // Story completion waits on main quests only, not side quests.
   for (const q of main) s.player.storyQuests[q.id] = { stage: 1, progress: [], done: true };
   check("story complete without side quests", storyComplete(s.player) === true);
