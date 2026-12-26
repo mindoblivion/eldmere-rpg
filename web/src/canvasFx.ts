@@ -317,3 +317,111 @@ export function drawWaterSparkle(
   }
   return true;
 }
+
+
+// --- Telegraph cues ----------------------------------------------------------
+// A danger tile must read without colour: each family gets its own pattern
+// (hatch / chevrons / dots / zigzag) plus icon + countdown number, and the
+// final tick gets a double border. Pure + deterministic so tests can pin it.
+
+export type TelegraphPattern = "hatch" | "chevrons" | "dots" | "zigzag";
+
+export interface TelegraphCue {
+  icon: string;
+  stroke: string;
+  rgb: string;
+  pattern: TelegraphPattern;
+  ticksLeft: number;
+  /** Last tick before detonation: double border, bigger countdown. */
+  urgent: boolean;
+  /** 0.18..1 fill fraction, scaled by the tile's real wind-up length. */
+  progress: number;
+  countdown: string;
+}
+
+export function telegraphCue(label: string, ticksLeft: number, windupTicks = 3): TelegraphCue {
+  const left = Math.max(0, Math.floor(ticksLeft));
+  const windup = Math.max(1, Math.floor(windupTicks) || 3);
+  let stroke = "#FF1744", rgb = "255, 23, 68", icon = "⚠️";
+  let pattern: TelegraphPattern = "hatch";
+  if (/(fire|lava|molten)/i.test(label)) {
+    stroke = "#FF5722"; rgb = "255, 87, 34"; icon = "🔥"; pattern = "chevrons";
+  } else if (/(void|chaos|crystal|bone)/i.test(label)) {
+    stroke = "#E040FB"; rgb = "224, 64, 251"; icon = "🔮"; pattern = "dots";
+  } else if (/(lightning|water)/i.test(label)) {
+    stroke = "#00E5FF"; rgb = "0, 229, 255"; icon = "⚡"; pattern = "zigzag";
+  }
+  return {
+    icon, stroke, rgb, pattern,
+    ticksLeft: left,
+    urgent: left <= 1,
+    // A 2-tick wind-up (Tekton, Chaos Wisp, ...) fills faster than a 3-tick
+    // one; the old fixed /3 made short wind-ups look safer than they were.
+    progress: Math.min(1, Math.max(0.18, 1 - left / windup)),
+    countdown: left <= 0 ? "!" : String(left),
+  };
+}
+
+/**
+ * Pattern overlay clipped to the danger diamond. Returns strokes drawn.
+ * Alpha is kept moderate so the countdown text on top stays legible.
+ */
+export function drawTelegraphPattern(
+  ctx: CanvasRenderingContext2D, cx: number, cy: number,
+  tileW: number, tileH: number, pattern: TelegraphPattern,
+  stroke: string, zoom: number,
+): number {
+  let drawn = 0;
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - tileH / 2);
+  ctx.lineTo(cx + tileW / 2, cy);
+  ctx.lineTo(cx, cy + tileH / 2);
+  ctx.lineTo(cx - tileW / 2, cy);
+  ctx.closePath();
+  ctx.clip();
+  ctx.strokeStyle = stroke;
+  ctx.fillStyle = stroke;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = Math.max(1.2, 1.6 * zoom);
+  const step = Math.max(7, 9 * zoom);
+  if (pattern === "hatch") {
+    for (let d = -tileW; d <= tileW; d += step) {
+      ctx.beginPath();
+      ctx.moveTo(cx + d, cy - tileH / 2);
+      ctx.lineTo(cx + d + tileH / 2, cy + tileH / 2);
+      ctx.stroke(); drawn++;
+    }
+  } else if (pattern === "chevrons") {
+    for (let row = -1; row <= 1; row++) {
+      const y = cy + row * tileH * 0.28;
+      ctx.beginPath();
+      ctx.moveTo(cx - tileW * 0.32, y + tileH * 0.10);
+      ctx.lineTo(cx, y - tileH * 0.12);
+      ctx.lineTo(cx + tileW * 0.32, y + tileH * 0.10);
+      ctx.stroke(); drawn++;
+    }
+  } else if (pattern === "dots") {
+    const r = Math.max(1.6, 2.2 * zoom);
+    for (let gx = -2; gx <= 2; gx++) {
+      for (let gy = -1; gy <= 1; gy++) {
+        ctx.beginPath();
+        ctx.arc(cx + gx * tileW * 0.18, cy + gy * tileH * 0.26, r, 0, Math.PI * 2);
+        ctx.fill(); drawn++;
+      }
+    }
+  } else {
+    for (let row = -1; row <= 1; row++) {
+      const y = cy + row * tileH * 0.26;
+      ctx.beginPath();
+      for (let i = 0; i <= 4; i++) {
+        const x = cx - tileW * 0.36 + i * tileW * 0.18;
+        const yy = y + (i % 2 === 0 ? -tileH * 0.07 : tileH * 0.07);
+        if (i === 0) ctx.moveTo(x, yy); else ctx.lineTo(x, yy);
+      }
+      ctx.stroke(); drawn++;
+    }
+  }
+  ctx.restore();
+  return drawn;
+}

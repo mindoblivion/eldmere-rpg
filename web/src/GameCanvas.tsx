@@ -13,6 +13,7 @@ import {
   atmosphereFor, drawAtmosphere, drawSkyBackground, drawVignette,
   drawSoftShadow, drawPropGrounding, drawGlowPool, glowPulse,
   drawEdgeShade, drawWaterSparkle, shadeVariation,
+  telegraphCue, drawTelegraphPattern,
 } from "./canvasFx";
 import type { GameSettings } from "./settings";
 import { crestKindForEmoji, originForClass, headKindForItem, type CrestKind } from "./components/HeroFigure";
@@ -2452,6 +2453,7 @@ const OUTDOOR_ZONES = new Set(["starter_isle", "brindle_mainland", "farming_guil
 interface RenderObj { depth: number; kind: string; tx: number; ty: number; data?: any }
 // Reused each frame: no array allocation at 60fps.
 const renderQueue: RenderObj[] = [];
+const placedLabelBoxes: LabelBox[] = [];
 
 // Reused points for the tile projection. The pool grows to the busiest frame,
 // then every frame writes into the same objects, so the draw loop makes no
@@ -2490,17 +2492,33 @@ function footprintFor(zone: ZoneDefinition): Footprint {
   return rec;
 }
 
-// Three pre-lightened shades per tile type. The old code built a new colour
-// string for every visible tile on every frame.
-const tileShadeCache = new Map<string, string[]>();
-function tileShade(tileType: ZoneTileType, idx: number): string {
-  let arr = tileShadeCache.get(tileType);
-  if (!arr) {
+// Pre-shaded tile palette (2026-12-26 perf pass). Pass 1 used to call
+// lighten()/darken() for every visible tile on every frame — three
+// parseInt calls plus a fresh rgb() string per tile — while this cache sat
+// unused. shadeVariation() spans -0.0352..+0.0448, so 17 buckets of 0.005
+// cover it; quantising moves a channel by at most 1/255, invisible next to
+// the per-tile variation itself. Strings are built once per tile type.
+const TILE_SHADE_BUCKETS = 17;
+// Per tile type: [shaded, darken(shaded, 0.15), darken(shaded, 0.5)] —
+// the water underlay and elevated base Pass 1 derives from the tile colour.
+const tileShadeCache = new Map<string, string[][]>();
+function tilePalette(tileType: ZoneTileType): string[][] {
+  let pal = tileShadeCache.get(tileType);
+  if (!pal) {
     const base = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
-    arr = [0, 1, 2].map(i => lighten(base, i * 0.016));
-    tileShadeCache.set(tileType, arr);
+    const shaded: string[] = [];
+    for (let i = 0; i < TILE_SHADE_BUCKETS; i++) {
+      const s = -0.04 + i * 0.005;
+      shaded.push(s >= 0 ? lighten(base, s) : darken(base, -s));
+    }
+    pal = [shaded, shaded.map(c => darken(c, 0.15)), shaded.map(c => darken(c, 0.5))];
+    tileShadeCache.set(tileType, pal);
   }
-  return arr[idx] ?? TILE_COLORS.GRASS;
+  return pal;
+}
+function tileBucket(shade: number): number {
+  return Math.max(0, Math.min(TILE_SHADE_BUCKETS - 1,
+    Math.round((shade + 0.04) / 0.005)));
 }
 
 // Set from the saved setting at the top of every frame. Idle bobbing, tree
@@ -3050,11 +3068,12 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         // Hash-based (canvasFx.shadeVariation): the old 3-step pattern left
         // visible diagonal stripes across large grass fields.
         const shade = shadeVariation(tx, ty);
-        const baseColor = TILE_COLORS[tileType] ?? TILE_COLORS.GRASS;
-        const color = shade >= 0 ? lighten(baseColor, shade) : darken(baseColor, -shade);
+        const palette = tilePalette(tileType);
+        const bucket = tileBucket(shade);
+        const color = palette[0][bucket];
 
         if (WATER_TILES.has(tileType)) {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.15));
+          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, palette[1][bucket]);
           drawDiamond(ctx, s.x, s.y, TILE_W - 6 * zoom, TILE_H - 3 * zoom, color);
           // Slow glitter that drifts across the surface.
           const wave = Math.sin(nowMs / 620 + (tx + ty) * 0.8);
@@ -3089,7 +3108,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           // Dark cooled crust along the rim.
           drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "rgba(70, 24, 0, 0.55)", Math.max(1, 2 * zoom));
         } else if (ELEVATED_TILES.has(tileType)) {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, darken(color, 0.5));
+          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, palette[2][bucket]);
         } else {
           drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, color);
           // Bevel: a light back edge and a dark front edge give the floor depth.
@@ -3149,58 +3168,59 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     // === PASS 1.5: Telegraphed Boss Danger Tiles ===
+    // Not colour-only: family pattern (hatch/chevrons/dots/zigzag) + icon +
+    // countdown on a dark pill; the last tick adds a white double border so
+    // urgency reads even for colour-blind players and at phone zoom.
     if (state.dangerTiles) {
       for (const d of state.dangerTiles) {
         const s = toScreen(d.x, d.y);
-        const ticksLeft = Math.max(0, d.explodeTick - state.tick);
-        const progress = Math.min(1, Math.max(0.22, 1 - ticksLeft / 3));
-        const pulse = 0.28 + Math.sin(nowMs / (ticksLeft <= 1 ? 85 : 150)) * 0.22;
-        const label = d.label ?? "";
-        let stroke = "#FF1744";
-        let rgb = "255, 23, 68";
-        let icon = "⚠️";
-        if (/(fire|lava|molten)/i.test(label)) {
-          stroke = "#FF5722";
-          rgb = "255, 87, 34";
-          icon = "🔥";
-        } else if (/(void|chaos|crystal|bone)/i.test(label)) {
-          stroke = "#E040FB";
-          rgb = "224, 64, 251";
-          icon = "🔮";
-        } else if (/(lightning|water)/i.test(label)) {
-          stroke = "#00E5FF";
-          rgb = "0, 229, 255";
-          icon = "⚡";
+        const cue = telegraphCue(d.label ?? "", d.explodeTick - state.tick, d.windupTicks ?? 3);
+        const pulse = settings.reduceMotion ? 0.34
+          : 0.30 + Math.sin(nowMs / (cue.urgent ? 85 : 150)) * 0.18;
+
+        drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, `rgba(${cue.rgb}, ${pulse})`);
+        drawDiamond(ctx, s.x, s.y, TILE_W * cue.progress, TILE_H * cue.progress,
+          `rgba(${cue.rgb}, ${Math.min(0.75, 0.35 + cue.progress * 0.4)})`);
+        drawTelegraphPattern(ctx, s.x, s.y, TILE_W, TILE_H, cue.pattern, cue.stroke, zoom);
+        drawDiamondStroke(ctx, s.x, s.y, TILE_W + 2, TILE_H + 2, cue.stroke, cue.urgent ? 3 : 2);
+        if (cue.urgent) {
+          drawDiamondStroke(ctx, s.x, s.y, TILE_W - 5, TILE_H - 3, "#FFF", 1.6);
         }
 
-        drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, `rgba(${rgb}, ${pulse})`);
-        drawDiamond(ctx, s.x, s.y, TILE_W * progress, TILE_H * progress, `rgba(${rgb}, ${Math.min(0.75, 0.35 + progress * 0.4)})`);
-        drawDiamondStroke(ctx, s.x, s.y, TILE_W + 2, TILE_H + 2, stroke, 2);
-
-        const text = `${icon} ${ticksLeft <= 0 ? "!" : ticksLeft}`;
-        ctx.font = `bold ${Math.max(10, Math.round(10 * zoom))}px monospace`;
+        const text = `${cue.icon} ${cue.countdown}`;
+        const fontPx = Math.max(cue.urgent ? 14 : 12, Math.round((cue.urgent ? 13 : 11) * zoom));
+        ctx.font = `bold ${fontPx}px monospace`;
         ctx.textAlign = "center";
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = "rgba(0,0,0,0.85)";
-        ctx.strokeText(text, s.x, s.y + 3 * zoom);
+        ctx.textBaseline = "middle";
+        const tw = ctx.measureText(text).width;
+        ctx.fillStyle = "rgba(0,0,0,0.78)";
+        ctx.fillRect(s.x - tw / 2 - 4, s.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
+        ctx.strokeStyle = cue.stroke;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(s.x - tw / 2 - 4, s.y - fontPx * 0.62, tw + 8, fontPx * 1.24);
         ctx.fillStyle = "#FFF";
-        ctx.fillText(text, s.x, s.y + 3 * zoom);
+        ctx.fillText(text, s.x, s.y + 1);
       }
     }
 
     // === PASS 2: Depth-sorted elevated objects ===
     const queue = renderQueue;
     queue.length = 0;
-    // Labels already placed this frame, so a name never lands on another name.
-    const placedLabels: LabelBox[] = [];
+    // Labels already placed this frame, so a name never lands on another
+    // name. Module-level array, reset per frame like renderQueue.
+    const placedLabels = placedLabelBoxes;
+    placedLabels.length = 0;
 
     for (let ty = 0; ty < zone.height; ty++) {
       for (let tx = 0; tx < zone.width; tx++) {
-        const tileType = zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS";
-        if (!ELEVATED_TILES.has(tileType)) continue;
-        if (buildingTiles.has(`${tx},${ty}`)) continue;
+        // Cull before the string-key map lookups: off-screen tiles used to
+        // allocate a `${tx},${ty}` key (twice) every frame.
         const s = toScreen(tx, ty);
         if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 4 || s.y > H + TILE_H * 4) continue;
+        const tileKey = `${tx},${ty}`;
+        const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
+        if (!ELEVATED_TILES.has(tileType)) continue;
+        if (buildingTiles.has(tileKey)) continue;
         queue.push({ depth: tx + ty, kind: "wall", tx, ty, data: tileType });
       }
     }
@@ -3642,10 +3662,24 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         ctx.restore();
       }
 
-      ctx.font = `bold ${Math.round(h.isSpec ? 22 * zoom : 18 * zoom)}px sans-serif`;
+      // Word splats (MISS/DODGED) and signed heals; dark outline so red
+      // numbers survive on red telegraphs and green heals on grass. Minimum
+      // size keeps splats legible at phone zoom-out.
+      const splatText = h.label ?? (h.isHeal ? `+${h.damage}` : h.isSpec ? `⚡${h.damage}` : `${h.damage}`);
+      const splatPx = Math.max(h.label ? 13 : 15, Math.round((h.isSpec ? 22 : h.label ? 14 : 18) * zoom));
+      ctx.font = `bold ${splatPx}px sans-serif`;
       ctx.textAlign = "center";
-      ctx.fillStyle = h.isHeal ? `rgba(0,255,0,${alpha})` : h.isSpec ? `rgba(255, 215, 0, ${alpha})` : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
-      ctx.fillText(h.damage === 0 ? "0" : h.isSpec ? `⚡${h.damage}` : `${h.damage}`, s.x, s.y - TILE_H / 2 - yOff);
+      const splatX = s.x + (h.offsetX ?? 0) * zoom;
+      const splatY = s.y - TILE_H / 2 - yOff + (h.offsetY ?? 0) * zoom;
+      ctx.lineWidth = Math.max(3, splatPx * 0.22);
+      ctx.strokeStyle = `rgba(0,0,0,${(0.85 * alpha).toFixed(2)})`;
+      ctx.strokeText(splatText, splatX, splatY);
+      ctx.fillStyle = h.label === "DODGED" ? `rgba(105,240,174,${alpha})`
+        : h.label ? `rgba(176,190,197,${alpha})`
+        : h.isHeal ? `rgba(0,255,0,${alpha})`
+        : h.isSpec ? `rgba(255, 215, 0, ${alpha})`
+        : `rgba(255,${h.damage === 0 ? 100 : 0},${h.damage === 0 ? 255 : 0},${alpha})`;
+      ctx.fillText(splatText, splatX, splatY);
     }
 
     // Floating XP Drops (diff player skills cleanly without altering addXp signature)
@@ -3772,7 +3806,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.lineWidth = 1.5;
       ctx.strokeRect(barX - 6, barY - 16, barW + 12, barH + 24);
 
-      ctx.font = "bold 9.5px sans-serif";
+      ctx.font = "bold 11px sans-serif";
       ctx.fillStyle = "#FFD700";
       ctx.textAlign = "center";
       ctx.fillText(`👑 ${activeBoss.name} (Lv.${activeBoss.combatLevel})`, W / 2, barY - 4);
@@ -3788,9 +3822,17 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.fillStyle = hpGrad;
       ctx.fillRect(barX, barY, barW * hpPct, barH);
 
-      ctx.font = "bold 8px monospace";
+      // Half-health tick: phase changes (Snagtooth's cross, enrages) trigger
+      // there, so mark it with a notch + label, not colour alone.
       ctx.fillStyle = "#FFF";
-      ctx.fillText(`${activeBoss.currentHp} / ${activeBoss.maxHp} HP`, W / 2, barY + 10);
+      ctx.fillRect(barX + barW / 2 - 1, barY - 2, 2, barH + 4);
+      ctx.font = "bold 10px monospace";
+      ctx.fillStyle = "#FFF";
+      ctx.strokeStyle = "rgba(0,0,0,0.85)";
+      ctx.lineWidth = 3;
+      const bossHpText = `${Math.max(0, Math.round(activeBoss.currentHp))} / ${activeBoss.maxHp} HP`;
+      ctx.strokeText(bossHpText, W / 2, barY + 11);
+      ctx.fillText(bossHpText, W / 2, barY + 11);
     }
 
     // Time of Day indicator

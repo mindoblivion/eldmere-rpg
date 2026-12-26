@@ -257,13 +257,14 @@ export function sanitizeCount(v: unknown, max: number): number {
 export function sanitizeDailyOathFields(p: Record<string, any>): void {
   p.dailyBlessingOn = sanitizeDayKey(p.dailyBlessingOn) || undefined;
   p.dailyOathStreak = sanitizeCount(p.dailyOathStreak, 3650);
+  // A streak with no claim day behind it is hand-edited noise, not
+  // history — and it must not inflate the best streak either.
+  if (!p.dailyBlessingOn) p.dailyOathStreak = 0;
   p.dailyOathBestStreak = Math.max(
     p.dailyOathStreak,
     sanitizeCount(p.dailyOathBestStreak, 3650),
   );
   p.dailyOathTotalClaims = sanitizeCount(p.dailyOathTotalClaims, 100_000);
-  // A streak with no claim day behind it is hand-edited noise, not history.
-  if (!p.dailyBlessingOn) p.dailyOathStreak = 0;
   p.dailyOathObjectiveOn = sanitizeDayKey(p.dailyOathObjectiveOn) || undefined;
   p.dailyOathObjectiveProgress = p.dailyOathObjectiveOn
     ? sanitizeCount(p.dailyOathObjectiveProgress, 999)

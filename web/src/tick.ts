@@ -53,13 +53,18 @@ export function gameTick(state: GameState): string | null {
     soundEngine.startAmbient(state.zone.musicTrack);
   }
 
-  // Farming Crop Growth Ticks (every 12 ticks / 7.2 seconds)
-  if (state.tick % 12 === 0 && player.farmingPatches) {
+  // Farming growth: one stage per 250 ticks (2.5 min), so a herb cycle
+  // is ~5 minutes. The old 12-tick stage made a full harvest every ~24s,
+  // a coin/XP fountain next to the daily oath. plantedTick doubles as
+  // the last-growth tick; a plantedTick ahead of the session tick means
+  // the hero reloaded, which advances one stage instead of stalling.
+  if (player.farmingPatches) {
     for (const patch of player.farmingPatches) {
-      if (patch.stage === 1) {
-        patch.stage = 2; // Growing
-      } else if (patch.stage === 2) {
-        patch.stage = 3; // Fully grown / Harvestable!
+      if (patch.stage !== 1 && patch.stage !== 2) continue;
+      if (patch.plantedTick <= state.tick && state.tick - patch.plantedTick < 250) continue;
+      patch.plantedTick = state.tick;
+      patch.stage += 1;
+      if (patch.stage === 3) {
         const cropName = patch.harvestItemId ? getItem(patch.harvestItemId).name : "crops";
         addChat(state, `🌱 Your ${cropName} in Brindle are fully grown and ready to harvest!`, "#00FF80");
         soundEngine.playFarmingAction();
@@ -659,7 +664,11 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       skillingCooldown = 0;
       const successChance = resConfig.lowChance + (resConfig.highChance - resConfig.lowChance) * ((skillLevel - resConfig.requiredLevel) / 99);
       if (Math.random() <= successChance) {
-        addToInventory(player, resConfig.rewardedItem, 1);
+        if (!addToInventory(player, resConfig.rewardedItem, 1)) {
+          addChat(state, "Your inventory is full!", "#FF4444");
+          state.skillingTargetId = null;
+          return;
+        }
         addXp(player, resConfig.skillName, resConfig.xpAwarded);
         addChat(state, `You got some ${getItem(resConfig.rewardedItem).name}.`, "#4CAF50");
         soundEngine.playSkillSound(resConfig.skillName === "mining" ? "Mining" : "Woodcutting");
@@ -699,9 +708,12 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       skillingCooldown = 0;
       const fish = eligible[Math.floor(Math.random() * eligible.length)];
       if (Math.random() <= fish.chance) {
-        addToInventory(player, fish.itemId, 1);
+        if (!addToInventory(player, fish.itemId, 1)) {
+          addChat(state, "Your inventory is full!", "#FF4444");
+          state.skillingTargetId = null;
+          return;
+        }
         addXp(player, "fishing", fish.xp);
-        addXp(player, "survival", fish.xp * 0.25); // companion skill
         addChat(state, `You caught a ${getItem(fish.itemId).name}.`, "#4CAF50");
         soundEngine.playSkillSound("Fishing");
       }
@@ -726,7 +738,6 @@ function handleSkilling(state: GameState, target: WorldEntity) {
           } else {
             addToInventory(player, cook.cookedId, 1);
             addXp(player, "cooking", cook.xp);
-            addXp(player, "survival", cook.xp * 0.25); // companion skill
             addChat(state, `You successfully cooked the ${getItem(cook.cookedId).name}.`, "#4CAF50");
             soundEngine.playSkillSound("Cooking");
 
@@ -818,31 +829,36 @@ function handleSkilling(state: GameState, target: WorldEntity) {
 
   // Quest Gathering Objects: Milk, Eggs, Flour, Golden Skull
   if (target.type === "cow") {
-    if (countItemInInventory(player, "bucket") > 0) {
-      removeFromInventory(player, "bucket", 1);
-      addToInventory(player, "fresh_milk", 1);
-      addChat(state, "🥛 You milk the cow and obtain a bucket of Fresh Milk!", "#00E5FF");
+    const hadBucket = countItemInInventory(player, "bucket") > 0;
+    if (!addToInventory(player, "fresh_milk", 1)) {
+      addChat(state, "Your inventory is full!", "#FF4444");
     } else {
-      addToInventory(player, "fresh_milk", 1);
-      addChat(state, "🥛 You milk the dairy cow and obtain Fresh Milk for the Chef!", "#00E5FF");
+      if (hadBucket) removeFromInventory(player, "bucket", 1);
+      addChat(state, hadBucket
+        ? "🥛 You milk the cow and obtain a bucket of Fresh Milk!"
+        : "🥛 You milk the dairy cow and obtain Fresh Milk for the Chef!", "#00E5FF");
     }
     state.skillingTargetId = null;
     return;
   }
 
   if (target.type === "egg_nest") {
-    addToInventory(player, "super_fresh_egg", 1);
-    addChat(state, "🥚 You collected a Super-fresh Egg from the nest!", "#FFD700");
+    if (addToInventory(player, "super_fresh_egg", 1)) {
+      addChat(state, "🥚 You collected a Super-fresh Egg from the nest!", "#FFD700");
+    } else {
+      addChat(state, "Your inventory is full!", "#FF4444");
+    }
     state.skillingTargetId = null;
     return;
   }
 
   if (target.type === "flour_bin") {
-    if (countItemInInventory(player, "pot") > 0) {
-      removeFromInventory(player, "pot", 1);
+    if (!addToInventory(player, "top_quality_flour", 1)) {
+      addChat(state, "Your inventory is full!", "#FF4444");
+    } else {
+      if (countItemInInventory(player, "pot") > 0) removeFromInventory(player, "pot", 1);
+      addChat(state, "🌾 You collected Top-quality Flour in a pot!", "#FFD700");
     }
-    addToInventory(player, "top_quality_flour", 1);
-    addChat(state, "🌾 You collected Top-quality Flour in a pot!", "#FFD700");
     state.skillingTargetId = null;
     return;
   }
@@ -867,17 +883,20 @@ function handleSkilling(state: GameState, target: WorldEntity) {
       harvestPatch(state, patch.id);
     } else if (patch.stage === 0) {
       // Find seed to plant
-      const seeds = ["torstol_seed", "toadflax_seed", "ranarr_seed"];
+      const seeds = ["torstol_seed", "starwort_seed", "moonleaf_seed",
+        "ranarr_seed", "frogflax_seed", "toadflax_seed"];
       let planted = false;
+      let hadSeed = false;
       for (const sId of seeds) {
         if (countItem(player, sId) > 0) {
-          plantSeed(state, patch.id, sId);
-          planted = true;
-          break;
+          hadSeed = true;
+          // A refused plant (level/dibber) falls through to the next seed
+          // instead of silently eating the interaction.
+          if (plantSeed(state, patch.id, sId)) { planted = true; break; }
         }
       }
-      if (!planted) {
-        addChat(state, "🌱 You have no herb seeds to plant! Buy Mistleaf or Fenlily seeds from the Tool Leprechaun.", "#FF9800");
+      if (!planted && !hadSeed) {
+        addChat(state, "🌱 You have no herb seeds to plant! Buy Moonleaf or Frogflax seeds from the Tool Leprechaun.", "#FF9800");
       }
     } else {
       const cropName = patch.harvestItemId ? getItem(patch.harvestItemId).name : "crops";

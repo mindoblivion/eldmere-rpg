@@ -193,6 +193,11 @@ export interface GroundItem {
 export interface HitMarker {
   id: number;
   damage: number;
+  /** Word splat instead of a number: "MISS" / "DODGED" (a plain 0 hid both). */
+  label?: string;
+  /** Fan-out offset so simultaneous splats on one tile stay readable. */
+  offsetX?: number;
+  offsetY?: number;
   isHeal?: boolean;
   isMax?: boolean;
   isSpec?: boolean;
@@ -206,6 +211,8 @@ export interface DangerTile {
   x: number;
   y: number;
   explodeTick: number;
+  /** Ticks of wind-up it was spawned with (2 or 3); drives the fill rate. */
+  windupTicks?: number;
   damage: number;
   label: string;
   sourceNpcName: string;

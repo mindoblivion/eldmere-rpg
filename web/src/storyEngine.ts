@@ -996,6 +996,9 @@ export function completeQuest(state: GameState, questId: string): boolean {
   }
 
   player.storyQuests[questId].done = true;
+  // The HUD pin must not outlive the quest: a stale tracked id left the
+  // journal claiming a finished quest was still tracked on the HUD.
+  if (player.storyTrackedQuestId === questId) player.storyTrackedQuestId = null;
   player.questPoints = (player.questPoints ?? 0) + q.qp;
 
   // A full pack must not swallow a quest reward: send it to the bank instead.
@@ -1095,17 +1098,25 @@ export function objectiveProgress(state: GameState, questId: string, objIndex: n
   return state.player.storyQuests?.[questId]?.progress?.[objIndex] ?? 0;
 }
 
-/** Rows the quest UI renders: objective, done, current, needed. */
+/** Rows the quest UI renders: objective, done, current, needed, isNext. */
 export function objectiveRows(
   state: GameState,
   quest: StoryQuest,
-): { objective: StoryObjective; done: boolean; current: number; needed: number }[] {
+): { objective: StoryObjective; done: boolean; current: number; needed: number; isNext: boolean }[] {
   const prog = state.player.storyQuests?.[quest.id];
-  return quest.objectives.map((objective, i) => {
+  const rows = quest.objectives.map((objective, i) => {
     const needed = objective.countNeeded ?? 1;
     const current = objectiveProgress(state, quest.id, i);
-    return { objective, done: !!prog?.done || current >= needed, current: Math.min(current, needed), needed };
+    return { objective, done: !!prog?.done || current >= needed, current: Math.min(current, needed), needed, isNext: false };
   });
+  // The HUD banner always points at the first undone objective; mark that
+  // same row in the journal/NPC card so the two never disagree about what
+  // "next" is. Only for a started quest — an unstarted one has no next yet.
+  if (prog && !prog.done && prog.stage > 0) {
+    const next = rows.find(r => !r.done);
+    if (next) next.isNext = true;
+  }
+  return rows;
 }
 
 export function npcDialogueLines(
@@ -1419,12 +1430,23 @@ export function journalViewModel(state: GameState) {
     else if (prog && prog.stage > 0) status = canComplete(state, q.id) ? "ready" : "active";
     else if (!questUnlocked(p, q)) status = "locked";
 
+    const objectives = objectiveRows(state, q);
+    // One explicit next step per row, worded like the HUD banner. A "ready"
+    // row used to show all-green objectives and a pill, but never named who
+    // takes the hand-in; an "active" row never said which objective is next.
+    const nextStep = status === "ready"
+      ? `Return to ${npcLabel(q.turnInNpc ?? q.giverNpc)} to hand in "${q.title}"`
+      : status === "active"
+        ? (objectives.find(o => o.isNext)?.objective.text ?? null)
+        : null;
     const row = {
       quest: q,
       status,
-      tracked: p.storyTrackedQuestId === q.id,
+      // A pin on a done/unstarted quest is stale state, not a live track.
+      tracked: p.storyTrackedQuestId === q.id && (status === "active" || status === "ready"),
+      nextStep,
       rewards: rewardLine(q),
-      objectives: objectiveRows(state, q),
+      objectives,
       // A "Locked" pill alone never said what unlocks it, and "Available"
       // never said who starts it — both are the journal's whole job.
       lockedByTitle: status === "locked" && q.requires

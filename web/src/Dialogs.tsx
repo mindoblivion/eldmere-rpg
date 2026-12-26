@@ -5,7 +5,7 @@ import {
   countItem, addChat, changeZone, assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
   finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, summonPet, interactPet,
-  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy
+  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice
 } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
@@ -42,7 +42,6 @@ import {
   rankName, isQuestDone, endgameGoalsFor, activeObjective, questCompleteLines, rewardLine, type StoryQuest,
 } from "./storyEngine";
 import { playNpcVoice, stopNpcVoice } from "./npcVoice";
-import { isUniqueItem } from "./lootEngine";
 import { t } from "./i18n";
 import { PANEL_BACKGROUND, CARD_BACKGROUND } from "./theme";
 
@@ -210,17 +209,18 @@ export const ShopDialog: React.FC<DialogProps & { shopType: string }> = ({ state
             state.player.inventory.filter(s => s && s.itemId !== "coins").map((slot, i) => {
               if (!slot) return null;
               const def = getItem(slot.itemId);
-              // Chase trophies and pets are never sold: say so here instead of
-              // letting the player press a button that always fails.
-              const tradable = !def.isPet && !isUniqueItem(slot.itemId);
+              // Print the exact price sellToShop pays (bound/capped/zero
+              // included) instead of a second hand-rolled 60% formula.
+              const sellPrice = shopSellPrice(state, slot.itemId);
+              const tradable = sellPrice > 0 && !(slot as any).affix;
               return (
                 <div key={i} style={listItemStyle}>
                   <span style={{ fontSize: 16 }}>{def.iconEmoji}</span>
                   <span style={{ color: "#FFF", fontSize: 11, flex: 1 }}>{def.name} <span style={{ color: "#A8B3A0", fontSize: 9.5 }}>×{slot.amount}</span></span>
-                  <span style={{ color: tradable ? "#E0A458" : "#8D8D8D", fontSize: 10.5 }}>{tradable ? `${Math.floor(def.value * 0.6)}gp` : t("Trophy")}</span>
+                  <span style={{ color: tradable ? "#E0A458" : "#8D8D8D", fontSize: 10.5 }}>{tradable ? `${sellPrice}gp` : t("Trophy")}</span>
                   <button
                     disabled={!tradable}
-                    title={tradable ? "Sell one" : "Merchants never buy chase trophies or pets"}
+                    title={tradable ? "Sell one" : "Merchants will not buy this for coins"}
                     onClick={() => { setState(s => { sellToShop(s, slot.itemId, 1); }); forceUpdate(); }}
                     style={{ ...buyBtn, opacity: tradable ? 1 : 0.4, cursor: tradable ? "pointer" : "not-allowed" }}
                   >{t("Sell")}</button>
@@ -503,8 +503,8 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
         {mode !== "available" && (
           <div style={{ margin: "6px 0" }}>
             {objectiveRows(state, quest).map((o, i) => (
-              <div key={i} style={{ color: o.done ? "#8FBC6A" : "#DDD", fontSize: 10.5, lineHeight: 1.5 }}>
-                {o.done ? "✅" : "⬜"} {o.objective.text}
+              <div key={i} style={{ color: o.done ? "#8FBC6A" : o.isNext ? "#FFF" : "#DDD", fontSize: 10.5, lineHeight: 1.5, fontWeight: o.isNext ? "bold" : "normal" }}>
+                {o.done ? "✅" : o.isNext ? "▶" : "⬜"} {o.isNext ? "Next: " : ""}{o.objective.text}
                 {o.needed > 1 && o.objective.kind !== "skill" ? ` (${o.current}/${o.needed})` : ""}
                 {!o.done && o.objective.hint ? <span style={{ color: "#999" }}> — {o.objective.hint}</span> : null}
               </div>
@@ -641,9 +641,12 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
       {row.startHint && (
         <div style={{ color: "#63C7B2", fontSize: 10, margin: "2px 0" }}>🧭 {row.startHint}</div>
       )}
+      {row.nextStep && (
+        <div style={{ color: "#ECD3A0", fontSize: 10, margin: "2px 0", fontWeight: "bold" }}>▶ Next: {row.nextStep}</div>
+      )}
       {(row.status === "active" || row.status === "ready") && row.objectives.map((o, i) => (
-        <div key={i} style={{ color: o.done ? "#8FBC6A" : "#DDD", fontSize: 10, lineHeight: 1.5 }}>
-          {o.done ? "✅" : "⬜"} {o.objective.text}
+        <div key={i} style={{ color: o.done ? "#8FBC6A" : o.isNext ? "#FFF" : "#DDD", fontSize: 10, lineHeight: 1.5, fontWeight: o.isNext ? "bold" : "normal" }}>
+          {o.done ? "✅" : o.isNext ? "▶" : "⬜"} {o.objective.text}
           {o.needed > 1 && o.objective.kind !== "skill" ? ` (${o.current}/${o.needed})` : ""}
           {!o.done && o.objective.hint ? <span style={{ color: "#888" }}> — {o.objective.hint}</span> : null}
         </div>

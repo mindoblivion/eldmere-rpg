@@ -247,3 +247,23 @@ export function mitigateDamage(incomingDamage: number, stats: CombatStats, damag
 export function getCharacterCombatStats(player: PlayerState): CombatStats {
   return deriveStats(player);
 }
+
+
+/**
+ * Which attack style an enemy is actually weakest to, by its defence
+ * bonuses (the same numbers the hit-chance formulas read). Returns null on
+ * a tie — the old HUD defaulted every enemy to "Weak: melee", including
+ * ones whose melee defence was their highest.
+ */
+export function weakestDefenceStyle(def: {
+  defBonus?: number; rangedDefBonus?: number; magicDefBonus?: number;
+}): "melee" | "ranged" | "magic" | null {
+  const melee = def.defBonus ?? 0;
+  // Spawn falls back to defBonus when a style bonus is omitted; match it.
+  const ranged = def.rangedDefBonus ?? melee;
+  const magic = def.magicDefBonus ?? melee;
+  const styles = [["melee", melee], ["ranged", ranged], ["magic", magic]] as const;
+  const lowest = Math.min(melee, ranged, magic);
+  const winners = styles.filter(([, v]) => v === lowest);
+  return winners.length === 1 ? winners[0][0] : null;
+}

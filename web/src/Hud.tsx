@@ -6,6 +6,7 @@ import { ItemSprite } from "./components/ItemSprite";
 import { LootUI } from "./components/LootUI";
 import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
 import { equipmentBonusAccessor, newSkillDefs } from "./engine";
+import { weakestDefenceStyle } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
@@ -441,6 +442,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   let currentGoalText = "Explore the realm of Eldmere!";
   let targetEntityId: string | null = null;
   let targetLocationHint = "";
+  // True only when the banner text came from activeObjective, so the count
+  // bar under it can never belong to a different goal than the words above.
+  let bannerFromObjective = false;
 
   if (state.zoneId === "starter_isle") {
     const step = player.tutorialStep ?? 0;
@@ -499,43 +503,54 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       targetEntityId = "tut_dock";
       targetLocationHint = "South dock";
     }
-  } else if (state.zoneId === "ember_caves") {
-    currentGoalText = `Survive Ember Caves Wave ${player.emberCave?.wave ?? 1}/10! (Defeat Magmaw the Titan for Ember Cape)`;
+  } else if (state.zoneId === "ember_caves" && player.emberCave?.active) {
+    // Only during a live run: entering with no run used to claim "Wave 1/10"
+    // forever and hide the tracked quest.
+    currentGoalText = `Survive Ember Caves Wave ${player.emberCave.wave}/${player.emberCave.totalWaves || 10}! (Defeat Magmaw the Titan for Ember Cape)`;
     targetLocationHint = "Volcanic Arena";
-  } else if (state.zoneId === "slayer_crypt") {
-    currentGoalText = "Slay Bloodfiends (👅) & Dark Beasts (🐂) in the Slayer Dungeon!";
+  } else if (state.zoneId === "slayer_crypt" && player.slayerTask) {
+    currentGoalText = `Slayer: ${player.slayerTask.countRemaining}x ${player.slayerTask.monsterName} remaining`;
     targetLocationHint = "Dungeon Depths";
+  } else if (state.zoneId === "skeleton_crypt" || state.zoneId === "dragon_crypt" || state.zoneId === "grimjaw_lair") {
+    // Inside a boss dungeon the banner names the boss only while it stands:
+    // once it is down (or on a later revisit) it follows the story tracker
+    // to the hand-in instead of ordering a kill that already happened.
+    const bossId = state.zoneId === "skeleton_crypt" ? "boss_malakor_1"
+      : state.zoneId === "dragon_crypt" ? "boss_embermaw_1" : "boss_grimjaw_1";
+    const bossAlive = state.entities.some(e => e.id === bossId && !e.isDead);
+    const objective = activeObjective(state);
+    if (bossAlive && !(objective && objective.hint.startsWith("Quest ready"))) {
+      if (state.zoneId === "skeleton_crypt") {
+        currentGoalText = "Slay Skeleton Warlord Malakor (💀) in the Crypt Sanctum!";
+        targetLocationHint = "Crypt Sanctum";
+      } else if (state.zoneId === "dragon_crypt") {
+        currentGoalText = "Slay Embermaw the Cinderwyrm (🐲)! (Wear the Dragonscale Shield)";
+        targetLocationHint = "Volcanic Heart";
+      } else {
+        currentGoalText = "Defeat Goblin Warlord Grimjaw (👺)! Dodge Ground Slams!";
+        targetLocationHint = "Goblin Den";
+      }
+      targetEntityId = bossId;
+    } else if (objective) {
+      currentGoalText = objective.text;
+      targetEntityId = objective.targetEntityId;
+      targetLocationHint = objective.hint;
+      bannerFromObjective = true;
+    } else if (!storyComplete(player)) {
+      currentGoalText = "No main quest is open. Open the Quest Journal (📜) for what is next.";
+      targetLocationHint = "Quest Journal";
+    }
   } else if (state.zoneId === "brindle_mainland") {
     const objective = activeObjective(state);
     if (objective) {
       currentGoalText = objective.text;
       targetEntityId = objective.targetEntityId;
       targetLocationHint = objective.hint;
+      bannerFromObjective = true;
     } else {
       currentGoalText = "No main quest is open. Take a bounty or explore a dungeon!";
       targetLocationHint = "Anywhere";
     }
-  } else if (state.zoneId === "skeleton_crypt" || state.zoneId === "dragon_crypt") {
-    // Inside the boss dungeon the banner follows the story: once the boss is
-    // down it points at the hand-in NPC, not at a dead boss.
-    const objective = activeObjective(state);
-    if (objective && objective.hint === "Quest ready") {
-      currentGoalText = objective.text;
-      targetEntityId = objective.targetEntityId;
-      targetLocationHint = objective.hint;
-    } else if (state.zoneId === "skeleton_crypt") {
-      currentGoalText = "Slay Skeleton Warlord Malakor (💀) in the Crypt Sanctum!";
-      targetEntityId = "boss_malakor_1";
-      targetLocationHint = "Crypt Sanctum";
-    } else {
-      currentGoalText = "Slay Embermaw the Cinderwyrm (🐲)! (Wear the Dragonscale Shield)";
-      targetEntityId = "boss_embermaw_1";
-      targetLocationHint = "Volcanic Heart";
-    }
-  } else if (state.zoneId === "grimjaw_lair") {
-    currentGoalText = "Defeat Goblin Warlord Grimjaw (👺)! Dodge Ground Slams!";
-    targetEntityId = "boss_grimjaw_1";
-    targetLocationHint = "Goblin Den";
   } else {
     // Every other zone (cottage, raids, Cindervale, …) used to fall through
     // to "Explore the realm!", hiding the tracked quest exactly when the
@@ -545,6 +560,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       currentGoalText = objective.text;
       targetEntityId = objective.targetEntityId;
       targetLocationHint = objective.hint;
+      bannerFromObjective = true;
     } else if (!storyComplete(player)) {
       currentGoalText = "No main quest is open. Open the Quest Journal (📜) for what is next.";
       targetLocationHint = "Quest Journal";
@@ -556,6 +572,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const endgame = storyDone ? nextEndgameGoal(player) : null;
   // A countable quest step gets a bar, so the goal reads at a glance.
   const goalProgress = (() => {
+    if (!bannerFromObjective) return null;
     const objective = activeObjective(state);
     if (!objective || typeof objective.current !== "number" || !objective.needed || objective.needed <= 1) return null;
     return { current: objective.current, needed: objective.needed };
@@ -564,14 +581,21 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // stack up on a small screen, so the numbers belong in the HUD.
   const targetEntity = state.combatTargetId ? state.entities.find(e => e.id === state.combatTargetId) : undefined;
   const targetDefurable = targetEntity ? (COMBAT_NPCS as any)[targetEntity.type] : undefined;
+  const weakest = targetEntity ? weakestDefenceStyle({
+    defBonus: (targetEntity as any).defBonus ?? targetDefurable?.defBonus,
+    rangedDefBonus: (targetEntity as any).rangedDefBonus ?? targetDefurable?.rangedDefBonus,
+    magicDefBonus: (targetEntity as any).magicDefBonus ?? targetDefurable?.magicDefBonus,
+  }) : null;
   const targetInfo = targetEntity && !targetEntity.isDead && targetDefurable ? {
     name: (targetEntity as any).name ?? targetDefurable.name,
-    level: targetDefurable.combatLevel ?? 1,
+    level: (targetEntity as any).combatLevel || targetDefurable.combatLevel || 1,
     hp: Math.max(0, Math.round((targetEntity as any).currentHp ?? targetDefurable.hp)),
     max: Math.max(1, Math.round((targetEntity as any).maxHp ?? targetDefurable.hp)),
-    weakness: (targetDefurable.magicDefBonus ?? 0) < 0
-      ? "Weak: magic"
-      : (targetDefurable.rangedDefBonus ?? 0) < 0 ? "Weak: ranged" : "Weak: melee",
+    // Lowest defence bonus wins; a tie is honestly "no clear weakness"
+    // instead of the old blanket "Weak: melee" on every enemy.
+    weakness: weakest === "magic" ? "Weak: magic"
+      : weakest === "ranged" ? "Weak: ranged"
+      : weakest === "melee" ? "Weak: melee" : "No clear weakness",
   } : null;
   // The test card uses the same shape as a real fight, so one render path
   // draws both.
@@ -1170,27 +1194,44 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         );
       })()}
 
-      {state.dangerTiles && state.dangerTiles.length > 0 && (
-        <div style={{
-          position: "absolute",
-          top: bannerBottom + (compact ? 34 : 28),
-          left: "50%",
-          transform: "translateX(-50%)",
-          zIndex: 26,
-          background: "linear-gradient(180deg, #B71C1C 0%, #7F0000 100%)",
-          border: "2px solid #FF1744",
-          borderRadius: 6,
-          padding: "3px 12px",
-          color: "#FFF",
-          fontSize: fs(10),
-          fontWeight: 900,
-          boxShadow: "0 0 14px rgba(255, 23, 68, 0.75)",
-          whiteSpace: "nowrap",
-          pointerEvents: "none",
-        }}>
-          ⚠️ DANGER: BOSS AOE INCOMING — STEP ASIDE! ⚠️
-        </div>
-      )}
+      {state.dangerTiles && state.dangerTiles.length > 0 && (() => {
+        // Name the attack, count it down, and say whether the hero is
+        // actually standing in it — the old banner shouted STEP ASIDE even
+        // for random tiles across the room, with no timing at all.
+        const soonest = [...state.dangerTiles].sort((a, b) => a.explodeTick - b.explodeTick)[0];
+        const ticksLeft = Math.max(0, soonest.explodeTick - state.tick);
+        const standingInIt = state.dangerTiles.some(d =>
+          d.explodeTick === soonest.explodeTick && d.x === player.tileX && d.y === player.tileY);
+        const when = ticksLeft <= 1 ? "NOW" : `in ${ticksLeft}`;
+        return (
+          <div role="alert" style={{
+            position: "absolute",
+            top: bannerBottom + (compact ? 34 : 28),
+            left: "50%",
+            transform: "translateX(-50%)",
+            zIndex: 26,
+            background: standingInIt
+              ? "linear-gradient(180deg, #B71C1C 0%, #7F0000 100%)"
+              : "linear-gradient(180deg, #4E342E 0%, #2A1A12 100%)",
+            border: `2px solid ${standingInIt ? "#FF1744" : "#FF9800"}`,
+            borderRadius: 6,
+            padding: "3px 12px",
+            color: "#FFF",
+            fontSize: fs(10),
+            fontWeight: 900,
+            boxShadow: "0 0 14px rgba(255, 23, 68, 0.75)",
+            whiteSpace: "nowrap",
+            pointerEvents: "none",
+            maxWidth: "calc(100vw - 16px)",
+            overflow: "hidden",
+            textOverflow: "ellipsis",
+          }}>
+            {standingInIt
+              ? `⚠️ MOVE! ${soonest.label} lands ${when} — step off the marked tiles!`
+              : `⚠️ ${soonest.label} lands ${when} — stay off the marked tiles`}
+          </div>
+        );
+      })()}
 
       {/* === TOP-LEFT: Status strip & Utility Toolbar === */}
       <div ref={toolbarRef} role="navigation" aria-label="Game actions" style={{
@@ -2339,6 +2380,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                           <span style={{ color, fontSize: 9, fontWeight: "bold" }}>{row.quest.main ? "⭐" : "📜"} {row.quest.title}</span>
                           <span style={{ color, fontSize: 9, fontWeight: "bold" }}>{label}</span>
                         </div>
+                        {(row.nextStep || row.startHint) && (
+                          <div style={{ color: "#CBBFA3", fontSize: 9 }}>▶ {row.nextStep ?? row.startHint}</div>
+                        )}
                         <div style={{ color: "#888", fontSize: 9 }}>{row.rewards}</div>
                       </div>
                     );

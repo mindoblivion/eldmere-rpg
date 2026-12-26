@@ -628,12 +628,30 @@ function numericRecord(v: any, min: number, max: number, cap = 2000): Record<str
   }
   return out;
 }
+/** One affix record, coerced: finite clamped mods, readable labels. */
+function sanitizeAffix(v: any): { displayName: string; rarity: string; mods: Record<string, number> } | null {
+  if (!isRecord(v) || !isRecord(v.mods)) return null;
+  const mods: Record<string, number> = {};
+  for (const [k, mod] of Object.entries<any>(v.mods)) {
+    if (typeof mod === "number" && Number.isFinite(mod)) {
+      mods[k.slice(0, 64)] = Math.max(-9999, Math.min(9999, mod));
+    }
+  }
+  return {
+    displayName: str(v.displayName, "Affixed gear", 80),
+    rarity: str(v.rarity, "COMMON", 32),
+    mods,
+  };
+}
 function sanitizeItem(v: any): InventoryItem | null {
   if (!isRecord(v) || typeof v.itemId !== "string" || v.itemId === "") return null;
   const amount = int(v.amount, 0, 0, MAX_AMOUNT);
   if (amount <= 0) return null;
   const item: InventoryItem = { itemId: v.itemId.slice(0, 128), amount };
-  if (isRecord(v.affix)) item.affix = v.affix as InventoryItem["affix"];
+  // Bag affixes get the same coercion as worn ones: an unsanitized record
+  // (1e999 mods parse to Infinity) reached getEquipmentBonus on equip.
+  const affix = sanitizeAffix(v.affix);
+  if (affix) item.affix = affix as InventoryItem["affix"];
   return item;
 }
 function sanitizeGravestone(v: any): Gravestone | null {
@@ -701,18 +719,27 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
   if (!isRecord(p.equipmentAffixes)) p.equipmentAffixes = {};
   for (const [slot, v] of Object.entries<any>(p.equipmentAffixes)) {
-    if (!isRecord(v) || !isRecord(v.mods)) { delete p.equipmentAffixes[slot]; continue; }
-    v.displayName = str(v.displayName, "Affixed gear", 80);
-    v.rarity = str(v.rarity, "COMMON", 32);
-    const mods: Record<string, number> = {};
-    for (const [k, mod] of Object.entries<any>(v.mods)) {
-      if (typeof mod === "number" && Number.isFinite(mod)) mods[k.slice(0, 64)] = Math.max(-9999, Math.min(9999, mod));
-    }
-    v.mods = mods;
+    const affix = sanitizeAffix(v);
+    if (!affix) { delete p.equipmentAffixes[slot]; continue; }
+    p.equipmentAffixes[slot] = affix;
   }
   if (!isRecord(p.skills)) p.skills = {};
   for (const s of SKILLS) if (!isRecord(p.skills[s.id])) p.skills[s.id] = { xp: s.defaultXp, level: s.defaultLevel };
   for (const s of newSkillDefs()) if (!isRecord(p.skills[s.id])) p.skills[s.id] = { xp: 0, level: 1 };
+  // Roster skills only, xp/level finite and reconciled: a NaN/Infinity or
+  // negative value here would poison every later grant and total.
+  const roster = new Set([...SKILLS.map(s => s.id), ...newSkillDefs().map(s => s.id)]);
+  for (const k of Object.keys(p.skills)) if (!roster.has(k)) delete p.skills[k];
+  for (const k of roster) {
+    const v = p.skills[k];
+    const xp = num(v.xp, NaN, 0, 200_000_000);
+    const level = num(v.level, NaN, 1, 99);
+    const safeXp = Number.isFinite(xp) ? xp
+      : Number.isFinite(level) ? getXpForLevel(Math.floor(level)) : 0;
+    v.xp = safeXp;
+    v.level = Math.min(99, Math.max(
+      Number.isFinite(level) ? Math.floor(level) : 1, getLevelForXp(safeXp)));
+  }
   return player;
 }
 
@@ -729,17 +756,45 @@ const DEFAULT_HOUSE = (): HouseState => ({
   housedPets: [],
 });
 
+/**
+ * Seed -> harvest. Every plantable seed maps to a registered item: the
+ * shop seeds (moonleaf/frogflax/starwort) grow the same grimy herbs as
+ * their drop/thieving counterparts, and the herb-patch seeds the tick
+ * loop plants (ranarr/toadflax/torstol) are mapped too. Before this, the
+ * first group harvested unregistered placeholder items and the second
+ * group bricked the patch at stage 3 with no harvest item at all.
+ */
+export const SEED_HARVEST: Record<string, { harvestItemId: string; qtyMin: number; qtyMax: number; patchType: FarmingPatchState["patchType"] }> = {
+  ranarr_seed: { harvestItemId: "grimy_ranarr", qtyMin: 4, qtyMax: 7, patchType: "HERB" },
+  moonleaf_seed: { harvestItemId: "grimy_ranarr", qtyMin: 4, qtyMax: 7, patchType: "HERB" },
+  toadflax_seed: { harvestItemId: "grimy_toadflax", qtyMin: 5, qtyMax: 9, patchType: "HERB" },
+  frogflax_seed: { harvestItemId: "grimy_toadflax", qtyMin: 5, qtyMax: 9, patchType: "HERB" },
+  torstol_seed: { harvestItemId: "grimy_torstol", qtyMin: 3, qtyMax: 6, patchType: "HERB" },
+  starwort_seed: { harvestItemId: "grimy_torstol", qtyMin: 3, qtyMax: 6, patchType: "HERB" },
+  magic_seed: { harvestItemId: "magic_logs", qtyMin: 6, qtyMax: 11, patchType: "TREE" },
+};
+
 function sanitizePatches(v: any): FarmingPatchState[] {
   if (!Array.isArray(v)) return DEFAULT_PATCHES();
-  const patches = v.slice(0, 16).filter(isRecord).map((patch: any) => ({
-    id: str(patch.id, "patch", 64),
-    patchType: (["HERB", "ALLOTMENT", "TREE"].includes(patch.patchType) ? patch.patchType : "HERB") as FarmingPatchState["patchType"],
-    seedId: strOrNull(patch.seedId),
-    stage: int(patch.stage, 0, 0, 3),
-    plantedTick: int(patch.plantedTick, 0, 0, MAX_AMOUNT),
-    harvestItemId: strOrNull(patch.harvestItemId),
-    harvestQty: int(patch.harvestQty, 0, 0, MAX_AMOUNT),
-  }));
+  const patches = v.slice(0, 16).filter(isRecord).map((patch: any) => {
+    const seedId = strOrNull(patch.seedId);
+    const crop = seedId ? SEED_HARVEST[seedId] : undefined;
+    let stage = int(patch.stage, 0, 0, 3);
+    // A growing patch whose seed this build cannot harvest (old bricked
+    // patches, hand-edited ids) resets to empty instead of locking the
+    // plot forever; a known seed re-derives its harvest item/qty bounds.
+    if (stage > 0 && !crop) stage = 0;
+    return {
+      id: str(patch.id, "patch", 64),
+      patchType: (["HERB", "ALLOTMENT", "TREE"].includes(patch.patchType) ? patch.patchType : "HERB") as FarmingPatchState["patchType"],
+      seedId: stage > 0 ? seedId : null,
+      stage,
+      plantedTick: int(patch.plantedTick, 0, 0, MAX_AMOUNT),
+      harvestItemId: stage > 0 && crop ? crop.harvestItemId : null,
+      harvestQty: stage > 0 && crop
+        ? int(patch.harvestQty, crop.qtyMin, crop.qtyMin, crop.qtyMax) : 0,
+    };
+  });
   return patches.length > 0 ? patches : DEFAULT_PATCHES();
 }
 
@@ -1324,7 +1379,14 @@ export function addXp(player: PlayerState, skillName: string, xp: number) {
   // A NaN/negative grant must never corrupt a save or de-level a skill.
   if (!Number.isFinite(xp) || xp <= 0) return;
   const sk = skillName.toLowerCase();
+  // Roster skills only (24 + 3 oath). Grants to unlisted companion names
+  // (persuasion/survival/enchanting) used to create phantom skills that
+  // showed in totals, then vanished on reload because load restores the
+  // roster only. Promoting them is a content-count decision, not a grant.
+  if (!SKILLS.some(s => s.id === sk) && !NEW_SKILLS.some(s => s.id === sk)) return;
   if (!player.skills[sk]) player.skills[sk] = { xp: 0, level: 1 };
+  if (!Number.isFinite(player.skills[sk].xp)) player.skills[sk].xp = 0;
+  if (!Number.isFinite(player.skills[sk].level)) player.skills[sk].level = 1;
   const oldLevel = player.skills[sk].level;
   // Lore's displayed XP bonus (characterStats xpBonus, capped 25%) is real:
   // it applies to every grant, including Lore's own.
@@ -1440,8 +1502,15 @@ export function addChat(state: GameState, message: string, color = "#FFF") {
   if (state.chatLogs.length > 50) state.chatLogs.shift();
 }
 
-export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false) {
-  state.hitMarkers.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, timestamp: Date.now() });
+export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false, label?: string) {
+  // Simultaneous splats on one tile (multi-hit specials, pack attacks) used
+  // to stack at the exact same pixel, hiding all but the last. Fan recent
+  // same-tile splats out deterministically.
+  const now = Date.now();
+  const recent = state.hitMarkers.filter(h => h.tileX === tileX && h.tileY === tileY && now - h.timestamp < 1000).length;
+  const fan = [[0, 0], [-16, -8], [16, -8], [-16, -22], [16, -22], [0, -30]] as const;
+  const [offsetX, offsetY] = fan[recent % fan.length];
+  state.hitMarkers.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, label, offsetX, offsetY, timestamp: now });
   if (state.hitMarkers.length > 30) state.hitMarkers.shift();
 }
 
@@ -1455,6 +1524,7 @@ export function addDangerTile(state: GameState, x: number, y: number, explodeTic
     x,
     y,
     explodeTick,
+    windupTicks: Math.max(1, explodeTick - state.tick),
     damage,
     label,
     sourceNpcName,
@@ -1656,7 +1726,10 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
   let totalDamage = 0;
   for (let i = 0; i < hitCount; i++) {
     let damage = 0;
-    if (Math.random() < hitChance) {
+    // A failed accuracy roll reads MISS; a landed 0 stays "0". Before, both
+    // showed the same blue 0 and the player could not tell them apart.
+    const missed = !(Math.random() < hitChance);
+    if (!missed) {
       damage = Math.floor(Math.random() * (maxHit + 1));
     }
     const crit = applyPlayerCrit(player, damage);
@@ -1668,7 +1741,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     target.currentHp -= applied;
     totalDamage += applied;
     damage = applied;
-    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit);
+    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit, missed ? "MISS" : undefined);
 
     // Special attacks that drain life or run energy.
     const specFx = isSpecHit && weapon ? SPECIAL_ATTACKS[weapon.id] : undefined;
@@ -1763,7 +1836,7 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
     target.frozenTicks = target.isBoss ? Math.min(3, spell.freezeTicks) : spell.freezeTicks;
   }
   soundEngine.playMagicCast(spell.sound);
-  addHitMarker(state, target.tileX, target.tileY, damage, false, spellId !== "wind_strike");
+  addHitMarker(state, target.tileX, target.tileY, damage, false, spellId !== "wind_strike", hit ? undefined : "MISS");
   const isDummy = target.type === "practice_dummy" || target.type === "poh_dummy";
   if (!isDummy) {
     addXp(player, "magic", damage * 4 + spell.baseXp);
@@ -1823,8 +1896,13 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
   if (dodged) addXp(player, "wardcraft", 4); // Wardcraft trains by warding blows
   const npcHitChance = Math.max(0.25, Math.min(0.9,
     0.6 + ((npc.attackLevel ?? 1) - getSkillLevel(player, "defence")) * 0.003));
-  if (!dodged && Math.random() < npcHitChance) {
-    damage = Math.floor(Math.random() * (npc.maxHit + 1));
+  let missed = false;
+  if (!dodged) {
+    if (Math.random() < npcHitChance) {
+      damage = Math.floor(Math.random() * (npc.maxHit + 1));
+    } else {
+      missed = true;
+    }
   }
   const styleKey = npc.attackStyle === "RANGED" ? "defenceRanged"
     : npc.attackStyle === "MAGIC" ? "defenceMagic" : "defenceMelee";
@@ -1838,7 +1916,9 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
     addXp(player, "endurance", damage * 2); // companion skill, food/HP-bound
     soundEngine.playHitSound(false, true);
   }
-  addHitMarker(state, player.tileX, player.tileY, damage);
+  // DODGED vs MISS vs a landed 0: three different events, three splats.
+  addHitMarker(state, player.tileX, player.tileY, damage, false, false,
+    dodged ? "DODGED" : missed ? "MISS" : undefined);
   if (player.hp <= 0) {
     player.hp = 0;
     handlePlayerDeath(state);
@@ -2201,9 +2281,6 @@ export function pickupGroundItem(state: GameState, item: GroundItem) {
       return;
     }
     player.inventory[idx] = { itemId: item.itemId, amount: item.qty, affix } as any;
-    // Enchanting (companion skill): studying a rolled affix on pickup.
-    const rank = ["common", "uncommon", "rare", "epic", "legendary", "mythic"].indexOf(affix.rarity);
-    addXp(player, "enchanting", 25 * Math.max(1, rank));
   } else if (!addToInventory(player, item.itemId, item.qty)) {
     addChat(state, "Your inventory is full!", "#FF4444");
     return;
@@ -2261,7 +2338,9 @@ export function equipItem(state: GameState, slotIndex: number) {
   if ((slot as any).affix) player.equipmentAffixes[def.slot] = (slot as any).affix;
   else delete player.equipmentAffixes[def.slot];
   player.equipment[def.slot] = slot.itemId;
-  if (remainder > 0) player.inventory[slotIndex] = { ...slot, amount: remainder } as any;
+  // The affix travels with the one equipped copy; a stacked remainder
+  // keeping it would duplicate the affix.
+  if (remainder > 0) player.inventory[slotIndex] = { itemId: slot.itemId, amount: remainder } as any;
   else player.inventory[slotIndex] = null;
   if (currentEquipped) {
     player.inventory[swapIdx] = { itemId: currentEquipped, amount: 1, ...(prevAffix ? { affix: prevAffix } : {}) } as any;
@@ -2442,8 +2521,8 @@ export function withdrawFromBank(state: GameState, itemId: string, amount: numbe
 //  * Bound stock (chase uniques, pets, MYTHIC tier, caskets, riddle
 //    scrolls, surprise chests, currencies, and reward-shop stock bought
 //    with ember/slayer/rooftop tokens) is never coin-sellable.
-//  * Everything else sells at 60% of value, capped per item, plus the
-//    displayed Persuasion gold bonus. The shop UI prints shopSellPrice().
+//  * Everything else sells at 60% of value, capped per item. The shop UI
+//    prints shopSellPrice() itself, so printed and paid can never drift.
 // ---------------------------------------------------------------------------
 export const SHOP_SELL_CAP = 100_000;
 const TOKEN_SHOP_IDS = ["npc_emberkin_master", "npc_slayer_master", "npc_grace"];
@@ -2458,14 +2537,10 @@ export const isBoundItem = (itemId: string): boolean => {
 
 /** Coins a merchant pays for one plain copy (0 = bound / not sellable). */
 export function shopSellPrice(state: GameState, itemId: string): number {
+  void state; // price is state-independent; kept for call-site stability
   if (isBoundItem(itemId)) return 0;
-  const base = Math.min(SHOP_SELL_CAP, Math.floor(getItem(itemId).value * 0.6));
-  const bonus = Math.min(0.35, frac(playerDerivedStats(state.player).goldBonus) ?? 0);
-  return Math.floor(base * (1 + bonus));
+  return Math.min(SHOP_SELL_CAP, Math.floor(getItem(itemId).value * 0.6));
 }
-
-const persuasionXpForCoins = (coins: number): number =>
-  Math.min(1000, Math.floor(coins / 100));
 
 export function buyFromShop(state: GameState, itemId: string, price: number, amount: number = 1) {
   const player = state.player;
@@ -2481,7 +2556,6 @@ export function buyFromShop(state: GameState, itemId: string, price: number, amo
     return;
   }
   removeFromInventory(player, "coins", cost);
-  addXp(player, "persuasion", persuasionXpForCoins(cost)); // companion skill
   addChat(state, `You bought ${amount}x ${getItem(itemId).name} for ${cost} coins.`, "#FFD700");
 }
 
@@ -2522,12 +2596,15 @@ export function sellToShop(state: GameState, itemId: string, amount: number = 1)
     return;
   }
   const reward = shopSellPrice(state, itemId) * amount;
+  if (reward <= 0) {
+    addChat(state, `Merchants won't pay coins for ${def.name}.`, "#FFD700");
+    return;
+  }
   if (!removeFromInventory(player, itemId, amount)) return;
   if (!addToInventory(player, "coins", reward)) {
     player.bank["coins"] = (player.bank["coins"] ?? 0) + reward;
     addChat(state, `🎒 Inventory full — ${reward} coins sent to your bank.`, "#FF9800");
   }
-  addXp(player, "persuasion", persuasionXpForCoins(reward)); // companion skill
   addChat(state, `You sold ${amount}x ${def.name} for ${reward} coins.`, "#FFD700");
 }
 
@@ -2538,8 +2615,19 @@ export function plantSeed(state: GameState, patchId: string, seedId: string): bo
   if (!patch) return false;
 
   const seedDef = getItem(seedId);
-  if (!seedDef.isSeed) {
-    addChat(state, "That is not a plantable seed.", "#FF4444");
+  const crop = SEED_HARVEST[seedId];
+  if (!seedDef.isSeed || !crop) {
+    // Unmapped seeds (moon grass, allotment stock) are refused before
+    // consumption instead of bricking the patch with no harvest.
+    addChat(state, "That seed needs a different kind of plot.", "#FF4444");
+    return false;
+  }
+  if (patch.stage !== 0) {
+    addChat(state, "That patch is already growing something.", "#FF9800");
+    return false;
+  }
+  if (patch.patchType !== crop.patchType) {
+    addChat(state, `That seed needs a ${crop.patchType.toLowerCase()} patch.`, "#FF4444");
     return false;
   }
 
@@ -2560,20 +2648,9 @@ export function plantSeed(state: GameState, patchId: string, seedId: string): bo
   patch.seedId = seedId;
   patch.stage = 1; // Seeded
   patch.plantedTick = state.tick;
-
-  if (seedId === "moonleaf_seed") {
-    patch.harvestItemId = "grimy_moonleaf";
-    patch.harvestQty = Math.floor(Math.random() * 4) + 4; // 4-7 herbs
-  } else if (seedId === "frogflax_seed") {
-    patch.harvestItemId = "grimy_frogflax";
-    patch.harvestQty = Math.floor(Math.random() * 5) + 5;
-  } else if (seedId === "starwort_seed") {
-    patch.harvestItemId = "grimy_starwort";
-    patch.harvestQty = Math.floor(Math.random() * 4) + 3;
-  } else if (seedId === "magic_seed") {
-    patch.harvestItemId = "magic_logs";
-    patch.harvestQty = Math.floor(Math.random() * 6) + 6;
-  }
+  patch.harvestItemId = crop.harvestItemId;
+  patch.harvestQty = crop.qtyMin
+    + Math.floor(Math.random() * (crop.qtyMax - crop.qtyMin + 1));
 
   addXp(player, "farming", seedDef.farmingXp ?? 25);
   soundEngine.playFarmingAction();
@@ -2590,6 +2667,8 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
   }
 
   const harvestDef = getItem(patch.harvestItemId);
+  // A hand-edited qty must not mint a mountain of herbs in one click.
+  patch.harvestQty = Math.min(20, Math.max(1, Math.floor(patch.harvestQty) || 1));
   if (!addToInventory(player, patch.harvestItemId, patch.harvestQty)) {
     addChat(state, "Your inventory is full!", "#FF4444");
     return false;
@@ -2650,7 +2729,6 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   if (recipe.secondaryId) removeFromInventory(player, recipe.secondaryId, 1);
   addToInventory(player, recipe.resultId, 1);
   addXp(player, "herblore", recipe.xp);
-  addXp(player, "enchanting", recipe.xp * 0.25); // companion: binding essence
   soundEngine.playSkillSound("Herbalism");
   addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herblore XP)`, "#00E5FF");
   return true;
@@ -2777,6 +2855,7 @@ export function cancelSlayerTask(state: GameState): boolean {
 
 export function buySlayerReward(state: GameState, itemId: string, costPoints: number): boolean {
   const player = state.player;
+  if (!validAmount(costPoints) || !(itemId in ITEMS)) return false;
   if (player.slayerPoints < costPoints) {
     addChat(state, `You need ${costPoints} Slayer Points for this item! (You have ${player.slayerPoints})`, "#FF4444");
     return false;
@@ -2918,12 +2997,21 @@ export function exitEmberCaves(state: GameState) {
 
 export function buyFromEmberTokenShop(state: GameState, itemId: string, ember_tokensCost: number): boolean {
   const player = state.player;
+  if (!validAmount(ember_tokensCost) || !(itemId in ITEMS)) return false;
   if (countItem(player, "ember_tokens") < ember_tokensCost) {
     addChat(state, `You need ${ember_tokensCost} Ember Tokens! You have ${countItem(player, "ember_tokens")}.`, "#FF4444");
     return false;
   }
-  if (!removeFromInventory(player, "ember_tokens", ember_tokensCost)) return false;
-  addToInventory(player, itemId, 1);
+  // Goods first, charge second: charging first ate the tokens when the
+  // pack was full and the item had nowhere to land.
+  if (!addToInventory(player, itemId, 1)) {
+    addChat(state, "Your inventory is full!", "#FF4444");
+    return false;
+  }
+  if (!removeFromInventory(player, "ember_tokens", ember_tokensCost)) {
+    removeFromInventory(player, itemId, 1);
+    return false;
+  }
   addChat(state, `🌋 Traded ${ember_tokensCost} Ember Tokens for ${getItem(itemId).name}!`, "#FFD700");
   soundEngine.playQuestCompleteFanfare();
   return true;

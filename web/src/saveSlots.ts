@@ -81,7 +81,8 @@ export function validateSaveText(text: unknown, strict = false): SaveValidation 
     return { ok: false, problem: "not-a-save" };
   }
   const version = data.saveVersion;
-  if (version !== undefined && (typeof version !== "number" || !Number.isFinite(version))) {
+  if (version !== undefined
+    && (typeof version !== "number" || !Number.isInteger(version) || version < 1)) {
     return { ok: false, problem: "not-a-save" };
   }
   if (typeof version === "number" && version > SAVE_VERSION) {
@@ -166,9 +167,11 @@ function writeBackupOf(text: string, now: number): boolean {
 export function writeSaveText(text: string, now: number = Date.now()): boolean {
   const previous = readSaveText();
   if (previous && previous !== text && (now - lastBackupAt > BACKUP_INTERVAL_MS || !hasSaveBackup())) {
-    // Only a validated save may become the rollback point; corrupt text in
-    // the main slot must not evict a good backup.
-    if (validateSaveText(previous).ok) writeBackupOf(previous, now);
+    // Only a strictly validated save may become the rollback point: the
+    // loose check accepts damaged progress (skills: "junk") that
+    // readBackup then rejects, so rotating it in evicted a good backup
+    // for an unusable one. Corrupt main text likewise never evicts.
+    if (validateSaveText(previous, true).ok) writeBackupOf(previous, now);
     else lastBackupAt = now;
   }
   try {
@@ -199,13 +202,15 @@ export function importSaveText(
   const checked = validateSaveText(text, true);
   if (!checked.ok) return checked;
   const current = readSaveText();
-  if (current && validateSaveText(current).ok) writeBackupOf(current, now);
+  const currentIsHero = !!current && validateSaveText(current, true).ok;
+  // Only a backup written by this call duplicates the current hero and
+  // may be dropped for quota; an older rollback copy is a different hero.
+  const backupDuplicated = currentIsHero ? writeBackupOf(current, now) : false;
   try {
     localStorage.setItem(SAVE_KEY, text);
   } catch (_e) {
+    if (!backupDuplicated) return { ok: false, problem: "storage-full" };
     try {
-      // The backup just written duplicates the still-current main save, so
-      // dropping it to make room cannot lose the hero.
       localStorage.removeItem(BACKUP_KEY);
       localStorage.setItem(SAVE_KEY, text);
     } catch (_e2) {
@@ -221,11 +226,16 @@ export function restoreSaveBackup(now: number = Date.now()): boolean {
   const backup = readBackup();
   if (!backup) return false;
   const current = readSaveText();
-  if (current && validateSaveText(current).ok) writeBackupOf(current, now);
+  // Main slot first: writing the current hero into the backup slot before
+  // the restore landed destroyed the rollback copy when the main write
+  // then failed. Swap only after the restore is in place.
   try {
     localStorage.setItem(SAVE_KEY, backup.data);
   } catch (_e) {
     return false;
+  }
+  if (current && current !== backup.data && validateSaveText(current, true).ok) {
+    writeBackupOf(current, now);
   }
   resumeAutosave();
   return true;
