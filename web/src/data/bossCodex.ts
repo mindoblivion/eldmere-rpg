@@ -40,7 +40,7 @@ export const BOSS_CODEX: BossCodexEntry[] = [
   {
     id: "boss_chaos_wisp", name: "Chaos Wisp", haunt: "The deep Emberwilds",
     combatLevel: 305, trophyName: "Chaos Wisp's Unlit Lantern",
-    lore: "A lantern-flame that slipped its glass during the Shattering and learned to feed on spellfire instead. It still orbits where its bearer fell.",
+    lore: "A lantern-flame that slipped its glass during the Shattering and learned to feed on spellfire instead. It still orbits the spot where its bearer fell.",
     tactic: "It mirrors your last combat style. Rotate styles every few hits and keep prayer up — the mirrored burst is the real boss.",
   },
   {
