@@ -18,7 +18,7 @@
     "test:save": "esbuild tests/save-system.ts --bundle --platform=node --format=esm --outfile=dist-test/save-system.mjs --log-level=warning && node dist-test/save-system.mjs",
     "test:combat": "esbuild tests/engine-combat.ts --bundle --platform=node --format=esm --outfile=dist-test/engine-combat.mjs --log-level=warning && node dist-test/engine-combat.mjs",
     "test:audit": "esbuild tests/audit-loot-progression.ts --bundle --platform=node --format=esm --outfile=dist-test/audit-loot-progression.mjs --log-level=warning && node dist-test/audit-loot-progression.mjs",
-    "test:all": "npm run typecheck && npm test && npm run test:balance && npm run test:first-ten && npm run test:first-minute && npm run test:first-hour && npm run test:release && npm run test:sprite-assets && npm run test:guard && npm run test:daily-town && npm run test:save && npm run test:combat && npm run test:audit && npm run test:loot-beam && npm run test:canvas-fx && npm run test:mobile && npm run test:layout && npm run test:mesh-props && npm run test:kenney-props && npm run test:regression && npm run test:cc0-props && npm run test:blender-props && npm run test:walk && npm run test:audio-lifecycle && npm run test:visibility-lifecycle",
+    "test:all": "npm run typecheck && npm test && npm run test:balance && npm run test:first-ten && npm run test:first-minute && npm run test:first-hour && npm run test:release && npm run test:sprite-assets && npm run test:guard && npm run test:daily-town && npm run test:save && npm run test:combat && npm run test:audit && npm run test:loot-beam && npm run test:canvas-fx && npm run test:mobile && npm run test:layout && npm run test:mesh-props && npm run test:kenney-props && npm run test:regression && npm run test:cc0-props && npm run test:blender-props && npm run test:walk && npm run test:audio-lifecycle && npm run test:visibility-lifecycle && npm run test:skills-audio",
     "test:smoke": "node tests/smoke.mjs",
     "test:loot-beam": "esbuild tests/loot-beam.ts --bundle --platform=node --format=esm --outfile=dist-test/loot-beam.mjs --log-level=warning && node dist-test/loot-beam.mjs",
     "test:canvas-fx": "esbuild tests/canvas-fx.ts --bundle --platform=node --format=esm --outfile=dist-test/canvas-fx.mjs --log-level=warning && node dist-test/canvas-fx.mjs",
@@ -36,7 +36,8 @@
     "test:layout": "esbuild tests/layout.ts --bundle --platform=node --format=esm --outfile=dist-test/layout.mjs --log-level=warning && node dist-test/layout.mjs",
     "art:pipeline": "python3 ../scripts/art-pipeline.py",
     "test:daily-town": "esbuild tests/daily-town.ts --bundle --platform=node --format=esm --outfile=dist-test/daily-town.mjs --log-level=warning && node dist-test/daily-town.mjs",
-    "test:first-hour": "esbuild tests/first-hour.ts --bundle --platform=node --format=esm --outfile=dist-test/first-hour.mjs --log-level=warning && node dist-test/first-hour.mjs"
+    "test:first-hour": "esbuild tests/first-hour.ts --bundle --platform=node --format=esm --outfile=dist-test/first-hour.mjs --log-level=warning && node dist-test/first-hour.mjs",
+    "test:skills-audio": "esbuild tests/skills-audio-i18n.ts --bundle --platform=node --format=esm --outfile=dist-test/skills-audio-i18n.mjs --log-level=warning && node dist-test/skills-audio-i18n.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",
