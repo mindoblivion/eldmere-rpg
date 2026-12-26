@@ -8,14 +8,15 @@ import {
   createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice, pickpocketTarget,
   relightShrine, restAtShrine, travelToShrine, setRespawnShrine, shrineBlocker,
   abandonRun, chooseBossRemnant, setRemnantAttuned, claimLedgerPerk, ledgerSnapshot,
-  swearSecondOath, startExpeditionRun, spendGloomSight, autoFillCottageMuseum, setSigilArt
+  swearSecondOath, startExpeditionRun, spendGloomSight, autoFillCottageMuseum, setSigilArt,
+  restAtHearth, setCottageDisplay, xpGrantFor, formatXpGrant
 } from "./engine";
 import { SIGIL_ARTS, SIGIL_ARTS_RULES_TEXT, defaultSigilArts, sigilArtById, sigilArtForBoss } from "./sigilArts";
 import { defaultDeepening, DEEPENING_RULES_TEXT, deepeningSummaryLines, remnantChoiceLines, remnantsForBoss, remnantById, expeditionKeyLines, EXPEDITIONS, type ExpeditionId } from "./deepening";
 import { defaultOathModes, oathSummary, badgeView, canEnterSecondOath, SECOND_OATH_RULES_TEXT, canUseGrandMarket, marketRefusalText, IRON_RULES_TEXT } from "./oathModes";
 import { defaultLedgerState, ledgerViewModel } from "./ledgers";
 import { defaultDimmingState, dimmingViewModel, SIGHT_UPGRADES, hasSightUpgrade, DIMMING_RULES_TEXT, SIGHT_RULES_TEXT } from "./dimming";
-import { defaultHearthState, hearthView } from "./hearth";
+import { defaultHearthState, hearthView, hearthGreeting, displayableIds, displayName } from "./hearth";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
@@ -48,7 +49,7 @@ import {
   objectiveRows, canComplete, npcDialogueLines, npcDialogueTopics, storyOnTalk, journalViewModel,
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
   townLineContext, townScheduleLine, townIdleLine, townErrandView, completeTownErrand,
-  rankName, isQuestDone, endgameGoalsFor, activeObjective, questCompleteLines, rewardLine, type StoryQuest,
+  rankName, isQuestDone, storyComplete, endgameGoalsFor, activeObjective, questCompleteLines, rewardLine, type StoryQuest,
   lanternState, ARENA_LANTERN_RULE,
 } from "./storyEngine";
 import { flameLabel } from "./lanternWorld";
@@ -734,7 +735,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
         <button
           style={{ ...tabBtn, marginTop: 6, color: row.tracked ? "#8FBC6A" : "#E0A458", padding: "5px 10px", fontSize: 10 }}
           onClick={() => act(s => { trackQuest(s, row.tracked ? null : row.quest.id); })}>
-          {row.tracked ? `🧭 ${t("Tracked on HUD")}` : `🧭 ${t("Track on HUD")}`}
+          {row.tracked ? `🧭 ${t("Tracked on screen")}` : `🧭 ${t("Track on screen")}`}
         </button>
       )}
     </div>
@@ -762,7 +763,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
           {tab === "quests" && (
             <>
               <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>
-                {t("This journal is the full quest list. Out in the world, the gold OBJECTIVE bar always shows your next step — tap “Track on HUD” on a quest to pin it there.")}
+                {t("This journal is the full quest list. Out in the world, the gold objective bar at the top of the screen always shows your next step — tap “Track on screen” on a quest to pin it there.")}
               </div>
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>{t("⭐ Main Story")}</div>
               {acts.map(actNo => (
@@ -773,7 +774,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               ))}
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>{t("📜 Side Quests")}</div>
               {vm.side.map(questRow)}
-              {isQuestDone(state.player, "act5_the_ninth_oath") && (
+              {storyComplete(state.player) && (
                 <>
                   <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>🏛️ {t("Oaths Beyond the Story")}</div>
                   {endgameGoalsFor(state.player).map(({ goal, progress, done }) => (
@@ -847,7 +848,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                     {tab === "deepening" && (() => {
             const d = state.player.deepening ?? defaultDeepening();
             const oath = state.player.oathModes ?? defaultOathModes();
-            const gate = canEnterSecondOath(oath, isQuestDone(state.player, "act5_the_ninth_oath"));
+            const gate = canEnterSecondOath(oath, storyComplete(state.player));
             return (<>
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>🗝️ {t("The Deepening")}</div>
               <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, whiteSpace: "pre-line", marginBottom: 7 }}>{DEEPENING_RULES_TEXT}</div>
@@ -919,8 +920,48 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               <div style={{ color: "#ECD3A0", fontSize: 10, lineHeight: 1.5 }}>{hv.summary}</div>
               <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "4px 0" }}>{hv.rules} {hv.cottageLine}</div>
               {hv.plaque.map((l,i)=><div key={i} style={{color:"#FFD98A",fontSize:10}}>🪧 {l}</div>)}
-              <button style={{ ...tabBtn, minHeight: 44, margin: "6px 0" }} onClick={() => act(s => { autoFillCottageMuseum(s); })}>🏠 {t("Fill empty museum slots")}</button>
-              {hv.slots.map(slot=><div key={slot.kind+slot.index} style={cardStyle}><b style={{color:"#FFF",fontSize:10}}>{slot.label}: {slot.name}</b><div style={{color:"#AAA",fontSize:9.5}}>{slot.detail} · {slot.eligibleCount} {t("earned")}</div></div>)}
+              {(() => {
+                const inCottage = state.zoneId === "hero_cottage" && !state.player.sideways?.inGloom;
+                const cost = hv.comfort.level.restCostCoins;
+                return (<>
+                  <button style={{ ...tabBtn, minHeight: 44, margin: "6px 0", width: "100%", color: "#FFD98A" }}
+                    aria-label={cost === null
+                      ? "Hearth rest locked: show 1 museum piece to unlock it"
+                      : `Hearth rest at your cottage: restore HP, Oath Radiance and run energy to full${hv.comfort.level.flaskRefill ? " and refill your Oath Flask" : ""}, ${cost === 0 ? "free" : `${cost} coins`}`}
+                    onClick={() => act(s => { restAtHearth(s); })}>
+                    🛏️ {t("Hearth rest")} — {cost === null
+                      ? t("show 1 museum piece to unlock")
+                      : cost === 0 ? t("free") : `${cost} ${t("coins")}`}
+                    {hv.comfort.level.flaskRefill ? ` · ${t("refills Oath Flask")}` : ""}
+                  </button>
+                  <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45 }}>
+                    {inCottage
+                      ? t("You are in your cottage: rest and museum arranging work here.")
+                      : t("Hearth rest and museum arranging happen while standing in your Hero's Cottage (waking world).")}
+                  </div>
+                  <button style={{ ...tabBtn, minHeight: 44, margin: "6px 0" }} onClick={() => act(s => { autoFillCottageMuseum(s); })}>🏠 {t("Fill empty museum slots")}</button>
+                  {hv.slots.map(slot => {
+                    const eligible = displayableIds(state.player as any, slot.kind);
+                    return (
+                      <div key={slot.kind + slot.index} style={cardStyle}>
+                        <b style={{ color: "#FFF", fontSize: 10 }}>{slot.label}: {slot.name}</b>
+                        <div style={{ color: "#AAA", fontSize: 9.5 }}>{slot.detail} · {slot.eligibleCount} {t("earned")}</div>
+                        <select
+                          aria-label={`${slot.label}: choose a piece to display`}
+                          disabled={!inCottage}
+                          value={slot.id ?? ""}
+                          onChange={e => act(s => { setCottageDisplay(s, slot.kind, slot.index, e.target.value === "" ? null : e.target.value); })}
+                          style={{ marginTop: 4, minHeight: 44, width: "100%", background: "#0B120F", color: "#FFE9BC", border: "1px solid #8A6A34", borderRadius: 4, fontSize: 10 }}>
+                          <option value="">{t("Empty")}</option>
+                          {eligible.map(id => (
+                            <option key={id} value={id}>{displayName(slot.kind, id) ?? id}</option>
+                          ))}
+                        </select>
+                      </div>
+                    );
+                  })}
+                </>);
+              })()}
               <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>🌗 {t("Realm Dimming")}</div>
               <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, whiteSpace: "pre-line" }}>{DIMMING_RULES_TEXT}</div>
               {dv.map((r)=><div key={r.region.id} style={cardStyle}><b style={{color:"#FFF",fontSize:10}}>{r.region.name}: {r.tier.label} ({r.meter})</b><div style={{color:"#AAA",fontSize:9.5}}>{r.effectsText} {r.howToBrighten}</div></div>)}
@@ -1072,7 +1113,15 @@ export const ShrineDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ 
           <div style={{ color: "#ECD3A0", fontSize: 10.5, lineHeight: 1.45 }}>{shrine.lore}</div>
           <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45 }}>{SHRINE_RULES}</div>
           {blocker && (
-            <div role="status" style={{ color: "#E0A458", fontSize: 10, lineHeight: 1.4 }}>⚠️ {blocker}</div>
+            <div role="status" style={{ color: "#E0A458", fontSize: 10, lineHeight: 1.4 }}>⚠️ {t("Travel")}: {blocker}</div>
+          )}
+          {lit && sideways?.inGloom && !restBlocker && (
+            <div role="status" style={{ color: "#8FBC6A", fontSize: 10, lineHeight: 1.4 }}>
+              🏮 {t("Resting here steps you out of the Gloom and resets its pressure.")}
+            </div>
+          )}
+          {lit && restBlocker && restBlocker !== blocker && (
+            <div role="status" style={{ color: "#E0A458", fontSize: 10, lineHeight: 1.4 }}>⚠️ {t("Rest")}: {restBlocker}</div>
           )}
           {!lit && (
             <button
@@ -1281,7 +1330,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
     lines.push("🗡️ Beastwarden Vannor: 'Greetings warrior. I assign combat bounties to slay the realm's dangerous beasts!'");
     if (player.slayerTask) {
       lines.push(`🎯 ACTIVE BOUNTY: Slay ${player.slayerTask.countRemaining}/${player.slayerTask.totalCount} ${player.slayerTask.monsterName}!`);
-      lines.push(`Reward: +${player.slayerTask.pointsReward} Slayer Points & +${player.slayerTask.xpReward} Slayer XP.`);
+      lines.push(`Reward: +${player.slayerTask.pointsReward} Slayer Points & +${formatXpGrant(xpGrantFor(player, player.slayerTask.xpReward))} Slayer XP.`);
     } else {
       lines.push("You do not currently have an active Slayer task. Click below to take on a monster bounty!");
     }
@@ -1438,6 +1487,10 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
   // knows the phase and how far the hero has come. Added under the
   // quest/shop dialogue, never instead of it.
   const townCtx = townLineContext(state);
+  // B1: deed-tier greeting (hearth.ts) had zero callers — the town now
+  // actually greets you by your deeds, ahead of the idle line.
+  const greetingLine = hearthGreeting(entity.type, state.player as any).line;
+  if (greetingLine && !lines.some(l => l.includes(greetingLine))) lines.push(greetingLine);
   const idleLine = townIdleLine(entity.type, townCtx);
   if (idleLine && !lines.some(l => l.includes(idleLine))) lines.push(idleLine);
   const scheduleLine = townScheduleLine(entity.type, townCtx.phase);
@@ -1452,13 +1505,19 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
           <span style={{ color: "#E0A458", fontWeight: "bold", flex: 1, marginLeft: 6 }}>{entity.name}</span>
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
-        <div style={{ padding: 12, overflowY: "auto" }}>
+        {/* Quest/shop actions first, flavour and chat topics after:
+            on a phone the accept/trade button must be in the first
+            screenful, not below three chat topics with no scroll cue. */}
+        <div style={{ padding: 12, overflowY: "auto", display: "flex", flexDirection: "column" }}>
+          <div style={{ order: 3 }}>
           {lines.map((line, i) => (
             <p key={i} style={{ color: line.startsWith("🎯") ? "#63C7B2" : line.startsWith("🏆") ? "#7FB45E" : "#FFF", fontSize: 11, marginBottom: 8, lineHeight: 1.4 }}>
               {line}
             </p>
           ))}
+          </div>
 
+          <div style={{ order: 4 }}>
           {npcDialogueTopics(entity.id, entity.type, townCtx).map((topic, i) => (
             <div key={i} style={{ marginTop: 4 }}>
               <button
@@ -1471,11 +1530,14 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
               ))}
             </div>
           ))}
+          </div>
 
+          <div style={{ order: 2 }} data-npc-quest-first>
           <StoryQuestSection state={state} setState={setState} forceUpdate={forceUpdate} onClose={onClose} entity={entity} />
+          </div>
 
           {/* Special Contextual NPC Actions */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10, order: 1 }} data-npc-actions-first>
             {(() => {
               // Thieving targets (wave3 audit): pickpocketTarget had no UI
               // caller, so Thieving could not be trained in play at all.
@@ -1490,7 +1552,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
                   onClick={() => { setState(s => { pickpocketTarget(s, target.id); }); forceUpdate(); }}
                   style={{ ...tabBtn, padding: "6px 0", textAlign: "center", color: lvl >= target.reqLevel ? "#FFCC80" : "#888" }}
                 >
-                  🗡️ Pickpocket {target.name} (Thieving {target.reqLevel}, +{target.xpAward} XP)
+                  🗡️ Pickpocket {target.name} (Thieving {target.reqLevel}, +{formatXpGrant(xpGrantFor(player, target.xpAward))} XP)
                 </button>
               );
             })()}
@@ -1638,6 +1700,8 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
               </button>
             )}
 
+          </div>
+          <div style={{ order: 5, marginTop: 10 }}>
             {errandView && (
               <div style={{ background: "#0E1612", border: "1px solid #2E483B", borderRadius: 6, padding: 8 }}>
                 <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold" }}>
@@ -1663,10 +1727,14 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
                 </button>
               </div>
             )}
-
-            <button onClick={onClose} style={{ ...buyBtn, padding: "6px 0", textAlign: "center" }}>
+          </div>
+          <div style={{ order: 6, marginTop: 10 }}>
+            <button onClick={onClose} style={{ ...buyBtn, width: "100%", padding: "6px 0", textAlign: "center" }}>
               {t("Continue")}
             </button>
+          </div>
+          <div style={{ order: 7, color: "#8FA89A", fontSize: 9.5, textAlign: "center", marginTop: 8 }}>
+            ↑ Quest &amp; shop actions are at the top · scroll for chat topics
           </div>
         </div>
       </div>
@@ -1790,6 +1858,11 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
         </div>
 
         <div style={listStyle}>
+          <button
+            onClick={() => { setState(s => { restAtHearth(s); }); forceUpdate(); }}
+            style={{ ...buyBtn, width: "100%", minHeight: 44, padding: "6px 8px", textAlign: "center", marginBottom: 6, background: "linear-gradient(180deg, #6B4E1E 0%, #3D2C10 100%)" }}>
+            🛏️ {t("Hearth rest at your cottage")} ({t("Comfort price in Journal → Hearth; Comfort 8+ refills your Oath Flask")})
+          </button>
           <SigilArtList state={state}
             act={(fn) => { setState(s => { fn(s); }); forceUpdate(); }}
             canSlot={state.zoneId === "hero_cottage" && !state.player.sideways?.inGloom}
@@ -1843,7 +1916,7 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
                   <div style={{ flex: 1, display: "flex", flexDirection: "column" }}>
                     <span style={{ color: "#FFF", fontSize: 9.5, fontWeight: "bold" }}>{f.name}</span>
                     <span style={{ color: meetsLevel ? "#8FBC6A" : "#FF4444", fontSize: 9 }}>
-                      Requires Construction level {f.levelReq} • {matList} • +{f.xp} XP
+                      Requires Construction level {f.levelReq} • {matList} • +{formatXpGrant(xpGrantFor(player, f.xp))} XP
                     </span>
                     <span style={{ color: "#AAA", fontSize: 9 }}>{f.bonusDescription}</span>
                   </div>
@@ -2074,7 +2147,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
 
         <div style={{ padding: 12, display: "flex", flexDirection: "column", gap: 8, overflowY: "auto", flex: 1 }}>
           <p style={{ color: "#FFF", fontSize: 9.5, lineHeight: 1.4 }}>
-            {t("The 🐉 CoX raid: fight through 3 boss chambers deep in the Mount Quillmere ruins, then claim the spoils chest. Boss tactics are in Journal → 🏆 Boss Codex.")}
+            {t("Fight through 3 boss chambers deep in the Mount Quillmere ruins, then claim the spoils chest. Boss tactics are in Journal → 🏆 Boss Codex.")}
           </p>
 
           {!isRaiding && <DepthPicker state={state} id="chambers_of_the_deep" depth={depth} setDepth={setDepth} />}

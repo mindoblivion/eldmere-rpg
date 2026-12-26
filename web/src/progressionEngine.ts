@@ -102,7 +102,7 @@ export function canEnterZone(state: GameState, zoneId: string): { ok: boolean; m
   }
 
   // Chambers of the Deep
-  if (zoneId === "chambers_of_xeric") {
+  if (zoneId === "chambers_of_the_deep") {
     if (combatLvl < 40) {
       return {
         ok: true,

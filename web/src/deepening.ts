@@ -905,8 +905,9 @@ export const DEEPENING_RULES_TEXT =
   `Grade multiplies chest coins (S x${GRADE_REWARD_MULT.S}, A x${GRADE_REWARD_MULT.A}, B x${GRADE_REWARD_MULT.B}, C x${GRADE_REWARD_MULT.C}). ` +
   `Clearing at your key's depth raises the key: S +2 depths, A or B +1, C no rise. A failed run never lowers a key. ` +
   `Unique and pet drop odds never change with depth or grade — only coins and supplies grow. Difficulty still multiplies kill loot and XP as printed; it does not multiply chest coins. ` +
-  `Boss Remnants: defeating a Boss Codex boss offers a choice of 1 of its 2 remnants; defeat it again to earn the other. ` +
-  `Up to ${MAX_ATTUNED_REMNANTS} remnants can be attuned at once; change attunement at your Hero's Cottage. Attuned bonuses are capped and printed on each remnant.`;
+  `Open a key run before you fight: a run cannot open once any of that expedition's clear is already done — claim that chest first, then open the next run before re-entering. ` +
+  `Boss Remnants: defeating a Boss Codex boss offers a choice of 1 of its 2 remnants; choose one first, then defeat it again to earn the other (a rematch before choosing earns nothing). ` +
+  `Up to ${MAX_ATTUNED_REMNANTS} remnants can be attuned at once; change attunement any time in Journal → Deepening. Attuned bonuses are capped and printed on each remnant.`;
 
 /** Short lines for the key dialog at a chosen depth. */
 export function expeditionKeyLines(
@@ -954,9 +955,9 @@ export function remnantChoiceLines(bossId: string): string[] {
   const pair = remnantsForBoss(bossId);
   if (pair.length === 0) return [];
   return [
-    `${pair[0].bossName} leaves two remnants. Choose 1 now; defeat the boss again to earn the other.`,
+    `${pair[0].bossName} leaves two remnants. Choose 1 now; only then does defeating the boss again earn the other — a rematch before choosing earns nothing.`,
     ...pair.map((r) => `${r.name}: ${r.printed}`),
-    `Up to ${MAX_ATTUNED_REMNANTS} remnants attuned at once; change attunement at your Hero's Cottage.`,
+    `Up to ${MAX_ATTUNED_REMNANTS} remnants attuned at once; change attunement any time in Journal → Deepening.`,
   ];
 }
 

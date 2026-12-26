@@ -57,6 +57,12 @@ export interface SidewaysState {
   respawnShrine: string | null;
   /** Read wisp-note ids (wisps.ts roster). */
   wispsRead: string[];
+  /** Wisp notes whose once-per-note thank-heal has actually been paid.
+   *  Add-only (B10): a note read at full HP or mid-boss-fight is read
+   *  but NOT in this list, so re-reading it when hurt claims the heal.
+   *  Legacy saves without the field sanitize to wispsRead (heals from
+   *  before this field stay spent; no retroactive farm). */
+  wispsHealed: string[];
   /** Shadow-stone gloom secret ids already claimed. */
   gloomSecretsClaimed: string[];
   /** Unknown keys from a newer build ride through the sanitizer
@@ -67,7 +73,7 @@ export interface SidewaysState {
 export function defaultSidewaysState(taught = false): SidewaysState {
   return {
     taught, inGloom: false, gloomTicks: 0,
-    shrinesLit: [], respawnShrine: null, wispsRead: [],
+    shrinesLit: [], respawnShrine: null, wispsRead: [], wispsHealed: [],
     gloomSecretsClaimed: [],
   };
 }
@@ -298,13 +304,19 @@ export function gloomPocketAt(zoneId: string, x: number, y: number): GloomSecret
 }
 
 /** One-line state for HUD/journal, truthful about counts and pressure. */
-export function sidewaysSummary(sideways: SidewaysState | undefined): string {
+export function sidewaysSummary(sideways: SidewaysState | undefined, zoneId?: string): string {
   if (!sideways?.taught) {
     return "Speak to the Starter Isle Guide: with a lit lantern you can step sideways into the Gloom.";
   }
   const found = sideways.gloomSecretsClaimed.length;
   const secrets = `${found}/${GLOOM_SECRETS.length} gloom secrets found`;
   if (sideways.inGloom) {
+    // B7: safe zones never raise pressure, so no Echo countdown exists
+    // there — printing one froze a fake "next Echo in N ticks" forever.
+    if (zoneId !== undefined && isGloomSafeZone(zoneId)) {
+      return `🌑 In the Gloom in a safe zone — pressure does not rise and no Hollow Echo hunts here`
+        + ` (pressure ${sideways.gloomTicks} ticks, held) · ${secrets}. Step back any time — it is always safe.`;
+    }
     const next = nextEchoAtTicks(sideways.gloomTicks) - sideways.gloomTicks;
     return `🌑 In the Gloom (notice ${gloomNoticePercent(sideways.gloomTicks)}%, pressure ${sideways.gloomTicks} ticks; next Hollow Echo in ${next} ticks`
       + ` ≈ ${Math.ceil(next * TICK_SECONDS)}s) · ${secrets}. Step back any time — it is always safe.`;

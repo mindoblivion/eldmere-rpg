@@ -40,6 +40,10 @@
 // verified, snapshot-written, and only then adopted (snapshot safety
 // protocol in INTEGRATION.md).
 
+import {
+  completedLedgerTaskIds, sanitizeLedgerState,
+} from "./ledgers";
+
 export type OathMode = "standard" | "iron" | "ashen";
 export type OathStatus = "alive" | "fallen";
 
@@ -160,7 +164,9 @@ export const SECOND_OATH_RULES_TEXT =
   `hero, skills, gear, pack, bank, house, pets and every collection (codex, treasure ` +
   `album, boss trophies, titles, battle honours). The story starts over — quests, ` +
   `oath points, faction standing and bounties reset, and quest rewards can be earned ` +
-  `again. Creatures grow stronger each cycle (up to cycle ${MAX_OATH_CYCLE}): per cycle, ` +
+  `again. Lantern Ledger tasks already complete stay complete, crypt chests looted ` +
+  `stay counted, and any open Deepening key run is abandoned (its key is unchanged). ` +
+  `Creatures grow stronger each cycle (up to cycle ${MAX_OATH_CYCLE}): per cycle, ` +
   `HP +${NG_HP_PER_CYCLE * 100}%, max hit +${NG_MAXHIT_PER_CYCLE * 100}%, combat level ` +
   `+${NG_COMBAT_LEVEL_PER_CYCLE}, fighting levels +${NG_STAT_LEVEL_PER_CYCLE}, coin drops ` +
   `+${NG_COIN_PER_CYCLE * 100}%. Bosses scale too. Each cycle grants a new title. ` +
@@ -402,9 +408,13 @@ export interface SecondOathOptions {
  * it — a failed write leaves the live hero exactly as they were.
  *
  * Reset: storyQuests, questPoints, factionRep, bounties, tracked
- * quest, slayer task, Ember Caves / raid / Thorns / crypt progress,
- * active riddle, position (wake in Brindle), vitals to full, Gloom
- * layer off. Flask charges are dropped so the loader refills them.
+ * quest, slayer task, Ember Caves / raid / Thorns progress and crypt
+ * wardens (the lifetime chests-looted count is kept), any active
+ * Deepening key run (abandoned; keys/remnants kept), active riddle,
+ * position (wake in Brindle), vitals to full, Gloom layer off.
+ * Ledger tasks complete before the reset are stamped into
+ * ledgers.completedTasks so NG+ never un-completes diary work.
+ * Flask charges are dropped so the loader refills them.
  * Everything else — identity, skills, pack, equipment, bank, house,
  * pets, collections, titles, codex, trophies, shrines, daily oath,
  * gravestone, unknown future fields — rides through untouched.
@@ -435,8 +445,34 @@ export function applySecondOath(
   };
   out.raidState = null;
   out.thornsRaidState = null;
-  out.cryptState = { wardensDefeated: {}, chestsLooted: 0 };
+  // Wardens reset for the new telling; chests looted is a lifetime
+  // collection count (Your Records + ledger tasks) and is kept.
+  const cryptBefore = isRecord(out.cryptState) ? out.cryptState : {};
+  out.cryptState = {
+    wardensDefeated: {},
+    chestsLooted: clampInt(cryptBefore.chestsLooted, 0, 0, 999_999),
+  };
   out.activeRiddle = null;
+  // An open key run does not carry into the new cycle: its timer,
+  // deaths and depth would stack on NG+ scaling unprinted. Keys,
+  // bests and remnants ride through untouched.
+  if (isRecord(out.deepening)) {
+    out.deepening = { ...out.deepening, activeRun: null };
+  }
+  // Stamp ledger work proven complete BEFORE the story reset above
+  // is read as the new state: derived quest/bounty/faction tasks
+  // would otherwise un-complete, stranding finished tiers.
+  {
+    const ledgerBefore = sanitizeLedgerState(
+      isRecord(save.ledgers) ? save.ledgers : undefined);
+    const stamped = completedLedgerTaskIds(
+      save as never, ledgerBefore);
+    out.ledgers = {
+      ...ledgerBefore,
+      completedTasks: [...new Set([
+        ...(ledgerBefore.completedTasks ?? []), ...stamped])],
+    };
+  }
 
   const wake = opts.wake ?? SECOND_OATH_WAKE;
   out.zoneId = wake.zoneId;
@@ -501,6 +537,17 @@ export function verifySecondOathTransform(
     return { ok: false, problem: "storyQuests not reset" };
   }
   if (after.questPoints !== 0) return { ok: false, problem: "questPoints not reset" };
+  const chestsBefore = isRecord(before.cryptState)
+    ? clampInt(before.cryptState.chestsLooted, 0, 0, 999_999) : 0;
+  const chestsAfter = isRecord(after.cryptState)
+    ? after.cryptState.chestsLooted : undefined;
+  if (chestsAfter !== chestsBefore) {
+    return { ok: false, problem: "crypt chests looted not kept" };
+  }
+  if (isRecord(after.deepening) && after.deepening.activeRun !== null
+      && after.deepening.activeRun !== undefined) {
+    return { ok: false, problem: "active Deepening run carried over" };
+  }
   const cycleBefore = sanitizeOathModes(before.oathModes).cycle;
   const oathAfter = sanitizeOathModes(after.oathModes);
   if (oathAfter.cycle !== cycleBefore + 1) {
@@ -516,7 +563,7 @@ export function verifySecondOathTransform(
 // ---- Story completion + badges -------------------------------------------
 
 /**
- * Record a finished story (the Act 5 hand-in). Pure and idempotent
+ * Record a finished story (every main quest done). Pure and idempotent
  * per cycle: a repeated call in the same cycle changes nothing, so a
  * double-fired completion hook can never double-count or re-badge.
  */

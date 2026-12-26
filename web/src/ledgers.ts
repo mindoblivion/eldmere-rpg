@@ -90,6 +90,14 @@ export interface LedgerState {
   flags: string[];
   /** "regionId:tier" entries, one per claimed perk. */
   claimedTiers: string[];
+  /**
+   * Task ids proven complete at a Second Oath (NG+) transform. The
+   * story resets there, so derived quest/bounty/faction tasks would
+   * un-complete and a finished-but-unclaimed tier would become
+   * unclaimable; stamped tasks stay complete across cycles, exactly
+   * like claimed tiers already did. Add-only: old saves lack it.
+   */
+  completedTasks?: string[];
   /** Unknown keys from a newer build ride through untouched
    *  (downgrade safety, same convention as SidewaysState);
    *  dangerous keys are dropped by the sanitizer. */
@@ -97,7 +105,7 @@ export interface LedgerState {
 }
 
 export function defaultLedgerState(): LedgerState {
-  return { version: 1, flags: [], claimedTiers: [] };
+  return { version: 1, flags: [], claimedTiers: [], completedTasks: [] };
 }
 
 /**
@@ -137,6 +145,8 @@ export interface LedgerPlayerLike {
   treasureAlbum?: Record<string, number>;
   completedRiddles?: Record<string, number>;
   marketOffers?: { isCompleted?: boolean }[];
+  /** Oath mode, so market-closed heroes get their ledger alternative. */
+  oathModes?: { mode?: string; status?: string };
   dailyOathTotalClaims?: number;
   dailyOathBestStreak?: number;
   townErrandsDone?: Record<string, string>;
@@ -174,6 +184,7 @@ export type LedgerCheck =
   | { kind: "tutorialStep"; step: number }
   | { kind: "lanternTaught" }
   | { kind: "guildFounded" }
+  | { kind: "marketClosed" }
   | { kind: "trophyDisplayed" }
   | { kind: "patchStage"; stage: number }
   | { kind: "flag"; deed: LedgerDeed; zoneId?: string }
@@ -365,9 +376,9 @@ export const LEDGER_REGIONS: LedgerRegion[] = [
           { id: "brindle_laps_5", text: "Complete 5 rooftop laps",
             where: "Rough Wall by Wren; laps also earn Rooftop Tokens for Featherstep gear.",
             check: counter("agilityLaps", 5) },
-          { id: "brindle_market", text: "Complete a Grand Market offer (buy or sell)",
-            where: "Grand Market Clerk beside the Bank of Brindle, east of the plaza.",
-            check: counter("marketOffers", 1) },
+          { id: "brindle_market", text: "Complete a Grand Market offer (buy or sell) — Iron/Ashen Oath heroes: keep the market closed and earn your way instead",
+            where: "Grand Market Clerk beside the Bank of Brindle, east of the plaza. The market is closed to Iron/Ashen heroes, so for them this task is complete by their oath alone.",
+            check: any(counter("marketOffers", 1), { kind: "marketClosed" }) },
           { id: "brindle_pickpocket", text: "Successfully pickpocket someone in Brindle",
             where: "Thieving targets start with the Village Man (Thieving 1); the Market Gem Stall needs Thieving 75.",
             check: flag("pickpocket", "brindle_mainland") },
@@ -815,7 +826,8 @@ export const LEDGER_RULES =
   "Lantern Ledgers are region diaries: seven ledgers cover every zone, each with Easy, Medium, Hard and Elite tasks drawn only from activities already in Eldmere. "
   + "Most progress is read from your existing record — quests, bosses, shrines, secrets, wisp notes, skills and kill counters count retroactively, so an old hero is credited for work already done. "
   + "A few deeds no record can prove (placing a lantern, stepping sideways, resting or travelling at a shrine, harvesting, a successful pickpocket, an inn rest, an Ember Caves wave, entering a zone) are noted in the ledger from the day it opens. "
-  + "Finish every task in a tier to claim its printed perk once: coins and Oathkeeping XP, an Oath Flask refill from Medium up, and a region title at Elite. Tiers claim independently; no tier gates another, and no perk changes drop odds, prices or combat numbers.";
+  + "Finish every task in a tier to claim its printed perk once: coins and Oathkeeping XP, an Oath Flask refill from Medium up, and a region title at Elite. Tiers claim independently; no tier gates another, and no perk changes drop odds, prices or combat numbers. "
+  + "Swearing the Second Oath keeps your ledgers: tasks already complete stay complete and claimed tiers stay claimed, even though the story starts over.";
 
 // ---- Progress derivation ---------------------------------------------
 
@@ -942,6 +954,7 @@ function evaluate(check: LedgerCheck, p: LedgerPlayerLike, flags: Set<string>): 
     case "tutorialStep": return counted(num(p.tutorialStep), check.step);
     case "lanternTaught": return bool(!!p.lantern?.taught);
     case "guildFounded": return bool(!!p.guild);
+    case "marketClosed": return bool(p.oathModes?.mode === "iron" || p.oathModes?.mode === "ashen");
     case "trophyDisplayed": return bool(typeof p.displayedTrophy === "string" && p.displayedTrophy.length > 0);
     case "patchStage":
       return bool((Array.isArray(p.farmingPatches) ? p.farmingPatches : [])
@@ -986,12 +999,38 @@ export function ledgerTaskProgress(
   task: LedgerTask, player: LedgerPlayerLike, state: LedgerState,
 ): LedgerTaskProgress {
   const r = evaluate(task.check, player ?? {}, new Set(state?.flags ?? []));
+  if (!r.done && (state?.completedTasks ?? []).includes(task.id)) {
+    return { task, done: true, current: r.target, target: r.target, source: r.source };
+  }
   return { task, done: r.done, current: r.current, target: r.target, source: r.source };
+}
+
+/** Every ledger task id, in roster order. */
+export const LEDGER_TASK_IDS: string[] = LEDGER_REGIONS.flatMap(r =>
+  LEDGER_TIERS.flatMap(t => r.tiers[t].tasks.map(task => task.id)));
+
+/**
+ * Task ids complete right now (derived, flagged, or already stamped).
+ * The Second Oath transform stamps these into completedTasks before
+ * the story reset, so no finished ledger work is ever un-done by NG+.
+ */
+export function completedLedgerTaskIds(
+  player: LedgerPlayerLike, state: LedgerState,
+): string[] {
+  const vm = ledgerViewModel(player, state);
+  const done: string[] = [];
+  for (const region of vm.regions) {
+    for (const tier of region.tiers) {
+      for (const t of tier.tasks) if (t.done) done.push(t.task.id);
+    }
+  }
+  return done;
 }
 
 export function ledgerViewModel(player: LedgerPlayerLike, state: LedgerState): LedgerViewModel {
   const p = player ?? {};
   const flags = new Set(state?.flags ?? []);
+  const stamped = new Set(state?.completedTasks ?? []);
   const claimed = new Set(state?.claimedTiers ?? []);
   let tasksDone = 0, tasksTotal = 0, tiersClaimed = 0;
 
@@ -1000,6 +1039,11 @@ export function ledgerViewModel(player: LedgerPlayerLike, state: LedgerState): L
       const def = region.tiers[tier];
       const tasks = def.tasks.map(task => {
         const r = evaluate(task.check, p, flags);
+        // Stamped at a Second Oath: complete in an earlier telling,
+        // complete forever (claimed tiers already behaved this way).
+        if (!r.done && stamped.has(task.id)) {
+          return { task, done: true, current: r.target, target: r.target, source: r.source };
+        }
         return { task, done: r.done, current: r.current, target: r.target, source: r.source };
       });
       const doneCount = tasks.filter(t => t.done).length;
@@ -1065,7 +1109,7 @@ export function recordLedgerDeed(
   const flag = zoneId ? `${deed}@${zoneId}` : deed;
   if ((state?.flags ?? []).includes(flag)) return { state, recorded: false };
   return {
-    state: { ...state, version: 1, flags: [...(state?.flags ?? []), flag], claimedTiers: [...(state?.claimedTiers ?? [])] },
+    state: { ...state, version: 1, flags: [...(state?.flags ?? []), flag], claimedTiers: [...(state?.claimedTiers ?? [])], completedTasks: [...(state?.completedTasks ?? [])] },
     recorded: true,
   };
 }
@@ -1117,6 +1161,7 @@ export function claimLedgerTier(
       ...state, version: 1,
       flags: [...(state?.flags ?? [])],
       claimedTiers: [...(state?.claimedTiers ?? []), key],
+      completedTasks: [...(state?.completedTasks ?? [])],
     },
   };
 }
@@ -1127,6 +1172,7 @@ const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 const CLAIM_KEYS = new Set(
   LEDGER_REGIONS.flatMap(r => LEDGER_TIERS.map(t => `${r.id}:${t}`)),
 );
+const TASK_KEYS = new Set(LEDGER_TASK_IDS);
 
 function isValidFlag(f: unknown): f is string {
   if (typeof f !== "string" || f.length > 64) return false;
@@ -1148,9 +1194,12 @@ export function sanitizeLedgerState(raw: unknown): LedgerState {
   const claimedTiers = [...new Set(
     list(recIn.claimedTiers).filter(k => CLAIM_KEYS.has(k)),
   )].slice(0, CLAIM_KEYS.size);
-  const out: LedgerState = { version: 1, flags, claimedTiers };
+  const completedTasks = [...new Set(
+    list(recIn.completedTasks).filter(k => TASK_KEYS.has(k)),
+  )].slice(0, TASK_KEYS.size);
+  const out: LedgerState = { version: 1, flags, claimedTiers, completedTasks };
   for (const [k, v] of Object.entries(recIn)) {
-    if (k === "version" || k === "flags" || k === "claimedTiers") continue;
+    if (k === "version" || k === "flags" || k === "claimedTiers" || k === "completedTasks") continue;
     if (DANGEROUS_KEYS.has(k)) continue;
     out[k] = v;
   }

@@ -104,6 +104,19 @@ export function dailyObjectiveFor(
   return objective;
 }
 
+/**
+ * The deed progress was stamped for today, if any. Once a deed has
+ * progress today it is pinned for the whole day: the errand->talk swap
+ * for Starter Isle must not swap back in Brindle and eat a finished
+ * talk deed (progress 2/2, then panel showed the errand deed at 0/1).
+ */
+export function pinnedDailyObjective(
+  fields: DailyOathSaveFields, now: Date = new Date(),
+): DailyObjective | null {
+  if (sanitizeDayKey(fields.dailyOathObjectiveOn) !== localDayKey(now)) return null;
+  return DAILY_OBJECTIVES.find(o => o.id === fields.dailyOathObjectiveId) ?? null;
+}
+
 export interface DailyOathSaveFields {
   /** Local day key of the last blessing claim (the original field). */
   dailyBlessingOn?: string;
@@ -176,7 +189,7 @@ export function dailyOathView(
 ): DailyOathView {
   const dayKey = localDayKey(now);
   const last = sanitizeDayKey(fields.dailyBlessingOn);
-  const objective = dailyObjectiveFor(now, opts);
+  const objective = pinnedDailyObjective(fields, now) ?? dailyObjectiveFor(now, opts);
   const progressDay = sanitizeDayKey(fields.dailyOathObjectiveOn);
   // Progress from a past day is stale; progress stamped in the future is
   // kept but frozen (clock-back must not let it be re-earned or claimed).
@@ -219,7 +232,7 @@ export function recordDailyDeed(
   opts: DailyObjectiveOptions = {},
 ): number | null {
   const dayKey = localDayKey(now);
-  const objective = dailyObjectiveFor(now, opts);
+  const objective = pinnedDailyObjective(fields, now) ?? dailyObjectiveFor(now, opts);
   if (objective.kind !== kind) return null;
   const claimedOn = sanitizeDayKey(fields.dailyOathObjectiveClaimedOn);
   if (claimedOn && claimedOn >= dayKey) return null;

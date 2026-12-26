@@ -269,7 +269,7 @@ export function wispSummary(sideways: SidewaysState | undefined): string {
     + "Little lights left by the Lantern Keepers of old wait near secrets, "
     + "bosses, shrines and gloom gates — tap one to read it. "
     + "Most hint true; a giggling trickster wisp may mislead, and its card says so. "
-    + "The first read of each note restores 5% of max HP, once per note. "
+    + "Each note's thank-heal restores 5% of max HP, once per note; at full HP or mid-boss-fight it is not spent — re-read the note when hurt to claim it. "
     + "No hero wrote these for you and none can answer: they are old lights, kept offline.";
 }
 

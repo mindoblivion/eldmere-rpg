@@ -176,6 +176,7 @@ export const STORY_QUESTS: StoryQuest[] = [
       "Father Joshua: 'Her watch is closed and the graveyard is quiet. Well relieved, oathsworn.'",
     ],
     giverNpc: "npc_priest",
+    requires: "act1_the_unlit_hearth",
     turnInNpc: "npc_ghost",
     giveOnStart: ["ghostspeak_amulet"],
     objectives: [
@@ -205,6 +206,7 @@ export const STORY_QUESTS: StoryQuest[] = [
       "Guildmaster Brian: 'Not bad, squire. The oath takes you.'",
     ],
     giverNpc: "npc_shopkeeper_weapons",
+    requires: "act1_whispers_in_the_crypt",
     objectives: [
       { text: "Defeat 5 Goblins south of Brindle Village", kind: "kill", target: "goblin", countNeeded: 5, hint: "Southern Plains" },
       { text: "Defeat a Restless Skeleton in the Graveyard Crypt", kind: "kill", target: "skeleton", countNeeded: 1, hint: "Graveyard Crypt" },
@@ -769,6 +771,7 @@ const CODEX_ZONE_UNLOCKS: Record<string, string[]> = {
 const CODEX_BOSS_UNLOCKS: Record<string, string[]> = {
   boss_grimjaw: ["codex_grimjaw"],
   boss_malakor: ["codex_malakor", "codex_wardens"],
+  boss_embermaw: ["codex_embermaw"],
   boss_elvarg: ["codex_embermaw"],
   boss_venomara: ["codex_deep_emberwilds"],
   boss_ursalor: ["codex_sylvan_concord"],
@@ -827,7 +830,7 @@ export const FACTIONS = [
 // while the journal showed tiers (Honored/Exalted) two factions could not
 // reach. Standing starts at 50 (Neutral); the Act 3 branch adds +100 to the
 // faction it aligns with. Finishing every quest therefore reaches
-// 50 + 7*50 = 400 with each faction, branch or no branch.
+// 50 + 7*50 = 400 with each faction, and 500 for the branch faction.
 export const FACTION_BASE_REP = 50;
 export const FACTION_QUEST_REP = 50;
 export const FACTION_TIERS = [
@@ -887,7 +890,10 @@ export function factionRepFor(player: PlayerState, factionId: string): number {
     const opt = q.choices?.find(c => c.id === choiceId);
     if (opt?.factionId === factionId) derived += opt.rep ?? 50;
   }
-  return Math.max(player.factionRep?.[factionId] ?? 0, derived);
+  // Stored standing is capped at the derivable maximum (base 50 +
+  // seven aligned quests x50 + the Act 3 branch 100 = 500), so a
+  // hand-edited save cannot max a faction the quests never earned.
+  return Math.min(500, Math.max(player.factionRep?.[factionId] ?? 0, derived));
 }
 
 export function factionTierFor(rep: number): {
@@ -937,7 +943,7 @@ export function ensureQuestItems(state: GameState, quest: StoryQuest): void {
     const banked = (state.player.bank?.[itemId] ?? 0) > 0;
     if (countItem(state.player, itemId) > 0 || worn || banked) continue;
     if (addToInventory(state.player, itemId, 1)) {
-      addChat(state, `You receive a replacement ${itemId.replace(/_/g, " ")}.`, "#FFD700");
+      addChat(state, `You receive a replacement ${getItem(itemId).name}.`, "#FFD700");
     }
   }
 }
@@ -1016,6 +1022,23 @@ export function storyComplete(player: PlayerState): boolean {
   // Side quests are optional: the story ends when the main quests do.
   const main = STORY_QUESTS.filter(q => q.main);
   return main.length > 0 && main.every(q => isQuestDone(player, q.id));
+}
+
+/** Main quests handed in so far (memorial + ending-gate wording). */
+export function mainQuestsDone(player: PlayerState): number {
+  return STORY_QUESTS.filter(q => q.main && isQuestDone(player, q.id)).length;
+}
+
+/**
+ * Lore Codex entries actually unlocked. Boss Codex mirrors
+ * ("boss:<id>" in codexUnlocked) and unknown ids are not lore
+ * entries and never count; the four legacy starter entries count
+ * once the hero has any oath points, matching the journal.
+ */
+export function codexUnlockedCount(player: PlayerState): number {
+  const unlocked = new Set(player.codexUnlocked ?? []);
+  return CODEX_ENTRIES.filter(entry => unlocked.has(entry.id)
+    || ((player.questPoints ?? 0) > 0 && LEGACY_CODEX_IDS.includes(entry.id))).length;
 }
 
 export function rankName(rank: any): string {
@@ -1158,7 +1181,7 @@ export function completeQuest(state: GameState, questId: string): boolean {
   };
 
   soundEngine.playLevelUpJingle();
-  addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} OP)`, "#00FF80");
+  addChat(state, `🎉 QUEST COMPLETE: ${q.title}! (+${q.qp} Oath Points)`, "#00FF80");
   // Relighting, in the open: this hand-in lights one of the nine lanterns
   // in the world (Brindle's lamps, the cottage pair, arena braziers).
   const litLantern = lanternForQuest(questId);
@@ -1183,15 +1206,25 @@ export function completeQuest(state: GameState, questId: string): boolean {
     for (const line of closing) addChat(state, line, "#E0D7FF");
   }
   unlockCodex(state, CODEX_QUEST_UNLOCKS[questId] ?? []);
-  // The last main quest ends the story: point at the long-term goals once.
-  if (!STORY_QUESTS.some(other => other.main && !player.storyQuests[other.id]?.done)) {
+  // The story ends exactly once: when this hand-in finishes the LAST
+  // main quest. Every ending gate (story-over line, completion count,
+  // Iron/Ashen badges, "Second Oath is open", the journal button and
+  // swearSecondOath itself) reads storyComplete, so a hero who swore
+  // the Ninth Oath with earlier main quests still open (a save from
+  // before the Act 1 chain) is told what remains instead of being
+  // promised a Second Oath the engine would refuse. Side quests
+  // after the ending never repeat the line.
+  if (q.main && storyComplete(player)) {
     addChat(state, "🏛️ The story is over. Your journal now lists long-term goals.", "#FFD700");
-  }
-  if (questId === FINAL_MAIN_QUEST_ID) {
     const done = recordStoryCompletion(ensureOathModes(player));
     player.oathModes = done.state;
     for (const id of done.newBadges) addChat(state, `🏅 BADGE EARNED: ${badgeDef(id)?.emoji} ${badgeDef(id)?.name} — ${badgeDef(id)?.description}`, "#E040FB");
     addChat(state, "🏮 The Second Oath is open in Journal → Deepening: swear it again, keep everything, face stronger creatures.", "#FFD700");
+  } else if (questId === FINAL_MAIN_QUEST_ID) {
+    const remaining = STORY_QUESTS.filter(other => other.main && !player.storyQuests[other.id]?.done);
+    addChat(state,
+      `🏮 The Ninth Oath is sworn, but ${remaining.length} main quest${remaining.length === 1 ? "" : "s"} still remain${remaining.length === 1 ? "s" : ""}: ${remaining.map(r => `"${r.title}"`).join(", ")}. The Second Oath opens when every main quest is done.`,
+      "#FFD700");
   }
   // Sigil Art (weapon skill) the quest teaches, after rewards are paid.
   noteQuestSigilArt(state, questId);
@@ -1211,12 +1244,32 @@ export const BRANCH_ENDING_QUEST = "act5_the_ninth_oath";
  * so the ending really differs.
  */
 export function questCompleteLines(state: GameState, quest: StoryQuest): string[] {
+  let lines = quest.completeText;
   if (quest.choiceCompleteText) {
     const branchQuestId = quest.id === BRANCH_ENDING_QUEST ? "act3_the_ninth_lantern" : quest.id;
     const choiceId = state.player.storyQuests?.[branchQuestId]?.choiceId;
-    if (choiceId && quest.choiceCompleteText[choiceId]) return quest.choiceCompleteText[choiceId];
+    if (choiceId && quest.choiceCompleteText[choiceId]) lines = quest.choiceCompleteText[choiceId];
   }
-  return quest.completeText;
+  // The closing scene must not claim all nine lanterns burn while one
+  // is still dark (the Toll Road lantern is a side quest, so it can
+  // legitimately be unlit at the ending). Print the true count.
+  if (quest.id === BRANCH_ENDING_QUEST) {
+    const lanterns = lanternState(state.player);
+    // Count as the hand-in leaves it: this quest lights the oath
+    // lantern, whether the lines are previewed at the giver (quest
+    // not yet done) or printed by completeQuest (already done).
+    const litAfter = lanterns.litCount + (lanterns.oathLit ? 0 : 1);
+    if (litAfter < lanterns.total) {
+      const waiting = lanterns.lanterns.find(l => !l.lit && l.id !== "oath");
+      const next = waiting
+        ? ` The ${waiting.name} still waits — finish "${waiting.questTitle}" to light it.`
+        : "";
+      lines = lines.map(line => line.replace(
+        "Nine lanterns burn, and the last one burns for you.",
+        `${litAfter} of the nine lanterns burn, and the oath lantern burns for you.${next}`));
+    }
+  }
+  return lines;
 }
 
 export function choicePrompt(quest: StoryQuest): string | null {
@@ -1254,12 +1307,14 @@ export function branchNote(state: GameState, quest: StoryQuest): string | null {
   if (quest.id === "act3_the_ninth_lantern") {
     return chosen
       ? `🧭 You chose: ${chosen.label}${faction ? ` (${faction.name})` : ""}. The final oath scene will remember it.`
-      : "🧭 At hand-in you will choose how to light the lantern. The choice pays faction reputation, cannot be changed, and changes the final oath scene.";
+      : "🧭 You choose how to light the lantern — the choice buttons appear as soon as this quest is active, so you may choose now or wait until hand-in. The choice pays faction reputation, cannot be changed once made, and changes the final oath scene.";
   }
   if (quest.id === BRANCH_ENDING_QUEST) {
     return chosen
       ? `🧭 Ending: how you lit the Ninth Lantern${faction ? ` with the ${faction.name}` : ""} decides this quest's closing scene. No other requirement — side quests never block the ending.`
-      : "🧭 Ending: this quest's closing scene depends on the choice you make in \"The Ninth Lantern Ignited\" (Act 3). Side quests never block the ending.";
+      : isQuestDone(state.player, "act3_the_ninth_lantern")
+        ? "🧭 Ending: you finished \"The Ninth Lantern Ignited\" before the branch choice existed, so this quest uses its standard closing scene. Side quests never block the ending."
+        : "🧭 Ending: this quest's closing scene depends on the choice you make in \"The Ninth Lantern Ignited\" (Act 3). Side quests never block the ending.";
   }
   return null;
 }
@@ -1398,7 +1453,7 @@ function recordDeed(state: GameState, kind: DailyObjectiveKind, distinctKey?: st
   const opts = { errandReachable: state.zoneId !== "starter_isle" };
   const progress = recordDailyDeed(state.player, kind, new Date(), distinctKey, opts);
   if (progress === null) return;
-  const objective = dailyObjectiveFor(new Date(), opts);
+  const objective = dailyOathView(state.player, new Date(), opts).objective;
   if (progress >= objective.needed) {
     addChat(state,
       `🕯️ Daily Oath deed done: ${objective.text}. Claim +${objective.rewardCoins} coins from the Daily Oath card.`,
@@ -1704,7 +1759,11 @@ export function journalViewModel(state: GameState) {
       faction, rep, tier, nextTier, nextAt, toNext,
       // How standing moves, in one line the Factions tab can print as-is.
       howToEarn: alignedLeft > 0
-        ? `+${FACTION_QUEST_REP} for each aligned quest you hand in (${alignedLeft} left — the reward line on each quest names its faction).`
+        ? `+${FACTION_QUEST_REP} for each aligned quest you hand in (${alignedLeft} left — the reward line on each quest names its faction)`
+          + ((faction.id === "lantern_keepers" || faction.id === "iron_vow")
+            && !p.storyQuests?.["act3_the_ninth_lantern"]?.choiceId
+            ? ", plus +100 if you choose this faction's way of lighting the Ninth Lantern in Act 3."
+            : ".")
         : "Every aligned quest is handed in; this standing is final.",
     };
   });
@@ -1731,7 +1790,7 @@ export function journalViewModel(state: GameState) {
     // Lantern Oath state in one truthful line for the journal header.
     lantern: carriedLanternSummary(p.lantern),
     // Step Sideways state + printed risks/rewards for the journal.
-    sideways: sidewaysSummary(p.sideways),
+    sideways: sidewaysSummary(p.sideways, state.zoneId),
     // Wisp Notes read count + what wisps are, for the journal codex tab.
     wisps: wispSummary(p.sideways),
     factions,
@@ -1765,7 +1824,7 @@ export function rewardLine(q: StoryQuest): string {
   if (q.rewardCoins) parts.push(`${q.rewardCoins} coins`);
   if (q.rewardXpSkill && q.rewardXpAmount) parts.push(`${q.rewardXpAmount} ${q.rewardXpSkill} XP`);
   if (q.rewardXp2Skill && q.rewardXp2Amount) parts.push(`${q.rewardXp2Amount} ${q.rewardXp2Skill} XP`);
-  if (q.rewardItem) parts.push(q.rewardItem.replace(/_/g, " "));
+  if (q.rewardItem) parts.push(getItem(q.rewardItem).name);
   if (q.rewardTitle) parts.push(`title "${q.rewardTitle}"`);
   // A catalogued boss objective also unlocks its Boss Codex entry and
   // cottage trophy on the kill — printed here so the reward is never a
@@ -1777,7 +1836,7 @@ export function rewardLine(q: StoryQuest): string {
   }
   const aligned = factionForQuest(q.id);
   if (aligned) parts.push(`${aligned.name} +${FACTION_QUEST_REP} reputation`);
-  parts.push(`${q.qp} OP`);
+  parts.push(`${q.qp} Oath Points`);
   return parts.join(" · ");
 }
 
@@ -1792,10 +1851,13 @@ export function setActiveTitle(state: GameState, title: string | null): void {
 
 export function acceptBounty(state: GameState, bountyId: string): void {
   const p = state.player;
-  if (!p.bounties) p.bounties = {};
-  p.bounties[bountyId] = { progress: 0 };
   const b = BOUNTIES.find(item => item.id === bountyId);
-  if (b) addChat(state, `🏹 Bounty Accepted: ${b.title}!`, "#00E5FF");
+  if (!b) return;
+  if (!p.bounties) p.bounties = {};
+  // Re-accepting an active (or claimed) bounty must not wipe progress.
+  if (p.bounties[bountyId]) return;
+  p.bounties[bountyId] = { progress: 0 };
+  addChat(state, `🏹 Bounty Accepted: ${b.title}!`, "#00E5FF");
 }
 
 export function completeBounty(state: GameState, bountyId: string): void {
@@ -1803,6 +1865,9 @@ export function completeBounty(state: GameState, bountyId: string): void {
   const bState = p.bounties?.[bountyId];
   const b = BOUNTIES.find(item => item.id === bountyId);
   if (!b || !bState || bState.claimed) return;
+  // The board only shows Claim when ready; the engine enforces it too,
+  // so no caller can pay a bounty that was never finished.
+  if (!bState.done && (bState.progress ?? 0) < b.needed) return;
 
   bState.claimed = true;
   addToInventory(p, "coins", b.rewardCoins);
@@ -1812,6 +1877,7 @@ export function completeBounty(state: GameState, bountyId: string): void {
 
 export function restAtInn(state: GameState): void {
   const player = state.player;
+  if (player.oathModes?.status === "fallen") return; // one life means one life
   if (countItem(player, "coins") < INN_REST_COST) {
     addChat(state, `You need ${INN_REST_COST} coins to rest in a warm bed.`, "#FF4444");
     return;
@@ -1866,8 +1932,7 @@ function coinTotal(player: PlayerState): number {
 }
 
 function codexTotal(player: PlayerState): number {
-  const codex = (player.codexUnlocked ?? []) as string[];
-  return codex.length;
+  return codexUnlockedCount(player);
 }
 
 /** Long-term goals for a hero who has finished the story. */
@@ -1997,8 +2062,8 @@ export function completeTownErrand(
   soundEngine.playLevelUpJingle();
   addChat(state, `🤝 Errand done: +${errand.rewardCoins} coins. "${errand.thanks}"`, "#00FF80");
   const progress = recordDailyDeed(state.player, "errand", now);
-  if (progress !== null && progress >= dailyObjectiveFor(now).needed) {
-    const objective = dailyObjectiveFor(now);
+  const objective = dailyOathView(state.player, now).objective;
+  if (progress !== null && progress >= objective.needed) {
     addChat(state,
       `🕯️ Daily Oath deed done: ${objective.text}. Claim +${objective.rewardCoins} coins from the Daily Oath card.`,
       "#FFD700");

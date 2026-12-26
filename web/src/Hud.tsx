@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import type { GameState } from "./engine";
+import type { GameState, WorldEntity } from "./engine";
 import { activeObjective, journalViewModel, worldFlavor, guildRank, rankName, storyComplete, nextEndgameGoal, claimDailyBlessing, claimDailyObjective, dailyOathView, dailyOathCoinsForStreak, lanternState, lanternSummary as worldLanternSummary } from "./storyEngine";
 import { CharacterSheet } from "./components/CharacterSheet";
 import { ItemSprite } from "./components/ItemSprite";
@@ -10,11 +10,12 @@ import { weakestDefenceStyle, SKILL_GUIDE } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways, armParry, drinkOathFlask, setDifficulty, armSigilArt, toggleSpecialAttack } from "./engine";
-import { difficultyFor, flaskMaxFor, flaskHealFor } from "./kindled";
+import { equipItem, unequipItem, consumeItem, findPathBeside, equipTutorialDagger, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways, armParry, drinkOathFlask, setDifficulty, armSigilArt, toggleSpecialAttack } from "./engine";
+import { difficultyFor, flaskMaxFor, flaskHealFor, FLASK_COOLDOWN_TICKS } from "./kindled";
 import { sigilArtById, ART_TICK_SECONDS } from "./sigilArts";
 import { lanternSummary, tileDist, MAX_PLACED } from "./lantern";
-import { sidewaysSummary, nextEchoAtTicks } from "./sideways";
+import { memorialLines } from "./oathModes";
+import { sidewaysSummary, nextEchoAtTicks, isGloomSafeZone } from "./sideways";
 import { shrineSummary } from "./shrines";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
@@ -44,10 +45,12 @@ interface Props {
   setActiveTab: (t: string) => void;
   settings: GameSettings;
   onSettingsChanged: (s: GameSettings) => void;
+  /** Same act-on-arrival path as tapping the entity (talk/shop/fight). */
+  onEntityClick?: (entity: WorldEntity) => void;
 }
 
 // Plain labels first (Bag/Gear/Magic/Oaths/Skills/Quests); the OSRS-style
-// names (Inv, Sigils, OP...) live in tooltips, not as minute-one jargon.
+// names (Inv, Sigils...) live in tooltips, not as minute-one jargon.
 const MAIN_TABS = [
   { id: "inventory", icon: "🎒", label: "Bag", title: "Bag — your inventory" },
   { id: "worn_equipment", icon: "🛡️", label: "Gear", title: "Gear — equipment you are wearing" },
@@ -164,7 +167,7 @@ const QuestToast: React.FC<{
   );
 };
 
-export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, setActiveTab, settings, onSettingsChanged }) => {
+export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, setActiveTab, settings, onSettingsChanged, onEntityClick }) => {
   const player = state.player;
   const slottedArt = sigilArtById(player.sigilArts?.slotted);
   const isMainTabOpen = MAIN_TABS.some(t => t.id === activeTab);
@@ -641,8 +644,27 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       forceUpdate();
       return;
     }
+    // Tutorial equip beat: Walk equips the dagger first (step 5/6),
+    // never bypassing it on the way to the instructor/rat.
+    if (state.zoneId === "starter_isle") {
+      setState(s => {
+        equipTutorialDagger(s);
+        // End beside the target, not on its tile; the canvas arrival
+        // action then talks/chops/fights. Already beside/on: empty
+        // path still re-arms that action, so Walk is never a no-op.
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, target.tileX, target.tileY);
+      });
+      forceUpdate();
+      return;
+    }
+    // Off the tutorial island Walk must act, not just arrive: delegate
+    // to the entity-click path, which opens the dialog at once when
+    // beside/on the NPC tile and walks beside them (then opens it)
+    // from farther away. Parking on the cook's tile doing nothing was
+    // the first-quest dead end.
+    if (onEntityClick) { onEntityClick(target); return; }
     setState(s => {
-      s.path = findPath(s, s.player.tileX, s.player.tileY, target.tileX, target.tileY);
+      s.path = findPathBeside(s, s.player.tileX, s.player.tileY, target.tileX, target.tileY);
     });
     forceUpdate();
   };
@@ -749,6 +771,26 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
 
   return (
     <>
+      {/* Ashen death is final in-session too: the memorial covers the
+          screen instead of the hero quietly playing on at 0 HP. */}
+      {player.oathModes?.status === "fallen" && (
+        <div role="alertdialog" aria-label="Your hero has fallen" style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(5,5,10,0.92)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+          <div style={{ maxWidth: 420, textAlign: "center", color: "#E8E0D0" }}>
+            <div style={{ fontSize: 34 }}>🕯️</div>
+            {(player.oathModes.memorial
+              ? memorialLines(player.oathModes.memorial)
+              : [`${player.name} has fallen. The Ashen Oath is ended.`]
+            ).map((line, i) => (
+              <p key={i} style={{ fontSize: i === 0 ? 15 : 12, lineHeight: 1.6, margin: "6px 0", fontWeight: i === 0 ? "bold" : "normal" }}>{line}</p>
+            ))}
+            <button
+              onClick={() => { if (typeof location !== "undefined") location.reload(); }}
+              style={{ marginTop: 12, minHeight: 44, padding: "10px 18px", fontSize: 13, fontWeight: "bold", color: "#FFD98A", background: "#263B30", border: "1px solid #E0A458", borderRadius: 6, cursor: "pointer" }}>
+              Return to the title screen
+            </button>
+          </div>
+        </div>
+      )}
       {/* Tab labels must not shrink into the next button: at 9px the row is
           wider than the space, and flex shrink was cutting the last letters. */}
       <style>{`
@@ -1351,7 +1393,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           <button
             onClick={() => setShowExpeditionDialog(true)}
             style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F3E5F5", fontSize: 9, fontWeight: "bold", padding: short ? "2px 3px" : "1px 5px", borderRadius: 3, minHeight: 44, cursor: "pointer" }}
-            title="Chambers of the Deep — raid (CoX)"
+            title="Chambers of the Deep — 3-boss raid"
           >
             🐉 Deep Raid
           </button>
@@ -1423,7 +1465,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <button onClick={() => { setJournalInitialTab("ledgers"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Lantern Ledgers: region diaries and printed perks">📒 Ledgers</button>
             <button onClick={() => { setJournalInitialTab("hearth"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Hearth: cottage museum, town memory, Realm Dimming, Gloom Sight">🏠 Hearth</button>
             <button onClick={() => { setShowHouseBuilder(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Hero's Cottage (player-owned house)">🏠 Cottage</button>
-            <button onClick={() => { setShowExpeditionDialog(true); setShowMoreActions(false); }} style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F3E5F5", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Chambers of the Deep — raid (CoX)">🐉 Deep Raid</button>
+            <button onClick={() => { setShowExpeditionDialog(true); setShowMoreActions(false); }} style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F3E5F5", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Chambers of the Deep — 3-boss raid">🐉 Deep Raid</button>
             {UTILITY_TABS.map(tab => (
               <button key={tab.id} onClick={() => { toggleTab(tab.id); setShowMoreActions(false); }} style={{ background: "#203128", border: "1px solid #7D9684", color: "#ECE0C8", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title={t(tab.label)}>{tab.icon} {t(tab.label)}</button>
             ))}
@@ -2314,7 +2356,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       );
                     })()}
                   </div>
-                  <div style={{ color: "#CE93D8", fontSize: 9, lineHeight: 1.35 }}>{sidewaysSummary(player.sideways)}</div>
+                  <div style={{ color: "#CE93D8", fontSize: 9, lineHeight: 1.35 }}>{sidewaysSummary(player.sideways, state.zoneId)}</div>
                   <button
                     onClick={() => { setState(st => { stepSideways(st); }); if (typeof navigator !== "undefined" && navigator.vibrate) navigator.vibrate(20); forceUpdate(); }}
                     style={{ width: "100%", minHeight: 44, background: player.sideways?.inGloom ? "linear-gradient(180deg, #4A2A6B 0%, #2A1745 100%)" : "linear-gradient(180deg, #241A38 0%, #140E24 100%)", border: "1.5px solid #7E5CA8", color: "#EBDFFF", borderRadius: 4, fontSize: 11, fontWeight: "bold", cursor: "pointer" }}
@@ -2322,7 +2364,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                       ? "Step back into the waking world. Always safe — Hollow Echoes cannot follow."
                       : "Step sideways into the Gloom (lit lantern required; G key). Stronger, richer creatures; a Hollow Echo hunts after 250 ticks (2.5 min). Boss arenas refuse the step."}>
                     {player.sideways?.inGloom
-                      ? `🌑 Step Back (Echo in ${nextEchoAtTicks(player.sideways.gloomTicks) - player.sideways.gloomTicks} ticks)`
+                      ? isGloomSafeZone(state.zoneId)
+                        ? "🌑 Step Back (safe zone — no Echo)"
+                        : `🌑 Step Back (Echo in ${nextEchoAtTicks(player.sideways.gloomTicks) - player.sideways.gloomTicks} ticks)`
                       : "🌑 Step Sideways into the Gloom"}
                   </button>
                 </div>
@@ -2454,7 +2498,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
                   <span style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold" }}>📜 Quests</span>
-                  <span style={{ color: "#8FBC6A", fontSize: 9, fontWeight: "bold" }}>⭐ {player.questPoints ?? 0} OP</span>
+                  <span style={{ color: "#8FBC6A", fontSize: 9, fontWeight: "bold" }}>⭐ {player.questPoints ?? 0} Oath Points</span>
                   <button
                     onClick={() => setShowJournal(true)}
                     style={{ background: "#263B30", border: "1px solid #E0A458", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "2px 6px", borderRadius: 3, cursor: "pointer" }}>
@@ -2725,7 +2769,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           >
             <span>🌑</span>
             <span>{player.sideways?.inGloom
-              ? `Step Back (${nextEchoAtTicks(player.sideways.gloomTicks) - player.sideways.gloomTicks})`
+              ? isGloomSafeZone(state.zoneId)
+                ? "Step Back (safe zone)"
+                : `Step Back (Echo in ${nextEchoAtTicks(player.sideways.gloomTicks) - player.sideways.gloomTicks} ticks)`
               : "Step Sideways"}</span>
           </button>
           </>
@@ -3216,12 +3262,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             {slottedArt.emoji}<br/>{state.kindled?.artArmed?"ARMED":state.tick<(state.kindled?.artReadyTick??0)?`ART ${Math.ceil(((state.kindled?.artReadyTick??0)-state.tick)*ART_TICK_SECONDS)}s`:`ART ${slottedArt.cost}%`}
           </button>
           )}
-          <button aria-label={`Oath Flask: ${player.oathFlaskCharges ?? flaskMaxFor((player.defeatedBosses??[]).length)} of ${flaskMaxFor((player.defeatedBosses??[]).length)} charges, heals 40% (${flaskHealFor(player.maxHp)} HP). Key Q.`}
+          <button aria-label={`Oath Flask: ${player.oathFlaskCharges ?? flaskMaxFor((player.defeatedBosses??[]).length)} of ${flaskMaxFor((player.defeatedBosses??[]).length)} charges, heals 40% (${flaskHealFor(player.maxHp)} HP), ${FLASK_COOLDOWN_TICKS}-tick cooldown between drinks. Key Q.`}
             onPointerDown={(e)=>{e.preventDefault();setState(st=>{drinkOathFlask(st);});if(settings.haptics&&navigator.vibrate)navigator.vibrate(15);forceUpdate();}}
             style={{width:56,height:56,borderRadius:"50%",background:"#17351F",border:"2px solid #81C784",color:"#E8F5E9",fontWeight:"bold",fontSize:10,touchAction:"none"}}>
             🧪<br/>FLASK<br/>{player.oathFlaskCharges ?? flaskMaxFor((player.defeatedBosses??[]).length)}/{flaskMaxFor((player.defeatedBosses??[]).length)}
           </button>
-          <button aria-label={`Lantern Parry: arm ${settings.parryWindow==="wide"?3:2} ticks; a hit landing then is negated. Key F.`}
+          <button aria-label={`Lantern Parry: covers the tick you tap and the following ${settings.parryWindow==="wide"?3:2} ticks; a hit landing then is negated. Key F.`}
             onPointerDown={(e)=>{e.preventDefault();setState(st=>{armParry(st,settings.parryWindow==="wide");});if(settings.haptics&&navigator.vibrate)navigator.vibrate(20);forceUpdate();}}
             style={{width:68,height:68,borderRadius:"50%",background:state.tick<=(state.kindled?.parryArmedUntilTick??-1)?"#6D4C00":"#2A1E0A",border:state.tick<=(state.kindled?.parryArmedUntilTick??-1)?"3px solid #FFF":"2px solid #FFD700",color:"#FFF8E1",fontWeight:"bold",fontSize:11,touchAction:"none"}}>
             🛡️<br/>{state.tick<=(state.kindled?.parryArmedUntilTick??-1)?"ARMED":state.tick<(state.kindled?.parryReadyTick??0)?`PARRY ${Math.ceil(((state.kindled?.parryReadyTick??0)-state.tick)*0.6)}s`:"PARRY"}
@@ -3229,8 +3275,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
         </div>
       )}
       {(state.kindled?.rallyPool??0)>0 && state.tick<=(state.kindled?.rallyUntilTick??-1) && (
-        <div aria-live="polite" style={{position:"fixed",left:196,bottom:86,zIndex:30,background:"rgba(40,16,4,.92)",border:"1px solid #FF8A65",color:"#FFCCBC",borderRadius:12,padding:"4px 10px",fontSize:11,fontWeight:"bold"}}>
-          🔥 Rally +{state.kindled!.rallyPool} HP — land hits to win it back!
+        <div aria-live="polite" title={`Ember Rally pool, capped at half your max HP (${Math.ceil(player.maxHp / 2)} HP)`} style={{position:"fixed",left:196,bottom:86,zIndex:30,background:"rgba(40,16,4,.92)",border:"1px solid #FF8A65",color:"#FFCCBC",borderRadius:12,padding:"4px 10px",fontSize:11,fontWeight:"bold"}}>
+          🔥 Rally +{state.kindled!.rallyPool}/{Math.ceil(player.maxHp / 2)} HP — land hits to win it back!
         </div>
       )}
       <div style={{position:"fixed",left:8,bottom:86,zIndex:29,background:"rgba(20,14,10,.75)",color:"#FFD98A",borderRadius:10,padding:"3px 8px",fontSize:10}}>

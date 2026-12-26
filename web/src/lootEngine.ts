@@ -101,9 +101,13 @@ export function rollAndDropKillLoot(state: GameState, npcType: string, tileX: nu
     dropItemOnGround(state, itemId, 1, tileX, tileY);
   }
 
-  // 2. Roll drop table
+  // 2. Roll drop table. Difficulty loot multiplies exactly once (B6):
+  // non-coin drops get chance x loot; coin drops keep their printed
+  // chance and get quantity x loot instead (chance x qty was x3.3 on
+  // Nightmare, not the printed x2).
   for (const drop of config.dropTable) {
-    if (Math.random() <= Math.min(1, drop.chance * difficultyFor(state.player.difficulty).loot)) {
+    const chanceMult = drop.itemId === "coins" ? 1 : difficultyFor(state.player.difficulty).loot;
+    if (Math.random() <= Math.min(1, drop.chance * chanceMult)) {
       let qty = Math.floor(Math.random() * (drop.qtyMax - drop.qtyMin + 1)) + drop.qtyMin;
       if (drop.itemId === "coins") qty = scaledCoinQty(Math.ceil(qty * difficultyFor(state.player.difficulty).loot), state.player.oathModes?.cycle ?? 0);
       dropItemOnGround(state, drop.itemId, qty, tileX, tileY);
@@ -124,7 +128,7 @@ export function rollAndDropKillLoot(state: GameState, npcType: string, tileX: nu
   }
 }
 
-function dropItemOnGround(state: GameState, itemId: string, qty: number, tileX: number, tileY: number): void {
+export function dropItemOnGround(state: GameState, itemId: string, qty: number, tileX: number, tileY: number): void {
   const item = getItem(itemId);
   const groundItem: GroundItem = {
     id: `ground_${Date.now()}_${Math.random()}`,

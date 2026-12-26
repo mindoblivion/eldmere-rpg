@@ -13,7 +13,7 @@ import {
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
-import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave, unlockCodex, storyComplete, factionRepFor } from "./storyEngine";
+import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave, unlockCodex, storyComplete, factionRepFor, mainQuestsDone, STORY_QUESTS, BOUNTIES, CODEX_ENTRIES, FACTIONS } from "./storyEngine";
 import {
   defaultLanternState, gloomGateAt, secretsRevealedBy, tileDist,
   LANTERN_SECRETS, SECRET_IDS, MAX_PLACED, PLACED_RADIUS,
@@ -42,7 +42,7 @@ import {
 export type { WispNote } from "./wisps";
 import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage, getCottageBonuses } from "./characterStats";
 import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
-import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem } from "./lootEngine";
+import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem, dropItemOnGround } from "./lootEngine";
 import { sanitizeDailyOathFields } from "./dailyOath";
 import { freshKindled, poisePoolFor, poiseGainFor, flaskMaxFor, flaskHealFor, PARRY_WINDOW_TICKS, PARRY_WINDOW_WIDE_TICKS, PARRY_WHIFF_COOLDOWN, PARRY_SUCCESS_COOLDOWN, PARRY_STAGGER_TICKS, PARRY_SPEC_GAIN, KINDLED_BONUS, KINDLED_EXPIRY_TICKS, RALLY_WINDOW_TICKS, POISE_KNEEL_TICKS, POISE_GRACE_TICKS, POISE_MAX_BREAKS, FLASK_COOLDOWN_TICKS, type KindledState, difficultyFor, DIFFICULTIES, type DifficultyId } from "./kindled";
 import { sanitizeTownErrands, type TownErrandsDone } from "./townLife";
@@ -50,10 +50,10 @@ import { defaultDeepening, sanitizeDeepening, bankRunTicks, beginExpeditionRun, 
 export type { DeepeningState } from "./deepening";
 import { defaultOathModes, sanitizeOathModes, canUseGrandMarket, marketRefusalText, clampDifficultyForMode, scaleEnemyStats, recordOrdinaryDeath, planAshenDeath, appendMemorial, sanitizeMemorialHall, MEMORIAL_HALL_KEY, canEnterSecondOath, applySecondOath, verifySecondOathTransform, type OathModesState } from "./oathModes";
 export type { OathModesState } from "./oathModes";
-import { defaultLedgerState, sanitizeLedgerState, recordLedgerDeed, recordLedgerVisit, claimLedgerTier, ledgerViewModel, LEDGER_TIER_LABEL, type LedgerState, type LedgerDeed, type LedgerTierId } from "./ledgers";
+import { defaultLedgerState, sanitizeLedgerState, recordLedgerDeed, recordLedgerVisit, claimLedgerTier, ledgerViewModel, completedLedgerTaskIds, LEDGER_TIER_LABEL, type LedgerState, type LedgerDeed, type LedgerTierId } from "./ledgers";
 import { defaultDimmingState, sanitizeDimmingState, applyDimmingDeed, earnSight, spendSight, type DimmingState } from "./dimming";
-import { defaultHearthState, sanitizeHearthState, autoFillDisplay, setDisplaySlot, type HearthState, type DisplayKind } from "./hearth";
-import { defaultSigilArts, sanitizeSigilArts, sigilArtById, sigilArtForBoss, sigilArtForQuest, ART_WEAPON_ACC_CAP, ART_SPELL_ACC_CAP, ART_TICK_SECONDS, type SigilArtDef, type SigilArtsState } from "./sigilArts";
+import { defaultHearthState, sanitizeHearthState, autoFillDisplay, setDisplaySlot, cottageComfort, type HearthState, type DisplayKind } from "./hearth";
+import { defaultSigilArts, sanitizeSigilArts, sigilArtById, sigilArtForBoss, sigilArtForQuest, artMaxHit, ART_WEAPON_ACC_CAP, ART_SPELL_ACC_CAP, ART_TICK_SECONDS, type SigilArtDef, type SigilArtsState } from "./sigilArts";
 export type { SigilArtDef, SigilArtsState } from "./sigilArts";
 export type { DimmingState } from "./dimming"; export type { HearthState } from "./hearth";
 export type { LedgerState } from "./ledgers";
@@ -821,6 +821,12 @@ export function sanitizeSideways(v: any, fallbackTaught = false): SidewaysState 
       .filter((id: any) => typeof id === "string" && known.has(id)))].slice(0, cap);
   const shrinesLit = idList(rec.shrinesLit, SHRINE_IDS, LANTERN_SHRINES.length);
   const wispsRead = idList(rec.wispsRead, WISP_IDS, WISP_NOTES.length);
+  // B10 add-only: legacy saves have no wispsHealed — their read notes'
+  // heals stay spent (default to wispsRead). New saves carry the real
+  // ledger; a healed id must also be read.
+  const wispsHealed = Array.isArray(rec.wispsHealed)
+    ? idList(rec.wispsHealed, WISP_IDS, WISP_NOTES.length).filter(id => wispsRead.includes(id))
+    : [...wispsRead];
   const gloomSecretsClaimed = idList(rec.gloomSecretsClaimed, GLOOM_SECRET_IDS, GLOOM_SECRETS.length);
   const respawnShrine = typeof rec.respawnShrine === "string"
     && shrinesLit.includes(rec.respawnShrine) ? rec.respawnShrine : null;
@@ -832,7 +838,7 @@ export function sanitizeSideways(v: any, fallbackTaught = false): SidewaysState 
     inGloom: taught && rec.inGloom === true,
     gloomTicks: taught
       ? int(rec.gloomTicks, 0, -ECHO_KILL_IMMUNITY_TICKS, 1_000_000) : 0,
-    shrinesLit, respawnShrine, wispsRead, gloomSecretsClaimed,
+    shrinesLit, respawnShrine, wispsRead, wispsHealed, gloomSecretsClaimed,
   };
   for (const [k, val] of Object.entries(rec)) {
     if (!(k in out) && !DANGEROUS_KEYS.has(k)) out[k] = val;
@@ -847,36 +853,70 @@ export function sanitizeSideways(v: any, fallbackTaught = false): SidewaysState 
 export function ensureStoryState(player: PlayerState): PlayerState {
   const p: any = player;
   if (!isRecord(p.storyQuests)) p.storyQuests = {};
+  // Only real quests survive, with progress clamped to each objective
+  // and a choiceId that is one of that quest's actual choices: a junk
+  // choiceId used to soft-lock the branch forever (canComplete true,
+  // chooseOption always false) while the quest handed in default.
+  const questByIdLocal = new Map(STORY_QUESTS.map(q => [q.id, q]));
   for (const [id, v] of Object.entries<any>(p.storyQuests)) {
+    const quest = questByIdLocal.get(id);
+    if (!quest) { delete p.storyQuests[id]; continue; }
     if (!isRecord(v)) { p.storyQuests[id] = { stage: 0, progress: [] }; continue; }
     v.stage = int(v.stage, 0, 0, 999);
     v.progress = Array.isArray(v.progress)
-      ? v.progress.slice(0, 64).map((n: any) => int(n, 0, 0, MAX_AMOUNT))
+      ? v.progress.slice(0, quest.objectives.length).map((n: any, i: number) =>
+          int(n, 0, 0, quest.objectives[i]?.countNeeded ?? 1))
       : [];
     if (typeof v.done !== "boolean") delete v.done;
-    if (typeof v.choiceId !== "string") delete v.choiceId;
-    else v.choiceId = v.choiceId.slice(0, 128);
+    if (typeof v.choiceId !== "string"
+        || !quest.choices?.some(c => c.id === v.choiceId)) delete v.choiceId;
   }
-  p.factionRep = numericRecord(p.factionRep, -999_999, 999_999, 200);
+  // Oath points are derived from handed-in quests, never trusted
+  // from the save: QP 0 with every quest done (or 9999 with none)
+  // used to corrupt guild rank and the legacy codex fallback.
+  p.questPoints = STORY_QUESTS.reduce(
+    (sum, q) => sum + (p.storyQuests[q.id]?.done ? q.qp : 0), 0);
+  // Faction standing: known factions only, capped at the derivable
+  // maximum (500; see factionRepFor).
+  {
+    const stored = isRecord(p.factionRep) ? p.factionRep : {};
+    p.factionRep = {};
+    for (const faction of FACTIONS) {
+      if (faction.id in stored) {
+        p.factionRep[faction.id] = int(stored[faction.id], 0, 0, 500);
+      }
+    }
+  }
   p.titles = stringList(p.titles, 100);
   if (typeof p.activeTitle !== "string" || !p.titles.includes(p.activeTitle)) {
     // Keep a title the list lost only when it is at least readable text.
     p.activeTitle = strOrNull(p.activeTitle);
   }
-  p.codexUnlocked = stringList(p.codexUnlocked, 500);
   // Boss Codex: keep only known boss ids, de-duplicated; a displayed
   // trophy must be a boss actually defeated, else the plinth is empty.
   p.defeatedBosses = [...new Set(stringList(p.defeatedBosses, 64).filter(isBossCodexId))];
+  // Lore Codex: real entry ids only, plus the "boss:<id>" mirrors of
+  // bosses actually defeated. Junk ids used to inflate the
+  // "unlock all entries" endgame goal.
+  {
+    const entryIds = new Set(CODEX_ENTRIES.map(e => e.id));
+    const bossKeys = new Set(p.defeatedBosses.map((id: string) => `boss:${id}`));
+    p.codexUnlocked = [...new Set(stringList(p.codexUnlocked, 500)
+      .filter(id => entryIds.has(id) || bossKeys.has(id)))];
+  }
   p.displayedTrophy = isBossCodexId(p.displayedTrophy) && p.defeatedBosses.includes(p.displayedTrophy)
     ? p.displayedTrophy : null;
   if (!isRecord(p.bounties)) p.bounties = {};
   for (const [id, v] of Object.entries<any>(p.bounties)) {
+    const bounty = BOUNTIES.find(b => b.id === id);
+    if (!bounty) { delete p.bounties[id]; continue; }
     if (!isRecord(v)) { p.bounties[id] = { progress: 0 }; continue; }
-    v.progress = int(v.progress, 0, 0, MAX_AMOUNT);
+    v.progress = int(v.progress, 0, 0, bounty.needed);
     if (typeof v.done !== "boolean") delete v.done;
     if (typeof v.claimed !== "boolean") delete v.claimed;
   }
-  p.storyTrackedQuestId = strOrNull(p.storyTrackedQuestId);
+  p.storyTrackedQuestId = typeof p.storyTrackedQuestId === "string"
+    && questByIdLocal.has(p.storyTrackedQuestId) ? p.storyTrackedQuestId : null;
   sanitizeDailyOathFields(p);
   p.townErrandsDone = sanitizeTownErrands(p.townErrandsDone);
   p.lantern = sanitizeLantern(p.lantern, (p.tutorialStep ?? 0) > 0);
@@ -1549,6 +1589,30 @@ export function findPath(state: GameState, sx: number, sy: number, gx: number, g
 }
 
 /**
+ * Path that ends BESIDE a goal tile, never on it. NPCs are not blocked
+ * tiles, so a plain findPath to a quest giver parks the hero on the
+ * NPC's own tile (hiding them, and Walk then looks like a no-op).
+ * Already beside/on the goal: empty path, so the caller can act at once.
+ * Falls back to a plain path to the goal when no beside tile is reachable.
+ */
+export function findPathBeside(
+  state: GameState, sx: number, sy: number, gx: number, gy: number,
+): { x: number; y: number }[] {
+  if (dist(sx, sy, gx, gy) <= 1) return [];
+  const around = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]
+    .map(([dx, dy]) => ({ x: gx + dx, y: gy + dy }))
+    .filter(t => !isBlocked(state, t.x, t.y))
+    .sort((a, b) => dist(sx, sy, a.x, a.y) - dist(sx, sy, b.x, b.y));
+  let best: { x: number; y: number }[] | null = null;
+  for (const t of around) {
+    const path = findPath(state, sx, sy, t.x, t.y);
+    if (path.length > 0 && (!best || path.length < best.length)) best = path;
+    if (best && best.length <= dist(sx, sy, gx, gy)) break;
+  }
+  return best ?? findPath(state, sx, sy, gx, gy);
+}
+
+/**
  * The Starter Isle objective the banner points at, as an entity id.
  * Mirrors the Hud banner's sub-targets (raw shrimp -> range, copper ->
  * tin -> furnace) so "Walk to Goal", the GOAL marker and the canvas
@@ -1620,23 +1684,36 @@ export function getSkillLevel(player: PlayerState, skill: string): number {
   return player.skills[skill.toLowerCase()]?.level ?? 1;
 }
 
-export function addXp(player: PlayerState, skillName: string, xp: number) {
+/** Granted XP for a base amount: difficulty XP x Lore bonus (capped
+ *  25%). One formula for addXp and every printed preview/chat line,
+ *  so printed XP is granted XP (B13). */
+export function xpGrantFor(player: PlayerState, xp: number): number {
+  if (!Number.isFinite(xp) || xp <= 0) return 0;
+  const bonus = frac(playerDerivedStats(player).xpBonus) ?? 0;
+  return xp * difficultyFor(player.difficulty).xp * (1 + Math.min(0.25, bonus));
+}
+/** Print a granted XP amount without float noise (56.25, not 56.2500001). */
+export function formatXpGrant(granted: number): string {
+  return String(Math.round(granted * 100) / 100);
+}
+
+export function addXp(player: PlayerState, skillName: string, xp: number): number {
   // A NaN/negative grant must never corrupt a save or de-level a skill.
-  if (!Number.isFinite(xp) || xp <= 0) return;
+  if (!Number.isFinite(xp) || xp <= 0) return 0;
   const sk = skillName.toLowerCase();
   // Roster skills only (24 + 3 oath). Grants to unlisted companion names
   // (persuasion/survival/enchanting) used to create phantom skills that
   // showed in totals, then vanished on reload because load restores the
   // roster only. Promoting them is a content-count decision, not a grant.
-  if (!SKILLS.some(s => s.id === sk) && !NEW_SKILLS.some(s => s.id === sk)) return;
+  if (!SKILLS.some(s => s.id === sk) && !NEW_SKILLS.some(s => s.id === sk)) return 0;
   if (!player.skills[sk]) player.skills[sk] = { xp: 0, level: 1 };
   if (!Number.isFinite(player.skills[sk].xp)) player.skills[sk].xp = 0;
   if (!Number.isFinite(player.skills[sk].level)) player.skills[sk].level = 1;
   const oldLevel = player.skills[sk].level;
   // Lore's displayed XP bonus (characterStats xpBonus, capped 25%) is real:
-  // it applies to every grant, including Lore's own.
-  const bonus = frac(playerDerivedStats(player).xpBonus) ?? 0;
-  player.skills[sk].xp += xp * difficultyFor(player.difficulty).xp * (1 + Math.min(0.25, bonus));
+  // it applies to every grant, including Lore's own (xpGrantFor).
+  const granted = xpGrantFor(player, xp);
+  player.skills[sk].xp += granted;
   const newLevel = getLevelForXp(player.skills[sk].xp);
   if (newLevel > oldLevel) {
     player.skills[sk].level = newLevel;
@@ -1651,6 +1728,7 @@ export function addXp(player: PlayerState, skillName: string, xp: number) {
     };
     soundEngine.playLevelUpJingle();
   }
+  return granted;
 }
 
 export function getEquipmentBonus(player: PlayerState, bonusKey: keyof typeof ITEMS["bronze_dagger"]): number {
@@ -1875,9 +1953,9 @@ export function claimLanternSecrets(state: GameState): boolean {
       continue;
     }
     lantern.claimed.push(secret.id);
-    addXp(state.player, "oathkeeping", secret.xp);
+    const grantedXp = addXp(state.player, "oathkeeping", secret.xp);
     unlockCodex(state, ["codex_lantern_oath"]);
-    addChat(state, `🏮 ${secret.lore} (+${secret.coins} coins, +${secret.xp} Oathkeeping XP; ${lantern.claimed.length}/${LANTERN_SECRETS.length} lantern-gate secrets found)`, "#FFD98A");
+    addChat(state, `🏮 ${secret.lore} (+${secret.coins} coins, +${formatXpGrant(grantedXp)} Oathkeeping XP; ${lantern.claimed.length}/${LANTERN_SECRETS.length} lantern-gate secrets found)`, "#FFD98A");
     claimedAny = true;
   }
   return claimedAny;
@@ -2049,9 +2127,9 @@ export function claimGloomSecrets(state: GameState): boolean {
     }
     sideways.gloomSecretsClaimed.push(secret.id);
     sideways.gloomTicks += PRESSURE_PER_SECRET; // greed is noticed (printed)
-    addXp(state.player, "oathkeeping", secret.xp);
+    const grantedXp = addXp(state.player, "oathkeeping", secret.xp);
     unlockCodex(state, ["codex_lantern_oath"]);
-    addChat(state, `🌑 ${secret.lore} (+${secret.coins} coins, +${secret.xp} Oathkeeping XP; ${sideways.gloomSecretsClaimed.length}/${GLOOM_SECRETS.length} gloom secrets found)`, "#CE93D8");
+    addChat(state, `🌑 ${secret.lore} (+${secret.coins} coins, +${formatXpGrant(grantedXp)} Oathkeeping XP; ${sideways.gloomSecretsClaimed.length}/${GLOOM_SECRETS.length} gloom secrets found)`, "#CE93D8");
     claimedAny = true;
   }
   return claimedAny;
@@ -2263,6 +2341,7 @@ export function relightShrine(state: GameState, shrineId: string): boolean {
  * creatures return to their posts, and this becomes the wake shrine.
  */
 export function restAtShrine(state: GameState, shrineId: string): boolean {
+  if (isFallenHero(state)) return false;
   const shrine = shrineById(shrineId);
   if (!shrine) return false;
   const sideways = ensureSideways(state.player);
@@ -2300,6 +2379,7 @@ export function restAtShrine(state: GameState, shrineId: string): boolean {
     markSidewaysTransition(state, "out");
   }
   sideways.gloomTicks = 0;
+  noteLedger(state, "rest_shrine");
   // Ordinary creatures return to their posts (warned on the rest
   // button); bosses, NPCs, resources and quest state never reset.
   const freshSpawns = new Map(spawnEntities(state.zone, state.player.oathModes?.cycle ?? 0).map(e => [e.id, e]));
@@ -2352,6 +2432,7 @@ export function travelToShrine(state: GameState, destShrineId: string): boolean 
     return false;
   }
   if (!changeZone(state, dest.zoneId)) return false;
+  noteLedger(state, "travel_shrine");
   state.player.tileX = dest.arriveX;
   state.player.tileY = dest.arriveY;
   state.path = [];
@@ -2404,7 +2485,8 @@ export function markSidewaysTransition(state: GameState, direction: "in" | "out"
 /**
  * Read a Wisp Note. The hero must stand in the wisp's zone within
  * WISP_READ_RADIUS tiles (the canvas walks the hero over first).
- * Marks the note read once; re-reading is free and changes nothing.
+ * Marks the note read once; re-reading is free, and claims the
+ * once-per-note thank-heal if it was left unspent (full HP / boss).
  * Returns the note and whether this was the first read, or null when
  * the note is unknown or out of reach (with a chat hint).
  */
@@ -2419,26 +2501,39 @@ export function readWispNote(
     return null;
   }
   const sideways = ensureSideways(state.player);
+  if (!Array.isArray(sideways.wispsHealed)) sideways.wispsHealed = [...sideways.wispsRead];
   const firstRead = !sideways.wispsRead.includes(note.id);
-  let healed = 0;
   if (firstRead) {
     sideways.wispsRead.push(note.id);
     unlockCodex(state, ["codex_wisp_notes"]);
-    // Thank-the-wisp (research lane 3): first read of each note, ever,
-    // restores 5% of max HP — printed here and on the card, un-farmable
-    // because wispsRead is the ledger, and never mid-boss-fight.
-    const bossFight = state.entities.some(
-      e => e.id === state.combatTargetId && e.isBoss && !e.isDead);
-    if (!bossFight && state.player.hp > 0) {
-      healed = Math.min(state.player.maxHp - state.player.hp,
-        Math.ceil(state.player.maxHp * 0.05));
+  }
+  // Thank-the-wisp: 5% of max HP, once per note, never mid-boss-fight.
+  // B10: the heal has its own ledger (wispsHealed) — reading at full HP
+  // or mid-boss-fight marks the note read but does NOT spend the heal;
+  // re-reading the note when hurt (and not boss-targeted) claims it.
+  let healed = 0;
+  const healPending = !sideways.wispsHealed.includes(note.id);
+  const bossFight = state.entities.some(
+    e => e.id === state.combatTargetId && e.isBoss && !e.isDead);
+  if (healPending && !bossFight && state.player.hp > 0
+      && state.player.hp < state.player.maxHp) {
+    healed = Math.min(state.player.maxHp - state.player.hp,
+      Math.ceil(state.player.maxHp * 0.05));
+    if (healed > 0) {
       state.player.hp += healed;
+      sideways.wispsHealed.push(note.id);
     }
+  }
+  if (firstRead || healed > 0 || healPending) {
     addChat(state,
-      `🕯️ Wisp Note read (${wispReadCount(sideways)}/${WISP_NOTES.length}). `
+      `🕯️ Wisp Note ${firstRead ? "read" : "re-read"} (${wispReadCount(sideways)}/${WISP_NOTES.length}). `
       + (healed > 0
         ? `The wisp brightens: +${healed} HP (5% of max, once per note). `
-        : "First reads restore 5% of max HP, once per note. ")
+        : healPending
+          ? (bossFight
+            ? "Its thank-heal (5% of max HP, once per note) waits — not spent mid-boss-fight; re-read it after the fight when hurt. "
+            : "Its thank-heal (5% of max HP, once per note) is not spent at full HP — re-read it when hurt to claim it. ")
+          : "Its thank-heal was already claimed. ")
       + "Old Keeper lights, kept offline — the journal's Lore Codex counts them.",
       "#B39DDB");
   }
@@ -2668,7 +2763,7 @@ export function ensureSigilArts(state:GameState):SigilArtsState{
 export function ensureOathModes(player:PlayerState):OathModesState{ player.oathModes=sanitizeOathModes(player.oathModes,{heroName:player.name,heroClass:player.class}); return player.oathModes; }
 export function noteLedger(state:GameState,deed:LedgerDeed){ const r=recordLedgerDeed(state.player.ledgers??defaultLedgerState(),deed,state.zoneId); if(r.recorded) state.player.ledgers=r.state; }
 export function noteLedgerVisit(state:GameState,zoneId:string){ const r=recordLedgerVisit(state.player.ledgers??defaultLedgerState(),zoneId); if(r.recorded) state.player.ledgers=r.state; }
-export function ledgerSnapshot(state:GameState){ const p=state.player; return {...p,zoneId:state.zoneId,factionRep:{lantern_keepers:factionRepFor(p,"lantern_keepers"),iron_vow:factionRepFor(p,"iron_vow"),sylvan_concord:factionRepFor(p,"sylvan_concord")}}; }
+export function ledgerSnapshot(state:GameState){ const p=state.player; return {...p,zoneId:state.zoneId,oathModes:ensureOathModes(p),factionRep:{lantern_keepers:factionRepFor(p,"lantern_keepers"),iron_vow:factionRepFor(p,"iron_vow"),sylvan_concord:factionRepFor(p,"sylvan_concord")}}; }
 export function claimLedgerPerk(state:GameState,regionId:string,tier:LedgerTierId):boolean{
  const p=state.player; const r=claimLedgerTier(ledgerSnapshot(state) as any,p.ledgers??defaultLedgerState(),regionId,tier);
  if(!r.ok||!r.reward){ if(r.reason)addChat(state,`📒 ${r.reason}`,"#FF9800"); return false; }
@@ -2680,11 +2775,33 @@ export function claimLedgerPerk(state:GameState,regionId:string,tier:LedgerTierI
  addChat(state,`📒 ${r.reward.regionName} ${LEDGER_TIER_LABEL[tier]} ledger complete: ${r.reward.perkText}.`,"#FFD98A");
  soundEngine.playQuestCompleteFanfare(); saveGameState(state); return true;
 }
+/** Restore every deepening-scaled entity to its pre-scale base stats. */
+export function clearExpeditionScaling(state:GameState):void{
+ for(const e of state.entities){
+  const base=(e as any).deepeningBase; if(!base) continue;
+  e.maxHp=base.maxHp; e.currentHp=e.isDead?0:Math.min(e.currentHp,base.maxHp);
+  e.maxHit=base.maxHit; e.combatLevel=base.combatLevel; e.attackSpeed=base.attackSpeed;
+  e.defBonus=base.defBonus; e.rangedDefBonus=base.rangedDefBonus;
+  e.magicDefBonus=base.magicDefBonus; e.aggroRange=base.aggroRange;
+  if(e.isBoss) e.poiseMax=base.poiseMax;
+  delete (e as any).deepeningBase; delete (e as any).deepeningScaled;
+ }
+}
 export function applyExpeditionScaling(state:GameState):void{
- const run=ensureDeepening(state).activeRun; if(!run||run.depth<=1) return;
- if(state.zoneId!==expeditionDef(run.expeditionId).zoneId) return;
+ const run=ensureDeepening(state).activeRun;
+ // Reconcile, never stick: no run (abandoned/finished), a Depth 1 run,
+ // or a run at a different depth than the entities carry all restore
+ // base stats first, so abandoning a deep run cannot leave deep-scaled
+ // enemies standing for a shallow (or no) run.
+ if(!run||run.depth<=1||state.zoneId!==expeditionDef(run.expeditionId).zoneId){
+  clearExpeditionScaling(state); return;
+ }
+ if(state.entities.some(e=>(e as any).deepeningScaled&& (e as any).deepeningScaled!==run.depth)){
+  clearExpeditionScaling(state);
+ }
  const affixes=affixesFor(run.expeditionId,run.depth);
  for(const e of state.entities){ if(!e.isCombatNpc||(e as any).deepeningScaled) continue;
+  (e as any).deepeningBase={maxHp:e.maxHp,maxHit:e.maxHit,combatLevel:e.combatLevel,attackSpeed:e.attackSpeed,defBonus:e.defBonus??0,rangedDefBonus:e.rangedDefBonus??0,magicDefBonus:e.magicDefBonus??0,aggroRange:e.aggroRange,poiseMax:e.poiseMax};
   const sc=scaleExpeditionStats({hp:e.maxHp,maxHit:e.maxHit,combatLevel:e.combatLevel,attackSpeed:e.attackSpeed,defBonus:e.defBonus??0,rangedDefBonus:e.rangedDefBonus??0,magicDefBonus:e.magicDefBonus??0,aggroRange:e.aggroRange},run.depth,affixes);
   e.maxHp=sc.hp; e.currentHp=sc.hp; e.maxHit=sc.maxHit; e.combatLevel=sc.combatLevel; e.attackSpeed=sc.attackSpeed;
   e.defBonus=sc.defBonus; e.rangedDefBonus=sc.rangedDefBonus; e.magicDefBonus=sc.magicDefBonus; e.aggroRange=sc.aggroRange;
@@ -2692,7 +2809,32 @@ export function applyExpeditionScaling(state:GameState):void{
   (e as any).deepeningScaled=run.depth;
  }
 }
+/**
+ * Why a key run cannot open right now, or null. A run must open
+ * BEFORE the fighting: opening one after (part of) the clear was
+ * done unscaled graded the run from its start tick (~0s, S grade,
+ * key +2, multiplied chest) for enemies never fought at depth.
+ */
+export function expeditionRunBlocker(state:GameState,id:ExpeditionId):string|null{
+ const p=state.player;
+ if(id==="sunken_crypts"){
+  const down=Object.keys(p.cryptState?.wardensDefeated??{}).filter(k=>k.startsWith("crypt_warden_")).length;
+  if(down>0) return `A key run must open before the fighting — ${Math.min(down,6)}/6 Crypt Wardens are already down. Claim this clear's chest first, then open the run before re-entering.`;
+ }
+ if(id==="theatre_of_thorns"&&state.zoneId==="theatre_of_thorns"
+    &&bossDefeatedInZone(state,"boss_verza")&&!p.thornsRaidState?.completed){
+  return "A key run must open before the fighting — Verza is already down. Claim this kill's sanguine chest first, then open the run before re-entering.";
+ }
+ if(id==="chambers_of_the_deep"&&p.raidState?.active
+    &&(p.raidState.currentRoom>1||p.raidState.raidPoints>0
+      ||RAID_ROOM_BOSSES.some(b=>bossDefeatedInZone(state,b)))){
+  return "A key run must open before the fighting — this Chambers raid is already under way. Finish or leave it, then launch the next raid on your key.";
+ }
+ return null;
+}
 export function startExpeditionRun(state:GameState,id:ExpeditionId,depth:number):boolean{
+ const blocker=expeditionRunBlocker(state,id);
+ if(blocker){ addChat(state,`🗝️ ${blocker}`,"#FF9800"); return false; }
  const r=beginExpeditionRun(ensureDeepening(state),id,depth,state.tick);
  if(!r.ok){ addChat(state,`🗝️ ${r.reason??"That key cannot open this depth."}`,"#FF9800"); return false; }
  state.player.deepening=r.state; applyExpeditionScaling(state); saveGameState(state); return true;
@@ -2700,7 +2842,8 @@ export function startExpeditionRun(state:GameState,id:ExpeditionId,depth:number)
 export function abandonRun(state:GameState):boolean{
  if(!ensureDeepening(state).activeRun) return false;
  state.player.deepening=abandonExpeditionRun(ensureDeepening(state));
- addChat(state,"🗝️ Expedition run abandoned — your key is unchanged.","#FFD98A"); saveGameState(state); return true;
+ clearExpeditionScaling(state);
+ addChat(state,"🗝️ Expedition run abandoned — your key is unchanged, and the expedition's creatures return to their usual strength.","#FFD98A"); saveGameState(state); return true;
 }
 /** Grant scaled chest if a run for this expedition is active; returns true if handled. */
 export function finishRunChest(state:GameState,id:ExpeditionId):boolean{
@@ -2712,6 +2855,7 @@ export function finishRunChest(state:GameState,id:ExpeditionId):boolean{
  if(rw.coins>0&&!addToInventory(p,"coins",rw.coins)) p.bank["coins"]=(p.bank["coins"]??0)+rw.coins;
  if(rw.brew>0&&!addToInventory(p,"dawnlight_brew_4",rw.brew)) p.bank["dawnlight_brew_4"]=(p.bank["dawnlight_brew_4"]??0)+rw.brew;
  if(rw.superPotion>0&&!addToInventory(p,"super_combat_potion",rw.superPotion)) p.bank["super_combat_potion"]=(p.bank["super_combat_potion"]??0)+rw.superPotion;
+ clearExpeditionScaling(state);
  addChat(state,gradeLine(r),"#FFD700"); saveGameState(state); return true;
 }
 export function chooseBossRemnant(state:GameState,bossId:string,remnantId:string):boolean{
@@ -2735,6 +2879,11 @@ export function swearSecondOath(state:GameState):{ok:boolean;message:string}{
  if(!saveGameState(state)) return {ok:false,message:"Save failed — Second Oath not sworn. Export your save first."};
  const beforeText=readSaveText(); if(!beforeText) return {ok:false,message:"Could not read your save — nothing changed."};
  let before:any; try{before=JSON.parse(beforeText);}catch{return {ok:false,message:"Save unreadable — nothing changed."};}
+ // Stamp completed ledger tasks from the DERIVED snapshot (faction
+ // standing included) before the transform resets the story; the
+ // transform unions this with its own stamp from the raw save.
+ { const led=sanitizeLedgerState(state.player.ledgers);
+   before.ledgers={...led,completedTasks:[...new Set([...(led.completedTasks??[]),...completedLedgerTaskIds(ledgerSnapshot(state) as any,led)])]}; }
  const zone=getZone("brindle_mainland");
  const after=applySecondOath(before,{now:Date.now(),wake:{zoneId:"brindle_mainland",tileX:zone.spawnTileX,tileY:zone.spawnTileY}});
  if(!after) return {ok:false,message:"Second Oath transform refused — nothing changed."};
@@ -2751,7 +2900,7 @@ export function swearSecondOath(state:GameState):{ok:boolean;message:string}{
 }
 export function ashenDeath(state:GameState):void{
  const oath=ensureOathModes(state.player); const p=state.player;
- const ctx={heroName:p.name,heroClass:p.class,combatLevel:p.combatLevel,totalLevel:Object.values(p.skills??{}).reduce((a:any,s:any)=>a+(s?.level??0),0),questPoints:p.questPoints??0,mainQuestsDone:0,zoneId:state.zoneId,cause:"the Gloom took the last light"};
+ const ctx={heroName:p.name,heroClass:p.class,combatLevel:p.combatLevel,totalLevel:Object.values(p.skills??{}).reduce((a:any,s:any)=>a+(s?.level??0),0),questPoints:p.questPoints??0,mainQuestsDone:mainQuestsDone(p),zoneId:state.zoneId,cause:"the Gloom took the last light"};
  const death=planAshenDeath(oath,ctx as any,Date.now());
  if(!death) return;
  saveGameState(state); suspendAutosave();
@@ -2774,7 +2923,7 @@ export function armParry(state:GameState,wide=false):boolean{
  if(p.hp<=0||(p.frozenTicks??0)>0||!p.lantern?.taught||state.tick<k.parryReadyTick) return false;
  k.parryArmedTick=state.tick; k.parryArmedUntilTick=state.tick+(wide?PARRY_WINDOW_WIDE_TICKS:PARRY_WINDOW_TICKS);
  k.parryReadyTick=state.tick+PARRY_WHIFF_COOLDOWN;
- addChat(state,`🛡️ Lantern Parry armed for ${wide?PARRY_WINDOW_WIDE_TICKS:PARRY_WINDOW_TICKS} ticks.`,"#FFD98A");
+ addChat(state,`🛡️ Lantern Parry armed — covers this tick and the following ${wide?PARRY_WINDOW_WIDE_TICKS:PARRY_WINDOW_TICKS} ticks.`,"#FFD98A");
  return true;
 }
 export function refillOathFlask(state:GameState):number{
@@ -2787,7 +2936,9 @@ export function drinkOathFlask(state:GameState):boolean{
  const max=flaskMaxFor((p.defeatedBosses??[]).length);
  if(p.oathFlaskCharges===undefined)p.oathFlaskCharges=max;
  if(p.hp<=0||p.hp>=p.maxHp||p.oathFlaskCharges<=0||state.tick<k.flaskReadyTick){
-   addChat(state,p.oathFlaskCharges<=0?"🧪 Oath Flask empty — rest at a shrine, inn or cottage bed to refill.":"🧪 Oath Flask not ready / already full HP; no charge spent.","#FF9800"); return false;}
+   addChat(state,p.oathFlaskCharges<=0?"🧪 Oath Flask empty — rest at a shrine, inn, or your cottage hearth (Comfort 8+) to refill."
+     :state.tick<k.flaskReadyTick?`🧪 Oath Flask cooling down (${FLASK_COOLDOWN_TICKS}-tick cooldown between drinks) — ready in ${k.flaskReadyTick-state.tick} tick(s); no charge spent.`
+     :"🧪 Already full HP; no flask charge spent.","#FF9800"); return false;}
  p.oathFlaskCharges--; k.flaskReadyTick=state.tick+FLASK_COOLDOWN_TICKS;
  const heal=Math.min(flaskHealFor(p.maxHp),p.maxHp-p.hp); p.hp+=heal;
  k.rallyPool=Math.min(k.rallyPool,Math.max(0,p.maxHp-p.hp));
@@ -2944,7 +3095,7 @@ function applyArtOnLanded(state:GameState,art:SigilArtDef,target:WorldEntity,tot
        &&(target.frozenTicks??0)<=0&&state.tick>=(target.poiseGraceUntilTick??0);
      if(eligible){ gainPoise(state,target,art.bossPoise,false);
        addChat(state,`✨ ${art.name}: +${art.bossPoise} poise on ${target.name}.`,"#FFD98A"); }
-     else addChat(state,`✨ ${art.name}: ${target.name} is in poise grace — no poise gained.`,"#FF9800");
+     else addChat(state,`✨ ${art.name}: no poise gained — ${target.name} ${(target.poiseBreaks??0)>=POISE_MAX_BREAKS?"cannot be poise-broken again this spawn":(target.frozenTicks??0)>0?"is kneeling/frozen":`is in poise grace for ${Math.max(0,(target.poiseGraceUntilTick??0)-state.tick)} more tick(s)`}.`,"#FF9800");
    } else if(!target.isBoss&&art.staggerTicks){
      target.frozenTicks=Math.max(target.frozenTicks??0,art.staggerTicks);
      addChat(state,`✨ ${art.name} staggered ${target.name} for ${art.staggerTicks} ticks.`,"#FFD98A");
@@ -2967,13 +3118,24 @@ function applyArtOnLanded(state:GameState,art:SigilArtDef,target:WorldEntity,tot
 export function damagePlayer(state:GameState,dmg:number,source?:WorldEntity|null,label?:string,cap?:number):number{
  const p=state.player,k=ensureKindled(state);
  if(dmg<=0||p.hp<=0) return 0;
- dmg=Math.max(1,Math.round(dmg*difficultyFor(p.difficulty).damageTaken)); if(cap!==undefined)dmg=Math.min(dmg,cap);
- if(state.tick>k.parryArmedTick&&state.tick<=k.parryArmedUntilTick){
+ dmg=Math.max(1,Math.round(dmg*difficultyFor(p.difficulty).damageTaken));
+ // B4: a Hollow Echo hit is capped at a quarter of max HP AFTER the
+ // difficulty multiplier (the spawn-time maxHit cap alone let
+ // Nightmare double it past the printed guarantee).
+ const echoCap=source&&(source as any).hollowEchoTier?Math.max(1,Math.floor(p.maxHp*0.25)):undefined;
+ const effCap=cap!==undefined&&echoCap!==undefined?Math.min(cap,echoCap):(cap??echoCap);
+ if(effCap!==undefined)dmg=Math.min(dmg,effCap);
+ // B8: the arm tick itself is inside the window (panic-tap case).
+ if(state.tick>=k.parryArmedTick&&state.tick<=k.parryArmedUntilTick){
    k.parryArmedUntilTick=-1; k.parryReadyTick=state.tick+PARRY_SUCCESS_COOLDOWN;
    k.kindledUntilTick=state.tick+KINDLED_EXPIRY_TICKS; k.flashUntilMs=Date.now()+450;
    p.specEnergy=Math.min(100,(p.specEnergy??0)+PARRY_SPEC_GAIN);
-   if(source&&!source.isDead){source.frozenTicks=Math.max(source.frozenTicks??0,PARRY_STAGGER_TICKS);
-     if(source.isBoss) gainPoise(state,source,25,true);}
+   if(source&&!source.isDead){
+     // Poise first (B9): gainPoise checks the boss's pre-existing
+     // frozen/grace state; the stagger applied after must not block
+     // this parry's own poise, and grace must block a second break.
+     if(source.isBoss) gainPoise(state,source,25,true);
+     source.frozenTicks=Math.max(source.frozenTicks??0,PARRY_STAGGER_TICKS);}
    addHitMarker(state,p.tileX,p.tileY,0,false,false,"PARRIED","parried");
    addChat(state,`🛡️ PARRIED${label?` ${label}`:""}! Attacker staggered ${PARRY_STAGGER_TICKS} ticks, +${PARRY_SPEC_GAIN}% Special Attack — you are Kindled (+50% next landed hit).`,"#FFD700");
    soundEngine.playKindledStinger("parry"); return 0;
@@ -2990,7 +3152,11 @@ export function gainPoise(state:GameState,target:WorldEntity,gain:number,fromPar
  if(!target.isBoss||target.isDead||target.currentHp<=0) return false;
  if(target.poiseMax===undefined){target.poiseMax=poisePoolFor(target.maxHp);target.poise=0;target.poiseBreaks=0;}
  if((target.poiseBreaks??0)>=POISE_MAX_BREAKS) return false;
- if(!fromParry&&((target.frozenTicks??0)>0||state.tick<(target.poiseGraceUntilTick??0))) return false;
+ // B9: grace/frozen gate every source, parry included — a parry during
+ // the kneel used to force an immediate second break. (fromParry is
+ // kept for call-site clarity; it no longer exempts anything.)
+ void fromParry;
+ if((target.frozenTicks??0)>0||state.tick<(target.poiseGraceUntilTick??0)) return false;
  target.poise=(target.poise??0)+gain; target.lastPoiseTick=state.tick;
  if(target.poise>=target.poiseMax&&target.currentHp>0){
    target.poiseBreaks=(target.poiseBreaks??0)+1;
@@ -3066,7 +3232,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
   }
 
   const baseMaxHit = calcMaxHit(player, target);
-  const maxHit = Math.floor(baseMaxHit * damageMult);
+  const maxHit = art ? artMaxHit(baseMaxHit, art) : Math.floor(baseMaxHit * damageMult);
   const baseHitChance = calcHitChance(player, target);
   const hitChance = Math.min(ART_WEAPON_ACC_CAP, baseHitChance * accuracyMult);
 
@@ -3187,7 +3353,7 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
   const art = consumeArmedArt(state, target);
   if (art) {
     hitChance = Math.min(ART_SPELL_ACC_CAP, hitChance * art.accMult);
-    maxDamage = Math.floor(maxDamage * art.dmgMult);
+    maxDamage = artMaxHit(maxDamage, art);
   }
   let damage = 0;
   const hit = Math.random() < hitChance;
@@ -3306,7 +3472,7 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
   recordBossDefeat(state, npc.type);
   { const rem=onBossDefeated(ensureDeepening(state),npc.type); state.player.deepening=rem.state;
-    if(rem.outcome==="choice-pending") addChat(state,`🪨 ${bossCodexEntry(npc.type)?.name??npc.name} leaves two remnants — choose 1 of 2 in Journal → Deepening. Defeat it again to earn the other.`,"#FFD700");
+    if(rem.outcome==="choice-pending") addChat(state,`🪨 ${bossCodexEntry(npc.type)?.name??npc.name} leaves two remnants — choose 1 of 2 in Journal → Deepening first — only then does defeating it again earn the other (a rematch before choosing earns nothing).`,"#FFD700");
     if(rem.outcome==="earned-other"&&rem.remnant) addChat(state,`🪨 Remnant earned: ${rem.remnant.name} — ${rem.remnant.printed}`,"#FFD700"); }
   // Hunting (companion skill): tracking/quarry knowledge from every kill,
   // paced by the same kills that pace combat/Slayer.
@@ -3335,8 +3501,8 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
       const pts = state.player.slayerTask.pointsReward;
       const xp = state.player.slayerTask.xpReward;
       state.player.slayerPoints += pts;
-      addXp(state.player, "slayer", xp);
-      addChat(state, `🎉 SLAYER TASK COMPLETE: You earned +${pts} Slayer Points and +${xp} Slayer XP!`, "#FFD700");
+      const grantedXp = addXp(state.player, "slayer", xp);
+      addChat(state, `🎉 SLAYER TASK COMPLETE: You earned +${pts} Slayer Points and +${formatXpGrant(grantedXp)} Slayer XP!`, "#FFD700");
       soundEngine.playQuestCompleteFanfare();
       state.player.slayerTask = null;
     } else {
@@ -3383,6 +3549,10 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
     const bonus = hollowEchoBonusCoins(echoTier, state.player.combatLevel ?? 3);
     if (addToInventory(state.player, "coins", bonus)) {
       addChat(state, `👻 The Hollow Echo unravels into ${bonus} bonus coins.`, "#CE93D8");
+    } else {
+      // B11: full bag must not silently eat the printed bonus.
+      dropItemOnGround(state, "coins", bonus, npc.tileX, npc.tileY);
+      addChat(state, `👻 The Hollow Echo unravels into ${bonus} bonus coins — your bag is full, so they drop at your feet.`, "#CE93D8");
     }
     // Victory buys a real window (research): pressure resets and the
     // next 200 ticks are immune, stored as negative gloomTicks.
@@ -3394,6 +3564,9 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
     const bonus = gloomBonusCoins(config.hp);
     if (addToInventory(state.player, "coins", bonus)) {
       addChat(state, `🌑 Gloom-rich kill: +${bonus} bonus coins.`, "#CE93D8");
+    } else {
+      dropItemOnGround(state, "coins", bonus, npc.tileX, npc.tileY);
+      addChat(state, `🌑 Gloom-rich kill: +${bonus} bonus coins — your bag is full, so they drop at your feet.`, "#CE93D8");
     }
     // Fighting through is noticed faster than sneaking (printed).
     if (state.player.sideways?.inGloom && !isGloomSafeZone(state.zoneId)) {
@@ -3441,6 +3614,18 @@ export function setDisplayedTrophy(state: GameState, bossId: string | null): boo
     return false;
   }
   player.displayedTrophy = bossId;
+  // B1 desync: the cottage plinth IS museum trophy slot 1 — keep
+  // hearth.trophySlots[0] in step (moving the trophy off any other
+  // plinth) so journal museum and cottage plinth never disagree.
+  {
+    const hearth = sanitizeHearthState(player.hearth ?? defaultHearthState(), player as any);
+    if (bossId) {
+      const from = hearth.trophySlots.indexOf(bossId);
+      if (from > 0) hearth.trophySlots[from] = null;
+    }
+    hearth.trophySlots[0] = bossId;
+    player.hearth = hearth;
+  }
   if (bossId) {
     const entry = bossCodexEntry(bossId);
     addChat(state, `🏆 ${entry?.trophyName ?? "Trophy"} now stands in your cottage Trophy Hall.`, "#FFD700");
@@ -3460,7 +3645,16 @@ export const QUEST_ITEMS = new Set([
   "fresh_milk",
 ]);
 
+/** True once an Ashen hero has fallen: death is final, in-session too. */
+export function isFallenHero(state: GameState): boolean {
+  return state.player.oathModes?.status === "fallen";
+}
+
 export function handlePlayerDeath(state: GameState) {
+  // A fallen Ashen hero stays fallen. The tick re-calls this while
+  // hp<=0, so without this guard the tick after ashenDeath fell
+  // through to the ordinary respawn and resurrected the hero.
+  if (isFallenHero(state)) { state.player.hp = 0; return; }
   // Sigil Art: armed clears on death (no energy was spent yet); the
   // cooldown keeps ticking and survives the Kindled reset below.
   const artReadyTick=ensureKindled(state).artReadyTick;
@@ -3795,6 +3989,27 @@ export function equipItem(state: GameState, slotIndex: number) {
   recalcCombatLevel(player);
 }
 
+/**
+ * Tutorial equip beat (steps 5-6): Walk equips the forged Bronze Dagger
+ * instead of bypassing the lesson and fighting the rat unarmed. Step 5
+ * always swaps to the dagger (that is the objective text); step 6 only
+ * fills an empty weapon hand, so a deliberate class-weapon choice stands.
+ * Returns true when the dagger ends up equipped by this call.
+ */
+export function equipTutorialDagger(state: GameState): boolean {
+  const player = state.player;
+  const step = player.tutorialStep ?? 0;
+  if (state.zoneId !== "starter_isle" || (step !== 5 && step !== 6)) return false;
+  if (player.equipment.WEAPON === "bronze_dagger") return false;
+  if (step === 6 && player.equipment.WEAPON) return false;
+  const idx = player.inventory.findIndex(s => s?.itemId === "bronze_dagger");
+  if (idx < 0) return false;
+  equipItem(state, idx);
+  if (player.equipment.WEAPON !== "bronze_dagger") return false;
+  addChat(state, "🗡️ Bronze Dagger equipped — now you are ready to fight.", "#63C7B2");
+  return true;
+}
+
 /** One-tap best gear: equip the strongest carried item per slot. Returns slots changed. */
 export function equipBestGear(state: GameState): number {
   const score = (id?: string) => {
@@ -3847,6 +4062,7 @@ export function unequipItem(state: GameState, slot: EquipmentSlot) {
 }
 
 export function consumeItem(state: GameState, slotIndex: number) {
+  if (isFallenHero(state)) return; // food cannot undo an Ashen death
   const player = state.player;
   const slot = player.inventory[slotIndex];
   if (!slot) return;
@@ -3884,7 +4100,7 @@ export function consumeItem(state: GameState, slotIndex: number) {
   if (slot.itemId === "slayer_gem") {
     // Reusable status check, as printed; it used to be eaten for nothing.
     addChat(state, player.slayerTask
-      ? `💎 Slayer bounty: ${player.slayerTask.countRemaining}/${player.slayerTask.totalCount} ${player.slayerTask.monsterName} left (+${player.slayerTask.pointsReward} pts, +${player.slayerTask.xpReward} Slayer XP).`
+      ? `💎 Slayer bounty: ${player.slayerTask.countRemaining}/${player.slayerTask.totalCount} ${player.slayerTask.monsterName} left (+${player.slayerTask.pointsReward} pts, +${formatXpGrant(xpGrantFor(player, player.slayerTask.xpReward))} Slayer XP).`
       : "💎 No active Slayer bounty. Ask Beastwarden Vannor in Brindle for one.", "#E040FB");
     return;
   }
@@ -3936,6 +4152,7 @@ export function consumeItem(state: GameState, slotIndex: number) {
 
 /** Eat the strongest healing food carried, when HP fraction is below `below`. */
 export function eatBestFood(state: GameState, below: number = 0.5): boolean {
+  if (isFallenHero(state)) return false;
   const player = state.player;
   if (player.maxHp <= 0 || player.hp / player.maxHp >= below) return false;
   let bestSlot = -1; let bestHeal = 0;
@@ -4142,9 +4359,9 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
   }
 
   const xpGain = (harvestDef.herbalismXp ?? 15) * patch.harvestQty * 4;
-  addXp(player, "farming", xpGain); noteLedger(state, "harvest_patch");
+  const grantedXp = addXp(player, "farming", xpGain); noteLedger(state, "harvest_patch");
   soundEngine.playFarmingAction();
-  addChat(state, `🌿 You harvested ${patch.harvestQty}x ${harvestDef.name} from the patch! (+${xpGain} Farming XP)`, "#00FF80");
+  addChat(state, `🌿 You harvested ${patch.harvestQty}x ${harvestDef.name} from the patch! (+${formatXpGrant(grantedXp)} Farming XP)`, "#00FF80");
 
   patch.stage = 0;
   patch.seedId = null;
@@ -4170,9 +4387,9 @@ export function cleanHerb(state: GameState, slotIndex: number): boolean {
 
   removeFromInventory(player, slot.itemId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herblore", recipe.xp);
+  const grantedXp = addXp(player, "herblore", recipe.xp);
   soundEngine.playSkillSound("Herbalism");
-  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${recipe.xp} Herblore XP)`, "#4CAF50");
+  addChat(state, `🍃 You cleaned the herb into a ${getItem(recipe.resultId).name}. (+${formatXpGrant(grantedXp)} Herblore XP)`, "#4CAF50");
   return true;
 }
 
@@ -4195,9 +4412,9 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
   removeFromInventory(player, recipe.herbId, 1);
   if (recipe.secondaryId) removeFromInventory(player, recipe.secondaryId, 1);
   addToInventory(player, recipe.resultId, 1);
-  addXp(player, "herblore", recipe.xp);
+  const grantedXp = addXp(player, "herblore", recipe.xp);
   soundEngine.playSkillSound("Herbalism");
-  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${recipe.xp} Herblore XP)`, "#00E5FF");
+  addChat(state, `⚗️ You carefully brewed a ${recipe.name}! (+${formatXpGrant(grantedXp)} Herblore XP)`, "#00E5FF");
   return true;
 }
 
@@ -4231,9 +4448,9 @@ export function burnLog(state: GameState, slotIndex: number): boolean {
   }
   (player as any).firemakingLockUntilTick = state.tick + 3; // 1.8s per log
   removeFromInventory(player, slot.itemId, 1);
-  addXp(player, "firemaking", def.xp);
+  const grantedXp = addXp(player, "firemaking", def.xp);
   soundEngine.playSkillSound("Firemaking");
-  addChat(state, `🔥 You burn the ${getItem(slot.itemId).name}. (+${def.xp} Firemaking XP)`, "#FF9800");
+  addChat(state, `🔥 You burn the ${getItem(slot.itemId).name}. (+${formatXpGrant(grantedXp)} Firemaking XP)`, "#FF9800");
   return true;
 }
 
@@ -4256,9 +4473,9 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
   for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
   if (!addToInventory(player, recipe.outputItemId, recipe.outputQty))
     player.bank[recipe.outputItemId] = (player.bank[recipe.outputItemId] ?? 0) + recipe.outputQty;
-  addXp(player, skill, recipe.xp);
+  const grantedXp = addXp(player, skill, recipe.xp);
   soundEngine.playSkillSound(recipe.skillName);
-  addChat(state, `${recipe.emoji} You made ${recipe.name}. (+${recipe.xp} ${recipe.skillName} XP)`, "#00FF80");
+  addChat(state, `${recipe.emoji} You made ${recipe.name}. (+${formatXpGrant(grantedXp)} ${recipe.skillName} XP)`, "#00FF80");
   return true;
 }
 
@@ -4278,9 +4495,9 @@ export function carveYewBow(state: GameState, slotIndex: number): boolean {
   removeFromInventory(player, "yew_logs", 1);
   if (!addToInventory(player, "unstrung_yew_bow", 1))
     player.bank["unstrung_yew_bow"] = (player.bank["unstrung_yew_bow"] ?? 0) + 1;
-  addXp(player, "fletching", 75);
+  const grantedXp = addXp(player, "fletching", 75);
   soundEngine.playSkillSound("Fletching");
-  addChat(state, "🏹 You carve an Unstrung Yew Shortbow. (+75 Fletching XP) Click it with a Bow String to finish.", "#00FF80");
+  addChat(state, `🏹 You carve an Unstrung Yew Shortbow. (+${formatXpGrant(grantedXp)} Fletching XP) Click it with a Bow String to finish.`, "#00FF80");
   return true;
 }
 
@@ -4570,9 +4787,9 @@ export function buildFurniture(state: GameState, recipeId: string): boolean {
     targetRoom.furniture[recipe.slotName] = recipe.id;
   }
 
-  addXp(player, "construction", recipe.xp);
+  const grantedXp = addXp(player, "construction", recipe.xp);
   soundEngine.playConstructionHammer();
-  addChat(state, `🔨 Built ${recipe.name}! (+${recipe.xp} Construction XP)`, "#00FF80");
+  addChat(state, `🔨 Built ${recipe.name}! (+${formatXpGrant(grantedXp)} Construction XP)`, "#00FF80");
   return true;
 }
 
@@ -4590,10 +4807,10 @@ export function offerBonesAtCottageAltar(state: GameState, boneItemId: string): 
 
   if (!removeFromInventory(player, boneItemId, 1)) return false;
   const bonusXp = Math.floor(boneDef.prayerXp * multiplier);
-  addXp(player, "prayer", bonusXp);
+  const grantedXp = addXp(player, "prayer", bonusXp);
   player.prayer = player.maxPrayer;
   soundEngine.playSkillSound("Prayer");
-  addChat(state, `✨ The gods are pleased with your offering! (+${bonusXp} Prayer XP, Multiplier: x${multiplier})`, "#00E5FF");
+  addChat(state, `✨ The gods are pleased with your offering! (+${formatXpGrant(grantedXp)} Prayer XP, altar Multiplier: x${multiplier})`, "#00E5FF");
   return true;
 }
 
@@ -4634,9 +4851,9 @@ export function sawPlankAtWorkbench(state: GameState, logItemId: string): boolea
 
   removeFromInventory(player, recipe.logId, 1);
   addToInventory(player, recipe.plankId, 1);
-  addXp(player, "construction", recipe.xp);
+  const grantedXp = addXp(player, "construction", recipe.xp);
   soundEngine.playConstructionHammer();
-  addChat(state, `🪚 Crafted 1x ${getItem(recipe.plankId).name} at your Workbench! (+${recipe.xp} Construction XP)`, "#00FF80");
+  addChat(state, `🪚 Crafted 1x ${getItem(recipe.plankId).name} at your Workbench! (+${formatXpGrant(grantedXp)} Construction XP)`, "#00FF80");
   return true;
 }
 
@@ -4862,9 +5079,9 @@ export function doAgilityObstacle(state: GameState, obstacleId: string): boolean
   (player as any).agilityLockUntilTick = state.tick + AGILITY_OBSTACLE_COOLDOWN_TICKS;
   player.tileX = obs.endX;
   player.tileY = obs.endY;
-  addXp(player, "agility", obs.xpAward);
+  const grantedXp = addXp(player, "agility", obs.xpAward);
   soundEngine.playAgilityJump();
-  addChat(state, `🏃 ${obs.actionText}! (+${obs.xpAward} Agility XP)`, "#81D4FA");
+  addChat(state, `🏃 ${obs.actionText}! (+${formatXpGrant(grantedXp)} Agility XP)`, "#81D4FA");
 
   if (obs.lapFinish) {
     completeAgilityLap(state);
@@ -5101,9 +5318,9 @@ export function pickpocketTarget(state: GameState, targetId: string): void {
         addToCollectionLog(state, l.itemId, qty);
       }
     });
-    addXp(player, "thieving", target.xpAward); noteLedger(state, "pickpocket");
+    const grantedXp = addXp(player, "thieving", target.xpAward); noteLedger(state, "pickpocket");
     soundEngine.playLevelUpJingle();
-    addChat(state, `🗡️ Pickpocketed ${target.name}! (+${target.xpAward} Thieving XP)`, "#00FF80");
+    addChat(state, `🗡️ Pickpocketed ${target.name}! (+${formatXpGrant(grantedXp)} Thieving XP)`, "#00FF80");
   } else {
     const failDmg = Math.max(1, Math.round(target.failDamage * difficultyFor(player.difficulty).damageTaken));
     addHitMarker(state, player.tileX, player.tileY, failDmg, false, false, undefined, "player");
@@ -5228,17 +5445,83 @@ export function spendGloomSight(state: GameState, upgradeId: string): boolean {
   if (r.ok) saveGameState(state);
   return r.ok;
 }
-export function autoFillCottageMuseum(state: GameState): void {
+/** Museum changes happen at the cottage, in the waking world (B1:
+ *  auto-fill used to work from inside the Gloom in Deep Emberwilds,
+ *  while Sigil slotting was carefully cottage/shrine-gated). */
+function museumGate(state: GameState): string | null {
+  if (state.zoneId !== "hero_cottage") {
+    return "Arrange your cottage museum while standing in your Hero's Cottage.";
+  }
+  if (state.player.sideways?.inGloom) {
+    return "The Gloom holds you here — step back into the light before arranging your museum.";
+  }
+  return null;
+}
+export function autoFillCottageMuseum(state: GameState): boolean {
+  const gate = museumGate(state);
+  if (gate) { addChat(state, `🏠 ${gate}`, "#FF9800"); return false; }
   const r = autoFillDisplay(state.player.hearth ?? defaultHearthState(), state.player as any);
   state.player.hearth = r.state; state.player.displayedTrophy = r.mirrorDisplayedTrophy;
   addChat(state, `🏠 Cottage museum: ${r.filled} new piece(s) on show.`, "#FFD98A");
   saveGameState(state);
+  return true;
 }
 export function setCottageDisplay(state: GameState, kind: DisplayKind, slot: number, id: string | null): boolean {
+  const gate = museumGate(state);
+  if (gate) { addChat(state, `🏠 ${gate}`, "#FF9800"); return false; }
   const r = setDisplaySlot(state.player.hearth ?? defaultHearthState(), state.player as any, kind, slot, id);
   state.player.hearth = r.state; if (r.ok) state.player.displayedTrophy = r.mirrorDisplayedTrophy ?? null;
   if (!r.ok) addChat(state, `🏠 ${r.reason}`, "#FF9800"); else saveGameState(state);
   return r.ok;
+}
+
+/**
+ * Hearth rest (B1): the printed Comfort perk, as a real action.
+ * Standing in your cottage (waking world), pay the Comfort level's
+ * restCostCoins (refused if short or if no piece is shown yet),
+ * restore HP / Oath Radiance / run energy to full, refill the Oath
+ * Flask only when the level prints flaskRefill (Comfort 8+), clear
+ * the rally pool, and advance the clock as an inn rest does.
+ */
+export function restAtHearth(state: GameState): boolean {
+  const player = state.player;
+  if (state.zoneId !== "hero_cottage") {
+    addChat(state, "🏠 Hearth rest happens at your cottage — stand in your Hero's Cottage first.", "#FF9800");
+    return false;
+  }
+  if (player.sideways?.inGloom) {
+    addChat(state, "🏠 The Gloom holds you here — step back into the light before resting at your hearth.", "#FF9800");
+    return false;
+  }
+  const comfort = cottageComfort(
+    sanitizeHearthState(player.hearth ?? defaultHearthState(), player as any), player as any);
+  const cost = comfort.level.restCostCoins;
+  if (cost === null) {
+    addChat(state, `🏠 No hearth rest yet (Comfort ${comfort.points}/12 · ${comfort.level.name}). Show 1 museum piece to unlock it.`, "#FF9800");
+    return false;
+  }
+  if (cost > 0 && !removeFromInventory(player, "coins", cost)) {
+    addChat(state, `🏠 Hearth rest costs ${cost} coins at Comfort ${comfort.points} (${comfort.level.name}) — you cannot cover it. Nothing was charged.`, "#FF9800");
+    return false;
+  }
+  const hp = Math.max(0, player.maxHp - player.hp);
+  const radiance = Math.max(0, player.maxPrayer - player.prayer);
+  const run = Math.max(0, 100 - player.runEnergy);
+  player.hp = player.maxHp;
+  player.prayer = player.maxPrayer;
+  player.runEnergy = 100;
+  player.frozenTicks = 0;
+  ensureKindled(state).rallyPool = 0;
+  const flaskRefilled = comfort.level.flaskRefill ? refillOathFlask(state) : 0;
+  player.clockOffsetTicks = (player.clockOffsetTicks ?? 0) + 500;
+  soundEngine.playLevelUpJingle();
+  addChat(state, `🏠 You rest at your cottage hearth (Comfort ${comfort.points}/12 · ${comfort.level.name}): +${hp} Hitpoints, +${radiance} Oath Radiance, +${run} Run Energy`
+    + (comfort.level.flaskRefill
+      ? `, Oath Flask refilled (+${flaskRefilled} charges, ${player.oathFlaskCharges}/${flaskMaxFor((player.defeatedBosses ?? []).length)})`
+      : ", Oath Flask not refilled at this Comfort (Comfort 8 refills it)")
+    + (cost > 0 ? ` — ${cost} coins.` : " — free."), "#FFD98A");
+  saveGameState(state);
+  return true;
 }
 
 export function noteQuestDimming(state: GameState): void { state.player.dimming = applyDimmingDeed(state.player.dimming ?? defaultDimmingState(), state.zoneId, "quest_complete").state; }

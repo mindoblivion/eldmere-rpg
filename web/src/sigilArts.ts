@@ -60,7 +60,7 @@ export const artCooldownSeconds = (art: SigilArtDef): number =>
 function printedFor(a: RawArt): string {
   const parts: string[] = [];
   const opening: string[] = [];
-  if (a.dmgMult > 1) opening.push(`deals +${pct(a.dmgMult)}% damage`);
+  if (a.dmgMult > 1) opening.push(`deals +${pct(a.dmgMult)}% damage (at least +1 max hit)`);
   if (a.accMult > 1) {
     opening.push(
       `has +${pct(a.accMult)}% accuracy (hit chance ×${a.accMult}, max ${capPct(ART_WEAPON_ACC_CAP)}%; spells max ${capPct(ART_SPELL_ACC_CAP)}%)`,
@@ -134,6 +134,15 @@ const RAW_ARTS: RawArt[] = [
 export const SIGIL_ARTS: SigilArtDef[] = RAW_ARTS.map(a => ({ ...a, printed: printedFor(a) }));
 
 const BY_ID = new Map(SIGIL_ARTS.map(a => [a.id, a]));
+
+/** Art max hit (B12): floor(base x dmgMult), but a damage art always
+ *  adds at least +1 max hit — at base max hit 1, +25%/+40% floored to
+ *  no bonus at all while still costing energy and cooldown. */
+export function artMaxHit(baseMaxHit: number, art: SigilArtDef): number {
+  const base = Math.max(0, Math.floor(baseMaxHit));
+  if (art.dmgMult <= 1 || base <= 0) return Math.floor(base * art.dmgMult);
+  return Math.max(Math.floor(base * art.dmgMult), base + 1);
+}
 
 export function sigilArtById(id: unknown): SigilArtDef | undefined {
   return typeof id === "string" ? BY_ID.get(id) : undefined;

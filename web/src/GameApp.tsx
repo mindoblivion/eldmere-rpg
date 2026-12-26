@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, armParry, drinkOathFlask, armSigilArt, type GameState, type WorldEntity } from "./engine";
+import { createInitialState, findPath, findPathBeside, recalcCombatLevel, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, armParry, drinkOathFlask, armSigilArt, type GameState, type WorldEntity } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";
@@ -358,6 +358,9 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
           player.skills["magic"].xp = 175;
         }
       }
+      // Class bonus raises a combat skill to 3: recompute now, or the
+      // saved Combat Lv (3) disagrees with the reloaded one (4).
+      recalcCombatLevel(player);
     }
 
     // Save character configuration instantly
@@ -392,7 +395,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       setState(s => {
         s.skillingTargetId = entity.id;
         s.combatTargetId = null;
-        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
       });
       forceUpdate();
       return;
@@ -413,7 +416,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       setState(s => {
         s.combatTargetId = entity.id;
         s.skillingTargetId = null;
-        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
       });
       forceUpdate();
       return;
@@ -423,7 +426,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       setState(s => {
         s.skillingTargetId = entity.id;
         s.combatTargetId = null;
-        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
       });
       forceUpdate();
       return;
@@ -441,7 +444,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       }
       pendingDialogRef.current = entity.id;
       setState(s => {
-        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
         s.combatTargetId = null;
         s.skillingTargetId = null;
       });
@@ -460,7 +463,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       }
       pendingDialogRef.current = entity.id;
       setState(s => {
-        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
         s.combatTargetId = null;
         s.skillingTargetId = null;
       });
@@ -471,7 +474,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       setState(s => {
         s.skillingTargetId = entity.id;
         s.combatTargetId = null;
-        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
       });
       forceUpdate();
       return;
@@ -488,7 +491,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       }
       pendingDialogRef.current = entity.id;
       setState(s => {
-        s.path = findPath(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
+        s.path = findPathBeside(s, s.player.tileX, s.player.tileY, entity.tileX, entity.tileY);
         s.combatTargetId = null;
         s.skillingTargetId = null;
       });
@@ -594,6 +597,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         setActiveTab={setActiveTab}
         settings={settings}
         onSettingsChanged={handleSettingsChanged}
+        onEntityClick={handleEntityClick}
       />
 
       {/* Floating Mobile Virtual Thumbstick */}

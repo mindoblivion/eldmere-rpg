@@ -5,6 +5,7 @@ import { findPath, addChat, readWispNote, tutorialObjectiveEntityId, tutorialObj
 import { wispsInZone, wispAt, wispKindLabel, wispSignature, wispReadCount, WISP_NOTES, WISP_READ_RADIUS, type WispNote } from "./wisps";
 import { DARK_AREAS, LANTERN_SECRETS, CARRIED_RADIUS, PLACED_RADIUS, darkAreaAt, isTileLit, lightLevelAt } from "./lantern";
 import { GLOOM_SECRETS } from "./sideways";
+import { selectBossBarTarget } from "./kindled";
 import { SHRINE_RADIUS, isShrineLit, shrineInZone, shrineLightSource } from "./shrines";
 import { DEPLETION_RESPAWN_TICKS } from "./tick";
 import { getItem } from "./data/items";
@@ -4233,22 +4234,26 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     }
 
     // === PASS 5: Epic Boss Health Bar Overlay ===
-    const bossCandidate = state.entities.find(e => e.isBoss && !e.isDead);
-    // Visual polish: no boss bar in a safe plaza. Show only when targeted,
-    // damaged, or within aggro sight (6 tiles) — novelty when fight starts.
-    const activeBoss = bossCandidate && (state.combatTargetId === bossCandidate.id || bossCandidate.currentHp < bossCandidate.maxHp || Math.max(Math.abs(bossCandidate.tileX-player.tileX),Math.abs(bossCandidate.tileY-player.tileY)) <= 6) ? bossCandidate : undefined;
+    // B2: targeted boss wins, else nearest damaged/nearby boss — never
+    // merely the first boss in entity order (multi-boss zones showed a
+    // stale/wrong bar, poise included). No bar in a safe plaza: show
+    // only when targeted, damaged, or within 6 tiles.
+    const activeBoss = selectBossBarTarget(state.entities, state.combatTargetId, player.tileX, player.tileY);
     if (activeBoss) {
       const barW = Math.min(H <= 420 ? 280 : 320, W * (H <= 420 ? 0.44 : 0.6));
       const barH = H <= 420 ? 10 : 14;
       const barX = (W - barW) / 2;
-      // Low on the screen: at the top it covered the objective banner.
-      const barY = H - (H <= 420 ? 122 : 150);
+      // Low on the screen (at the top it covered the objective banner)
+      // but clear of the HUD belt + Rally chip: at H-122 in landscape
+      // they covered the poise bar/text (B2). Panel height includes
+      // the poise bar AND its label, which used to sit outside it.
+      const barY = H - (H <= 420 ? 196 : 214);
 
       ctx.fillStyle = "rgba(20, 14, 10, 0.95)";
-      ctx.fillRect(barX - 6, barY - 16, barW + 12, barH + 24);
+      ctx.fillRect(barX - 6, barY - 16, barW + 12, barH + 44);
       ctx.strokeStyle = "#FFD700";
       ctx.lineWidth = 1.5;
-      ctx.strokeRect(barX - 6, barY - 16, barW + 12, barH + 24);
+      ctx.strokeRect(barX - 6, barY - 16, barW + 12, barH + 44);
 
       ctx.font = "bold 11px Georgia, serif";
       ctx.fillStyle = "#ECE0C8";
@@ -4280,10 +4285,13 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       // Poise bar (Kindled): labelled, not colour-alone.
       const poiseMax = activeBoss.poiseMax ?? Math.max(12, Math.min(120, Math.round(activeBoss.maxHp * 0.35)));
       const poise = Math.min(poiseMax, activeBoss.poise ?? 0);
-      ctx.fillStyle = "#1A1206"; ctx.fillRect(barX, barY + barH + 3, barW, 7);
-      ctx.fillStyle = "#FFC107"; ctx.fillRect(barX, barY + barH + 3, barW * (poise / poiseMax), 7);
-      ctx.font = "bold 9px system-ui, sans-serif"; ctx.fillStyle = "#FFE082";
-      ctx.fillText((activeBoss.poiseBreaks ?? 0) >= 3 ? "Poise: Unbreakable" : `Poise ${Math.round(poise)}/${poiseMax}`, W / 2, barY + barH + 9);
+      ctx.fillStyle = "#1A1206"; ctx.fillRect(barX, barY + barH + 3, barW, 9);
+      ctx.fillStyle = "#FFC107"; ctx.fillRect(barX, barY + barH + 3, barW * (poise / poiseMax), 9);
+      ctx.font = "bold 10px system-ui, sans-serif"; ctx.fillStyle = "#FFE082";
+      ctx.strokeStyle = "rgba(0,0,0,0.85)"; ctx.lineWidth = 3;
+      const poiseText = (activeBoss.poiseBreaks ?? 0) >= 3 ? "Poise: Unbreakable" : `Poise ${Math.round(poise)}/${poiseMax}`;
+      ctx.strokeText(poiseText, W / 2, barY + barH + 23);
+      ctx.fillText(poiseText, W / 2, barY + barH + 23);
     }
 
     // Time of Day indicator
@@ -4425,8 +4433,10 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     if (tx < 0 || ty < 0 || tx >= state.zone.width || ty >= state.zone.height) return;
     const litHere = isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, tx, ty,
       shrineLightSource(state.player.sideways, state.zoneId));
+    // B5: a lantern shrine stays reachable in the Gloom — resting at a
+    // lit shrine is the printed way to step out of it.
     const entities = litHere ? state.entities.filter(en => !en.isDead && en.tileX === tx && en.tileY === ty
-      && (!state.player.sideways?.inGloom || en.isCombatNpc)) : [];
+      && (!state.player.sideways?.inGloom || en.isCombatNpc || en.type === "lantern_shrine")) : [];
     const items = litHere ? state.groundItems.filter(g => g.tileX === tx && g.tileY === ty) : [];
     // A wisp is a light: readable in the menu even in unlit darkness.
     setTileMenu({ sx, sy, w, h, tx, ty, entities, items, wisp: wispAt(state.zoneId, tx, ty) });
@@ -4523,7 +4533,8 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
         forceUpdate();
         return;
       }
-      if (state.player.sideways?.inGloom && !clickedEntity.isCombatNpc) {
+      if (state.player.sideways?.inGloom && !clickedEntity.isCombatNpc
+          && clickedEntity.type !== "lantern_shrine") {
         setState(s => { addChat(s, "🌑 They are only a shadow here. Step back to talk, trade or gather.", "#CE93D8"); });
         forceUpdate();
         return;

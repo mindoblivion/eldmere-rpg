@@ -16,10 +16,24 @@ export const poiseGainFor=(speed:number,applied:number,spec=false,kindled=false,
 export const flaskMaxFor=(defeated:number)=>defeated>=9?5:defeated>=4?4:FLASK_BASE_CHARGES;
 export const flaskHealFor=(maxHp:number)=>Math.max(5,Math.ceil(maxHp*FLASK_HEAL_FRACTION));
 export const KINDLED_RULES_TEXT=
-`Lantern Parry (F): arm for ${PARRY_WINDOW_TICKS} ticks (${PARRY_WINDOW_WIDE_TICKS} on Wide). A hit landing in the window is negated, the attacker staggers ${PARRY_STAGGER_TICKS} ticks, you gain ${PARRY_SPEC_GAIN}% Special Attack and become Kindled: your next landed hit within ${KINDLED_EXPIRY_TICKS} ticks deals +50% damage. Whiff cooldown ${PARRY_WHIFF_COOLDOWN} ticks; success ${PARRY_SUCCESS_COOLDOWN}. Parry is never required — dodging telegraphs always works. `+
-`Ember Rally: combat damage leaves ember HP for ${RALLY_WINDOW_TICKS} ticks; each landed attack wins back half the pool. `+
-`Poise Break: bosses have a poise bar; break it and they kneel ${POISE_KNEEL_TICKS} ticks and you become Kindled (max ${POISE_MAX_BREAKS} breaks per spawn). `+
-`Oath Flask (Q): ${FLASK_BASE_CHARGES} charges healing 40% of max Hitpoints, refilled by shrine rest, inn rest, cottage bed and waking after death; +1 charge at 4 and 9 distinct Boss Codex bosses defeated. Auto-eat never spends flask charges.`;
+`Lantern Parry (F): the window covers the tick you tap and the following ${PARRY_WINDOW_TICKS} ticks (${PARRY_WINDOW_WIDE_TICKS} on Wide), so a hit landing the tick you tap is negated too. A hit landing in the window is negated, the attacker staggers ${PARRY_STAGGER_TICKS} ticks, you gain ${PARRY_SPEC_GAIN}% Special Attack and become Kindled: your next landed hit within ${KINDLED_EXPIRY_TICKS} ticks deals +50% damage. Whiff cooldown ${PARRY_WHIFF_COOLDOWN} ticks; success ${PARRY_SUCCESS_COOLDOWN}. Parry is never required — dodging telegraphs always works. `+
+`Ember Rally: combat damage leaves ember HP for ${RALLY_WINDOW_TICKS} ticks (pool capped at half your max HP, rounded up); each landed attack wins back half the pool. `+
+`Poise Break: bosses have a poise bar; break it and they kneel ${POISE_KNEEL_TICKS} ticks and you become Kindled (max ${POISE_MAX_BREAKS} breaks per spawn), then ${POISE_GRACE_TICKS} ticks of poise grace in which no poise can be gained — parry included. `+
+`Oath Flask (Q): ${FLASK_BASE_CHARGES} charges healing 40% of max Hitpoints, with a ${FLASK_COOLDOWN_TICKS}-tick cooldown between drinks, refilled by shrine rest, inn rest, cottage hearth rest at Comfort 8 or more, and waking after death; +1 charge at 4 and 9 distinct Boss Codex bosses defeated. Auto-eat never spends flask charges.`;
+
+/** Boss-bar target (B2): the targeted living boss always wins; otherwise
+ *  the nearest living boss that is damaged or within 6 tiles. Never just
+ *  the first boss in entity order (multi-boss zones showed the wrong bar). */
+export function selectBossBarTarget<T extends {id:string;isBoss?:boolean;isDead:boolean;currentHp:number;maxHp:number;tileX:number;tileY:number}>(
+ entities:readonly T[],combatTargetId:string|null|undefined,playerTileX:number,playerTileY:number):T|undefined{
+ const bosses=entities.filter(e=>e.isBoss&&!e.isDead);
+ const targeted=bosses.find(e=>e.id===combatTargetId);
+ if(targeted)return targeted;
+ const dist=(e:T)=>Math.max(Math.abs(e.tileX-playerTileX),Math.abs(e.tileY-playerTileY));
+ return bosses
+  .filter(e=>e.currentHp<e.maxHp||dist(e)<=6)
+  .sort((a,b)=>dist(a)-dist(b))[0];
+}
 
 export type DifficultyId="story"|"oathsworn"|"ashen"|"nightmare";
 export interface Difficulty{id:DifficultyId;name:string;blurb:string;damageTaken:number;damageDealt:number;loot:number;xp:number}
@@ -31,5 +45,5 @@ export const DIFFICULTIES:Difficulty[]=[
 ];
 export const difficultyFor=(id?:string|null):Difficulty=>DIFFICULTIES.find(d=>d.id===id)??DIFFICULTIES[1];
 export const DIFFICULTY_RULES_TEXT="Difficulty (change any time in Settings, even mid-quest; it applies from the next hit): "+
- DIFFICULTIES.map(d=>`${d.name} — damage taken ×${d.damageTaken}, damage dealt ×${d.damageDealt}, kill loot drop chance & coin drops ×${d.loot}, all XP ×${d.xp}`).join("; ")+
+ DIFFICULTIES.map(d=>`${d.name} — damage taken ×${d.damageTaken}, damage dealt ×${d.damageDealt}, non-coin kill loot drop chance ×${d.loot} and coin drop quantity ×${d.loot} (coin chance unchanged, so coins are multiplied once; always-drops and riddle scrolls are unchanged), all XP ×${d.xp}`).join("; ")+
  ". No achievements, quests or endings are locked by difficulty.";

@@ -5,7 +5,7 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, finishRaidAndReward,
   doAgilityObstacle, pickpocketTarget, crossWildernessDitch, offerBonesAtPohAltar,
-  handlePlayerDeath, mitigatePlayerDamage, damagePlayer, ensureKindled, refillOathFlask, eatBestFood, claimLanternSecrets, tickSideways,
+  handlePlayerDeath, isFallenHero, mitigatePlayerDamage, damagePlayer, ensureKindled, refillOathFlask, eatBestFood, claimLanternSecrets, tickSideways,
   markLanternReveal
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
@@ -49,6 +49,8 @@ export function gameTick(state: GameState): string | null {
   lastSeenTick = state.tick;
   // Safety net: any damage path that left the hero at 0 HP resolves as a
   // death here instead of a 0-HP hero who regenerates back to life.
+  // A fallen Ashen hero stays fallen: no tick, regen or respawn.
+  if (isFallenHero(state)) { player.hp = 0; return null; }
   if (player.hp <= 0) { handlePlayerDeath(state); return null; }
 
   // Background music and ambience track management (both are idempotent).
@@ -307,7 +309,8 @@ export function gameTick(state: GameState): string | null {
   const gloomChaserIds: Set<string> | null = player.sideways?.inGloom
     ? new Set(state.entities
         .filter(e => !e.isDead && e.isCombatNpc && e.aggressive
-          && dist(player.tileX, player.tileY, e.tileX, e.tileY) <= Math.max(e.aggroRange, 3))
+          && !(e as any).hollowEchoTier
+          && dist(player.tileX, player.tileY, e.tileX, e.tileY) <= e.aggroRange)
         .sort((a, b) => dist(player.tileX, player.tileY, a.tileX, a.tileY)
           - dist(player.tileX, player.tileY, b.tileX, b.tileY))
         .slice(0, 3).map(e => e.id))
@@ -675,7 +678,13 @@ export function gameTick(state: GameState): string | null {
     const gloomAggroCapped = !!player.sideways?.inGloom && !engaged
       && !(npc as any).hollowEchoTier && gloomChaserIds !== null
       && !gloomChaserIds.has(npc.id);
-    if (player.hp > 0 && !gloomAggroCapped && (engaged || (config.aggressive && d <= (config.aggroRange ?? 3)))) {
+    // B3: chase gate reads the ENTITY's aggressive/aggroRange, not the
+    // config's — applyGloomVariants raises passive creatures to
+    // aggressive/3 in the Gloom (printed "notice you from 3 tiles"),
+    // and expedition scaling writes entity aggroRange too. Config
+    // fields never change, so gloom cows/chickens never noticed you.
+    void config;
+    if (player.hp > 0 && !gloomAggroCapped && (engaged || (npc.aggressive && d <= npc.aggroRange))) {
       if (d > npcRange) {
         // Move toward player. Hollow Echoes move 3 tiles per 4 ticks
         // (research hunter speed: gains on a dawdler, escapable at a run).
