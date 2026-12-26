@@ -461,8 +461,8 @@ check("quests offer 40 quest points", totalQp === 40, `${totalQp}`);
 const topRank = guildRank({ questPoints: 27 } as any);
 check("27 QP is the top rank", topRank.current.title === "Ninth Oathsworn" && topRank.next === null, topRank.current.title);
 
-// Codex: 27 full entries, and unlocks are quiet and idempotent.
-check("codex has 27 entries", CODEX_ENTRIES.length === 27, `${CODEX_ENTRIES.length}`);
+// Codex: 28 full entries (27 + Wisp Notes, Step Sideways lane C), and unlocks are quiet and idempotent.
+check("codex has 28 entries", CODEX_ENTRIES.length === 28, `${CODEX_ENTRIES.length}`);
 check("codex ids are unique", new Set(CODEX_ENTRIES.map(e => e.id)).size === CODEX_ENTRIES.length);
 check("every codex entry has text", CODEX_ENTRIES.every(e => !!e.title && !!e.category && !!e.body));
 const codexState = freshState();

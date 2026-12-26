@@ -187,14 +187,15 @@ check("a11y: HUD toolbar and tab bar are named navigation", HUD.includes('role="
 check("a11y: quest toast is a status live region", HUD.includes('data-hud="toast" role="status"'));
 
 // Dialogs: every Dialogs.tsx window is a labelled modal that takes focus.
-check("a11y: all 20 dialogs are modal dialogs", count(DIALOGS, 'role="dialog"') === 20 && count(DIALOGS, 'aria-modal="true"') === 20,
+check("a11y: all 21 dialogs are modal dialogs", count(DIALOGS, 'role="dialog"') === 21 && count(DIALOGS, 'aria-modal="true"') === 21,
   `${count(DIALOGS, 'role="dialog"')} dialogs`);
-check("a11y: every dialog takes focus on open", count(DIALOGS, "autoFocus") >= 20);
+check("a11y: every dialog takes focus on open", count(DIALOGS, "autoFocus") >= 21);
 for (const label of ["Bank Vault", "Quest Journal", "Bounty Board", "Treasure Album", "Guild Hall & Registrar", "Your Records"]) {
   check(`a11y: dialog labelled "${label}"`, DIALOGS.includes(`aria-label="${label}"`));
 }
 check("a11y: NPC dialog labelled with the NPC name", DIALOGS.includes("aria-label={entity.name}"));
-check("a11y: dialog titles are h2 where shared style is used", count(DIALOGS, "<h2 style={dialogTitle}>") === 7);
+check("a11y: dialog titles are h2 where shared style is used", count(DIALOGS, "<h2 style={dialogTitle}>") === 8);
+check("a11y: shrine dialog labelled with shrine and zone", DIALOGS.includes("lantern shrine in ${shrine.zoneName}"));
 check("a11y: Settings is a labelled modal dialog", SETTINGS.includes('role="dialog" aria-modal="true"') && SETTINGS.includes("<h2"));
 check("a11y: Appearance is a labelled modal dialog", APPEARANCE.includes('role="dialog"') && APPEARANCE.includes('aria-label="Hero Style and Wardrobe"'));
 check("a11y: welcome guide is a labelled modal dialog", HUD.includes('aria-label="Welcome to Eldmere"'));

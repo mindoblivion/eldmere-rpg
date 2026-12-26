@@ -257,7 +257,7 @@ for (const secret of LANTERN_SECRETS) {
     && entry.body.includes(`${CARRIED_RADIUS} tiles`)
     && entry.body.includes(`${MAX_PLACED} lanterns`)
     && entry.body.includes(`${PLACED_RADIUS} tiles`)
-    && entry.body.includes("Four gloom secrets"));
+    && entry.body.includes("Four lantern-gate secrets"));
   const s = fresh();
   talkTutorialNpc(s, "npc_guide");
   const vm = journalViewModel(s);
