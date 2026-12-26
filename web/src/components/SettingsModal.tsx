@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { loadSettings, saveSettings, TEXT_SCALES, type GameSettings } from "../settings";
 import { t, setLanguage } from "../i18n";
+import { DIFFICULTIES } from "../kindled";
 import { deleteSave, hasSaveBackup, loadSaveFromText, restoreSaveBackup, saveHealthText, saveToFile, suspendAutosave } from "../saveSlots";
 import { clearErrorLog, errorLogText, readErrorLog } from "../errorLog";
 
@@ -444,6 +445,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose, onSetting
                   {t("Customize your Eldmere experience.")}
                 </p>
 
+                <div style={{ marginBottom: 12 }}>
+                  <div style={labelStyle}>⚔️ Difficulty (change any time, applies next hit):</div>
+                  <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6, marginTop:6 }}>
+                    {DIFFICULTIES.map(d=>(
+                      <button key={d.id} aria-pressed={settings.difficulty===d.id}
+                        onClick={()=>updateSetting(s=>{s.difficulty=d.id;})}
+                        style={{...buttonStyle,minHeight:52,textAlign:"left",background:settings.difficulty===d.id?"#5A3A12":"#2e251f",borderColor:settings.difficulty===d.id?"#FFEE33":"#5a4a3a"}}>
+                        <b>{d.name}</b><br/><span style={{fontSize:9}}>{d.blurb} Taken ×{d.damageTaken} · Dealt ×{d.damageDealt} · Loot ×{d.loot} · XP ×{d.xp}</span>
+                      </button>))}
+                  </div>
+                  <p style={{fontSize:9,color:"#9E8F80"}}>Nothing is locked by difficulty. Story is relaxed; Nightmare is brutal with double loot/XP.</p>
+                  <div style={{display:"flex",gap:6,flexWrap:"wrap"}}>
+                    <button aria-pressed={settings.parryWindow==="wide"} style={buttonStyle} onClick={()=>updateSetting(s=>{s.parryWindow=s.parryWindow==="wide"?"standard":"wide";})}>🛡️ Parry window: {settings.parryWindow==="wide"?"Wide (3 ticks)":"Standard (2 ticks)"}</button>
+                    <button aria-pressed={settings.haptics} style={buttonStyle} onClick={()=>updateSetting(s=>{s.haptics=!s.haptics;})}>📳 Haptics: {settings.haptics?"ON":"OFF"}</button>
+                  </div>
+                </div>
                 <div style={{ ...controlRowStyle, marginBottom: 10 }}>
                   <div style={labelStyle}>{t("Auto-eat:")}</div>
                   <div style={{ display: "flex", gap: 6 }}>
