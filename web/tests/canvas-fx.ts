@@ -8,6 +8,8 @@ import {
   telegraphCue, drawTelegraphPattern,
   darkenColour, lightenColour, parseColour, groundCachePlan, staticTileLists,
   GROUND_CACHE_MARGIN_CSS,
+  lanternFlicker, drawLanternLight, drawRevealSparkle,
+  lanternRevealProgress, LANTERN_REVEAL_MS,
 } from "../src/canvasFx";
 
 let failures = 0;
@@ -213,6 +215,89 @@ check("indoor day paints no atmosphere", s.calls.length === 0);
     JSON.stringify(lists.animated.map(t => t.type)) === '["WATER","LAVA"]');
   check("elevated list = wall + fence in scan order",
     JSON.stringify(lists.elevated.map(t => t.type)) === '["WALL_STONE","FENCE"]');
+}
+
+
+// Lantern light: bounded flame flicker, frozen under reduced motion,
+// one additive fill per lantern, reveal sparkle gated by progress/quality.
+{
+  let flickOk = true; const seenF = new Set<string>();
+  for (let t = 0; t < 20000; t += 61) {
+    const f = lanternFlicker(t, 3.7);
+    if (f < 0.78 || f > 1) flickOk = false;
+    seenF.add(f.toFixed(3));
+  }
+  check("lanternFlicker within [0.78, 1] and actually varies", flickOk && seenF.size > 20,
+    `${seenF.size} distinct values`);
+  check("lanternFlicker frozen when reduced",
+    lanternFlicker(0, 1, true) === lanternFlicker(99999, 1, true));
+  check("two lantern seeds do not flicker in sync",
+    [0, 500, 1000, 1500].some(t => lanternFlicker(t, 1) !== lanternFlicker(t, 9)));
+  // No strobing: adjacent 16ms frames never jump more than 0.05.
+  let maxJump = 0;
+  for (let t = 0; t < 10000; t += 16) {
+    maxJump = Math.max(maxJump, Math.abs(lanternFlicker(t + 16, 2) - lanternFlicker(t, 2)));
+  }
+  check("lanternFlicker never strobes (frame jump <= 0.05)", maxJump <= 0.05, maxJump.toFixed(3));
+
+  let ls = stubCtx();
+  const used = drawLanternLight(ls.ctx, 100, 100, 120, 1000, 3.7);
+  check("lantern light = 1 additive fill, state restored, returns flicker",
+    fills(ls.calls) === 1 && ls.calls.includes("save") &&
+    ls.calls[ls.calls.length - 1] === "restore" && used === lanternFlicker(1000, 3.7));
+  ls = stubCtx();
+  check("lantern light still drawn frozen under reduced motion",
+    drawLanternLight(ls.ctx, 0, 0, 80, 5000, 1, true) === lanternFlicker(0, 1, true) &&
+    fills(ls.calls) === 1);
+
+  check("reveal progress clamps 0..1 over LANTERN_REVEAL_MS",
+    lanternRevealProgress(1000, 1000) === 0 &&
+    lanternRevealProgress(1000, 1000 + LANTERN_REVEAL_MS / 2) === 0.5 &&
+    lanternRevealProgress(1000, 99999) === 1 &&
+    lanternRevealProgress(Number.NaN, 0) === 1);
+  let rs = stubCtx();
+  check("reveal sparkle: 12 sparkles + ring mid-reveal",
+    drawRevealSparkle(rs.ctx, 100, 100, 120, 0.5, 4, "high") === 12 &&
+    fills(rs.calls) === 12 && rs.calls.includes("stroke") &&
+    rs.calls[rs.calls.length - 1] === "restore");
+  rs = stubCtx();
+  check("reveal sparkle: low quality keeps ring, 4 sparkles",
+    drawRevealSparkle(rs.ctx, 100, 100, 120, 0.5, 4, "low") === 4 && fills(rs.calls) === 4);
+  rs = stubCtx();
+  check("reveal sparkle draws nothing before/after the reveal",
+    drawRevealSparkle(rs.ctx, 0, 0, 80, 0, 4, "high") === 0 &&
+    drawRevealSparkle(rs.ctx, 0, 0, 80, 1, 4, "high") === 0 && rs.calls.length === 0);
+  // Reduced motion: same geometry at any progress (nothing moves).
+  const geo = (prog: number) => {
+    const pts: number[] = [];
+    const ctx: any = {
+      save: () => {}, restore: () => {}, beginPath: () => {}, closePath: () => {},
+      moveTo: (x: number, y: number) => pts.push(x, y),
+      lineTo: (x: number, y: number) => pts.push(x, y),
+      ellipse: (x: number, y: number, rx: number, ry: number) => pts.push(x, y, rx, ry),
+      fill: () => {}, stroke: () => {},
+      fillStyle: "", strokeStyle: "", lineWidth: 1, globalCompositeOperation: "",
+    };
+    drawRevealSparkle(ctx, 100, 100, 120, prog, 4, "high", true);
+    return pts.map(n => n.toFixed(3)).join(",");
+  };
+  check("reveal sparkle geometry frozen under reduced motion", geo(0.1) === geo(0.9));
+  check("reveal sparkle geometry moves without reduced motion", (() => {
+    const pts = (prog: number) => {
+      const out: number[] = [];
+      const ctx: any = {
+        save: () => {}, restore: () => {}, beginPath: () => {}, closePath: () => {},
+        moveTo: (x: number, y: number) => out.push(x, y),
+        lineTo: (x: number, y: number) => out.push(x, y),
+        ellipse: (x: number, y: number, rx: number) => out.push(rx),
+        fill: () => {}, stroke: () => {},
+        fillStyle: "", strokeStyle: "", lineWidth: 1, globalCompositeOperation: "",
+      };
+      drawRevealSparkle(ctx, 100, 100, 120, prog, 4, "high");
+      return out.map(n => n.toFixed(2)).join(",");
+    };
+    return pts(0.2) !== pts(0.8);
+  })());
 }
 
 console.log(failures === 0 ? "\nCanvas-FX checks passed." : `\n${failures} check(s) failed.`);

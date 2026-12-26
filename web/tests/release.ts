@@ -284,5 +284,16 @@ check("changelog lines fit the More drawer",
     e.lines.every(l => l.length <= 80)),
   `newest ${CHANGELOG[0]?.version} has ${CHANGELOG[0]?.lines.length} lines`);
 
+// Lantern mechanic (Dec 26 2026): the listing may claim only what the
+// game ships — a carried lantern, set down for light in dark places,
+// relit when it goes out. No fuel, upgrades or lantern combat exist,
+// so those words must not creep into the page.
+check("listing states the lantern mechanic as shipped",
+  /carry a lantern/i.test(LISTING) && /set it down/i.test(LISTING) &&
+  /relight/i.test(LISTING) && /dark/i.test(LISTING));
+check("listing makes no unshipped lantern claim",
+  !/lantern (fuel|oil|upgrades?|weapon|damage)/i.test(LISTING) &&
+  !/upgrade (your|the) lantern/i.test(LISTING));
+
 console.log(failures === 0 ? "\nRelease gate passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

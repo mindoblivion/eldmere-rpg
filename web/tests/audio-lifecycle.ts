@@ -1,5 +1,5 @@
 import { strict as assert } from "node:assert";
-import { canInitializeAudio, canPlayAudio, clampAudioVolume, shouldInitializeAudioOnResume } from "../src/audio";
+import { canInitializeAudio, canPlayAudio, clampAudioVolume, shouldInitializeAudioOnResume, LANTERN_RELIGHT_NOTES, LANTERN_PLACE_NOTES } from "../src/audio";
 
 assert.equal(canPlayAudio(false, false), true, "normal foreground audio should play");
 assert.equal(canPlayAudio(true, false), false, "mute must suppress audio");
@@ -31,3 +31,17 @@ assert.equal(shouldInitializeAudioOnResume(false, false), false, "manually stopp
 assert.equal(shouldInitializeAudioOnResume(true, true), false, "muted music does not initialize on resume");
 
 console.log("Lazy audio resume initialization gate: 3 assertions passed");
+
+// Lantern stinger data: short, quiet, and scheduled only through the
+// canPlayAudio gate above (playLanternStinger -> blip), so mute / zero
+// SFX volume / backgrounding silence it like every other one-shot.
+for (const [name, notes] of [["relight", LANTERN_RELIGHT_NOTES], ["place", LANTERN_PLACE_NOTES]] as const) {
+  const end = Math.max(...notes.map(n => n.delay + n.dur));
+  assert.ok(end <= 1, `lantern ${name} stinger ends within 1s (got ${end.toFixed(2)}s)`);
+  assert.ok(notes.every(n => n.vol > 0 && n.vol <= 0.2), `lantern ${name} stays quiet (vol <= 0.2)`);
+  assert.ok(notes.every(n => Number.isFinite(n.f0) && n.f0 > 0 && n.delay >= 0),
+    `lantern ${name} notes are well-formed`);
+}
+assert.ok(LANTERN_RELIGHT_NOTES.length > LANTERN_PLACE_NOTES.length,
+  "relight is the fuller stinger, placing is a tap");
+console.log("Lantern stinger shape: 7 assertions passed");
