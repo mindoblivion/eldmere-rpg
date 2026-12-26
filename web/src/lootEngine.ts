@@ -6,6 +6,7 @@ import { getItem, ITEMS } from "./data/items";
 import { addChat, addToInventory, removeFromInventory } from "./engine";
 import { soundEngine } from "./audio";
 import { difficultyFor } from "./kindled";
+import { scaledCoinQty } from "./oathModes";
 
 export function isCasketItem(itemId: string): boolean {
   return itemId.includes("casket") || itemId.includes("chest_reward");
@@ -104,7 +105,7 @@ export function rollAndDropKillLoot(state: GameState, npcType: string, tileX: nu
   for (const drop of config.dropTable) {
     if (Math.random() <= Math.min(1, drop.chance * difficultyFor(state.player.difficulty).loot)) {
       let qty = Math.floor(Math.random() * (drop.qtyMax - drop.qtyMin + 1)) + drop.qtyMin;
-      if (drop.itemId === "coins") qty = Math.ceil(qty * difficultyFor(state.player.difficulty).loot);
+      if (drop.itemId === "coins") qty = scaledCoinQty(Math.ceil(qty * difficultyFor(state.player.difficulty).loot), state.player.oathModes?.cycle ?? 0);
       dropItemOnGround(state, drop.itemId, qty, tileX, tileY);
 
       if (drop.isRare) {

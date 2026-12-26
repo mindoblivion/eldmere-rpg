@@ -6,8 +6,13 @@ import {
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
   finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, summonPet, interactPet,
   createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice, pickpocketTarget,
-  relightShrine, restAtShrine, travelToShrine, setRespawnShrine, shrineBlocker
+  relightShrine, restAtShrine, travelToShrine, setRespawnShrine, shrineBlocker,
+  abandonRun, chooseBossRemnant, setRemnantAttuned, claimLedgerPerk, ledgerSnapshot,
+  swearSecondOath, startExpeditionRun
 } from "./engine";
+import { defaultDeepening, DEEPENING_RULES_TEXT, deepeningSummaryLines, remnantChoiceLines, remnantsForBoss, remnantById, expeditionKeyLines, EXPEDITIONS, type ExpeditionId } from "./deepening";
+import { defaultOathModes, oathSummary, badgeView, canEnterSecondOath, SECOND_OATH_RULES_TEXT, canUseGrandMarket, marketRefusalText, IRON_RULES_TEXT } from "./oathModes";
+import { defaultLedgerState, ledgerViewModel } from "./ledgers";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
@@ -624,8 +629,8 @@ export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forc
   );
 };
 
-export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" | "codex" }> = ({ state, setState, forceUpdate, onClose, initialTab }) => {
-  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles">(initialTab ?? "quests");
+export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" | "codex" | "deepening" | "ledgers" }> = ({ state, setState, forceUpdate, onClose, initialTab }) => {
+  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles" | "deepening" | "ledgers">(initialTab ?? "quests");
   const vm = journalViewModel(state);
   const act = (fn: (s: GameState) => void) => { setState(fn); forceUpdate(); };
   const statusColor = (st: string) =>
@@ -690,9 +695,9 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 6, flexWrap: "wrap" }}>
-          {(["quests", "codex", "factions", "titles"] as const).map(tabKey => (
-            <button key={tabKey} aria-pressed={tab === tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
-              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
+          {(["quests", "codex", "deepening", "ledgers", "factions", "titles"] as const).map(tabKey => (
+            <button key={tabKey} aria-pressed={tab === tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "deepening" ? t("Expedition keys, boss remnants and your oath") : tabKey === "ledgers" ? t("Region diaries: tasks, tiers and printed perks") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
+              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "deepening" ? t("🗝️ Deepening") : tabKey === "ledgers" ? t("📒 Ledgers") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
             </button>
           ))}
         </div>
@@ -780,7 +785,73 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               {unlocked && <div style={{ color: "#CCC", fontSize: 10.5, marginTop: 4, lineHeight: 1.5 }}>{entry.body}</div>}
             </div>
           ))}
-          {tab === "factions" && (
+                    {tab === "deepening" && (() => {
+            const d = state.player.deepening ?? defaultDeepening();
+            const oath = state.player.oathModes ?? defaultOathModes();
+            const gate = canEnterSecondOath(oath, isQuestDone(state.player, "act5_the_ninth_oath"));
+            return (<>
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>🗝️ {t("The Deepening")}</div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, whiteSpace: "pre-line", marginBottom: 7 }}>{DEEPENING_RULES_TEXT}</div>
+              {deepeningSummaryLines(d).map((l, i) => <div key={i} style={{ color: "#ECD3A0", fontSize: 10, lineHeight: 1.5 }}>{l}</div>)}
+              {d.activeRun && <button style={{ ...tabBtn, minHeight: 44, marginTop: 6 }} onClick={() => act(s => { abandonRun(s); })}>🗝️ {t("Abandon run (key unchanged)")}</button>}
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>🪨 {t("Boss Remnants")} ({d.remnantsOwned.length}/26 · {t("attuned")} {d.remnantsAttuned.length}/3)</div>
+              {d.pendingRemnantChoices.map(bossId => (
+                <div key={bossId} style={cardStyle}>
+                  {remnantChoiceLines(bossId).map((l, i) => <div key={i} style={{ color: "#DDD", fontSize: 10, lineHeight: 1.5 }}>{l}</div>)}
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 }}>
+                    {remnantsForBoss(bossId).map(r => (
+                      <button key={r.id} style={{ ...tabBtn, minHeight: 44, flex: 1 }} onClick={() => act(s => { chooseBossRemnant(s, bossId, r.id); })}>🪨 {r.name}</button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+              {d.remnantsOwned.map(id => { const r = remnantById(id); if (!r) return null; const on = d.remnantsAttuned.includes(id); return (
+                <div key={id} style={{ ...cardStyle, display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                  <span style={{ color: "#DDD", fontSize: 10, lineHeight: 1.45 }}>🪨 <b>{r.name}</b> — {r.printed}</span>
+                  <button style={{ ...tabBtn, minHeight: 44, color: on ? "#8FBC6A" : "#E0A458" }} onClick={() => act(s => { setRemnantAttuned(s, id, !on); })}>{on ? t("Attuned ✓") : t("Attune")}</button>
+                </div>); })}
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "10px 0 6px" }}>🏮 {t("Your Oath")}</div>
+              <div style={{ color: "#ECD3A0", fontSize: 10.5, lineHeight: 1.5 }}>{oathSummary(oath)}</div>
+              <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "6px 0" }}>
+                {badgeView(oath).map(b => <span key={b.id} title={`${b.name} — ${b.description}`} style={{ ...statusPill(b.earned ? "#4CAF50" : "#555"), opacity: b.earned ? 1 : 0.55 }}>{b.emoji} {b.name}</span>)}
+              </div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, whiteSpace: "pre-line" }}>{SECOND_OATH_RULES_TEXT}</div>
+              {gate.ok ? (
+                <button style={{ ...tabBtn, minHeight: 44, marginTop: 8, color: "#FFD700" }} onClick={() => { if (window.confirm(t("Swear the Second Oath? Story resets, you keep hero/skills/gear/collections, creatures grow stronger. Your pre-oath hero is kept as the restore backup (export first for a permanent copy)."))) act(s => { const r = swearSecondOath(s); if (!r.ok) window.alert(r.message); }); }}>🏮 {t("Swear the Second Oath")}</button>
+              ) : <div style={{ color: "#888", fontSize: 9.5, marginTop: 6 }}>🔒 {(gate as any).message}</div>}
+            </>);
+          })()}
+          {tab === "ledgers" && (() => {
+            const vmL = ledgerViewModel(ledgerSnapshot(state) as any, state.player.ledgers ?? defaultLedgerState());
+            return (<>
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>📒 {t("Lantern Ledgers")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>{vmL.tasksDone}/{vmL.tasksTotal}</span></div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, marginBottom: 7 }}>{vmL.rules}</div>
+              {vmL.regions.map(region => (
+                <div key={region.region.id} style={cardStyle}>
+                  <div style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{region.region.emoji} {region.region.name} <span style={{ color: "#8FBC6A", fontSize: 9.5 }}>{region.doneCount}/{region.totalCount}</span>{region.here ? <span style={{ color: "#FFD700", fontSize: 9.5 }}> 📍 {t("You are here")}</span> : null}</div>
+                  <div style={{ color: "#888", fontSize: 9 }}>{region.region.zoneNames.join(" · ")}</div>
+                  <div style={{ color: "#AAA", fontSize: 9.5, margin: "2px 0 4px" }}>{region.region.blurb}</div>
+                  {region.tiers.map(tier => (
+                    <div key={tier.tier} style={{ marginTop: 5 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                        <span style={{ color: "#ECD3A0", fontSize: 10, fontWeight: "bold" }}>{tier.label} · {tier.doneCount}/{tier.totalCount}</span>
+                        <span style={statusPill(tier.claimed ? "#4CAF50" : tier.claimable ? "#FFD700" : "#FF9800")}>{tier.claimed ? t("Claimed") : tier.claimable ? t("Ready to claim") : t("In Progress")}</span>
+                      </div>
+                      {tier.tasks.map(({ task, done, current, target }) => (
+                        <div key={task.id} style={{ color: done ? "#8FBC6A" : "#DDD", fontSize: 9.5, lineHeight: 1.45 }}>
+                          {done ? "✅" : "⬜"} {task.text}{target > 1 ? ` (${current}/${target})` : ""}
+                          {!done && <span style={{ color: "#888" }}> — 🧭 {task.where}</span>}
+                        </div>
+                      ))}
+                      <div style={{ color: "#E0A458", fontSize: 9.5, marginTop: 2 }}>🎁 {tier.perkText}</div>
+                      {tier.claimable && <button style={{ ...tabBtn, minHeight: 44, marginTop: 4 }} onClick={() => act(s => { claimLedgerPerk(s, region.region.id, tier.tier); })}>📒 {t("Claim")} {tier.label} {t("perk")}</button>}
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </>);
+          })()}
+{tab === "factions" && (
             <>
               {/* The nine lanterns (Lane B): derived from hand-ins, so this
                   list, Brindle's lamps and the cottage pair always agree. */}
@@ -1877,7 +1948,25 @@ export const HouseBuilderDialog: React.FC<DialogProps & { initialTab?: "rooms" |
   );
 };
 
+export const DepthPicker: React.FC<{ state: GameState; id: ExpeditionId; depth: number; setDepth: (n: number) => void }> = ({ state, id, depth, setDepth }) => {
+  const d = state.player.deepening ?? defaultDeepening();
+  const key = d.expeditions[id]?.keyDepth ?? 1;
+  return (
+    <div style={{ background: "#141021", padding: 8, borderRadius: 6, border: "1px solid #7B1FA2" }}>
+      <div style={{ color: "#E0A458", fontSize: 10, fontWeight: "bold" }}>🗝️ {t("Deepening Key")} — {t("Depth")} {depth} / {key}</div>
+      <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "6px 0" }}>
+        {Array.from({ length: key }, (_, i) => i + 1).map(n => (
+          <button key={n} aria-pressed={depth === n} onClick={() => setDepth(n)} style={{ ...(depth === n ? activeTabBtn : tabBtn), minWidth: 44, minHeight: 44 }}>{n}</button>
+        ))}
+      </div>
+      {expeditionKeyLines(d, id, depth).map((l, i) => <div key={i} style={{ color: "#DDD", fontSize: 9.5, lineHeight: 1.5 }}>{l}</div>)}
+      {d.activeRun && <div style={{ color: "#FF9800", fontSize: 9.5, marginTop: 4 }}>🗝️ {t("A run is already open — finish or abandon it in Journal → Deepening.")}</div>}
+    </div>
+  );
+};
+
 export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
+  const [depth, setDepth] = useState(() => (state.player.deepening ?? defaultDeepening()).expeditions.chambers_of_the_deep.keyDepth);
   const raid = state.player.raidState;
   const isRaiding = !!(raid && raid.active);
 
@@ -1894,6 +1983,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
             {t("The 🐉 CoX raid: fight through 3 boss chambers deep in the Mount Quillmere ruins, then claim the spoils chest. Boss tactics are in Journal → 🏆 Boss Codex.")}
           </p>
 
+          {!isRaiding && <DepthPicker state={state} id="chambers_of_the_deep" depth={depth} setDepth={setDepth} />}
           <div style={{ background: "#120D1A", padding: 8, borderRadius: 4, border: "1px solid #7B1FA2" }}>
             <div style={{ color: "#E0A458", fontSize: 9, fontWeight: "bold", marginBottom: 4 }}>🏰 Chamber Progression:</div>
             <div style={{ color: isRaiding && raid?.currentRoom === 1 ? "#63C7B2" : "#AAA", fontSize: 9 }}>
@@ -1936,7 +2026,7 @@ export const ExpeditionDialog: React.FC<DialogProps> = ({ state, setState, force
             <button
               onClick={() => {
                 onClose();
-                setState(s => { startRaid(s); });
+                setState(s => { if (startExpeditionRun(s, "chambers_of_the_deep", depth)) startRaid(s); });
                 forceUpdate();
               }}
               style={{ ...buyBtn, padding: "8px 0", textAlign: "center", background: "linear-gradient(180deg, #7B1FA2 0%, #4A148C 100%)" }}
@@ -2298,6 +2388,7 @@ export const GuildHallDialog: React.FC<DialogProps> = ({ state, setState, forceU
 
 // === Sunken Crypts Dialog ===
 export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
+  const [depth, setDepth] = useState(() => (state.player.deepening ?? defaultDeepening()).expeditions.sunken_crypts.keyDepth);
   const bs = state.player.cryptState;
 
   return (
@@ -2312,6 +2403,8 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
             <span style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold" }}>{t("Defeat the six Crypt Wardens!")}</span>
             <span style={{ color: "#AAA", fontSize: 9 }}>{t("Total Crypt Chests Looted:")} {bs.chestsLooted}</span>
           </div>
+          <DepthPicker state={state} id="sunken_crypts" depth={depth} setDepth={setDepth} />
+          <button onClick={() => { setState(s => { startExpeditionRun(s, "sunken_crypts", depth); }); forceUpdate(); }} style={{ ...tabBtn, minHeight: 44 }}>🗝️ {t("Open Depth")} {depth} {t("run")}</button>
 
           <button
             onClick={() => {
@@ -2330,6 +2423,7 @@ export const SunkenCryptsDialog: React.FC<DialogProps> = ({ state, setState, for
 
 // === Theatre of Thorns Dialog ===
 export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
+  const [depth, setDepth] = useState(() => (state.player.deepening ?? defaultDeepening()).expeditions.theatre_of_thorns.keyDepth);
   return (
     <div style={overlayStyle}>
       <div role="dialog" aria-modal="true" aria-label="Theatre of Thorns Expedition" tabIndex={-1} autoFocus style={{ ...dialogStyle, width: "min(94vw, 380px)" }}>
@@ -2342,6 +2436,8 @@ export const ThornsRaidDialog: React.FC<DialogProps> = ({ state, setState, force
             <span style={{ color: "#E53935", fontSize: 11, fontWeight: "bold" }}>Verza Thorne's Sanguine Chamber</span>
             <span style={{ color: "#AAA", fontSize: 9 }}>Face the Thorn Matron, Bramble Hulk, Sothren, and Verza Thorne for Scythe of Thorne & Sanguine Staff!</span>
           </div>
+          <DepthPicker state={state} id="theatre_of_thorns" depth={depth} setDepth={setDepth} />
+          <button onClick={() => { setState(s => { startExpeditionRun(s, "theatre_of_thorns", depth); }); forceUpdate(); }} style={{ ...tabBtn, minHeight: 44 }}>🗝️ {t("Open Depth")} {depth} {t("run (then enter / re-enter the Theatre)")}</button>
 
           <button
             onClick={() => {

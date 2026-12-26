@@ -10,7 +10,8 @@ import { LevelUpCelebration } from "./components/LevelUpCelebration";
 import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, saveSettings, type GameSettings } from "./settings";
 import { hasValidSave } from "./saveSlots";
-import { getNewHeroStartupChoices, type StartupAppearance } from "./startupCharacter";
+import { getNewHeroStartupChoices, type StartupAppearance, type OathMode } from "./startupCharacter";
+import { defaultOathModes, clampDifficultyForMode } from "./oathModes";
 import { soundEngine, applyAudioSettings } from "./audio";
 import { stopNpcVoice } from "./npcVoice";
 import { shouldResumeAfterVisibilityChange } from "./visibilityLifecycle";
@@ -21,6 +22,7 @@ export interface GameAppProps {
   characterClass: string;
   characterEmoji: string;
   appearance?: StartupAppearance;
+  oathMode?: OathMode;
 }
 
 // Desktop walking keys: WASD and the arrow keys. One direction per key, so a
@@ -42,7 +44,7 @@ const KEY_REPEAT_MS = 180;
 // Lazy-loaded behind the startup screen (see App.tsx): the engine, HUD,
 // dialogs, story/loot data and audio all live in this chunk, so the title
 // screen only parses React + StartupScreen. Save keys are unchanged.
-export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, characterEmoji, appearance }) => {
+export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, characterEmoji, appearance, oathMode }) => {
   const [settings, setSettings] = useState<GameSettings>(loadSettings());
   
   const stateRef = useRef<GameState>(createInitialState());
@@ -322,12 +324,15 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
       characterClass,
       emoji: characterEmoji,
       appearance,
+      oathMode,
     });
     if (newHeroChoices) {
       player.name = newHeroChoices.name;
       player.class = newHeroChoices.characterClass;
       player.emoji = newHeroChoices.emoji;
       player.appearance = { ...newHeroChoices.appearance };
+      player.oathModes = defaultOathModes(newHeroChoices.oathMode, Date.now());
+      if (newHeroChoices.oathMode === "ashen") player.difficulty = clampDifficultyForMode("ashen", player.difficulty) as typeof player.difficulty;
       if (newHeroChoices.characterClass === "Warrior") {
         addToInventory(player, "bronze_scimitar", 1);
         addToInventory(player, "bronze_kite_shield", 1);

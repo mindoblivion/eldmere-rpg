@@ -1,6 +1,7 @@
 // Character Stats & Combat Attribute System for Eldmere: The Ninth Oath
 import type { PlayerState } from "./engine";
 import { getItem } from "./data/items";
+import { defaultDeepening, remnantBonuses } from "./deepening";
 
 export interface CombatStats {
   attackPower: number;
@@ -250,6 +251,14 @@ export function deriveStats(player: PlayerState): CombatStats {
     critChance += 0.02;
   }
   radianceRegen += cottage.radianceBonus;
+  const rem = remnantBonuses((player as any).deepening ?? defaultDeepening());
+  attackPower += rem.attackPower; armorDefense += rem.armorDefense;
+  critChance += rem.critChance; critMultiplier += rem.critMultiplier;
+  damageReduction = Math.min(0.70, damageReduction + rem.damageReduction);
+  dodgeChance = Math.min(0.40, dodgeChance + rem.dodgeChance);
+  radianceRegen += rem.radianceRegen;
+  resistances.fire = Math.min(0.85, resistances.fire + rem.fireResist);
+  resistances.void = Math.min(0.85, resistances.void + rem.voidResist);
 
   return {
     attackPower,
@@ -262,7 +271,7 @@ export function deriveStats(player: PlayerState): CombatStats {
     damageReduction: Math.min(0.70, damageReduction),
     dodgeChance: Math.min(0.40, dodgeChance),
     radianceRegen,
-    xpBonus,
+    xpBonus: Math.min(0.25, xpBonus + rem.xpBonus),
     resistances,
   };
 }

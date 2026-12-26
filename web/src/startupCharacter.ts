@@ -6,7 +6,10 @@ export interface StartupAppearance {
   trimColor: string;
 }
 
+import { isOathMode, type OathMode } from "./oathModes";
+export type { OathMode };
 export interface NewHeroStartupChoices {
+  oathMode: OathMode;
   name: string;
   characterClass: string;
   emoji: string;
@@ -43,10 +46,11 @@ export function sanitizeStartupAppearance(v: Partial<StartupAppearance> | undefi
  */
 export function getNewHeroStartupChoices(
   hasExistingSave: boolean,
-  requested: { name?: string; characterClass?: string; emoji?: string; appearance?: Partial<StartupAppearance> },
+  requested: { name?: string; characterClass?: string; emoji?: string; appearance?: Partial<StartupAppearance>; oathMode?: string },
 ): NewHeroStartupChoices | null {
   if (hasExistingSave) return null;
   return {
+    oathMode: isOathMode(requested.oathMode) ? requested.oathMode : "standard",
     name: requested.name?.trim() || "Adventurer",
     characterClass: requested.characterClass || "Wizard",
     emoji: requested.emoji || "🧙‍♂️",

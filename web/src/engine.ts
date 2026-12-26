@@ -13,7 +13,7 @@ import {
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
-import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave, unlockCodex } from "./storyEngine";
+import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave, unlockCodex, storyComplete, factionRepFor } from "./storyEngine";
 import {
   defaultLanternState, gloomGateAt, secretsRevealedBy, tileDist,
   LANTERN_SECRETS, SECRET_IDS, MAX_PLACED, PLACED_RADIUS,
@@ -46,9 +46,15 @@ import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem,
 import { sanitizeDailyOathFields } from "./dailyOath";
 import { freshKindled, poisePoolFor, poiseGainFor, flaskMaxFor, flaskHealFor, PARRY_WINDOW_TICKS, PARRY_WINDOW_WIDE_TICKS, PARRY_WHIFF_COOLDOWN, PARRY_SUCCESS_COOLDOWN, PARRY_STAGGER_TICKS, PARRY_SPEC_GAIN, KINDLED_BONUS, KINDLED_EXPIRY_TICKS, RALLY_WINDOW_TICKS, POISE_KNEEL_TICKS, POISE_GRACE_TICKS, POISE_MAX_BREAKS, FLASK_COOLDOWN_TICKS, type KindledState, difficultyFor, DIFFICULTIES, type DifficultyId } from "./kindled";
 import { sanitizeTownErrands, type TownErrandsDone } from "./townLife";
+import { defaultDeepening, sanitizeDeepening, bankRunTicks, beginExpeditionRun, finishExpeditionRun, recordExpeditionDeath, abandonExpeditionRun, onBossDefeated, affixesFor, scaleExpeditionStats, expeditionDef, gradeLine, chooseRemnant, attuneRemnant, unattuneRemnant, type DeepeningState, type ExpeditionId } from "./deepening";
+export type { DeepeningState } from "./deepening";
+import { defaultOathModes, sanitizeOathModes, canUseGrandMarket, marketRefusalText, clampDifficultyForMode, scaleEnemyStats, recordOrdinaryDeath, planAshenDeath, appendMemorial, sanitizeMemorialHall, MEMORIAL_HALL_KEY, canEnterSecondOath, applySecondOath, verifySecondOathTransform, type OathModesState } from "./oathModes";
+export type { OathModesState } from "./oathModes";
+import { defaultLedgerState, sanitizeLedgerState, recordLedgerDeed, recordLedgerVisit, claimLedgerTier, ledgerViewModel, LEDGER_TIER_LABEL, type LedgerState, type LedgerDeed, type LedgerTierId } from "./ledgers";
+export type { LedgerState } from "./ledgers";
 import {
-  SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave,
-  readSaveText, suspendAutosave, validateSaveText, writeSaveText,
+  SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave, resumeAutosave,
+  readSaveText, suspendAutosave, validateSaveText, writeSaveText, snapshotCurrentSave, writeMainSaveVerified,
 } from "./saveSlots";
 
 export { SAVE_VERSION };
@@ -188,6 +194,9 @@ export interface PlayerState {
   sideways?: SidewaysState;
   oathFlaskCharges?: number;
   difficulty?: DifficultyId;
+  deepening?: DeepeningState;
+  oathModes?: OathModesState;
+  ledgers?: LedgerState;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
@@ -374,7 +383,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
   "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
   "dailyOathTalkedTo", "dailyOathObjectiveId",
-  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty",
+  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -469,6 +478,9 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
         !!state.player.lantern?.taught || (state.player.tutorialStep ?? 0) > 0),
       oathFlaskCharges: state.player.oathFlaskCharges ?? flaskMaxFor((state.player.defeatedBosses??[]).length),
       difficulty: difficultyFor(state.player.difficulty).id,
+      deepening: bankRunTicks(state.player.deepening ?? defaultDeepening(), state.tick),
+      oathModes: sanitizeOathModes(state.player.oathModes),
+      ledgers: state.player.ledgers ?? defaultLedgerState(),
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -857,7 +869,10 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.lantern = sanitizeLantern(p.lantern, (p.tutorialStep ?? 0) > 0);
   p.sideways = sanitizeSideways(p.sideways,
     !!p.lantern?.taught || (p.tutorialStep ?? 0) > 0);
-  p.difficulty = difficultyFor(p.difficulty).id;
+  p.deepening = sanitizeDeepening(p.deepening, p.defeatedBosses);
+  p.oathModes = sanitizeOathModes(p.oathModes, { heroName: p.name, heroClass: p.class });
+  p.ledgers = sanitizeLedgerState(p.ledgers);
+  p.difficulty = clampDifficultyForMode(p.oathModes.mode, difficultyFor(p.difficulty).id) as DifficultyId;
   p.oathFlaskCharges = int(p.oathFlaskCharges, flaskMaxFor(p.defeatedBosses.length), 0, flaskMaxFor(p.defeatedBosses.length));
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
   p.gravestone = sanitizeGravestone(p.gravestone);
@@ -1236,6 +1251,9 @@ export function createInitialState(): GameState {
     codexUnlocked: saved?.codexUnlocked ?? [],
     defeatedBosses: saved?.defeatedBosses ?? [],
     displayedTrophy: saved?.displayedTrophy ?? null,
+    deepening: saved?.deepening ?? defaultDeepening(),
+    oathModes: saved?.oathModes,
+    ledgers: saved?.ledgers ?? defaultLedgerState(),
     bounties: saved?.bounties ?? {},
     storyTrackedQuestId: saved?.storyTrackedQuestId ?? null,
     dailyBlessingOn: saved?.dailyBlessingOn ?? undefined,
@@ -1276,14 +1294,14 @@ export function createInitialState(): GameState {
   // Old saves could hold more HP or prayer than the skill level allows, and
   // a hero saved at 0 HP would load already dead. Death respawns at full,
   // so a non-positive value is corruption, not a state to preserve.
-  player.hp = player.hp > 0 ? Math.min(player.hp, player.maxHp) : player.maxHp;
+  player.hp = player.oathModes?.status === "fallen" ? 0 : player.hp > 0 ? Math.min(player.hp, player.maxHp) : player.maxHp;
   player.prayer = Math.max(0, Math.min(player.prayer, player.maxPrayer));
 
   const state: GameState = {
     zoneId,
     zone,
     player,
-    entities: spawnEntities(zone),
+    entities: spawnEntities(zone, player.oathModes?.cycle ?? 0),
     groundItems: [],
     hitMarkers: [],
     dangerTiles: [],
@@ -1306,17 +1324,19 @@ export function createInitialState(): GameState {
   // Reloading mid-Gloom restores the layer: variants, tint and
   // pressure all resume from the saved sideways state.
   if (state.player.sideways?.inGloom) applyGloomVariants(state);
-
+  applyExpeditionScaling(state);
+  noteLedgerVisit(state, zoneId);
   return state;
 }
 
-export function spawnEntities(zone: ZoneDefinition): WorldEntity[] {
+export function spawnEntities(zone: ZoneDefinition, cycle = 0): WorldEntity[] {
   const entities = zone.entities.map(s => {
     const isCombat = !!s.isCombatNpc;
     const isRes = !!s.isResource;
     const isObj = !!s.isInteractiveObject;
     const isNpcOnly = !!s.isNpc && !isCombat;
-    const combatConf = COMBAT_NPCS[s.entityType];
+    const rawConf = COMBAT_NPCS[s.entityType];
+    const combatConf = rawConf ? scaleEnemyStats(rawConf, cycle) : rawConf;
     const tunedHp = combatConf?.hp ?? (s.entityType === "poh_dummy" ? 120 : 1);
     const tunedMaxHit = combatConf?.maxHit ?? 1;
 
@@ -1779,6 +1799,7 @@ export function placeLantern(state: GameState): boolean {
   lantern.placed.push({ zoneId: state.zoneId, x: tileX, y: tileY });
   soundEngine.playLanternStinger("place");
   markLanternReveal(state, tileX, tileY);
+  noteLedger(state, "place_lantern");
   addChat(state, `🏮 You set a lantern down (${lantern.placed.length}/${MAX_PLACED} placed). It lights ${PLACED_RADIUS} tiles around it.`, "#FFD98A");
   for (const secret of secretsRevealedBy(lantern, state.zoneId, tileX, tileY)) {
     lantern.revealed.push(secret.id);
@@ -1975,7 +1996,7 @@ export function stepSideways(state: GameState): boolean {
     addChat(state, "🌑 The arena's braziers pin this place to one layer — you cannot step sideways here. Step back outside the arena first.", "#FF9800");
     return false;
   }
-  sideways.inGloom = true;
+  sideways.inGloom = true; noteLedger(state, "step_sideways");
   applyGloomVariants(state);
   state.path = [];
   state.combatTargetId = null;
@@ -2256,7 +2277,7 @@ export function restAtShrine(state: GameState, shrineId: string): boolean {
   sideways.gloomTicks = 0;
   // Ordinary creatures return to their posts (warned on the rest
   // button); bosses, NPCs, resources and quest state never reset.
-  const freshSpawns = new Map(spawnEntities(state.zone).map(e => [e.id, e]));
+  const freshSpawns = new Map(spawnEntities(state.zone, state.player.oathModes?.cycle ?? 0).map(e => [e.id, e]));
   state.entities = state.entities.map(e =>
     e.isCombatNpc && !e.isBoss && freshSpawns.has(e.id) ? freshSpawns.get(e.id)! : e);
   state.combatTargetId = null;
@@ -2597,12 +2618,119 @@ export function hasSpecialAttackEffect(itemId: string): boolean {
 
 
 export function setDifficulty(state:GameState,id:DifficultyId):boolean{
- const d=DIFFICULTIES.find(x=>x.id===id); if(!d)return false;
+ const clamped=clampDifficultyForMode(ensureOathModes(state.player).mode,id) as DifficultyId;
+ const d=DIFFICULTIES.find(x=>x.id===clamped); if(!d)return false;
+ if(clamped!==id) addChat(state,"🌑 Ashen Oath heroes cannot use Story difficulty.","#FF9800");
  state.player.difficulty=d.id;
  addChat(state,`⚙️ Difficulty: ${d.name} — damage taken ×${d.damageTaken}, dealt ×${d.damageDealt}, loot ×${d.loot}, XP ×${d.xp}. Applies from the next hit.`,"#FFD98A");
  saveGameState(state); return true;
 }
 export function ensureKindled(state:GameState):KindledState{ if(!state.kindled) state.kindled=freshKindled(); return state.kindled; }
+export function ensureDeepening(state:GameState):DeepeningState{ state.player.deepening=sanitizeDeepening(state.player.deepening,state.player.defeatedBosses??[]); return state.player.deepening; }
+export function ensureOathModes(player:PlayerState):OathModesState{ player.oathModes=sanitizeOathModes(player.oathModes,{heroName:player.name,heroClass:player.class}); return player.oathModes; }
+export function noteLedger(state:GameState,deed:LedgerDeed){ const r=recordLedgerDeed(state.player.ledgers??defaultLedgerState(),deed,state.zoneId); if(r.recorded) state.player.ledgers=r.state; }
+export function noteLedgerVisit(state:GameState,zoneId:string){ const r=recordLedgerVisit(state.player.ledgers??defaultLedgerState(),zoneId); if(r.recorded) state.player.ledgers=r.state; }
+export function ledgerSnapshot(state:GameState){ const p=state.player; return {...p,zoneId:state.zoneId,factionRep:{lantern_keepers:factionRepFor(p,"lantern_keepers"),iron_vow:factionRepFor(p,"iron_vow"),sylvan_concord:factionRepFor(p,"sylvan_concord")}}; }
+export function claimLedgerPerk(state:GameState,regionId:string,tier:LedgerTierId):boolean{
+ const p=state.player; const r=claimLedgerTier(ledgerSnapshot(state) as any,p.ledgers??defaultLedgerState(),regionId,tier);
+ if(!r.ok||!r.reward){ if(r.reason)addChat(state,`📒 ${r.reason}`,"#FF9800"); return false; }
+ p.ledgers=r.state;
+ if(!addToInventory(p,"coins",r.reward.coins)) p.bank["coins"]=(p.bank["coins"]??0)+r.reward.coins;
+ addXp(p,"oathkeeping",r.reward.oathkeepingXp);
+ if(r.reward.flaskRefill) refillOathFlask(state);
+ if(r.reward.title&&!p.titles.includes(r.reward.title)){p.titles.push(r.reward.title);addChat(state,`👑 NEW TITLE UNLOCKED: "${r.reward.title}"!`,"#E040FB");}
+ addChat(state,`📒 ${r.reward.regionName} ${LEDGER_TIER_LABEL[tier]} ledger complete: ${r.reward.perkText}.`,"#FFD98A");
+ soundEngine.playQuestCompleteFanfare(); saveGameState(state); return true;
+}
+export function applyExpeditionScaling(state:GameState):void{
+ const run=ensureDeepening(state).activeRun; if(!run||run.depth<=1) return;
+ if(state.zoneId!==expeditionDef(run.expeditionId).zoneId) return;
+ const affixes=affixesFor(run.expeditionId,run.depth);
+ for(const e of state.entities){ if(!e.isCombatNpc||(e as any).deepeningScaled) continue;
+  const sc=scaleExpeditionStats({hp:e.maxHp,maxHit:e.maxHit,combatLevel:e.combatLevel,attackSpeed:e.attackSpeed,defBonus:e.defBonus??0,rangedDefBonus:e.rangedDefBonus??0,magicDefBonus:e.magicDefBonus??0,aggroRange:e.aggroRange},run.depth,affixes);
+  e.maxHp=sc.hp; e.currentHp=sc.hp; e.maxHit=sc.maxHit; e.combatLevel=sc.combatLevel; e.attackSpeed=sc.attackSpeed;
+  e.defBonus=sc.defBonus; e.rangedDefBonus=sc.rangedDefBonus; e.magicDefBonus=sc.magicDefBonus; e.aggroRange=sc.aggroRange;
+  if(e.isBoss) e.poiseMax=Math.ceil(poisePoolFor(sc.hp)*sc.poiseMult);
+  (e as any).deepeningScaled=run.depth;
+ }
+}
+export function startExpeditionRun(state:GameState,id:ExpeditionId,depth:number):boolean{
+ const r=beginExpeditionRun(ensureDeepening(state),id,depth,state.tick);
+ if(!r.ok){ addChat(state,`🗝️ ${r.reason??"That key cannot open this depth."}`,"#FF9800"); return false; }
+ state.player.deepening=r.state; applyExpeditionScaling(state); saveGameState(state); return true;
+}
+export function abandonRun(state:GameState):boolean{
+ if(!ensureDeepening(state).activeRun) return false;
+ state.player.deepening=abandonExpeditionRun(ensureDeepening(state));
+ addChat(state,"🗝️ Expedition run abandoned — your key is unchanged.","#FFD98A"); saveGameState(state); return true;
+}
+/** Grant scaled chest if a run for this expedition is active; returns true if handled. */
+export function finishRunChest(state:GameState,id:ExpeditionId):boolean{
+ const d=ensureDeepening(state); if(!d.activeRun||d.activeRun.expeditionId!==id) return false;
+ const r=finishExpeditionRun(d,{cleared:true,tick:state.tick});
+ if(!r) return false;
+ state.player.deepening=r.state;
+ const p=state.player, rw=r.reward;
+ if(rw.coins>0&&!addToInventory(p,"coins",rw.coins)) p.bank["coins"]=(p.bank["coins"]??0)+rw.coins;
+ if(rw.brew>0&&!addToInventory(p,"dawnlight_brew_4",rw.brew)) p.bank["dawnlight_brew_4"]=(p.bank["dawnlight_brew_4"]??0)+rw.brew;
+ if(rw.superPotion>0&&!addToInventory(p,"super_combat_potion",rw.superPotion)) p.bank["super_combat_potion"]=(p.bank["super_combat_potion"]??0)+rw.superPotion;
+ addChat(state,gradeLine(r),"#FFD700"); saveGameState(state); return true;
+}
+export function chooseBossRemnant(state:GameState,bossId:string,remnantId:string):boolean{
+ const r=chooseRemnant(ensureDeepening(state),bossId,remnantId);
+ if(!r.ok){ if(r.reason)addChat(state,`🪨 ${r.reason}`,"#FF9800"); return false; }
+ state.player.deepening=r.state;
+ if(r.remnant) addChat(state,`🪨 Remnant chosen: ${r.remnant.name} — ${r.remnant.printed}`,"#FFD700");
+ saveGameState(state); return true;
+}
+export function setRemnantAttuned(state:GameState,remnantId:string,attune:boolean):boolean{
+ if(attune){ const r=attuneRemnant(ensureDeepening(state),remnantId);
+   if(!r.ok){ addChat(state,`🪨 ${r.reason==="attuned-full"?"Three remnants already attuned — unattune one first.":"You do not own that remnant."}`,"#FF9800"); return false; }
+   state.player.deepening=r.state;
+ } else state.player.deepening=unattuneRemnant(ensureDeepening(state),remnantId);
+ saveGameState(state); return true;
+}
+export function swearSecondOath(state:GameState):{ok:boolean;message:string}{
+ const oath=ensureOathModes(state.player);
+ const gate=canEnterSecondOath(oath,storyComplete(state.player));
+ if(!gate.ok) return {ok:false,message:(gate as any).message};
+ if(!saveGameState(state)) return {ok:false,message:"Save failed — Second Oath not sworn. Export your save first."};
+ const beforeText=readSaveText(); if(!beforeText) return {ok:false,message:"Could not read your save — nothing changed."};
+ let before:any; try{before=JSON.parse(beforeText);}catch{return {ok:false,message:"Save unreadable — nothing changed."};}
+ const zone=getZone("brindle_mainland");
+ const after=applySecondOath(before,{now:Date.now(),wake:{zoneId:"brindle_mainland",tileX:zone.spawnTileX,tileY:zone.spawnTileY}});
+ if(!after) return {ok:false,message:"Second Oath transform refused — nothing changed."};
+ const verified=verifySecondOathTransform(before,after);
+ if(!verified.ok) return {ok:false,message:`Safety check failed (${(verified as any).problem}) — nothing changed.`};
+ suspendAutosave();
+ if(!snapshotCurrentSave()){resumeAutosave();return {ok:false,message:"Backup snapshot failed — nothing changed."};}
+ if(!writeMainSaveVerified(JSON.stringify(after))){
+   writeMainSaveVerified(beforeText); resumeAutosave();
+   return {ok:false,message:"Write failed — your pre-oath hero was restored."};
+ }
+ if(typeof location!=="undefined") location.reload();
+ return {ok:true,message:"Second Oath sworn."};
+}
+export function ashenDeath(state:GameState):void{
+ const oath=ensureOathModes(state.player); const p=state.player;
+ const ctx={heroName:p.name,heroClass:p.class,combatLevel:p.combatLevel,totalLevel:Object.values(p.skills??{}).reduce((a:any,s:any)=>a+(s?.level??0),0),questPoints:p.questPoints??0,mainQuestsDone:0,zoneId:state.zoneId,cause:"the Gloom took the last light"};
+ const death=planAshenDeath(oath,ctx as any,Date.now());
+ if(!death) return;
+ saveGameState(state); suspendAutosave();
+ try{
+   const raw=typeof localStorage!=="undefined"?localStorage.getItem(MEMORIAL_HALL_KEY):null;
+   const hall=appendMemorial(sanitizeMemorialHall(raw?JSON.parse(raw):null),death.memorial);
+   if(typeof localStorage!=="undefined") localStorage.setItem(MEMORIAL_HALL_KEY,JSON.stringify(hall));
+ }catch{}
+ const text=readSaveText();
+ if(text){ try{ const save=JSON.parse(text); save.hp=0; save.oathModes=death.state;
+   if(!writeMainSaveVerified(JSON.stringify(save))) writeMainSaveVerified(JSON.stringify(save));
+ }catch{} }
+ p.oathModes=death.state; p.hp=0;
+ addChat(state,`🌑 ${p.name} has fallen. The Ashen Oath is ended — the Hall of the Fallen remembers.`,"#FF4444");
+ soundEngine.playPlayerDeath();
+}
+
 export function armParry(state:GameState,wide=false):boolean{
  const k=ensureKindled(state),p=state.player;
  if(p.hp<=0||(p.frozenTicks??0)>0||!p.lantern?.taught||state.tick<k.parryReadyTick) return false;
@@ -2938,6 +3066,9 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   if (!config) return;
   addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
   recordBossDefeat(state, npc.type);
+  { const rem=onBossDefeated(ensureDeepening(state),npc.type); state.player.deepening=rem.state;
+    if(rem.outcome==="choice-pending") addChat(state,`🪨 ${bossCodexEntry(npc.type)?.name??npc.name} leaves two remnants — choose 1 of 2 in Journal → Deepening. Defeat it again to earn the other.`,"#FFD700");
+    if(rem.outcome==="earned-other"&&rem.remnant) addChat(state,`🪨 Remnant earned: ${rem.remnant.name} — ${rem.remnant.printed}`,"#FFD700"); }
   // Hunting (companion skill): tracking/quarry knowledge from every kill,
   // paced by the same kills that pace combat/Slayer.
   addXp(state.player, "hunting", Math.max(1, Math.floor(config.hp * 0.5)));
@@ -3088,6 +3219,10 @@ export const QUEST_ITEMS = new Set([
 ]);
 
 export function handlePlayerDeath(state: GameState) {
+  state.player.deepening = recordExpeditionDeath(ensureDeepening(state));
+  { const oath=ensureOathModes(state.player);
+    if(oath.mode==="ashen"&&oath.status!=="fallen"){ ashenDeath(state); return; }
+    state.player.oathModes=recordOrdinaryDeath(oath); }
   // Death steps you back first: respawn is always in the waking world
   // and Gloom pressure resets to 0 (printed in GLOOM_RULES_TEXT and
   // SHRINE_RULES — one rule everywhere; the gravestone is the cost).
@@ -3263,7 +3398,7 @@ export function changeZone(state: GameState, zoneId: string): boolean {
   const zone = getZone(zoneId);
   state.zoneId = zoneId;
   state.zone = zone;
-  state.entities = spawnEntities(zone);
+  state.entities = spawnEntities(zone, state.player.oathModes?.cycle ?? 0);
   state.groundItems = [];
   state.hitMarkers = [];
   state.dangerTiles = [];
@@ -3274,6 +3409,8 @@ export function changeZone(state: GameState, zoneId: string): boolean {
   state.player.tileY = zone.spawnTileY;
   addChat(state, `📍 Entered ${zone.name}`, "#FFD700");
   storyOnVisit(state, zoneId);
+  applyExpeditionScaling(state);
+  noteLedgerVisit(state, zoneId);
   return true;
 }
 
@@ -3757,7 +3894,7 @@ export function harvestPatch(state: GameState, patchId: string): boolean {
   }
 
   const xpGain = (harvestDef.herbalismXp ?? 15) * patch.harvestQty * 4;
-  addXp(player, "farming", xpGain);
+  addXp(player, "farming", xpGain); noteLedger(state, "harvest_patch");
   soundEngine.playFarmingAction();
   addChat(state, `🌿 You harvested ${patch.harvestQty}x ${harvestDef.name} from the patch! (+${xpGain} Farming XP)`, "#00FF80");
 
@@ -3974,6 +4111,8 @@ export function spawnEmberCavesWave(state: GameState, wave: number) {
   state.player.emberCave.killsThisWave = 0;
   // Story waves (Act 3) count the highest wave reached.
   storyOnWave(state, wave);
+  if (wave === 5) noteLedger(state, "ember_wave_5");
+  if (wave === 7) noteLedger(state, "ember_wave_7");
 
   // Clear previous wave combat entities except master and portals
   state.entities = state.entities.filter(e => !e.isCombatNpc);
@@ -4325,12 +4464,14 @@ export function finishRaidAndReward(state: GameState) {
   // Chest = coins + supplies only. Chase uniques/pets come from the boss
   // kill tables at their printed odds (Warpwood Bow 1/384, Pet Ulmlet
   // 1/512, …); a second 12–15% chest roll would falsify those odds.
-  const coins = Math.min(250000, raid.raidPoints * 5);
-  if (!addToInventory(state.player, "coins", coins))
-    state.player.bank["coins"] = (state.player.bank["coins"] ?? 0) + coins;
-  addToInventory(state.player, "dawnlight_brew_4", 5);
-  addToInventory(state.player, "super_combat_potion", 3);
-  addChat(state, `🎁 Raid chest: +${coins.toLocaleString()} coins, 5x Dawnlight Brew, 3x Super Battle Potion. Unique spoils drop from the bosses themselves at the printed bestiary odds.`, "#4CAF50");
+  if (!finishRunChest(state, "chambers_of_the_deep")) {
+    const coins = Math.min(250000, raid.raidPoints * 5);
+    if (!addToInventory(state.player, "coins", coins))
+      state.player.bank["coins"] = (state.player.bank["coins"] ?? 0) + coins;
+    addToInventory(state.player, "dawnlight_brew_4", 5);
+    addToInventory(state.player, "super_combat_potion", 3);
+    addChat(state, `🎁 Raid chest: +${coins.toLocaleString()} coins, 5x Dawnlight Brew, 3x Super Battle Potion. Unique spoils drop from the bosses themselves at the printed bestiary odds.`, "#4CAF50");
+  }
 }
 
 // ============================================================================
@@ -4600,6 +4741,8 @@ export function recordNpcKill(state: GameState, npcId: string): void {
 
 export function createMarketOffer(state: GameState, itemId: string, pricePerItem: number, qty: number, isBuyOffer: boolean): boolean {
   const player = state.player;
+  const oath = ensureOathModes(player);
+  if (!canUseGrandMarket(oath)) { addChat(state, marketRefusalText(oath), "#FF9800"); return false; }
   registerLootItems();
   // Offline NPC merchants fill instantly, so prices must stay in a fair
   // band or the market is an infinite coin/item fountain: merchants never
@@ -4710,7 +4853,7 @@ export function pickpocketTarget(state: GameState, targetId: string): void {
         addToCollectionLog(state, l.itemId, qty);
       }
     });
-    addXp(player, "thieving", target.xpAward);
+    addXp(player, "thieving", target.xpAward); noteLedger(state, "pickpocket");
     soundEngine.playLevelUpJingle();
     addChat(state, `🗡️ Pickpocketed ${target.name}! (+${target.xpAward} Thieving XP)`, "#00FF80");
   } else {
@@ -4744,6 +4887,7 @@ export function openCryptChest(state: GameState): void {
     player.bank[reward] = (player.bank[reward] ?? 0) + qty;
   addToCollectionLog(state, reward, qty);
   soundEngine.playLevelUpJingle();
+  finishRunChest(state, "sunken_crypts");
   addChat(state, `⚰️ CRYPT CHEST OPENED (1/8 · 12.5% each reward): Received ${qty}x ${getItem(reward).name}! (Chests Looted: ${bs.chestsLooted})`, "#00FF80");
 }
 
@@ -4762,6 +4906,7 @@ export function finishThornsRaid(state: GameState): void {
     return;
   }
   player.thornsRaidState = { active: false, currentRoom: 1, verzaPhase: 1, raidPoints: 0, deaths: 0, completed: true };
+  if (finishRunChest(state, "theatre_of_thorns")) return;
   const coins = 50000;
   const guaranteedRewards = [
     { itemId: "coins", amount: coins },

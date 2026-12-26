@@ -341,7 +341,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   });
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
   const [showJournal, setShowJournal] = useState(false);
-  const [journalInitialTab, setJournalInitialTab] = useState<"quests"|"codex"|undefined>(undefined);
+  const [journalInitialTab, setJournalInitialTab] = useState<"quests"|"codex"|"deepening"|"ledgers"|undefined>(undefined);
   const [showBounties, setShowBounties] = useState(false);
   const [showCharacter, setShowCharacter] = useState(false);
   const [showLoot, setShowLoot] = useState(false);
@@ -1417,6 +1417,8 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <button onClick={() => { setShowBounties(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Bounty board (also at the Town Guard)">🏹 Bounties</button>
             <button onClick={() => { setShowLoot(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Bestiary drop tables with printed odds + collection log">🐲 Bestiary</button>
             <button onClick={() => { setJournalInitialTab("codex"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Boss Codex: defeated bosses, lore and tactics">🏆 Boss Codex</button>
+            <button onClick={() => { setJournalInitialTab("deepening"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Deepening keys, boss remnants and your oath">🗝️ Deepening</button>
+            <button onClick={() => { setJournalInitialTab("ledgers"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Lantern Ledgers: region diaries and printed perks">📒 Ledgers</button>
             <button onClick={() => { setShowHouseBuilder(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Hero's Cottage (player-owned house)">🏠 Cottage</button>
             <button onClick={() => { setShowExpeditionDialog(true); setShowMoreActions(false); }} style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F3E5F5", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Chambers of the Deep — raid (CoX)">🐉 Deep Raid</button>
             {UTILITY_TABS.map(tab => (

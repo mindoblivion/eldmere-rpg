@@ -119,6 +119,12 @@ import blender_bloodfiendUrl from "./assets/props/blender_bloodfiend.webp";
 import blender_fountainUrl from "./assets/props/blender_fountain.webp";
 import blender_herb_patchUrl from "./assets/props/blender_herb_patch.webp";
 import blender_egg_nestUrl from "./assets/props/blender_egg_nest.webp";
+import blenderPortalSwirlUrl from "./assets/props/blender_portal_swirl.webp";
+import blenderRewardChestUrl from "./assets/props/blender_reward_chest.webp";
+import blenderAgilityCourseUrl from "./assets/props/blender_agility_course.webp";
+import blenderCaveEntranceUrl from "./assets/props/blender_cave_entrance.webp";
+import blenderFerryShipUrl from "./assets/props/blender_ferry_ship.webp";
+import blenderGemStallUrl from "./assets/props/blender_gem_stall.webp";
 
 
 
@@ -207,8 +213,25 @@ const PROP_DEFS: Record<string, PropDef> = {
   blender_fountain: { url: blender_fountainUrl, anchorX: 0.5, anchorY: 0.8891, drawWidthTiles: 1.7, glow: 0.4 },
   blender_herb_patch: { url: blender_herb_patchUrl, anchorX: 0.5, anchorY: 0.8859, drawWidthTiles: 1.35 },
   blender_egg_nest: { url: blender_egg_nestUrl, anchorX: 0.5, anchorY: 0.8203, drawWidthTiles: 1.1 },
+  blender_portal_swirl: { url: blenderPortalSwirlUrl, anchorX: 0.5094, anchorY: 0.9516, drawWidthTiles: 1.15, glow: 0.8 },
+  blender_reward_chest: { url: blenderRewardChestUrl, anchorX: 0.4891, anchorY: 0.9391, drawWidthTiles: 1.1, glow: 0.5 },
+  blender_agility_course: { url: blenderAgilityCourseUrl, anchorX: 0.475, anchorY: 0.8922, drawWidthTiles: 1.2 },
+  blender_cave_entrance: { url: blenderCaveEntranceUrl, anchorX: 0.4875, anchorY: 0.8234, drawWidthTiles: 1.3 },
+  blender_ferry_ship: { url: blenderFerryShipUrl, anchorX: 0.5, anchorY: 0.9047, drawWidthTiles: 1.6 },
+  blender_gem_stall: { url: blenderGemStallUrl, anchorX: 0.5, anchorY: 0.9547, drawWidthTiles: 1.25 },
 };
 const ENTITY_PROP_SPRITES: Record<string,string> = { boss_ursalor:"blender_boss_ursalor",boss_venomara:"blender_boss_venomara",boss_tekton:"blender_boss_tekton",boss_mutadile:"blender_boss_mutadile",boss_ulm:"blender_boss_ulm",boss_verza:"blender_boss_verza",boss_graardor:"blender_boss_graardor",boss_zilyana:"blender_boss_zilyana",bloodfiend:"blender_bloodfiend",fountain:"blender_fountain",farming_herb_patch:"blender_herb_patch",farming_allotment_patch:"blender_herb_patch",egg_nest:"blender_egg_nest" };
+Object.assign(ENTITY_PROP_SPRITES, {
+  house_portal:"blender_portal_swirl",raid_portal:"blender_portal_swirl",thorns_portal:"blender_portal_swirl",crypts_portal:"blender_portal_swirl",gwd_portal:"blender_portal_swirl",emberkin_portal:"blender_portal_swirl",slayer_dungeon_portal:"blender_portal_swirl",dragon_exit:"blender_portal_swirl",emberkin_exit:"blender_portal_swirl",house_exit_portal:"blender_portal_swirl",poh_teleport_portal:"blender_portal_swirl",deep_exit:"blender_portal_swirl",tob_exit:"blender_portal_swirl",gwd_exit:"blender_portal_swirl",
+  grimjaw_cave_entrance:"blender_cave_entrance",crypt_entrance:"blender_cave_entrance",cave_exit:"blender_cave_entrance",crypt_exit:"blender_cave_entrance",slayer_exit:"blender_cave_entrance",crypts_exit:"blender_cave_entrance",
+  deep_reward_chest:"blender_reward_chest",guild_bank_chest:"blender_reward_chest",crypt_chest:"blender_reward_chest",tob_chest:"blender_reward_chest",
+  agility_start_wall:"blender_agility_course",agility_tightrope:"blender_agility_course",agility_vault:"blender_agility_course",agility_flagpole:"blender_agility_course",
+  cindervale_ferry:"blender_ferry_ship",cindervale_return_ship:"blender_ferry_ship",dock_landmark:"blender_ferry_ship",
+  gem_stall:"blender_gem_stall",anvil:"anvil",guild_banner:"blender_banner_stand",poh_dummy:"dummy",
+  crypt_altar:"blender_dark_altar",poh_altar:"blender_dark_altar",guild_exit:"blender_rune_gate",
+  emberwilds_boundary:"lantern_signpost",emberwilds_return_boundary:"lantern_signpost",
+  compost_bin:"barrel",flour_bin:"crate_wooden",poh_menagerie_bed:"cc0_bed",
+});
 
 const propImages = new Map<string, HTMLImageElement>();
 function propImage(id: string): HTMLImageElement | null {

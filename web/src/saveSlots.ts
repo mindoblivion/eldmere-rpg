@@ -389,3 +389,15 @@ export function saveToFile(): boolean {
     return false;
   }
 }
+
+export function snapshotCurrentSave(now: number = Date.now()): boolean {
+  const current = readSaveText();
+  if (!current || !validateSaveText(current, true).ok) return false;
+  if (!writeBackupOf(current, now)) return false;
+  return readBackup()?.data === current;
+}
+export function writeMainSaveVerified(text: string): boolean {
+  if (!validateSaveText(text, true).ok) return false;
+  try { localStorage.setItem(SAVE_KEY, text); } catch { return false; }
+  return readSaveText() === text;
+}
