@@ -92,3 +92,5 @@ Free / commercial-safe only; build tools never ship in the game.
 | gltf-transform + meshopt | MIT / MIT | **Smoke-only** — Eldmere ships no GLBs (2D canvas, pre-rendered WebP props), so there is no input to optimize; pipeline reports its presence only |
 | Pixelorama | MIT | **Not needed** — no pixel-art asset in this change |
 | Figma (free) | proprietary SaaS | **Not accessed** — frames remain the Dec 9 placeholders awaiting Walter's screenshots; nothing was generated or exported through Figma in this lane |
+
+Dec 26 Kindled/Blender boss wave: +167,950 B (12 original boss/placeholder sprites) = **1,015,195 B (991 KiB), 64.5% of 1.5 MiB, 557,669 B headroom**.

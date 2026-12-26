@@ -28,6 +28,9 @@ out and the dead are restless.
   light, relight it when it goes out, and relight Brindle's nine lanterns
   quest by quest; 13 lantern shrines wait by zone entrances — relight one
   to rest there, travel shrine to shrine, and wake there after death
+• Kindled combat: Lantern Parry, Ember Rally, boss Poise Breaks and an
+  Oath Flask; four difficulty tiers (Story to Nightmare) with printed
+  damage/loot/XP multipliers, changeable any time
 • Step sideways into the Gloom with your lantern lit: the same places
   drained of colour, stronger and richer creatures, 10 gloom secrets
   behind shadow stones, and Hollow Echo hunters if you stay too long.

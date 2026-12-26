@@ -209,3 +209,19 @@ bookcase/bed/bench sprites above — no new external assets.
 NPC role gear (cook's ladle, banker's ledger/coin, captain's telescope/
 anchor badge, tutor tools, villager outfits, chest badges) is original
 procedural canvas drawing in `web/src/GameCanvas.tsx` — no assets.
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_boss_*.webp, blender_bloodfiend.webp, blender_fountain.webp, blender_herb_patch.webp, blender_egg_nest.webp (12 files, 167,950 B, Dec 26 2026) | Original Blender procedural models rendered Cycles CPU | Original work | Raid/Emberwilds bosses, bloodfiend, plaza fountain, herb patches, egg nest (replaces emoji) |
+| blender_bloodfiend.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_graardor.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_mutadile.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_tekton.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_ulm.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_ursalor.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_venomara.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_verza.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_boss_zilyana.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_egg_nest.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_fountain.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_herb_patch.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
