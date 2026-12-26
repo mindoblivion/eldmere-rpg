@@ -26,11 +26,18 @@ out and the dead are restless.
 • Trade with Brindle's market merchants and gear up at your own pace
 • Carry a lantern into the dark places: set it down where you need the
   light, relight it when it goes out, and relight Brindle's nine lanterns
-  quest by quest
+  quest by quest; 13 lantern shrines wait by zone entrances — relight one
+  to rest there, travel shrine to shrine, and wake there after death
+• Step sideways into the Gloom with your lantern lit: the same places
+  drained of colour, stronger and richer creatures, 10 gloom secrets
+  behind shadow stones, and Hollow Echo hunters if you stay too long.
+  37 authored wisp notes left by the Lantern Keepers of old wait near
+  secrets, bosses and gloom gates — most hint true, a few giggling
+  tricksters may mislead
 
 The world: 16 regions, 292 items, 24 skills + 3 oath skills, 8 story quests + 13 side quests
-(21 quests, 40 quest points in all), 7 bounties, 8 pets, 13 Boss Codex bosses
-and 27 lore codex entries.
+(21 quests, 40 quest points in all), 7 bounties, 8 pets, 13 Boss Codex bosses,
+13 lantern shrines, 10 gloom secrets, 37 wisp notes and 28 lore codex entries.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
 There are no accounts, no ads, and no in-app purchases. Your hero and progress

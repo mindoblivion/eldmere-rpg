@@ -28,13 +28,20 @@ it says so with a date.
   (8 story + 13 side), **40 quest points** (27 story + 13 side),
   **13 Boss Codex bosses** (`web/src/data/bossCodex.ts`; Magmaw is a
   further boss stat block outside the Codex, so always say "Boss Codex
-  bosses", never "13 bosses" flat), **27 lore codex entries**,
+  bosses", never "13 bosses" flat), **28 lore codex entries**,
   24 skills + 3 oath skills, 16 regions, 292 items, 7 bounties, 8 pets.
 - [x] `npm run test:release` now checks total/side quests, QP, Boss
   Codex and lore codex counts and the store-promo captions, not just
   story quests/skills (45 checks, green 2026-12-26). Promo captions that
   said "20 quests / twelve bosses / MMORPG" were fixed and regenerated;
   promo images are still compositions, **not** screenshots.
+- [x] Step Sideways (Wave A, integrated 2026-12-26): step into the
+  Gloom in 10 open zones (10 shadow-stone gloom secrets, Hollow Echo
+  pressure), 13 lantern shrines (rest/travel/wake), 37 authored wisp
+  notes, codex 28. LISTING/README/changelog state the true counts;
+  `test:sideways-gloom` + `test:sideways-shrines` +
+  `test:sideways-wisps` are wired into `test:all`. Device verdict on
+  Gloom readability/HUD fit still Walter's (see placement report).
 - [ ] Re-run `npm run test:release` on the exact RC commit and paste the
   count line into the release notes. Any count change after this point
   needs the listing, README and promo captions updated in the same change.
