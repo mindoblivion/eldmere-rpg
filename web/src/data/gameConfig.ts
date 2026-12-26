@@ -670,7 +670,7 @@ export const CLUE_STEPS_DATABASE: Record<string, any[]> = {
   ],
   MEDIUM: [
     { id: "med_1", tier: "MEDIUM", type: "RIDDLE", clueText: "Seek the priest who keeps the graves where Sella walks her watch.", targetZone: "brindle_mainland", targetEntityId: "brindle_priest", hint: "Father Joshua at the church." },
-    { id: "med_2", tier: "MEDIUM", type: "ANAGRAM", clueText: "Anagram: 'NARVON' assigns bloody combat bounties across the realm.", targetZone: "brindle_mainland", targetEntityId: "npc_slayer_master", hint: "Vannor the Slayer Master, near the Oath Guildhall." },
+    { id: "med_2", tier: "MEDIUM", type: "ANAGRAM", clueText: "Anagram: 'NARVON' assigns bloody combat bounties across the realm.", targetZone: "brindle_mainland", targetEntityId: "npc_slayer_master", hint: "Vannor the Beastwarden, near the Oath Guildhall." },
     { id: "med_3", tier: "MEDIUM", type: "SEARCH", clueText: "Search deep in the Goblin Den where Grimjaw hoards his stolen treasures.", targetZone: "grimjaw_lair", targetX: 10, targetY: 10, hint: "The boss chamber of Grimjaw's Lair." },
   ],
   HARD: [

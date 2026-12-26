@@ -192,8 +192,8 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "farming_herb_patch", entityType: "farming_herb_patch", name: "Herb Farming Patch", emoji: "🌱", tileX: 10, tileY: 10, examineText: "A fertile farming patch for growing medicinal herbs.", isInteractiveObject: true },
     { id: "farming_tree_patch", entityType: "farming_tree_patch", name: "Tree Farming Patch", emoji: "🌳", tileX: 10, tileY: 6, examineText: "A large soil plot for cultivating Magic and Oak trees.", isInteractiveObject: true },
     { id: "npc_leprechaun", entityType: "npc_leprechaun", name: "Tool Leprechaun", emoji: "🧝", tileX: 11, tileY: 9, examineText: "Provides farming tools and advice on crop cultivation.", isNpc: true },
-    // Slayer Master
-    { id: "npc_slayer_master", entityType: "npc_slayer_master", name: "Slayer Master Vannor", emoji: "🗡️", tileX: 26, tileY: 9, examineText: "Assigns dangerous monster hunting bounties and trades Slayer rewards.", isNpc: true },
+    // Beastwarden
+    { id: "npc_slayer_master", entityType: "npc_slayer_master", name: "Beastwarden Vannor", emoji: "🗡️", tileX: 26, tileY: 9, examineText: "Assigns dangerous monster hunting bounties and trades Slayer rewards.", isNpc: true },
     // Agility Master Grace & Rooftop Wall
     { id: "npc_grace", entityType: "npc_grace", name: "Wren (Agility Master)", emoji: "🏃", tileX: 12, tileY: 17, examineText: "Sells lightweight Featherstep outfits for coins.", isNpc: true },
     { id: "brindle_agility_start", entityType: "agility_start_wall", name: "Rough Wall (Agility)", emoji: "🧗", tileX: 12, tileY: 14, examineText: "Climb the rough wall to begin the Brindle Rooftop Agility Course!", isInteractiveObject: true },

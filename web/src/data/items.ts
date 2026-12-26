@@ -187,7 +187,7 @@ register(item("dawnlight_brew_4", "Dawnlight Brew (4)", "Raid supply brew. Resto
 
 // Slayer Items
 register(item("slayer_gem", "Slayer Gem", "Use to check your active Slayer bounty. Not consumed.", "COMMON", 100, { isConsumable: true, iconEmoji: "💎" }));
-register(item("slayer_ring", "Slayer Ring", "Use once to teleport to Brindle, near Slayer Master Vannor.", "RARE", 25000, { isConsumable: true, iconEmoji: "💍" }));
+register(item("slayer_ring", "Slayer Ring", "Use once to teleport to Brindle, near Beastwarden Vannor.", "RARE", 25000, { isConsumable: true, iconEmoji: "💍" }));
 register(item("herb_sack", "Herb Sack", "Stores up to 400 grimy herbs safely.", "RARE", 500000, { iconEmoji: "🎒" }));
 register(item("slayer_helmet", "Hunter's Helm", "Grants +15% damage bonus against assigned Slayer targets!", "RARE", 1250000, { slot: "HEAD", defenceBonus: 30, defenceMelee: 30, defenceRanged: 30, defenceMagic: 30, levelRequirement: 20, skillRequirement: "Defence", iconEmoji: "🪖" }));
 
