@@ -19,7 +19,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       "Thirteen side quests from the people of Brindle and beyond.",
       "First boss Snagtooth, Daily Oath streaks and Brindle errands.",
       "New skills Endurance, Hunting and Lore; lanterns relight the dark.",
-      "Step sideways into the Gloom; 13 shrines, wisp notes, save backup.",
+      "Sideways Gloom, wisps, shrines; parry, flask, difficulties.",
     ],
   },
   {

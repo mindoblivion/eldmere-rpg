@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from "react";
-import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, type GameState, type WorldEntity } from "./engine";
+import { createInitialState, findPath, pickupGroundItem, addChat, saveGameState, addToInventory, isBlocked, solveRiddleStep, isAtClueTarget, stepSideways, armParry, drinkOathFlask, type GameState, type WorldEntity } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { needsItemForActiveQuest } from "./storyEngine";
 import { startGameLoop } from "./tick";
@@ -256,6 +256,13 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
         saveGameState(stateRef.current);
         forceUpdate();
         return;
+      }
+      if (e.key === "f" || e.key === "F" || e.key === "q" || e.key === "Q") {
+        if (dialogEntity || exitPrompt || activeTab) return;
+        e.preventDefault();
+        if (e.key.toLowerCase() === "f") armParry(stateRef.current, loadSettings().parryWindow === "wide");
+        else drinkOathFlask(stateRef.current);
+        forceUpdate(); return;
       }
       if (!KEY_DIRS[e.key]) return;
       // A dialog or an open HUD panel keeps the hero still; Escape closes it.

@@ -201,6 +201,7 @@ export interface HitMarker {
   isHeal?: boolean;
   isMax?: boolean;
   isSpec?: boolean;
+  kind?: "hit"|"crit"|"spec"|"miss"|"dodged"|"heal"|"player"|"parried"|"poise";
   tileX: number;
   tileY: number;
   timestamp: number;
@@ -216,6 +217,7 @@ export interface DangerTile {
   damage: number;
   label: string;
   sourceNpcName: string;
+  sourceId?: string;
 }
 
 export interface ChatLogEntry {

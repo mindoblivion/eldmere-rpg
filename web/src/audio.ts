@@ -832,6 +832,12 @@ class SoundEngine {
     for (const n of notes) this.blip(n.type, n.f0, n.f1, n.dur, n.vol, n.delay);
   }
 
+  public playKindledStinger(kind:"parry"|"poise"|"rally"="parry"){
+    if(!canPlayAudio(this.isMuted,this.isPausedForBg,this.sfxVolume))return;
+    if(kind==="parry"){this.blip("triangle",880,1320,0.14,0.16);this.blip("sine",1760,1760,0.1,0.1,0.05);}
+    else if(kind==="poise"){this.blip("sawtooth",220,110,0.22,0.18);this.blip("triangle",660,990,0.18,0.14,0.08);}
+    else this.blip("sine",520,780,0.12,0.12);
+  }
   public playDangerWarning(kind: "fire" | "void" | "lightning" | "seismic" = "seismic") {
     if (!canPlayAudio(this.isMuted, this.isPausedForBg, this.sfxVolume)) return;
     if (kind === "fire") {

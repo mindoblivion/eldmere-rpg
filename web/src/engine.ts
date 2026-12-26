@@ -44,6 +44,7 @@ import { NEW_SKILLS, deriveStats, applyCrit, mitigateDamage, getCottageBonuses }
 import { canEnterZone, deathPenalty, deathReclaimFee, type Gravestone } from "./progressionEngine";
 import { rollAndDropKillLoot, recordCollection, registerLootItems, isUniqueItem, openCasketItem } from "./lootEngine";
 import { sanitizeDailyOathFields } from "./dailyOath";
+import { freshKindled, poisePoolFor, poiseGainFor, flaskMaxFor, flaskHealFor, PARRY_WINDOW_TICKS, PARRY_WINDOW_WIDE_TICKS, PARRY_WHIFF_COOLDOWN, PARRY_SUCCESS_COOLDOWN, PARRY_STAGGER_TICKS, PARRY_SPEC_GAIN, KINDLED_BONUS, KINDLED_EXPIRY_TICKS, RALLY_WINDOW_TICKS, POISE_KNEEL_TICKS, POISE_GRACE_TICKS, POISE_MAX_BREAKS, FLASK_COOLDOWN_TICKS, type KindledState, difficultyFor, DIFFICULTIES, type DifficultyId } from "./kindled";
 import { sanitizeTownErrands, type TownErrandsDone } from "./townLife";
 import {
   SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave,
@@ -92,6 +93,7 @@ export interface WorldEntity {
   chatterLines: string[];
   isBoss?: boolean;
   frozenTicks?: number;
+  poise?: number; poiseMax?: number; poiseBreaks?: number; lastPoiseTick?: number; poiseGraceUntilTick?: number;
 }
 
 export interface PlayerAppearance {
@@ -184,6 +186,8 @@ export interface PlayerState {
   // sanitizeSideways chokepoint). Absent on old saves: a hero past the
   // Guide lesson loads already taught, never untaught.
   sideways?: SidewaysState;
+  oathFlaskCharges?: number;
+  difficulty?: DifficultyId;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
@@ -214,6 +218,7 @@ export interface GameState {
   /** Runtime only (never saved): tick when shrine spawn protection ends
    *  (5 ticks after shrine travel / death wake, shrines.ts). */
   shrineProtectionUntilTick?: number;
+  kindled?: KindledState;
   /** Runtime only (never saved): last tick the hero took damage, for
    *  the shrine combat lock (5 ticks, shrines.ts). */
   lastPlayerDamageTick?: number;
@@ -369,7 +374,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
   "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
   "dailyOathTalkedTo", "dailyOathObjectiveId",
-  "townErrandsDone", "lantern", "sideways",
+  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -462,6 +467,8 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       lantern: state.player.lantern ?? defaultLanternState((state.player.tutorialStep ?? 0) > 0),
       sideways: state.player.sideways ?? defaultSidewaysState(
         !!state.player.lantern?.taught || (state.player.tutorialStep ?? 0) > 0),
+      oathFlaskCharges: state.player.oathFlaskCharges ?? flaskMaxFor((state.player.defeatedBosses??[]).length),
+      difficulty: difficultyFor(state.player.difficulty).id,
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -850,6 +857,8 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.lantern = sanitizeLantern(p.lantern, (p.tutorialStep ?? 0) > 0);
   p.sideways = sanitizeSideways(p.sideways,
     !!p.lantern?.taught || (p.tutorialStep ?? 0) > 0);
+  p.difficulty = difficultyFor(p.difficulty).id;
+  p.oathFlaskCharges = int(p.oathFlaskCharges, flaskMaxFor(p.defeatedBosses.length), 0, flaskMaxFor(p.defeatedBosses.length));
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
   p.gravestone = sanitizeGravestone(p.gravestone);
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
@@ -1252,6 +1261,8 @@ export function createInitialState(): GameState {
     sideways: sanitizeSideways(saved?.sideways,
       !!saved && ((saved.tutorialStep ?? 0) > 0 || zoneId !== "starter_isle")),
     equipmentAffixes: saved?.equipmentAffixes ?? {},
+    oathFlaskCharges: saved?.oathFlaskCharges,
+    difficulty: saved?.difficulty,
   };
   ensureStoryState(player);
   // A hero saved (or hand-edited) into the Gloom inside a boss arena
@@ -1580,7 +1591,7 @@ export function addXp(player: PlayerState, skillName: string, xp: number) {
   // Lore's displayed XP bonus (characterStats xpBonus, capped 25%) is real:
   // it applies to every grant, including Lore's own.
   const bonus = frac(playerDerivedStats(player).xpBonus) ?? 0;
-  player.skills[sk].xp += xp * (1 + Math.min(0.25, bonus));
+  player.skills[sk].xp += xp * difficultyFor(player.difficulty).xp * (1 + Math.min(0.25, bonus));
   const newLevel = getLevelForXp(player.skills[sk].xp);
   if (newLevel > oldLevel) {
     player.skills[sk].level = newLevel;
@@ -2232,6 +2243,7 @@ export function restAtShrine(state: GameState, shrineId: string): boolean {
   player.specEnergy = 100;
   player.runEnergy = 100;
   player.frozenTicks = 0;
+  const flaskRefilled = refillOathFlask(state); ensureKindled(state).rallyPool=0;
   sideways.respawnShrine = shrine.id;
   const wasInGloom = sideways.inGloom;
   // Rest steps you out of the Gloom and resets pressure (printed in
@@ -2253,7 +2265,7 @@ export function restAtShrine(state: GameState, shrineId: string): boolean {
   state.dangerTiles = [];
   soundEngine.playLanternStinger("relight");
   markLanternReveal(state, shrine.x, shrine.y);
-  addChat(state, `🏮 You rest at the ${shrine.name}: +${hp} Hitpoints, +${radiance} Oath Radiance, +${spec}% Special Attack, +${run}% Run Energy.${wasInGloom ? " The shrine light steps you out of the Gloom." : ""} Ordinary creatures return to their posts, and you will wake here after death.`, "#FFD98A");
+  addChat(state, `🏮 You rest at the ${shrine.name}: +${hp} Hitpoints, +${radiance} Oath Radiance, +${spec}% Special Attack, +${run}% Run Energy, Oath Flask refilled (+${flaskRefilled} charges, ${player.oathFlaskCharges}/${flaskMaxFor((player.defeatedBosses??[]).length)}).${wasInGloom ? " The shrine light steps you out of the Gloom." : ""} Ordinary creatures return to their posts, and you will wake here after death.`, "#FFD98A");
   saveGameState(state);
   return true;
 }
@@ -2388,7 +2400,7 @@ export function readWispNote(
   return { note, firstRead, healed };
 }
 
-export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false, label?: string) {
+export function addHitMarker(state: GameState, tileX: number, tileY: number, damage: number, isHeal = false, isSpec = false, label?: string, kind?: HitMarker["kind"]) {
   // Simultaneous splats on one tile (multi-hit specials, pack attacks) used
   // to stack at the exact same pixel, hiding all but the last. Fan recent
   // same-tile splats out deterministically.
@@ -2396,11 +2408,11 @@ export function addHitMarker(state: GameState, tileX: number, tileY: number, dam
   const recent = state.hitMarkers.filter(h => h.tileX === tileX && h.tileY === tileY && now - h.timestamp < 1000).length;
   const fan = [[0, 0], [-16, -8], [16, -8], [-16, -22], [16, -22], [0, -30]] as const;
   const [offsetX, offsetY] = fan[recent % fan.length];
-  state.hitMarkers.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, label, offsetX, offsetY, timestamp: now });
+  state.hitMarkers.push({ id: hitIdCounter++, damage, tileX, tileY, isHeal, isSpec, label, kind: kind ?? (isHeal?"heal":isSpec?"spec":label==="MISS"?"miss":label==="DODGED"?"dodged":"hit"), offsetX, offsetY, timestamp: now });
   if (state.hitMarkers.length > 30) state.hitMarkers.shift();
 }
 
-export function addDangerTile(state: GameState, x: number, y: number, explodeTick: number, damage: number, label: string, sourceNpcName: string) {
+export function addDangerTile(state: GameState, x: number, y: number, explodeTick: number, damage: number, label: string, sourceNpcName: string, sourceId?: string) {
   // One tile, one detonation: random-tile abilities (Magmaw vents,
   // Malakor spikes) could stack duplicates on the hero's tile and burst
   // through the telegraph damage cap in a single tick.
@@ -2413,7 +2425,7 @@ export function addDangerTile(state: GameState, x: number, y: number, explodeTic
     windupTicks: Math.max(1, explodeTick - state.tick),
     damage,
     label,
-    sourceNpcName,
+    sourceNpcName, sourceId,
   });
 }
 
@@ -2583,6 +2595,96 @@ export function hasSpecialAttackEffect(itemId: string): boolean {
   return !!SPECIAL_ATTACKS[itemId];
 }
 
+
+export function setDifficulty(state:GameState,id:DifficultyId):boolean{
+ const d=DIFFICULTIES.find(x=>x.id===id); if(!d)return false;
+ state.player.difficulty=d.id;
+ addChat(state,`⚙️ Difficulty: ${d.name} — damage taken ×${d.damageTaken}, dealt ×${d.damageDealt}, loot ×${d.loot}, XP ×${d.xp}. Applies from the next hit.`,"#FFD98A");
+ saveGameState(state); return true;
+}
+export function ensureKindled(state:GameState):KindledState{ if(!state.kindled) state.kindled=freshKindled(); return state.kindled; }
+export function armParry(state:GameState,wide=false):boolean{
+ const k=ensureKindled(state),p=state.player;
+ if(p.hp<=0||(p.frozenTicks??0)>0||!p.lantern?.taught||state.tick<k.parryReadyTick) return false;
+ k.parryArmedTick=state.tick; k.parryArmedUntilTick=state.tick+(wide?PARRY_WINDOW_WIDE_TICKS:PARRY_WINDOW_TICKS);
+ k.parryReadyTick=state.tick+PARRY_WHIFF_COOLDOWN;
+ addChat(state,`🛡️ Lantern Parry armed for ${wide?PARRY_WINDOW_WIDE_TICKS:PARRY_WINDOW_TICKS} ticks.`,"#FFD98A");
+ return true;
+}
+export function refillOathFlask(state:GameState):number{
+ const max=flaskMaxFor((state.player.defeatedBosses??[]).length);
+ const before=state.player.oathFlaskCharges??max;
+ state.player.oathFlaskCharges=max; return Math.max(0,max-before);
+}
+export function drinkOathFlask(state:GameState):boolean{
+ const k=ensureKindled(state),p=state.player;
+ const max=flaskMaxFor((p.defeatedBosses??[]).length);
+ if(p.oathFlaskCharges===undefined)p.oathFlaskCharges=max;
+ if(p.hp<=0||p.hp>=p.maxHp||p.oathFlaskCharges<=0||state.tick<k.flaskReadyTick){
+   addChat(state,p.oathFlaskCharges<=0?"🧪 Oath Flask empty — rest at a shrine, inn or cottage bed to refill.":"🧪 Oath Flask not ready / already full HP; no charge spent.","#FF9800"); return false;}
+ p.oathFlaskCharges--; k.flaskReadyTick=state.tick+FLASK_COOLDOWN_TICKS;
+ const heal=Math.min(flaskHealFor(p.maxHp),p.maxHp-p.hp); p.hp+=heal;
+ k.rallyPool=Math.min(k.rallyPool,Math.max(0,p.maxHp-p.hp));
+ addHitMarker(state,p.tileX,p.tileY,heal,true,false,undefined,"heal");
+ addChat(state,`🧪 Oath Flask +${heal} HP (${p.oathFlaskCharges}/${max} charges left).`,"#A5D6A7");
+ soundEngine.playPickup(); return true;
+}
+/** Central combat damage to hero: parry -> rally record -> hp -> death. Returns applied. */
+export function damagePlayer(state:GameState,dmg:number,source?:WorldEntity|null,label?:string,cap?:number):number{
+ const p=state.player,k=ensureKindled(state);
+ if(dmg<=0||p.hp<=0) return 0;
+ dmg=Math.max(1,Math.round(dmg*difficultyFor(p.difficulty).damageTaken)); if(cap!==undefined)dmg=Math.min(dmg,cap);
+ if(state.tick>k.parryArmedTick&&state.tick<=k.parryArmedUntilTick){
+   k.parryArmedUntilTick=-1; k.parryReadyTick=state.tick+PARRY_SUCCESS_COOLDOWN;
+   k.kindledUntilTick=state.tick+KINDLED_EXPIRY_TICKS; k.flashUntilMs=Date.now()+450;
+   p.specEnergy=Math.min(100,(p.specEnergy??0)+PARRY_SPEC_GAIN);
+   if(source&&!source.isDead){source.frozenTicks=Math.max(source.frozenTicks??0,PARRY_STAGGER_TICKS);
+     if(source.isBoss) gainPoise(state,source,25,true);}
+   addHitMarker(state,p.tileX,p.tileY,0,false,false,"PARRIED","parried");
+   addChat(state,`🛡️ PARRIED${label?` ${label}`:""}! Attacker staggered ${PARRY_STAGGER_TICKS} ticks, +${PARRY_SPEC_GAIN}% Special Attack — you are Kindled (+50% next landed hit).`,"#FFD700");
+   soundEngine.playKindledStinger("parry"); return 0;
+ }
+ k.rallyPool=Math.min(Math.ceil(p.maxHp/2),k.rallyPool+dmg,Math.max(0,p.maxHp-Math.max(0,p.hp-dmg)));
+ k.rallyUntilTick=state.tick+RALLY_WINDOW_TICKS;
+ state.lastPlayerDamageTick=state.tick;
+ p.hp-=dmg; addXp(p,"endurance",dmg*2);
+ addHitMarker(state,p.tileX,p.tileY,dmg,false,false,undefined,"player");
+ if(p.hp<=0){p.hp=0;handlePlayerDeath(state);}
+ return dmg;
+}
+export function gainPoise(state:GameState,target:WorldEntity,gain:number,fromParry=false):boolean{
+ if(!target.isBoss||target.isDead||target.currentHp<=0) return false;
+ if(target.poiseMax===undefined){target.poiseMax=poisePoolFor(target.maxHp);target.poise=0;target.poiseBreaks=0;}
+ if((target.poiseBreaks??0)>=POISE_MAX_BREAKS) return false;
+ if(!fromParry&&((target.frozenTicks??0)>0||state.tick<(target.poiseGraceUntilTick??0))) return false;
+ target.poise=(target.poise??0)+gain; target.lastPoiseTick=state.tick;
+ if(target.poise>=target.poiseMax&&target.currentHp>0){
+   target.poiseBreaks=(target.poiseBreaks??0)+1;
+   target.poise=0; target.poiseMax=Math.min(poisePoolFor(target.maxHp)*2,Math.ceil(target.poiseMax*1.25));
+   target.frozenTicks=Math.max(target.frozenTicks??0,POISE_KNEEL_TICKS);
+   target.poiseGraceUntilTick=state.tick+POISE_GRACE_TICKS;
+   ensureKindled(state).kindledUntilTick=state.tick+KINDLED_EXPIRY_TICKS;
+   addHitMarker(state,target.tileX,target.tileY,0,false,false,"POISE BREAK","poise");
+   addChat(state,`⚖️ POISE BREAK! ${target.name} kneels for ${POISE_KNEEL_TICKS} ticks — you are Kindled (+50% next landed hit).`,"#FFD700");
+   soundEngine.playKindledStinger("poise"); return true;
+ }
+ return false;
+}
+function kindledBoost(state:GameState,damage:number):{damage:number;used:boolean}{
+ const k=ensureKindled(state);
+ if(damage>0)damage=Math.max(1,Math.round(damage*difficultyFor(state.player.difficulty).damageDealt));
+ if(damage>0&&state.tick<=k.kindledUntilTick){k.kindledUntilTick=-1;return{damage:Math.ceil(damage*KINDLED_BONUS),used:true};}
+ return{damage,used:false};
+}
+function rallyOnLandedHit(state:GameState,total:number,isDummy:boolean){
+ if(total<=0||isDummy)return; const k=ensureKindled(state),p=state.player;
+ if(k.rallyPool>0&&state.tick<=k.rallyUntilTick){
+  const heal=Math.min(Math.ceil(k.rallyPool/2),Math.max(0,p.maxHp-p.hp));
+  if(heal>0){p.hp+=heal;k.rallyPool-=heal;addHitMarker(state,p.tileX,p.tileY,heal,true,false,`RALLY +${heal}`,"heal");
+   addChat(state,`🔥 Ember Rally won back ${heal} HP (${k.rallyPool} ember HP left).`,"#FFAB91"); soundEngine.playKindledStinger("rally");}
+ }
+}
+
 export function playerAttackNpc(state: GameState, target: WorldEntity) {
   if (target.isDead) return;
   const player = state.player;
@@ -2635,6 +2737,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     }
     const crit = applyPlayerCrit(player, damage);
     damage = crit.damage;
+    const kb = kindledBoost(state, damage); damage = kb.damage; if(kb.used) addChat(state,"🔥 Kindled hit +50%!","#FFD700"); (state as any)._kindledUsed=(state as any)._kindledUsed||kb.used;
     if (crit.crit) addChat(state, `💥 Critical hit on ${target.name} for ${damage}!`, "#FFEE33");
     // XP/healing count damage actually dealt, not overkill on a corpse,
     // and later spec hits do not strike a target already dead.
@@ -2642,7 +2745,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     target.currentHp -= applied;
     totalDamage += applied;
     damage = applied;
-    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit, missed ? "MISS" : undefined);
+    addHitMarker(state, target.tileX, target.tileY, damage, false, isSpecHit, missed ? "MISS" : crit.crit&&damage>0?"CRIT":undefined, crit.crit&&damage>0?"crit":isSpecHit?"spec":missed?"miss":"hit");
 
     // Special attacks that drain life or run energy.
     const specFx = isSpecHit && weapon ? SPECIAL_ATTACKS[weapon.id] : undefined;
@@ -2659,6 +2762,9 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     if (target.currentHp <= 0) break;
   }
 
+  { const isDummyT=target.type==="practice_dummy"||target.type==="poh_dummy";
+    if(totalDamage>0&&!isDummyT){ gainPoise(state,target,poiseGainFor(weapon?.attackSpeedTicks??4,totalDamage,isSpecHit,!!(state as any)._kindledUsed)); rallyOnLandedHit(state,totalDamage,false); }
+    (state as any)._kindledUsed=false; }
   soundEngine.playAttackSound(isSpecHit ? "spec" : (weapon?.attackRanged ? "ranged" : "melee"));
   if (totalDamage > 0) {
     soundEngine.playHitSound(isSpecHit, false);
@@ -2728,6 +2834,7 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
   if (hit) {
     damage = Math.floor(Math.random() * (maxDamage + 1));
     damage = applyPlayerCrit(player, damage).damage;
+    damage = kindledBoost(state, damage).damage;
     damage = Math.min(damage, Math.max(0, target.currentHp));
   }
   target.currentHp -= damage;
@@ -2737,7 +2844,8 @@ export function castSpell(state: GameState, spellId: string, target: WorldEntity
     target.frozenTicks = target.isBoss ? Math.min(3, spell.freezeTicks) : spell.freezeTicks;
   }
   soundEngine.playMagicCast(spell.sound);
-  addHitMarker(state, target.tileX, target.tileY, damage, false, spellId !== "wind_strike", hit ? undefined : "MISS");
+  addHitMarker(state, target.tileX, target.tileY, damage, false, false, hit ? undefined : "MISS", hit?"hit":"miss");
+  if(damage>0&&!(target.type==="practice_dummy"||target.type==="poh_dummy")){gainPoise(state,target,poiseGainFor(5,damage,false,false,true));rallyOnLandedHit(state,damage,false);}
   const isDummy = target.type === "practice_dummy" || target.type === "poh_dummy";
   if (!isDummy) {
     addXp(player, "magic", damage * 4 + spell.baseXp);
@@ -2786,12 +2894,8 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
       addChat(state, "🔥 EMBERMAW'S DRAGONFIRE ROASTS YOU! Equip an Dragonscale Shield!", "#FF1744");
     }
     damage = mitigatePlayerDamage(player, damage, "fire");
-    if (damage > 0) state.lastPlayerDamageTick = state.tick;
-    player.hp -= damage;
-    if (damage > 0) addXp(player, "endurance", damage * 2); // companion skill
     soundEngine.playHitSound(false, true);
-    addHitMarker(state, player.tileX, player.tileY, damage);
-    if (player.hp <= 0) { player.hp = 0; handlePlayerDeath(state); }
+    damagePlayer(state, damage, npc, "dragonfire");
     return;
   }
 
@@ -2818,19 +2922,11 @@ export function npcAttackPlayer(state: GameState, npc: WorldEntity) {
     damage = Math.max(0, damage - Math.floor(defBonus / 10));
   }
   damage = mitigatePlayerDamage(player, damage);
-  if (damage > 0) state.lastPlayerDamageTick = state.tick;
-  player.hp -= damage;
-  if (damage > 0) {
-    addXp(player, "endurance", damage * 2); // companion skill, food/HP-bound
-    soundEngine.playHitSound(false, true);
-  }
-  // DODGED vs MISS vs a landed 0: three different events, three splats.
-  addHitMarker(state, player.tileX, player.tileY, damage, false, false,
-    dodged ? "DODGED" : missed ? "MISS" : undefined);
-  if (player.hp <= 0) {
-    player.hp = 0;
-    handlePlayerDeath(state);
-  }
+  if (damage > 0) soundEngine.playHitSound(false, true);
+  if (dodged || missed || damage <= 0) {
+    addHitMarker(state, player.tileX, player.tileY, 0, false, false,
+      dodged ? "DODGED" : "MISS", dodged ? "dodged" : "miss");
+  } else damagePlayer(state, damage, npc);
 }
 
 function handleNpcDeath(state: GameState, npc: WorldEntity) {
@@ -2955,6 +3051,7 @@ export function recordBossDefeat(state: GameState, bossType: string): boolean {
   if (!Array.isArray(player.codexUnlocked)) player.codexUnlocked = [];
   const codexKey = `boss:${entry.id}`;
   if (!player.codexUnlocked.includes(codexKey)) player.codexUnlocked.push(codexKey);
+  { const n=player.defeatedBosses.length; if(n===4||n===9){ const before=player.oathFlaskCharges??flaskMaxFor(n-1); player.oathFlaskCharges=Math.min(flaskMaxFor(n),before+1); addChat(state,`🧪 Oath Flask upgraded: ${flaskMaxFor(n)} charges (new charge filled).`,"#A5D6A7"); } }
   addChat(state, `📖 Boss Codex unlocked: ${entry.name}. Display ${entry.trophyName} in your Hero's Cottage Trophy Hall.`, "#FFD700");
   return true;
 }
@@ -3011,6 +3108,7 @@ export function handlePlayerDeath(state: GameState) {
       : "Oh dear, you have died! Respawning in Brindle Plaza...", "#FF4444");
   player.hp = player.maxHp;
   player.prayer = player.maxPrayer;
+  refillOathFlask(state); state.kindled=freshKindled();
   if (onTutorial) {
     player.tileX = state.zone.spawnTileX;
     player.tileY = state.zone.spawnTileY;
@@ -4616,9 +4714,10 @@ export function pickpocketTarget(state: GameState, targetId: string): void {
     soundEngine.playLevelUpJingle();
     addChat(state, `🗡️ Pickpocketed ${target.name}! (+${target.xpAward} Thieving XP)`, "#00FF80");
   } else {
-    addHitMarker(state, player.tileX, player.tileY, target.failDamage);
-    player.hp = Math.max(0, player.hp - target.failDamage);
-    addChat(state, `💥 You failed to pickpocket ${target.name} and took ${target.failDamage} damage!`, "#FF1744");
+    const failDmg = Math.max(1, Math.round(target.failDamage * difficultyFor(player.difficulty).damageTaken));
+    addHitMarker(state, player.tileX, player.tileY, failDmg, false, false, undefined, "player");
+    player.hp = Math.max(0, player.hp - failDmg);
+    addChat(state, `💥 You failed to pickpocket ${target.name} and took ${failDmg} damage!`, "#FF1744");
     if (player.hp <= 0) handlePlayerDeath(state);
   }
 }

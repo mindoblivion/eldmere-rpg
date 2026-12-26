@@ -106,6 +106,20 @@ import blenderBrazierUrl from "./assets/props/blender_brazier.webp";
 import blenderThroneUrl from "./assets/props/blender_throne.webp";
 import blenderDarkAltarUrl from "./assets/props/blender_dark_altar.webp";
 import blenderPortalRingUrl from "./assets/props/blender_portal_ring.webp";
+// Blender boss/placeholder wave Dec 26 2026 original models
+import blender_boss_ursalorUrl from "./assets/props/blender_boss_ursalor.webp";
+import blender_boss_venomaraUrl from "./assets/props/blender_boss_venomara.webp";
+import blender_boss_tektonUrl from "./assets/props/blender_boss_tekton.webp";
+import blender_boss_mutadileUrl from "./assets/props/blender_boss_mutadile.webp";
+import blender_boss_ulmUrl from "./assets/props/blender_boss_ulm.webp";
+import blender_boss_verzaUrl from "./assets/props/blender_boss_verza.webp";
+import blender_boss_graardorUrl from "./assets/props/blender_boss_graardor.webp";
+import blender_boss_zilyanaUrl from "./assets/props/blender_boss_zilyana.webp";
+import blender_bloodfiendUrl from "./assets/props/blender_bloodfiend.webp";
+import blender_fountainUrl from "./assets/props/blender_fountain.webp";
+import blender_herb_patchUrl from "./assets/props/blender_herb_patch.webp";
+import blender_egg_nestUrl from "./assets/props/blender_egg_nest.webp";
+
 
 
 
@@ -181,7 +195,20 @@ const PROP_DEFS: Record<string, PropDef> = {
   blender_throne: { url: blenderThroneUrl, anchorX: 0.5, anchorY: 0.9544, drawWidthTiles: 1.224 },
   blender_dark_altar: { url: blenderDarkAltarUrl, anchorX: 0.4883, anchorY: 0.9518, drawWidthTiles: 0.825, glow: 0.55 },
   blender_portal_ring: { url: blenderPortalRingUrl, anchorX: 0.5, anchorY: 0.9492, drawWidthTiles: 1.13, glow: 0.8 },
+  blender_boss_ursalor: { url: blender_boss_ursalorUrl, anchorX: 0.4594, anchorY: 0.9453, drawWidthTiles: 1.4 },
+  blender_boss_venomara: { url: blender_boss_venomaraUrl, anchorX: 0.5, anchorY: 0.9359, drawWidthTiles: 1.9, glow: 0.5 },
+  blender_boss_tekton: { url: blender_boss_tektonUrl, anchorX: 0.4641, anchorY: 0.9516, drawWidthTiles: 1.6, glow: 0.6 },
+  blender_boss_mutadile: { url: blender_boss_mutadileUrl, anchorX: 0.4938, anchorY: 0.8859, drawWidthTiles: 2.2 },
+  blender_boss_ulm: { url: blender_boss_ulmUrl, anchorX: 0.4547, anchorY: 0.8828, drawWidthTiles: 1.8, glow: 0.7 },
+  blender_boss_verza: { url: blender_boss_verzaUrl, anchorX: 0.5016, anchorY: 0.9172, drawWidthTiles: 1.5, glow: 0.5 },
+  blender_boss_graardor: { url: blender_boss_graardorUrl, anchorX: 0.4984, anchorY: 0.9578, drawWidthTiles: 1.7 },
+  blender_boss_zilyana: { url: blender_boss_zilyanaUrl, anchorX: 0.4578, anchorY: 0.9234, drawWidthTiles: 1.5, glow: 0.6 },
+  blender_bloodfiend: { url: blender_bloodfiendUrl, anchorX: 0.4453, anchorY: 0.9234, drawWidthTiles: 1.15 },
+  blender_fountain: { url: blender_fountainUrl, anchorX: 0.5, anchorY: 0.8891, drawWidthTiles: 1.7, glow: 0.4 },
+  blender_herb_patch: { url: blender_herb_patchUrl, anchorX: 0.5, anchorY: 0.8859, drawWidthTiles: 1.35 },
+  blender_egg_nest: { url: blender_egg_nestUrl, anchorX: 0.5, anchorY: 0.8203, drawWidthTiles: 1.1 },
 };
+const ENTITY_PROP_SPRITES: Record<string,string> = { boss_ursalor:"blender_boss_ursalor",boss_venomara:"blender_boss_venomara",boss_tekton:"blender_boss_tekton",boss_mutadile:"blender_boss_mutadile",boss_ulm:"blender_boss_ulm",boss_verza:"blender_boss_verza",boss_graardor:"blender_boss_graardor",boss_zilyana:"blender_boss_zilyana",bloodfiend:"blender_bloodfiend",fountain:"blender_fountain",farming_herb_patch:"blender_herb_patch",farming_allotment_patch:"blender_herb_patch",egg_nest:"blender_egg_nest" };
 
 const propImages = new Map<string, HTMLImageElement>();
 function propImage(id: string): HTMLImageElement | null {
@@ -3597,7 +3624,13 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
             shrineDrawn = true;
           }
         }
-        const drawn = shrineDrawn
+        let spriteDrawn=false;
+        { const sid=ENTITY_PROP_SPRITES[e.type]; const def=sid?PROP_DEFS[sid]:undefined; const img=sid?propImage(sid):null;
+          if(def&&img){ const dw=def.drawWidthTiles*TILE_W; const dh=dw*(img.naturalHeight/img.naturalWidth);
+            const bob=MOTION_REDUCED?0:Math.sin(nowMs/420+e.tileX)*1.5*zoom;
+            ctx.save(); if(e.depleted)ctx.globalAlpha=0.35;
+            ctx.drawImage(img,cx-def.anchorX*dw,cy-def.anchorY*dh-bob,dw,dh); ctx.restore(); spriteDrawn=true; } }
+        const drawn = spriteDrawn || shrineDrawn
           || drawNature(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs, !!e.depleted)
           || drawHumanoid(ctx, e.type, cx, cy, zoom, nowMs, { seed: e.tileX * 31 + e.tileY * 17 })
           || drawInteractiveFixture(ctx, e.type, cx, cy, TILE_W, TILE_H, zoom, nowMs)
@@ -4203,6 +4236,13 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       const bossHpText = `${Math.max(0, Math.round(activeBoss.currentHp))} / ${activeBoss.maxHp} HP`;
       ctx.strokeText(bossHpText, W / 2, barY + 11);
       ctx.fillText(bossHpText, W / 2, barY + 11);
+      // Poise bar (Kindled): labelled, not colour-alone.
+      const poiseMax = activeBoss.poiseMax ?? Math.max(12, Math.min(120, Math.round(activeBoss.maxHp * 0.35)));
+      const poise = Math.min(poiseMax, activeBoss.poise ?? 0);
+      ctx.fillStyle = "#1A1206"; ctx.fillRect(barX, barY + barH + 3, barW, 7);
+      ctx.fillStyle = "#FFC107"; ctx.fillRect(barX, barY + barH + 3, barW * (poise / poiseMax), 7);
+      ctx.font = "bold 8px monospace"; ctx.fillStyle = "#FFE082";
+      ctx.fillText((activeBoss.poiseBreaks ?? 0) >= 3 ? "Poise: Unbreakable" : `Poise ${Math.round(poise)}/${poiseMax}`, W / 2, barY + barH + 9);
     }
 
     // Time of Day indicator

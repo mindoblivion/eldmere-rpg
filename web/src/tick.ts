@@ -5,7 +5,7 @@ import {
   saveGameState, addHitsplat, addDangerTile, plantSeed, harvestPatch, startEmberCaves,
   exitEmberCaves, countItem, startRaid, finishRaidAndReward,
   doAgilityObstacle, pickpocketTarget, crossWildernessDitch, offerBonesAtPohAltar,
-  handlePlayerDeath, mitigatePlayerDamage, eatBestFood, claimLanternSecrets, tickSideways,
+  handlePlayerDeath, mitigatePlayerDamage, damagePlayer, ensureKindled, refillOathFlask, eatBestFood, claimLanternSecrets, tickSideways,
   markLanternReveal
 } from "./engine";
 import { needsItemForActiveQuest } from "./storyEngine";
@@ -131,6 +131,11 @@ export function gameTick(state: GameState): string | null {
     player.frozenTicks--;
   }
 
+  { const k=ensureKindled(state);
+    if(k.rallyPool>0&&(state.tick>k.rallyUntilTick))k.rallyPool=0;
+    k.rallyPool=Math.min(k.rallyPool,Math.max(0,player.maxHp-player.hp));
+    for(const e of state.entities){ if(e.isBoss&&!e.isDead&&(e.poise??0)>0&&state.tick-(e.lastPoiseTick??0)>12) e.poise=Math.max(0,(e.poise??0)-2); }
+  }
   // Expire temporary potion combat boosts
   if (player.combatBoost && state.tick >= player.combatBoost.expiresTick) {
     const faded = player.combatBoost.label;
@@ -155,12 +160,11 @@ export function gameTick(state: GameState): string | null {
           } else {
             // Armor/damage-reduction applies to telegraphed hits too.
             dmg = mitigatePlayerDamage(player, dmg, d.label.includes("Dragonfire") ? "fire" : undefined);
-            addChat(state, `💥 ${d.sourceNpcName}'s ${d.label} struck you for ${dmg} damage!`, "#FF1744");
           }
-          if (dmg > 0) state.lastPlayerDamageTick = state.tick;
-          player.hp = Math.max(0, player.hp - dmg);
           soundEngine.playHitSound(false, true);
-          addHitsplat(state, player.tileX, player.tileY, dmg);
+          const src = state.entities.find(e=>e.id===d.sourceId) ?? state.entities.find(e=>e.name===d.sourceNpcName) ?? null;
+          const applied = damagePlayer(state, dmg, src, d.label, Math.max(3, Math.floor(player.maxHp * 0.45)));
+          if (applied > 0) addChat(state, `💥 ${d.sourceNpcName}'s ${d.label} struck you for ${applied} damage!`, "#FF1744");
           if (player.hp <= 0) {
             // A lethal telegraph is a death (gravestone, respawn), not a
             // 0-HP hero the regen tick quietly revives. Stop here: the
@@ -321,6 +325,7 @@ export function gameTick(state: GameState): string | null {
         npc.tileX = npc.spawnTileX;
         npc.tileY = npc.spawnTileY;
         (npc as any).phase2Triggered = false;
+        npc.poise=0; npc.poiseMax=undefined; npc.poiseBreaks=0;
         (npc as any).lanternReacted = false;
       }
       continue;
@@ -373,12 +378,13 @@ export function gameTick(state: GameState): string | null {
           ? `⚠️ ${npc.name} winds up a Toll Slam cross! Step diagonally off the red tiles!`
           : `⚠️ ${npc.name} winds up a Toll Slam! Step off the red tile!`, "#FF9800");
         soundEngine.playDangerWarning("seismic");
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name);
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+        if(!(npc as any).parryHinted){(npc as any).parryHinted=true;addChat(state,"🛡️ Toll Slam incoming! Step off the red tiles — or tap PARRY (F) so the hit lands in its window. Flask (Q) heals 40%.","#FFD98A");}
         if (cross) {
-          addDangerTile(state, player.tileX + 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name);
-          addDangerTile(state, player.tileX - 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name);
-          addDangerTile(state, player.tileX, player.tileY + 1, state.tick + 3, 6, "Toll Slam", npc.name);
-          addDangerTile(state, player.tileX, player.tileY - 1, state.tick + 3, 6, "Toll Slam", npc.name);
+          addDangerTile(state, player.tileX + 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+          addDangerTile(state, player.tileX - 1, player.tileY, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+          addDangerTile(state, player.tileX, player.tileY + 1, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
+          addDangerTile(state, player.tileX, player.tileY - 1, state.tick + 3, 6, "Toll Slam", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_grimjaw" && player.hp > 0 && bossNear) {
@@ -439,7 +445,7 @@ export function gameTick(state: GameState): string | null {
         const radius = isPhase2 ? 2 : 1;
         for (let dx = -radius; dx <= radius; dx++) {
           for (let dy = -radius; dy <= radius; dy++) {
-            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, isPhase2 ? 24 : 18, "Ground Slam", npc.name);
+            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, isPhase2 ? 24 : 18, "Ground Slam", npc.name, npc.id);
           }
         }
       }
@@ -500,17 +506,17 @@ export function gameTick(state: GameState): string | null {
         soundEngine.playDangerWarning("fire");
         const px = player.tileX, py = player.tileY;
         const dmg = isPhase2 ? 26 : 20;
-        addDangerTile(state, px, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px + 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px - 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px, py + 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
-        addDangerTile(state, px, py - 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name);
+        addDangerTile(state, px, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px + 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px - 1, py, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px, py + 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
+        addDangerTile(state, px, py - 1, state.tick + 3, dmg, "Dragonfire Torrent", npc.name, npc.id);
         if (isPhase2) {
           // Extra molten scorched tiles in Phase 2
-          addDangerTile(state, px + 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name);
-          addDangerTile(state, px - 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name);
-          addDangerTile(state, px + 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name);
-          addDangerTile(state, px - 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name);
+          addDangerTile(state, px + 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
+          addDangerTile(state, px - 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
+          addDangerTile(state, px + 1, py - 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
+          addDangerTile(state, px - 1, py + 1, state.tick + 3, dmg, "Molten Pool", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_malakor" && player.hp > 0 && bossNear) {
@@ -521,11 +527,11 @@ export function gameTick(state: GameState): string | null {
         // One spike always marks the hero's tile (the old pattern scattered
         // around Malakor and often threatened nobody, ranged heroes least
         // of all); three more scatter around the hero for variety.
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 3, 15, "Bone Spikes", npc.name);
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 3, 15, "Bone Spikes", npc.name, npc.id);
         for (let i = 0; i < 3; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 5) - 2;
           const ry = player.tileY + Math.floor(Math.random() * 5) - 2;
-          addDangerTile(state, rx, ry, state.tick + 3, 15, "Bone Spikes", npc.name);
+          addDangerTile(state, rx, ry, state.tick + 3, 15, "Bone Spikes", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_tztok_jad" && player.hp > 0 && bossNear) {
@@ -537,7 +543,7 @@ export function gameTick(state: GameState): string | null {
           soundEngine.playMagicCast("fire_blast");
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 45, "Fireball", npc.name);
+              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 45, "Fireball", npc.name, npc.id);
             }
           }
         } else {
@@ -546,7 +552,7 @@ export function gameTick(state: GameState): string | null {
           for (let i = 0; i < 4; i++) {
             const rx = player.tileX + Math.floor(Math.random() * 3) - 1;
             const ry = player.tileY + Math.floor(Math.random() * 3) - 1;
-            addDangerTile(state, rx, ry, state.tick + 3, 40, "Rockfall", npc.name);
+            addDangerTile(state, rx, ry, state.tick + 3, 40, "Rockfall", npc.name, npc.id);
           }
         }
       }
@@ -557,7 +563,7 @@ export function gameTick(state: GameState): string | null {
         for (let i = 0; i < 3; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 5) - 2;
           const ry = player.tileY + Math.floor(Math.random() * 5) - 2;
-          addDangerTile(state, rx, ry, state.tick + 2, 28, "Molten Spark", npc.name);
+          addDangerTile(state, rx, ry, state.tick + 2, 28, "Molten Spark", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_mutadile" && player.hp > 0 && bossNear) {
@@ -565,7 +571,7 @@ export function gameTick(state: GameState): string | null {
         addChat(state, `🐊 ${npc.name} unleashes a Water Surge — step east or west off the marked column!`, "#00BCD4");
         soundEngine.playDangerWarning("lightning");
         for (let i = 0; i < 3; i++) {
-          addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", npc.name);
+          addDangerTile(state, player.tileX, player.tileY + i - 1, state.tick + 2, 25, "Water Surge", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_olm" && player.hp > 0 && bossNear) {
@@ -576,14 +582,14 @@ export function gameTick(state: GameState): string | null {
           soundEngine.playBossRoar();
           for (let dx = -1; dx <= 1; dx++) {
             for (let dy = -1; dy <= 1; dy++) {
-              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 38, "Falling Crystal", npc.name);
+              addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 38, "Falling Crystal", npc.name, npc.id);
             }
           }
         } else {
           addChat(state, `⚡ ${npc.name} charges a Lightning Surge — step north or south off the marked row!`, "#00E5FF");
           soundEngine.playDangerWarning("lightning");
           for (let i = -2; i <= 2; i++) {
-            addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 32, "Lightning Surge", npc.name);
+            addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 32, "Lightning Surge", npc.name, npc.id);
           }
         }
       }
@@ -591,20 +597,20 @@ export function gameTick(state: GameState): string | null {
       if (state.tick % 9 === 0) {
         addChat(state, `🌌 ${npc.name} opens a Chaos Vortex under you — step off the marked tile!`, "#9C27B0");
         soundEngine.playDangerWarning("void");
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", npc.name);
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 25, "Chaos Vortex", npc.name, npc.id);
       }
     } else if (bossType === "boss_venenatis" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🕷️ ${npc.name} spits a Toxic Web at your feet — step off the marked tile!`, "#4CAF50");
         soundEngine.playDangerWarning("seismic");
-        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", npc.name);
+        addDangerTile(state, player.tileX, player.tileY, state.tick + 2, 35, "Toxic Web", npc.name, npc.id);
       }
     } else if (bossType === "boss_callisto" && player.hp > 0 && bossNear) {
       if (state.tick % 8 === 0) {
         addChat(state, `🐻 ${npc.name} slams a Seismic Roar — step north or south off the marked row!`, "#795548");
         soundEngine.playDangerWarning("seismic");
         for (let dx = -1; dx <= 1; dx++) {
-          addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", npc.name);
+          addDangerTile(state, player.tileX + dx, player.tileY, state.tick + 2, 36, "Seismic Roar", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_magmaw" && player.hp > 0 && bossNear) {
@@ -614,7 +620,7 @@ export function gameTick(state: GameState): string | null {
         for (let i = 0; i < 4; i++) {
           const rx = player.tileX + Math.floor(Math.random() * 3) - 1;
           const ry = player.tileY + Math.floor(Math.random() * 3) - 1;
-          addDangerTile(state, rx, ry, state.tick + 3, 22, "Lava Vent", npc.name);
+          addDangerTile(state, rx, ry, state.tick + 3, 22, "Lava Vent", npc.name, npc.id);
         }
       }
     } else if (bossType === "boss_graardor" && player.hp > 0 && bossNear) {
@@ -623,7 +629,7 @@ export function gameTick(state: GameState): string | null {
         soundEngine.playDangerWarning("seismic");
         for (let dx = -1; dx <= 1; dx++) {
           for (let dy = -1; dy <= 1; dy++) {
-            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 30, "War Slam", npc.name);
+            addDangerTile(state, player.tileX + dx, player.tileY + dy, state.tick + 3, 30, "War Slam", npc.name, npc.id);
           }
         }
       }
@@ -632,8 +638,8 @@ export function gameTick(state: GameState): string | null {
         addChat(state, `⚔️ ${npc.name} calls a Dawnlight Lightning cross — step diagonally off both arms!`, "#00E5FF");
         soundEngine.playDangerWarning("lightning");
         for (let i = -2; i <= 2; i++) {
-          addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
-          if (i !== 0) addDangerTile(state, player.tileX, player.tileY + i, state.tick + 2, 26, "Dawnlight Lightning", npc.name);
+          addDangerTile(state, player.tileX + i, player.tileY, state.tick + 2, 26, "Dawnlight Lightning", npc.name, npc.id);
+          if (i !== 0) addDangerTile(state, player.tileX, player.tileY + i, state.tick + 2, 26, "Dawnlight Lightning", npc.name, npc.id);
         }
       }
     }
@@ -1055,9 +1061,10 @@ function handleSkilling(state: GameState, target: WorldEntity) {
     player.hp = player.maxHp;
     player.prayer = player.maxPrayer;
     player.runEnergy = 100;
+    refillOathFlask(state);
     soundEngine.playPetTrick();
     const petName = player.activePet ? (PETS_DATABASE[player.activePet]?.name ?? "Your companion") : "The cozy cottage hearth";
-    addChat(state, `🛋️ ${petName} greets you by the cushion! Hitpoints, Oath Radiance & Run Energy restored.`, "#00FF80");
+    addChat(state, `🛋️ ${petName} greets you by the cushion! Hitpoints, Oath Radiance, Run Energy & Oath Flask restored.`, "#00FF80");
     state.skillingTargetId = null;
     return;
   }

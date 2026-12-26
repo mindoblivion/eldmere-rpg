@@ -10,7 +10,8 @@ import { weakestDefenceStyle, SKILL_GUIDE } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways, armParry, drinkOathFlask, setDifficulty } from "./engine";
+import { difficultyFor, flaskMaxFor, flaskHealFor } from "./kindled";
 import { lanternSummary, tileDist, MAX_PLACED } from "./lantern";
 import { sidewaysSummary, nextEchoAtTicks } from "./sideways";
 import { shrineSummary } from "./shrines";
@@ -441,6 +442,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     setSfxVol(Math.min(1, Math.max(0, (settings.volumeSfx ?? 80) / 100)));
     setIsMuted(!!settings.muted);
   }, [settings.volumeMusic, settings.volumeSfx, settings.muted]);
+  const lastDifficultyRef = useRef(settings.difficulty);
+  useEffect(() => { // mount: hero save is truth, align Settings display
+    const truth = difficultyFor(player.difficulty).id;
+    if (settings.difficulty !== truth) { lastDifficultyRef.current = truth; onSettingsChanged({ ...settings, difficulty: truth }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (settings.difficulty && settings.difficulty !== lastDifficultyRef.current) {
+      lastDifficultyRef.current = settings.difficulty;
+      setState(st => { setDifficulty(st, settings.difficulty); });
+      forceUpdate();
+    }
+  }, [settings.difficulty]);
 
   // Determine current active objective and target entity
   const oath = dailyOathView(player, new Date(), { errandReachable: state.zoneId !== "starter_isle" });
@@ -3168,6 +3182,30 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           guildLabel={guildRank(player).current ? rankName(guildRank(player).current) : null}
         />
       )}
+
+      {/* Kindled combat cluster: big thumb buttons, right-middle on phones */}
+      {player.lantern?.taught && !activeTab && (
+        <div data-hud="kindled" style={{position:"fixed",right:"calc(14px + env(safe-area-inset-right))",bottom:172,zIndex:30,display:"flex",alignItems:"flex-end",gap:8}}>
+          <button aria-label={`Oath Flask: ${player.oathFlaskCharges ?? flaskMaxFor((player.defeatedBosses??[]).length)} of ${flaskMaxFor((player.defeatedBosses??[]).length)} charges, heals 40% (${flaskHealFor(player.maxHp)} HP). Key Q.`}
+            onPointerDown={(e)=>{e.preventDefault();setState(st=>{drinkOathFlask(st);});if(settings.haptics&&navigator.vibrate)navigator.vibrate(15);forceUpdate();}}
+            style={{width:56,height:56,borderRadius:"50%",background:"#17351F",border:"2px solid #81C784",color:"#E8F5E9",fontWeight:"bold",fontSize:10,touchAction:"none"}}>
+            🧪<br/>FLASK<br/>{player.oathFlaskCharges ?? flaskMaxFor((player.defeatedBosses??[]).length)}/{flaskMaxFor((player.defeatedBosses??[]).length)}
+          </button>
+          <button aria-label={`Lantern Parry: arm ${settings.parryWindow==="wide"?3:2} ticks; a hit landing then is negated. Key F.`}
+            onPointerDown={(e)=>{e.preventDefault();setState(st=>{armParry(st,settings.parryWindow==="wide");});if(settings.haptics&&navigator.vibrate)navigator.vibrate(20);forceUpdate();}}
+            style={{width:68,height:68,borderRadius:"50%",background:state.tick<=(state.kindled?.parryArmedUntilTick??-1)?"#6D4C00":"#2A1E0A",border:state.tick<=(state.kindled?.parryArmedUntilTick??-1)?"3px solid #FFF":"2px solid #FFD700",color:"#FFF8E1",fontWeight:"bold",fontSize:11,touchAction:"none"}}>
+            🛡️<br/>{state.tick<=(state.kindled?.parryArmedUntilTick??-1)?"ARMED":state.tick<(state.kindled?.parryReadyTick??0)?`PARRY ${Math.ceil(((state.kindled?.parryReadyTick??0)-state.tick)*0.6)}s`:"PARRY"}
+          </button>
+        </div>
+      )}
+      {(state.kindled?.rallyPool??0)>0 && state.tick<=(state.kindled?.rallyUntilTick??-1) && (
+        <div aria-live="polite" style={{position:"fixed",left:196,bottom:86,zIndex:30,background:"rgba(40,16,4,.92)",border:"1px solid #FF8A65",color:"#FFCCBC",borderRadius:12,padding:"4px 10px",fontSize:11,fontWeight:"bold"}}>
+          🔥 Rally +{state.kindled!.rallyPool} HP — land hits to win it back!
+        </div>
+      )}
+      <div style={{position:"fixed",left:8,bottom:86,zIndex:29,background:"rgba(20,14,10,.75)",color:"#FFD98A",borderRadius:10,padding:"3px 8px",fontSize:10}}>
+        {difficultyFor(player.difficulty).name}
+      </div>
       {showAdvanced && (
         <SettingsModal
           onClose={() => setShowAdvanced(false)}
