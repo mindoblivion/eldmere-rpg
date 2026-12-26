@@ -11,7 +11,7 @@ small-download promise is part of the listing.
 Before 2026-12-25 sweep: **933,601 B (912 KiB)**. After sweep (49 props recompressed WebP q82, −130,214 B) + 5 Blender arena props (+43,858 B): **847,245 B (827 KiB), 53.9% of budget, 725,619 B headroom** —
 props 635,500 B + title art 211,745 B. (Arithmetic corrected
 2026-12-26; the earlier line mixed pre-sweep props into the post-sweep
-total.) Treat headroom as shared: one careless 600 KB painting
+total.) Dec 26 Kindled (+12 Blender bosses) and Deepening (+6 Blender props, 67,078 B) waves: **1,082,273 B (1,056.9 KiB), 68.8% of budget, 490,591 B headroom**, 78 files, 0 invalid (art-pipeline --check). sharp/atlas/gltf tools: scripts/art-tools.mjs + TOOLS.md. Treat headroom as shared: one careless 600 KB painting
 spends all of it.
 
 Store art (`store-assets/`) is **not** in this budget — it never ships

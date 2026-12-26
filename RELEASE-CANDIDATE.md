@@ -71,8 +71,8 @@ it says so with a date.
   game chunks load on ENTER REALM.
 - `dist/` total 3,071,280 B after lossless oxipng of the three PWA icons
   (460,321 → 152,352 B, pixels identical). Voice audio (~1.17 MB) is now
-  the largest payload block; game art 847,245 B of the 1.5 MiB budget
-  (53.9%, 725,619 B headroom — see `ART-BUDGET.md`).
+  the largest payload block; game art 1,082,273 B of the 1.5 MiB budget
+  (68.8%, 490,591 B headroom, Dec 26 Deepening wave — see `ART-BUDGET.md`).
 - Headless zone p95 (860×400, recreated `test:perf`, throttled build
   machine — treat as a regression rail, not a phone verdict): Starter
   Isle 51.3 ms, Brindle 77.8 ms, Ember Caves 47.6 ms, Cindervale Isle
@@ -189,7 +189,22 @@ it says so with a date.
 ## Art budget gate
 
 - [ ] `python3 scripts/art-pipeline.py --check` passes on the RC commit
-  (game art < 1.5 MiB; currently 847,245 B). Any new binary art has a
+  (game art < 1.5 MiB; currently 1,082,273 B). Any new binary art has a
   `LICENSES.md` row in the same change and a reason a procedural sprite
   could not serve. `web/public/**` (icons, voice) ships too but sits
   outside that gate — check its total separately before upload.
+
+
+## Deepening + polish wave (2026-12-26)
+- Expedition keys Depth 1-10 (3 expeditions, printed affixes, graded
+  clears), 26 boss remnants (choose 1-of-2, rematch earns other, attune 3),
+  Lantern Ledgers (7 regions/109 tasks, retroactive derived progress),
+  Iron/Ashen oath modes (creator-only), Second Oath NG+ (snapshot-verified
+  transition, pre-oath hero = restore backup).
+- Polish: 6 Blender props (portal/chest/agility/cave/ferry/gem stall) +
+  zero-byte mappings kill most emoji spawns; journal Deepening/Ledgers tabs;
+  HUD More buttons; axe-core audit 1 violation (scrollable-region-focusable).
+- Tools: sharp/free-tex-packer/gltf-validator adopted build-time
+  (scripts/art-tools.mjs, TOOLS.md); atlas trial only, no runtime loader.
+- Gates unchanged: Walter device/fun, genuine phone screenshots, signing,
+  Console/closed test, CI after Jan 1.

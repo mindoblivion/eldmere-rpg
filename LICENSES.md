@@ -225,3 +225,20 @@ procedural canvas drawing in `web/src/GameCanvas.tsx` — no assets.
 | blender_egg_nest.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
 | blender_fountain.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
 | blender_herb_patch.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+
+| Sprite | Source | License | Where used |
+|---|---|---|---|
+| blender_portal_swirl/reward_chest/agility_course/cave_entrance/ferry_ship/gem_stall.webp (6 files, 67,078 B, Dec 26 2026) | Original Blender procedural models, Cycles CPU | Original work | Portals/exits, reward chests, agility, cave entrances, ferries, gem stall (replaces emoji) |
+
+## Build tools adopted Dec 26 2026 (Walter; nothing of theirs ships)
+sharp 0.35.6 (Apache-2.0), free-tex-packer-core 0.5.0 (MIT),
+gltf-validator 2.0.0-dev.3.10 (Apache-2.0) — installed in
+~/workspace/tools/art-tools, driven by scripts/art-tools.mjs.
+axe-core (MPL-2.0, QA tool only, never shipped), meshoptimizer (MIT,
+via gltf-transform), bundletool (Apache-2.0, AAB inspection) — see TOOLS.md.
+| blender_portal_swirl.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_reward_chest.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_agility_course.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_cave_entrance.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_ferry_ship.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+| blender_gem_stall.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |

@@ -31,6 +31,10 @@ out and the dead are restless.
 • Kindled combat: Lantern Parry, Ember Rally, boss Poise Breaks and an
   Oath Flask; four difficulty tiers (Story to Nightmare) with printed
   damage/loot/XP multipliers, changeable any time
+• The Deepening: expedition keys to Depth 10 with printed affixes and
+  graded clears, 26 boss remnants to choose and attune, Lantern Ledgers
+  (7 region diaries, 109 tasks), Iron/Ashen oath modes for new heroes,
+  and the Second Oath (new-game-plus) after the story
 • Step sideways into the Gloom with your lantern lit: the same places
   drained of colour, stronger and richer creatures, 10 gloom secrets
   behind shadow stones, and Hollow Echo hunters if you stay too long.
@@ -40,7 +44,8 @@ out and the dead are restless.
 
 The world: 16 regions, 292 items, 24 skills + 3 oath skills, 8 story quests + 13 side quests
 (21 quests, 40 quest points in all), 7 bounties, 8 pets, 13 Boss Codex bosses,
-13 lantern shrines, 10 gloom secrets, 37 wisp notes and 28 lore codex entries.
+13 lantern shrines, 10 gloom secrets, 37 wisp notes, 28 lore codex entries,
+26 boss remnants, 7 lantern ledgers (109 tasks) and expedition keys to Depth 10.
 
 Eldmere: The Ninth Oath is a single-player game that works fully offline.
 There are no accounts, no ads, and no in-app purchases. Your hero and progress
