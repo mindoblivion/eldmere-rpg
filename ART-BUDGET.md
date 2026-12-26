@@ -9,13 +9,22 @@ the WebView payload is what the player installs and Eldmere's offline,
 small-download promise is part of the listing.
 
 Before 2026-12-25 sweep: **933,601 B (912 KiB)**. After sweep (49 props recompressed WebP q82, −130,214 B) + 5 Blender arena props (+43,858 B): **847,245 B (827 KiB), 53.9% of budget, 725,619 B headroom** —
-props 721,856 B + title art 211,745 B — leaving **639,263 B (624 KiB)**
-of headroom. Treat headroom as shared: one careless 600 KB painting
+props 635,500 B + title art 211,745 B. (Arithmetic corrected
+2026-12-26; the earlier line mixed pre-sweep props into the post-sweep
+total.) Treat headroom as shared: one careless 600 KB painting
 spends all of it.
 
 Store art (`store-assets/`) is **not** in this budget — it never ships
 in the app — but keep each store binary under ~400 KB anyway so listing
 uploads and repo clones stay light.
+
+`web/public/**` ships in the WebView payload but is **outside** the
+1.5 MiB gate above — watch it separately. 2026-12-26: the three PWA
+icons were oxipng-optimized losslessly (pixels verified identical),
+460,321 B → 152,352 B (−307,969 B of dist). Voice audio under
+`web/public/audio/` is ~1.17 MB and is the largest public payload;
+title art (`title_bg.jpg`, 1200×670, 211,745 B) is already ~JPEG q82 —
+WebP q82 would save only ~28 KB, not worth the format churn.
 
 ## One command
 

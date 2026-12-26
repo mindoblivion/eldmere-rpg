@@ -5,7 +5,8 @@ Offline single-player fantasy RPG for Android (landscape, WebView wrapper in
 the device. English only.
 
 Current content: 16 regions, 292 items, 24 skills + 3 oath skills, 8 story
-quests + 13 side quests. `web/tests/release.ts` (`npm run test:release` in `web/`) fails if
+quests + 13 side quests (21 quests, 40 quest points), 13 Boss Codex bosses,
+26 lore codex entries. `web/tests/release.ts` (`npm run test:release` in `web/`) fails if
 these counts drift from the game data.
 
 - Store copy and truthfulness rules: `LISTING.md`, `STORE_FORM.md`

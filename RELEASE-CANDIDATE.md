@@ -1,0 +1,156 @@
+# Release-candidate checklist — Eldmere: The Ninth Oath
+
+One page from "code is ready" to "uploaded". Detail stays in `RELEASE.md`
+(process), `DEVICE_TEST.md` (phone steps), `LISTING.md` / `STORE_FORM.md`
+(store copy and form answers) and `ART-BUDGET.md` (art ceiling). This file
+only tracks state: check a box when there is evidence, not intention.
+Prepared 2026-12-26 (Lane C, wave 2). Nothing below is checked yet unless
+it says so with a date.
+
+## ⚠️ Walter call first: version number
+
+- `versionName` is **1.1.0** (`app/build.gradle.kts` default,
+  `web/package.json`, `LISTING.md` screenshot note) but the in-game
+  changelog's newest entry is **1.4** (`web/src/changelog.ts`, shown in
+  the HUD More drawer). Players would install "1.1.0" and read "What's
+  new in 1.4".
+- **Decision needed from Walter** (not changed silently): either bump
+  `versionName` to 1.4.0 (and the listing screenshot note) for the RC, or
+  renumber the changelog entries to match 1.1.0. `versionCode` is
+  separate: CI builds `max(run number + 100, 104)`; never upload a code
+  at or below the last shipped one (103).
+
+## Content truthfulness (verified 2026-12-26, from code)
+
+- [x] Counts derive from data and match the listing: **21 quests**
+  (8 story + 13 side), **40 quest points** (27 story + 13 side),
+  **13 Boss Codex bosses** (`web/src/data/bossCodex.ts`; Magmaw is a
+  further boss stat block outside the Codex, so always say "Boss Codex
+  bosses", never "13 bosses" flat), **26 lore codex entries**,
+  24 skills + 3 oath skills, 16 regions, 292 items, 7 bounties, 8 pets.
+- [x] `npm run test:release` now checks total/side quests, QP, Boss
+  Codex and lore codex counts and the store-promo captions, not just
+  story quests/skills (45 checks, green 2026-12-26). Promo captions that
+  said "20 quests / twelve bosses / MMORPG" were fixed and regenerated;
+  promo images are still compositions, **not** screenshots.
+- [ ] Re-run `npm run test:release` on the exact RC commit and paste the
+  count line into the release notes. Any count change after this point
+  needs the listing, README and promo captions updated in the same change.
+
+## CI (GitHub Actions)
+
+- [ ] Actions minutes/storage reset **2027-01-01**; until then CI may be
+  billing-blocked. Do not treat a billing-blocked run as a code failure,
+  and do not merge on a stale green. First RC step after the reset:
+  push, watch **CI** (`test:all` + build, plus smoke job) and
+  **Android bundle** go green on the RC commit.
+- [ ] Confirm the smoke job's `npm run test:perf` runs (the file was
+  missing and was recreated 2026-12-26; see Performance) and record its
+  five zone p95s. Headless rail is p95 ≤ 50 ms per zone.
+- [ ] Confirm `web/package-lock.json` is present in the repo (CI uses
+  `npm ci` with it as the cache key; a checkout without it cannot run CI
+  as written).
+
+## Performance / size (measured 2026-12-26, this build machine)
+
+- JS chunks (minified): game-engine 183.1 kB, vendor 142.7 kB,
+  game-data 136.8 kB, game-canvas 90.5 kB, entry-shared 88.4 kB,
+  hud 85.9 kB, dialogs 80.0 kB, game-components 54.5 kB,
+  settings-modal 16.0 kB, GameApp 11.1 kB, index 3.2 kB. Total JS
+  892.3 kB; no chunk near the 500 kB warning limit. Title screen loads
+  index + vendor + entry-shared (~234 kB) + `title_bg.jpg` (211.7 kB);
+  game chunks load on ENTER REALM.
+- `dist/` total 3,071,280 B after lossless oxipng of the three PWA icons
+  (460,321 → 152,352 B, pixels identical). Voice audio (~1.17 MB) is now
+  the largest payload block; game art 847,245 B of the 1.5 MiB budget
+  (53.9%, 725,619 B headroom — see `ART-BUDGET.md`).
+- Headless zone p95 (860×400, recreated `test:perf`, throttled build
+  machine — treat as a regression rail, not a phone verdict): Starter
+  Isle 51.3 ms, Brindle 77.8 ms, Ember Caves 47.6 ms, Cindervale Isle
+  46.4 ms, Deep Emberwilds 40.4 ms. Brindle (40×40, buildings, most
+  entities) is the hot zone; Starter/Brindle exceeded the 50 ms rail
+  here. Re-measure on CI hardware; if Brindle still exceeds it there,
+  the next structural win is caching the static ground layer offscreen
+  instead of redrawing every tile each frame (not done blind).
+- [ ] Device frame check (`DEVICE_TEST.md` steps 4–7): Show FPS on,
+  Starter Isle → Brindle → Ember Caves, record fps/p95 per zone.
+  Target 60 fps, p95 < 18 ms on a mid-range phone; back of phone not
+  hot after 10 minutes. Headless numbers never substitute for this.
+
+## Device acceptance (Walter / real phone)
+
+- [ ] Full `DEVICE_TEST.md` pass on one mid-range phone (and the small
+  phone if available): landscape/safe area, daylight readability, touch
+  targets at 640×360 and 860×400, Android Back behaviour, sound/mute
+  persistence, airplane-mode cold start + 10 minutes offline.
+- [ ] Record installed `versionName`/`versionCode` from the tested
+  artifact (see version call above).
+
+## Save recovery (device, before any upload)
+
+- [ ] Play, Home, reopen — hero intact. Swipe away, reopen — intact.
+- [ ] Settings → Save: export to file, delete save, import the file —
+  hero returns with quests/QP/skills unchanged.
+- [ ] Kill the app mid-save and reopen; storage-full shows the red
+  "Save failed" chat line instead of losing the hero silently.
+- [ ] Upgrade path: install RC over the previous build (same signing
+  key) with an existing hero — save loads, no reset. (A disposable-key
+  rehearsal APK cannot prove this; it needs the production key.)
+
+## Signing (Walter only)
+
+- [ ] Walter creates/custodies the permanent upload keystore offline;
+  no key material or passwords in chat or git.
+- [ ] Four GitHub Actions secrets configured by Walter:
+  `KEYSTORE_BASE64`, `STORE_PASSWORD`, `KEY_PASSWORD` (alias `upload`),
+  `UPLOAD_CERT_SHA256`. Without all four, CI produces a disposable-key
+  rehearsal marked NOT FOR PLAY — never upload that.
+- [ ] Manually dispatch **Actions → Android bundle** from `main`,
+  download `eldmere-release-aab-<code>`, verify signature + R8 mapping
+  step green, install the signed APK on the phone once before upload.
+
+## Store listing assets (genuine captures)
+
+- [ ] Replace `store-assets/screenshots/01–04` (1280×720 web captures,
+  some emoji render as boxes) with **genuine screenshots from the signed
+  build on a real phone**, landscape, ≥1920×1080 preferred: title/town,
+  a fight, a dialog, the journal. At least 2, at most 8, 16:9.
+- [ ] Never upload `promo-*` compositions or `capture-*` headless shots
+  as gameplay screenshots; never upload any 860×400 (2.15:1) legacy set.
+- [ ] Icon 512×512 and feature graphic 1024×500 present and current
+  (release test checks sizes; a human checks they still look like the
+  game). Listing text = `LISTING.md` verbatim, English only, no
+  multiplayer/online/MMORPG/cloud-save/second-language claims.
+
+## Play Console
+
+- [ ] App content forms per `STORE_FORM.md`: no ads, no IAP, all content
+  open (no login), content rating (fantasy violence), target audience
+  13+, not a news/government/financial/health app.
+- [ ] **Data safety: no data collected, no data shared** (no accounts,
+  no network permission, no analytics/crash reporting; saves local
+  only). Data deletion = Settings → Save → Delete save. Privacy policy
+  URL from `STORE_FORM.md` pasted and loading.
+- [ ] Category Role Playing; tags offline / single player / fantasy /
+  cute; contact email = Play account developer address.
+
+## Testing tracks
+
+- [ ] Internal testing first: upload signed AAB, install from Play on
+  the phone, run `DEVICE_TEST.md` against that install.
+- [ ] Read the **pre-launch report** (crashes, ANRs, screenshots at
+  640×360 / 860×400 on real hardware) before widening the track.
+- [ ] Closed testing: **12 testers for 14 days** (current rule for new
+  personal accounts). The 14-day clock starts at the first closed
+  rollout — do not start it until the RC is the build you mean to ship.
+  Recruitment wording needs Walter's exact-text approval before sending.
+- [ ] Production only after closed test completes with no save-loss,
+  crash or listing-accuracy findings open.
+
+## Art budget gate
+
+- [ ] `python3 scripts/art-pipeline.py --check` passes on the RC commit
+  (game art < 1.5 MiB; currently 847,245 B). Any new binary art has a
+  `LICENSES.md` row in the same change and a reason a procedural sprite
+  could not serve. `web/public/**` (icons, voice) ships too but sits
+  outside that gate — check its total separately before upload.
