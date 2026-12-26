@@ -56,6 +56,10 @@
         input, select, textarea { min-height: 44px; }
         input[type="range"] { min-height: 44px; }
       }
+      /* Treasure Album category tabs (LootUI): the tab row scrolls sideways,
+         so tabs must keep their natural width. Without this they shrink to
+         ~50px and their labels overlap unreadably (Dec 25 playtest). */
+      [role="dialog"][aria-label="Treasure Album"] button { flex: 0 0 auto; }
       button:focus-visible, input:focus-visible, [tabindex]:focus-visible {
         outline: 2px solid #FFD700; outline-offset: 1px;
       }
