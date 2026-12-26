@@ -10,7 +10,7 @@ import { particleCount } from "../mobile";
 import { readErrorLog, errorLogText } from "../errorLog";
 import titleBg from "../assets/title_bg.jpg";
 import { soundEngine } from "../audio";
-import { DEFAULT_STARTUP_APPEARANCE, type StartupAppearance } from "../startupCharacter";
+import { DEFAULT_STARTUP_APPEARANCE, sanitizeStartupAppearance, type StartupAppearance } from "../startupCharacter";
 import { HeroFigure, CrestGlyph } from "./HeroFigure";
 
 interface StartupScreenProps {
@@ -132,11 +132,15 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
         level: typeof s.combatLevel === "number" ? s.combatLevel : 1,
         className: typeof s.class === "string" ? s.class : "Warrior",
         emoji: typeof s.emoji === "string" ? s.emoji : "🧙‍♂️",
+        appearance: sanitizeStartupAppearance(s.appearance),
       };
     } catch (_e) {
       return null;
     }
   });
+  // Returning players land on CONTINUE first; the creator is one tap away
+  // as a secondary choice, never the bigger/first button.
+  const [creatingNew, setCreatingNew] = useState(() => !savedHero);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Floating golden ember particles animation
@@ -238,19 +242,33 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
       if (tag === "input" || tag === "textarea") return;
       if (e.key === "Enter" && !showSettings) {
         e.preventDefault();
-        if (creatorStep < 2) setCreatorStep(creatorStep + 1);
+        if (savedHero && !creatingNew) onPlay(savedHero.name, savedHero.className, savedHero.emoji);
+        else if (creatorStep < 2) setCreatorStep(creatorStep + 1);
         else handlePlayNow();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handlePlayNow, showSettings, creatorStep]);
+  }, [handlePlayNow, showSettings, creatorStep, savedHero, creatingNew, onPlay]);
 
   const selectedAvatar = AVATAR_OPTIONS.find(a => a.emoji === selectedEmoji) ?? AVATAR_OPTIONS[0];
   const selectedClassDef = CLASS_OPTIONS.find(c => c.id === selectedClass) ?? CLASS_OPTIONS[0];
+  // The pinned preview tells the truth: on the continue screen it is the
+  // saved hero (saved class + saved appearance), in the creator it is the
+  // choices being made. Never the default Wizard for a returning hero.
+  const showingSaved = !!savedHero && !creatingNew;
+  const savedClassDef = savedHero ? CLASS_OPTIONS.find(c => c.id === savedHero.className) : undefined;
+  const previewName = showingSaved ? savedHero!.name : (settings.playerName.trim() || "Adventurer");
+  const previewClass = showingSaved ? savedHero!.className : selectedClass;
+  const previewClassLabel = showingSaved
+    ? `${savedHero!.className}${savedClassDef ? ` · ${savedClassDef.origin}` : ""}`
+    : `${selectedClassDef.name} · ${selectedClassDef.origin}`;
+  const previewEmoji = showingSaved ? savedHero!.emoji : selectedEmoji;
+  const previewAppearance = showingSaved ? savedHero!.appearance : appearance;
+  const previewAvatar = AVATAR_OPTIONS.find(a => a.emoji === previewEmoji);
 
   return (
-    <div style={startupContainerStyle}>
+    <div className="eld-startup" style={startupContainerStyle}>
       {crashNote.open && (
         <div
           data-crash-note
@@ -334,38 +352,56 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           .eld-left, .eld-creator { max-width: 100% !important; width: 100% !important; }
           .eld-lore { display: none; }
         }
-        /* Landscape phones (the shipped Android shape) are wide but short:
-           400px of height cannot hold the whole card, so the card scrolls and
-           the play button sticks to its bottom edge instead of hiding. */
+        /* Short landscape phones (844x390 is the shipped shape): the hero
+           preview is PINNED above the scrolling fields on every creator
+           step, class cards sit in one row of three, and the action row
+           (NEXT / CONTINUE) is pinned below the fields. Nothing the player
+           is choosing scrolls away, and no button overlaps the footer
+           ribbon (hidden here) or the fields. */
         @media (max-height: 560px) {
-          .eld-creator {
-            max-height: calc(100vh - 84px) !important;
-            padding: 10px 12px !important;
+          .eld-startup { padding: 6px 10px !important; justify-content: flex-start !important; overflow: hidden !important; }
+          .eld-topbar { top: 6px !important; left: 10px !important; right: auto !important; justify-content: flex-start !important; }
+          .eld-offline, .eld-footer, .eld-badges, .eld-hint { display: none !important; }
+          .eld-options { min-height: 44px !important; padding: 6px 12px !important; }
+          .eld-grid {
+            flex-direction: row !important; flex-wrap: nowrap !important;
+            gap: 10px !important; align-items: stretch !important;
+            width: 100% !important; max-width: none !important;
+            height: calc(100dvh - 12px) !important; padding-bottom: 0 !important;
           }
-          /* A fixed button measured 17px below the fold on a real 640x360
-             viewport, so the fields scroll instead and the button stays in
-             flow at the bottom of the card. */
-          .eld-creator {
-            display: flex !important;
-            flex-direction: column !important;
-            overflow: hidden !important;
-            padding: 8px 10px !important;
+          .eld-left {
+            flex: 0 0 27% !important; max-width: 27% !important; width: auto !important;
+            justify-content: center !important;
           }
+          .eld-lore, .eld-emblem, .eld-divider, .eld-tagline { display: none !important; }
+          .eld-title { font-size: 25px !important; letter-spacing: 3px !important; }
+          .eld-subtitle { font-size: 8px !important; letter-spacing: 3px !important; margin-top: 4px !important; }
+          .eld-creator {
+            flex: 1 1 auto !important; max-width: none !important; width: auto !important;
+            max-height: calc(100dvh - 12px) !important;
+            display: flex !important; flex-direction: column !important;
+            overflow: hidden !important; padding: 8px 10px !important;
+          }
+          .eld-creator-head { margin-bottom: 5px !important; padding-bottom: 4px !important; }
+          /* Pinned preview: outside the scroll area, compact figure. */
+          .eld-preview {
+            flex: 0 0 auto !important; justify-content: flex-start !important;
+            gap: 10px !important; padding: 4px 10px !important; margin-bottom: 6px !important;
+          }
+          .eld-preview-figure { width: 54px; height: 72px; overflow: hidden; flex: 0 0 auto; }
+          .eld-preview-figure svg { transform: scale(0.52); transform-origin: top left; }
           .eld-fields {
-            flex: 1 1 auto !important;
-            min-height: 0 !important;
-            overflow-y: auto !important;
-            padding-right: 4px;
+            flex: 1 1 auto !important; min-height: 0 !important;
+            overflow-y: auto !important; padding-right: 4px;
           }
-          .eld-play { flex: 0 0 auto !important; margin-top: 8px !important; }
-        }
-        /* At 640x360 the column rule stacked the card under the title, which
-           pushed the play button off screen. Keep two columns, drop the lore. */
-        @media (max-height: 560px) and (min-width: 560px) {
-          .eld-grid { flex-direction: row !important; gap: 10px !important; align-items: stretch !important; }
-          .eld-left { flex: 0 0 38% !important; max-width: 38% !important; }
-          .eld-lore { display: none !important; }
-          .eld-creator { flex: 1 1 62% !important; max-width: 62% !important; }
+          .eld-actions { flex: 0 0 auto !important; }
+          .eld-class-list {
+            display: grid !important; grid-template-columns: repeat(3, 1fr) !important; gap: 6px !important;
+          }
+          .eld-class { padding: 6px 8px !important; min-height: 44px !important; }
+          .eld-class-desc { font-size: 8.5px !important; }
+          .eld-class-origin { display: none !important; }
+          .eld-selected-pill { position: absolute; top: 5px; right: 6px; margin-top: 0 !important; }
         }
       `}</style>
 
@@ -399,13 +435,14 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
       <div style={vignetteOverlayStyle} />
 
       {/* Top Bar with Settings and World Indicator */}
-      <div style={topBarStyle}>
-        <div style={offlineBadgeStyle}>
+      <div className="eld-topbar" style={topBarStyle}>
+        <div className="eld-offline" style={offlineBadgeStyle}>
           <span style={{ color: "#4CAF50", fontSize: 10, marginRight: 6 }}>●</span>
           <span>Offline • Single-player</span>
         </div>
 
         <button
+          className="eld-options"
           style={cogButtonStyle}
           onClick={() => setShowSettings(true)}
           title="Open Options & Audio"
@@ -428,15 +465,15 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
             </div>
             <h1 className="eld-title" style={logoTitleStyle}>ELDMERE</h1>
             {/* Gold rule with a centre diamond */}
-            <div style={goldenDividerRowStyle}>
+            <div className="eld-divider" style={goldenDividerRowStyle}>
               <span style={dividerLineStyle} />
               <span style={dividerGemStyle}>◆</span>
               <span style={dividerLineStyle} />
             </div>
-            <div style={logoSubtitleStyle}>
+            <div className="eld-subtitle" style={logoSubtitleStyle}>
               THE NINTH OATH
             </div>
-            <p style={taglineStyle}>
+            <p className="eld-tagline" style={taglineStyle}>
               Swear the oath. Kindle the last lantern.
             </p>
           </div>
@@ -461,33 +498,48 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
 
         {/* Right Column: Ornate Stone Character Creator */}
         <div className="eld-creator" style={creatorBoxStyle}>
-          <div style={creatorHeaderStyle}>
+          <div className="eld-creator-head" style={creatorHeaderStyle}>
             <span style={{ fontSize: 16 }}>📜</span>
-            <span style={creatorTitleStyle}>{t("CREATE YOUR HERO")}</span>
+            <span style={creatorTitleStyle}>{showingSaved ? "WELCOME BACK" : t("CREATE YOUR HERO")}</span>
             <span style={{ fontSize: 16 }}>🗡️</span>
           </div>
 
-          {/* Fields scroll on a short screen; the play button stays in flow
-              below them, so the way in is never below the fold. */}
-          <div className="eld-fields">
-          {/* Live hero preview: persistent across all three steps, so class,
-              origin sash, crest, hair, skin and dyes are seen as chosen. */}
-          <div aria-live="polite" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14,
+          {/* Pinned live preview: OUTSIDE the scrolling fields, so the hero
+              is visible on every creator step (and on the continue screen,
+              where it shows the saved hero) while options are chosen. */}
+          <div className="eld-preview" data-hero-preview aria-live="polite" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14,
             background: "radial-gradient(90% 120% at 50% 0%, rgba(255,180,80,0.14), rgba(0,0,0,0.45) 70%)",
             border: "1px solid #5A442E", borderRadius: 8, padding: "8px 10px", marginBottom: 10 }}>
-            <HeroFigure appearance={appearance} characterClass={selectedClass} crestEmoji={selectedEmoji} size={104} />
+            <div className="eld-preview-figure">
+              <HeroFigure appearance={previewAppearance} characterClass={previewClass} crestEmoji={previewEmoji} size={104} />
+            </div>
             <div style={{ fontSize: 10, color: "#CFC2A8", lineHeight: 1.55, minWidth: 0 }}>
               <div style={{ color: "#FFD700", fontWeight: 900, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {settings.playerName.trim() || "Adventurer"}
+                {previewName}
               </div>
-              <div>{selectedClassDef.name} · {selectedClassDef.origin}</div>
-              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <CrestGlyph emoji={selectedEmoji} size={16} color={appearance.trimColor} />
-                <span>{selectedAvatar.title}</span>
-              </div>
-              <div style={{ color: "#A1887F" }}>{selectedClassDef.gear}</div>
+              <div>{previewClassLabel}</div>
+              {previewAvatar && (
+                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                  <CrestGlyph emoji={previewEmoji} size={16} color={previewAppearance.trimColor} />
+                  <span>{previewAvatar.title}</span>
+                </div>
+              )}
+              {showingSaved
+                ? <div style={{ color: "#A1887F" }}>Combat Lv {savedHero!.level} — your overall fighting level</div>
+                : <div className="eld-preview-gear" style={{ color: "#A1887F" }}>{selectedClassDef.gear}</div>}
             </div>
           </div>
+          {/* Only the step options scroll on a short screen; preview above
+              and actions below stay pinned in view. */}
+          <div className="eld-fields">
+          {showingSaved && (
+            <div style={{ background: "rgba(0,0,0,0.45)", border: "1px solid #4A3A2A", borderRadius: 6, padding: "8px 10px", fontSize: 10, color: "#D7CCC8", lineHeight: 1.6 }}>
+              <div style={{ color: "#FFD700", fontWeight: 900 }}>Your saved hero is ready.</div>
+              <div>Combat Lv {savedHero!.level} is {savedHero!.name}&rsquo;s overall fighting level (from Attack, Strength, Defence and Hitpoints).</div>
+              <div style={{ color: "#A1887F" }}>Saved on this device. Making a new hero needs deleting this save first (Options &amp; Audio).</div>
+            </div>
+          )}
+          {creatingNew && (
           <div role="tablist" aria-label="Character creation steps" style={{ display: "flex", gap: 4, marginBottom: 10 }}>
             {CREATOR_STEPS.map((label, i) => (
               <button key={label} type="button" role="tab" aria-selected={creatorStep === i}
@@ -500,11 +552,12 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               </button>
             ))}
           </div>
+          )}
 
-          {creatorStep === 0 && (
+          {creatingNew && creatorStep === 0 && (
           <div style={{ marginBottom: 12 }}>
             <label style={labelStyle}>{t("SELECT STARTER COMBAT DISCIPLINE:")}</label>
-            <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+            <div className="eld-class-list" style={{ display: "flex", flexDirection: "column", gap: 5 }}>
               {CLASS_OPTIONS.map((opt) => {
                 const isSelected = selectedClass === opt.id;
                 return (
@@ -522,10 +575,10 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                       boxShadow: isSelected ? "0 0 14px rgba(255,215,0,0.25), inset 3px 0 0 " + opt.color : "inset 3px 0 0 #2A2118" }}>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
                       <span style={{ ...classTitleStyle, color: isSelected ? "#FFD700" : "#E0D5C1" }}>{opt.icon} {t(opt.name)}</span>
-                      <span style={{ fontSize: 9, color: opt.color, fontWeight: "bold", background: "rgba(0,0,0,0.5)", padding: "2px 6px", borderRadius: 3 }}>{opt.origin}</span>
+                      <span className="eld-class-origin" style={{ fontSize: 9, color: opt.color, fontWeight: "bold", background: "rgba(0,0,0,0.5)", padding: "2px 6px", borderRadius: 3 }}>{opt.origin}</span>
                     </div>
-                    <div style={classDescStyle}>{t(opt.desc)}</div>
-                    {isSelected && <div style={selectedPillStyle}>✓ SELECTED</div>}
+                    <div className="eld-class-desc" style={classDescStyle}>{t(opt.desc)}</div>
+                    {isSelected && <div className="eld-selected-pill" style={selectedPillStyle}>✓</div>}
                   </div>
                 );
               })}
@@ -546,12 +599,12 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           </div>
           )}
 
-          {creatorStep === 1 && (
+          {creatingNew && creatorStep === 1 && (
           <div style={{ marginBottom: 12 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "rgba(0,0,0,0.45)", border: "1px solid #3D2E20", borderRadius: 8, padding: "6px 10px", marginBottom: 10 }}>
               <div style={{ fontSize: 10, color: "#CFC2A8", lineHeight: 1.5 }}>
                 <div style={{ color: "#FFD700", fontWeight: "bold" }}>{selectedClassDef.name} · {selectedAvatar.title}</div>
-                <div>Hair: {appearance.hairStyle} — watch the hero above</div>
+                <div>Hair: {appearance.hairStyle} — watch the pinned hero above</div>
               </div>
               <button type="button" onClick={randomizeAppearance}
                 style={{ minHeight: 44, padding: "6px 12px", borderRadius: 6, cursor: "pointer", flexShrink: 0,
@@ -611,7 +664,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           </div>
           )}
 
-          {creatorStep === 2 && (
+          {creatingNew && creatorStep === 2 && (
           <div style={{ marginBottom: 12 }}>
             <label style={labelStyle} htmlFor="eld-hero-name">{t("ADVENTURER NAME:")}</label>
             <input id="eld-hero-name" type="text" value={settings.playerName}
@@ -643,59 +696,86 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           )}
           </div>
 
-          <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+          {/* Pinned actions: CONTINUE first and biggest for a returning
+              hero; new-hero / NEXT is the secondary path. */}
+          <div className="eld-actions">
+          {showingSaved && savedHero && (
+            <>
+              <button
+                type="button"
+                data-continue-hero
+                onClick={() => onPlay(savedHero.name, savedHero.className, savedHero.emoji)}
+                onMouseEnter={onPrefetch}
+                onFocus={onPrefetch}
+                className="eld-play"
+                style={{ ...playButtonStyle, minHeight: 56, marginTop: 6,
+                  background: "linear-gradient(180deg, #3d7a5f 0%, #16261f 100%)", borderColor: "#63c7b2", color: "#ece0c8" }}
+                title={`Continue ${savedHero.name}, Combat Level ${savedHero.level}`}
+              >
+                <span style={{ letterSpacing: 1 }}>{t("CONTINUE")} · {savedHero.name}</span>
+                <span style={{ fontSize: 12 }}>Combat Lv {savedHero.level} ▶</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => { setCreatingNew(true); setCreatorStep(0); }}
+                style={{ width: "100%", minHeight: 44, marginTop: 6, borderRadius: 6, cursor: "pointer",
+                  background: "transparent", color: "#cbbfa3", border: "1px solid #3d5546",
+                  fontWeight: 700, fontSize: 11, letterSpacing: 0.5 }}
+              >
+                New hero options…
+              </button>
+            </>
+          )}
+
+          {creatingNew && (
+          <div style={{ display: "flex", gap: 8, marginTop: 6 }}>
             {creatorStep > 0 && (
               <button type="button" onClick={() => setCreatorStep(creatorStep - 1)}
-                style={{ flex: 1, minHeight: 44, borderRadius: 6, cursor: "pointer", background: "#2D2015",
+                style={{ flex: 1, minHeight: 48, borderRadius: 6, cursor: "pointer", background: "#2D2015",
                   color: "#F5E6C8", border: "1.5px solid #8D6E63", fontWeight: 900, fontSize: 11, letterSpacing: 1 }}>
                 ← BACK
               </button>
             )}
-            {creatorStep < 2 && (
+            {creatorStep < 2 ? (
               <button type="button" onClick={() => setCreatorStep(creatorStep + 1)} onMouseEnter={onPrefetch} onFocus={onPrefetch}
-                className="eld-play" style={{ ...playButtonStyle, flex: 2, marginTop: 0, minHeight: 44 }}>
+                className="eld-play" style={{ ...playButtonStyle, flex: 2, marginTop: 0, minHeight: 48 }}>
                 <span style={{ letterSpacing: 2 }}>NEXT →</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handlePlayNow}
+                onMouseEnter={onPrefetch}
+                onFocus={onPrefetch}
+                className="eld-play"
+                style={{ ...playButtonStyle, flex: 2, marginTop: 0, minHeight: 48 }}
+                title="Begin the Oath (Enter)"
+              >
+                <span style={{ letterSpacing: 2 }}>BEGIN THE OATH</span>
+                <span style={{ fontSize: 16 }}>⚔️</span>
               </button>
             )}
           </div>
-
-          {savedHero && (
+          )}
+          {creatingNew && savedHero && (
             <button
               type="button"
-              onClick={() => onPlay(savedHero.name, savedHero.className, savedHero.emoji)}
-              onMouseEnter={onPrefetch}
-              onFocus={onPrefetch}
-              className="eld-play"
-              style={{ ...playButtonStyle, background: "linear-gradient(180deg, #2E7D32 0%, #173F1A 100%)", borderColor: "#66BB6A", marginBottom: 8 }}
-              title="Continue your saved hero"
+              onClick={() => setCreatingNew(false)}
+              style={{ width: "100%", minHeight: 44, marginTop: 6, borderRadius: 6, cursor: "pointer",
+                background: "transparent", color: "#cbbfa3", border: "1px solid #3d5546",
+                fontWeight: 700, fontSize: 11 }}
             >
-              <span style={{ letterSpacing: 1 }}>{t("CONTINUE")} · {savedHero.name}</span>
-              <span style={{ fontSize: 12 }}>Lv {savedHero.level} ▶</span>
+              ← Back to Continue · {savedHero.name} (Combat Lv {savedHero.level})
             </button>
           )}
-
-          {creatorStep === 2 && (
-          <button
-            type="button"
-            onClick={handlePlayNow}
-            onMouseEnter={onPrefetch}
-            onFocus={onPrefetch}
-            className="eld-play"
-            style={playButtonStyle}
-            title="Begin the Oath (Enter)"
-          >
-            <span style={{ letterSpacing: 2 }}>BEGIN THE OATH</span>
-            <span style={{ fontSize: 16 }}>⚔️</span>
-          </button>
-          )}
-          <div style={playHintStyle}>
+          <div className="eld-hint" style={playHintStyle}>
             {savedHero
               ? <>Your hero is saved on this device. Options → Save keeps a backup.</>
               : <>{selectedClassDef.icon} {t(selectedClassDef.name)} ready · press <strong style={{ color: "#E0D5C1" }}>Enter ↵</strong></>}
           </div>
 
           {/* Quick Config Badges */}
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+          <div className="eld-badges" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
             <span style={{ fontSize: 9, color: "#A1887F" }}>
               DISPLAY: <strong style={{ color: "#4CAF50" }}>{settings.videoQuality.toUpperCase()}</strong>
             </span>
@@ -705,6 +785,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
             <span style={{ fontSize: 9, color: "#A1887F" }}>
               FILTER: <strong style={{ color: "#81D4FA" }}>{settings.screenFilter.toUpperCase()}</strong>
             </span>
+          </div>
           </div>
         </div>
       </div>
@@ -720,7 +801,7 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
       )}
 
       {/* Bottom Footer Ribbon */}
-      <div style={bottomBannerStyle}>
+      <div className="eld-footer" style={bottomBannerStyle}>
         <span>ELDMERE • A COSY SINGLE-PLAYER FANTASY RPG • PC & MOBILE READY</span>
       </div>
     </div>
@@ -949,6 +1030,8 @@ const creatorBoxStyle: React.CSSProperties = {
   boxSizing: "border-box",
   boxShadow: "0 18px 48px rgba(0,0,0,0.92), 0 0 26px rgba(255, 152, 0, 0.14), inset 0 1px 0 rgba(255,255,255,0.05)",
   backdropFilter: "blur(4px)",
+  display: "flex",
+  flexDirection: "column",
 };
 
 const creatorHeaderStyle: React.CSSProperties = {
