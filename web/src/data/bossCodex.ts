@@ -20,6 +20,12 @@ export interface BossCodexEntry {
 
 export const BOSS_CODEX: BossCodexEntry[] = [
   {
+    id: "boss_snagtooth", name: "Snagtooth, the Toll-Taker", haunt: "The south road out of Brindle, past the Town Guard",
+    combatLevel: 12, trophyName: "Snagtooth's Toll Bell",
+    lore: "Snagtooth rang his stolen toll bell at every cart on the south road and charged a loaf a wheel. The Town Guard let him, mostly because nobody had yet taught a new hero to step sideways.",
+    tactic: "His Toll Slam paints red tiles before it lands — step off them, then hit him while he recovers. Below half health the slam strikes a cross, so step diagonally. Bring bread.",
+  },
+  {
     id: "boss_malakor", name: "Malakor, the Skeletal Warlord", haunt: "The Restless Crypt below Brindle's graveyard",
     combatLevel: 22, trophyName: "Malakor's Cracked War-Helm",
     lore: "A warlord of the old Concord who refused the grave when his oath went unkept. His bones still drill an army that no longer answers.",

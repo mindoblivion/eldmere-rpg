@@ -137,6 +137,23 @@ export const COMBAT_NPCS: Record<string, NpcCombatConfig> = {
       { itemId: "prayer_potion_4", qtyMin: 1, qtyMax: 1, chance: 0.05 },
     ],
   },
+  // First-hour mini-boss (2026-12-25): the lowest catalogued boss before
+  // this was Malakor (Combat 22, 100 HP, plus two Combat 22 skeletons in a
+  // gated crypt) — a mid-game wall, not a teacher. Snagtooth sits on
+  // Brindle's south road, is non-aggressive so nobody is ambushed, and his
+  // Toll Slam telegraph (tick.ts) is the lesson: step off the red tiles.
+  boss_snagtooth: {
+    id: "boss_snagtooth", name: "Snagtooth, the Toll-Taker", combatLevel: 12, hp: 9, attackSpeed: 5, maxHit: 2,
+    attackLevel: 8, strengthLevel: 8, defenceLevel: 5, defBonus: 0, rangedDefBonus: 0, magicDefBonus: 0,
+    attackStyle: "MELEE", aggressive: false, aggroRange: 0, wanderRange: 1, respawnTicks: 60,
+    emoji: "👺", examineText: "A goblin toll-taker shaking down the south road. Watch his wind-up: step off the red tiles!",
+    isBoss: true, bossTitle: "Toll-Taker of the South Road",
+    alwaysDrops: ["bones"],
+    dropTable: [
+      { itemId: "coins", qtyMin: 100, qtyMax: 250, chance: 1.0 },
+      { itemId: "cooked_chicken", qtyMin: 1, qtyMax: 1, chance: 0.5 },
+    ],
+  },
   boss_grimjaw: {
     id: "boss_grimjaw", name: "Grimjaw, the Goblin Warlord", combatLevel: 45, hp: 160, attackSpeed: 5, maxHit: 14,
     attackLevel: 45, strengthLevel: 48, defenceLevel: 40, defBonus: 20, rangedDefBonus: 15, magicDefBonus: 10,

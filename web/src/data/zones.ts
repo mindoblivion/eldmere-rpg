@@ -242,6 +242,10 @@ function createBrindleMainland(): ZoneDefinition {
     // Goblins & South Cave
     { id: "goblin_1", entityType: "goblin", name: "Goblin", emoji: "🧌", tileX: 19, tileY: 36, examineText: "An ugly goblin scout.", combatLevel: 5, wanderRadius: 2, isCombatNpc: true },
     { id: "goblin_2", entityType: "goblin", name: "Goblin", emoji: "🧌", tileX: 22, tileY: 36, examineText: "A grumpy green goblin.", combatLevel: 5, wanderRadius: 2, isCombatNpc: true },
+    // First-hour mini-boss on the south road (non-aggressive: he only
+    // fights heroes who pick the fight, so existing players are never
+    // ambushed on a road they already use).
+    { id: "boss_snagtooth_1", entityType: "boss_snagtooth", name: "Snagtooth, the Toll-Taker", emoji: "👺", tileX: 20, tileY: 34, examineText: "A goblin toll-taker shaking down the south road. Watch his wind-up: step off the red tiles!", combatLevel: 12, wanderRadius: 1, isCombatNpc: true },
     { id: "grimjaw_cave_entrance", entityType: "grimjaw_cave_entrance", name: "Grimjaw's Lair", emoji: "🕳️", tileX: 21, tileY: 38, examineText: "Enter Grimjaw's Lair (Goblin Warlord Boss).", isInteractiveObject: true, isBlocked: true },
     // Villagers
     { id: "brindle_villager_1", entityType: "npc_villager", name: "Brindle Villager", emoji: "🧑", tileX: 19, tileY: 19, examineText: "A citizen of Brindle.", wanderRadius: 3, isNpc: true, chatterLines: ["Did you hear the Chef is preparing a royal banquet?", "The graveyard crypt has been cursed recently..."] },
@@ -261,7 +265,7 @@ function createBrindleMainland(): ZoneDefinition {
     { id: "dummy", tileX: 24, tileY: 10 },
     { id: "table_large", tileX: 26, tileY: 11 },
     { id: "bench", tileX: 18, tileY: 18 },
-    { id: "cauldron", tileX: 15, tileY: 17 },
+    { id: "cauldron", tileX: 14, tileY: 17 }, // west of the door lane: at 15,17 it sealed the kitchen shut
     { id: "potion", tileX: 16, tileY: 15, blocks: false },
     { id: "chest_wood", tileX: 24, tileY: 16 },
     { id: "coin_pile", tileX: 26, tileY: 17, blocks: false },
