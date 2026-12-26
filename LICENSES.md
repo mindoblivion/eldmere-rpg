@@ -242,3 +242,11 @@ via gltf-transform), bundletool (Apache-2.0, AAB inspection) — see TOOLS.md.
 | blender_cave_entrance.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
 | blender_ferry_ship.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
 | blender_gem_stall.webp | Original Blender model Dec 26 2026 | Original work | Entity sprite replacing emoji |
+
+| blender_museum_pedestal/deed_board/dimming_lantern_shrine/gloom_sight_eye/tree_patch/gloom_gate.webp (6 files, 92,836 B, Dec 26 2026) | Original Blender procedural models, Cycles CPU | Original work | Cottage museum, deed board, unlit shrine, gloom-sight relic, tree patch, gloom gate |
+| blender_museum_pedestal.webp | Original Blender model Dec 26 2026 | Original work | Hearth/Dimming prop |
+| blender_deed_board.webp | Original Blender model Dec 26 2026 | Original work | Hearth/Dimming prop |
+| blender_dimming_lantern_shrine.webp | Original Blender model Dec 26 2026 | Original work | Hearth/Dimming prop |
+| blender_gloom_sight_eye.webp | Original Blender model Dec 26 2026 | Original work | Hearth/Dimming prop |
+| blender_tree_patch.webp | Original Blender model Dec 26 2026 | Original work | Hearth/Dimming prop |
+| blender_gloom_gate.webp | Original Blender model Dec 26 2026 | Original work | Hearth/Dimming prop |
