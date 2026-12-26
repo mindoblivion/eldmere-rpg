@@ -2,6 +2,7 @@ import React, { useId } from "react";
 import type { GameState } from "../engine";
 import { activeObjective } from "../storyEngine";
 import { isTileLit } from "../lantern";
+import { isShrineLit, shrineInZone, shrineLightSource } from "../shrines";
 
 interface Props {
   state: GameState;
@@ -57,8 +58,9 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
           <line x1={2} y1={r} x2={size - 2} y2={r} stroke="rgba(0,255,0,0.12)" strokeWidth={1} />
 
           {/* Entity dots: enemies warm, nodes green, people pale */}
-          {state.entities.filter(e => !e.isDead
-            && isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, e.tileX, e.tileY)).map(e => {
+          {state.entities.filter(e => !e.isDead && e.type !== "lantern_shrine"
+            && isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, e.tileX, e.tileY,
+              shrineLightSource(state.player.sideways, state.zoneId))).map(e => {
             const ex = 4 + e.tileX * scale;
             const ey = 4 + e.tileY * scale;
             const isCombat = e.combatLevel > 0;
@@ -88,7 +90,8 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
 
           {/* Ground items */}
           {state.groundItems.filter(g =>
-            isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, g.tileX, g.tileY)).map(g => (
+            isTileLit(state.player.lantern, state.zoneId, state.player.tileX, state.player.tileY, g.tileX, g.tileY,
+              shrineLightSource(state.player.sideways, state.zoneId))).map(g => (
             <circle key={g.id} cx={4 + g.tileX * scale} cy={4 + g.tileY * scale} r={1.1} fill="#FF6B6B" opacity={0.9} />
           ))}
 
@@ -96,6 +99,20 @@ export const Minimap: React.FC<Props> = ({ state, size = 76 }) => {
           {(state.player.lantern?.placed ?? []).filter(pl => pl.zoneId === state.zoneId).map((pl, i) => (
             <circle key={`lantern-${i}`} cx={4 + pl.x * scale} cy={4 + pl.y * scale} r={2} fill="#FFD98A" stroke="#8A6A34" strokeWidth={0.8} opacity={0.95} />
           ))}
+
+          {/* Lantern shrine: amber diamond when lit, grey when dark */}
+          {(() => {
+            const shrine = shrineInZone(state.zoneId);
+            if (!shrine) return null;
+            const lit = isShrineLit(state.player.sideways, shrine.id);
+            const sx = 4 + shrine.x * scale, sy = 4 + shrine.y * scale;
+            return (
+              <path d={`M ${sx} ${sy - 3.4} L ${sx + 3.4} ${sy} L ${sx} ${sy + 3.4} L ${sx - 3.4} ${sy} Z`}
+                fill={lit ? "#FFD54F" : "#666"} stroke="#1A1206" strokeWidth={0.8} opacity={0.95}>
+                <title>{`${shrine.name} — ${lit ? "lit" : "unlit"}`}</title>
+              </path>
+            );
+          })()}
 
           {/* Player: bright core with a soft halo */}
           <circle cx={px} cy={py} r={4.5} fill="#00E5FF" opacity={0.18} />
