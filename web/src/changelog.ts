@@ -6,41 +6,20 @@ export interface ChangelogEntry {
   lines: string[];
 }
 
+// Version numbers here must match the shipped versionName. Walter's call
+// 2026-12-26: keep versionName 1.1.0. The old 1.2/1.3/1.4 entries were
+// development milestones that never shipped as separate releases, so their
+// contents are folded into the single 1.1.0 entry below; the 1.0.x entries
+// stay as pre-release history. test:release guards the match.
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: "1.4",
+    version: "1.1.0",
     date: "Dec 2026",
     lines: [
-      "Four more side quests: timber, bones, embers and a beast below.",
-      "Two new codex entries to discover.",
-      "New sights: a lantern keeper, a rune gate, an alembic still, a rowboat.",
-      "First boss Snagtooth; Daily Oath streaks; Brindle errands.",
-    ],
-  },
-  {
-    version: "1.3",
-    date: "Dec 2026",
-    lines: [
-      "Four more side quests: supper, iron, rooftops and bloodfiends.",
-      "Two new codex entries to discover.",
-    ],
-  },
-  {
-    version: "1.2",
-    date: "Dec 2026",
-    lines: [
-      "Four new side quests from the people of Brindle.",
-      "Three new skills: Endurance, Hunting and Lore.",
-      "Two new codex entries to discover.",
-    ],
-  },
-  {
-    version: "1.1",
-    date: "Dec 2026",
-    lines: [
-      "A new panel shows the enemy name, level, health and weak spot.",
-      "A quest reward card shows the quest points, coins and title you win.",
-      "You can now save the game to a file and load it back.",
+      "Thirteen side quests from the people of Brindle and beyond.",
+      "First boss Snagtooth, Daily Oath streaks and Brindle errands.",
+      "New skills Endurance, Hunting and Lore; new sights and codex entries.",
+      "Enemy panel, quest reward card, and save-to-file backup.",
     ],
   },
   {
