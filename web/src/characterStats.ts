@@ -28,6 +28,42 @@ export const NEW_SKILLS = [
   { id: "cartography", name: "Cartography", iconEmoji: "🗺️" },
 ];
 
+/**
+ * One truthful line per roster skill: how it trains and what the level
+ * does. The Skills tab shows this as the row tooltip, so a skill with no
+ * benefit or no training path cannot hide behind a bare level number.
+ * Keys must cover SKILLS (24) + NEW_SKILLS (3); a test enforces it.
+ */
+export const SKILL_GUIDE: Record<string, string> = {
+  attack: "Train: Accurate melee hits. Benefit: melee accuracy and weapon unlocks.",
+  strength: "Train: Aggressive melee hits. Benefit: higher melee max hit.",
+  defence: "Train: Defensive hits. Benefit: less damage taken, more dodges, armour unlocks.",
+  hitpoints: "Train: dealing damage. Benefit: your maximum health.",
+  ranged: "Train: bow hits. Benefit: ranged accuracy, max hit and bow unlocks.",
+  prayer: "Train: bury or offer bones. Benefit: Oath Radiance pool and sigil unlocks.",
+  magic: "Train: casting spells. Benefit: spell accuracy and max hit.",
+  slayer: "Train: Vannor's bounties. Benefit: up to +10% max hit vs your bounty target.",
+  agility: "Train: Brindle rooftop course. Benefit: rooftop tokens for Featherstep gear; token chance rises with level.",
+  herblore: "Train: brew Plant Cure, then potions. Benefit: stronger potion recipes.",
+  farming: "Train: plant Moon Grass, then herb/tree seeds. Benefit: better crops and herbs.",
+  construction: "Train: saw planks and build furniture. Benefit: cottage rooms and blessings.",
+  thieving: "Train: pickpocket villagers and stalls. Benefit: richer targets, better success.",
+  fletching: "Train: cut shafts and make arrows. Benefit: iron arrows and the Yew Shortbow.",
+  crafting: "Train: tan hides, spin flax. Benefit: leather gear, bowstrings, Cinderhide body.",
+  woodcutting: "Train: chop trees. Benefit: oak, willow and yew logs, faster success.",
+  mining: "Train: mine rocks. Benefit: iron and coal ore, faster success.",
+  fishing: "Train: net and fly-fishing spots. Benefit: anchovies, trout and salmon.",
+  cooking: "Train: cook raw food on a range. Benefit: better food, less burning.",
+  smithing: "Train: smelt bars and smith at an anvil. Benefit: iron and steel bars.",
+  firemaking: "Train: click logs with a tinderbox. Benefit: burn oak, willow, yew and magic logs.",
+  endurance: "Train: taking damage. Benefit: up to +10% damage reduction.",
+  hunting: "Train: every kill. Benefit: up to +5% critical chance.",
+  lore: "Train: clue scroll steps. Benefit: up to +25% XP on every grant.",
+  oathkeeping: "Train: keep a lantern sigil active. Benefit: faster Oath Radiance regen.",
+  wardcraft: "Train: dodging blows. Benefit: up to +10% dodge chance.",
+  cartography: "Train: clue scroll steps. Benefit: wider clue search radius (+1 per 25 levels).",
+};
+
 export interface CottageBonuses {
   radianceBonus: number;
   hasGildedAltar: boolean;
@@ -93,6 +129,7 @@ export function deriveStats(player: PlayerState): CombatStats {
   const rangedLvl = skills["ranged"]?.level ?? 1;
   const magicLvl = skills["magic"]?.level ?? 1;
   const oathLvl = Math.max(skills["oathkeeping"]?.level ?? 1, skills["prayer"]?.level ?? 1);
+  const wardcraftLvl = skills["wardcraft"]?.level ?? 1;
   const enduranceLvl = skills["endurance"]?.level ?? 1;
   const huntingLvl = skills["hunting"]?.level ?? 1;
   const loreLvl = skills["lore"]?.level ?? 1;
@@ -106,6 +143,9 @@ export function deriveStats(player: PlayerState): CombatStats {
   let critChance = 0.05 + Math.min(0.20, (attackLvl + rangedLvl) * 0.0015);
   let critMultiplier = 1.5 + Math.min(0.5, strengthLvl * 0.005);
   let dodgeChance = Math.min(0.25, defenceLvl * 0.002);
+  // Wardcraft (trains when a blow is dodged): warding blows gets easier.
+  // Its level used to be read nowhere, so training it changed nothing.
+  dodgeChance += Math.min(0.10, Math.max(0, wardcraftLvl - 1) * 0.001);
   let damageReduction = Math.min(0.40, defenceLvl * 0.0035);
   let radianceRegen = 1 + Math.floor(oathLvl / 20);
   // Endurance (trains by taking damage): steadier under blows.

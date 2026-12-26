@@ -346,9 +346,16 @@ export function telegraphCue(label: string, ticksLeft: number, windupTicks = 3):
   let pattern: TelegraphPattern = "hatch";
   if (/(fire|lava|molten)/i.test(label)) {
     stroke = "#FF5722"; rgb = "255, 87, 34"; icon = "🔥"; pattern = "chevrons";
-  } else if (/(void|chaos|crystal|bone)/i.test(label)) {
+  } else if (/(toxic|web|venom)/i.test(label)) {
+    // Venomara's web used to render as a generic red slam tile.
+    stroke = "#76FF03"; rgb = "118, 255, 3"; icon = "🕸️"; pattern = "dots";
+  } else if (/bone/i.test(label)) {
+    stroke = "#E040FB"; rgb = "224, 64, 251"; icon = "💀"; pattern = "dots";
+  } else if (/(void|chaos|crystal)/i.test(label)) {
     stroke = "#E040FB"; rgb = "224, 64, 251"; icon = "🔮"; pattern = "dots";
-  } else if (/(lightning|water)/i.test(label)) {
+  } else if (/water/i.test(label)) {
+    stroke = "#00B0FF"; rgb = "0, 176, 255"; icon = "💧"; pattern = "zigzag";
+  } else if (/lightning/i.test(label)) {
     stroke = "#00E5FF"; rgb = "0, 229, 255"; icon = "⚡"; pattern = "zigzag";
   }
   return {
@@ -424,4 +431,124 @@ export function drawTelegraphPattern(
   }
   ctx.restore();
   return drawn;
+}
+
+// --- Colour shading ---------------------------------------------------------
+// darken/lighten accept "#rgb", "#rrggbb" and "rgb(r, g, b)". The rgb() form
+// matters: tilePalette shades a base colour once, then darkens the shaded
+// rgb() string again for the water underlay / elevated base. A hex-only
+// parser turned that second step into "rgb(NaN,NaN,NaN)", an invalid
+// fillStyle the canvas silently ignores, so those diamonds painted with
+// whatever colour the previous tile had left behind.
+
+export function parseColour(colour: string): [number, number, number] | null {
+  const c = colour.trim();
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c);
+  if (hex) {
+    const h = hex[1].length === 3 ? hex[1].split("").map(ch => ch + ch).join("") : hex[1];
+    return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  }
+  const rgb = /^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/i.exec(c);
+  if (rgb) return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])];
+  return null;
+}
+
+export function darkenColour(colour: string, amt: number): string {
+  const p = parseColour(colour);
+  if (!p) return colour;
+  const f = Math.max(0, Math.min(1, 1 - amt));
+  return `rgb(${Math.floor(p[0] * f)},${Math.floor(p[1] * f)},${Math.floor(p[2] * f)})`;
+}
+
+export function lightenColour(colour: string, amt: number): string {
+  const p = parseColour(colour);
+  if (!p) return colour;
+  const f = Math.max(0, Math.min(1, amt));
+  return `rgb(${Math.min(255, Math.floor(p[0] + (255 - p[0]) * f))},${Math.min(255, Math.floor(p[1] + (255 - p[1]) * f))},${Math.min(255, Math.floor(p[2] + (255 - p[2]) * f))})`;
+}
+
+// --- Static ground-layer cache geometry -------------------------------------
+// Pass 1 (flat ground) is static per zone/zoom/quality: only the water
+// glitter/sparkle and the lava core animate, and both stay inside their own
+// tile, so they can be drawn live over a cached ground layer. The cache
+// covers the viewport plus a margin on every side; walking re-renders it
+// only when the camera leaves the margin (a tile step moves the camera
+// ~86 CSS px at the default zoom, the margin is 192). A whole-zone cache is
+// not an option: Brindle at zoom 1.8 is ~6912x3456 CSS px before DPR.
+//
+// The blit is snapped to whole device pixels and the margin is a whole
+// number of device pixels, so the cached layer copies 1:1 with no bilinear
+// resampling (no softening); the ground sits at most half a device pixel
+// from where the vector pass would have put it, under everything else.
+
+export const GROUND_CACHE_MARGIN_CSS = 192;
+
+export interface GroundCachePlan {
+  /** Margin in whole device pixels. */
+  marginDev: number;
+  /** Cache canvas size in device pixels. */
+  cacheWDev: number;
+  cacheHDev: number;
+  /** True while the camera is still inside the cached margin. */
+  covers: boolean;
+  /** Blit destination in CSS px (device-pixel snapped), for drawImage. */
+  blitX: number;
+  blitY: number;
+  /** Blit size in CSS px; cacheWDev / dpr, so the copy is 1:1. */
+  blitW: number;
+  blitH: number;
+}
+
+/**
+ * Geometry for one ground-cache frame. `canvasWDev/HDev` is the visible
+ * canvas backing store, `dpr` its CSS-to-device scale, and `dxCss/dyCss`
+ * how far the world has shifted on screen since the cache was rendered
+ * (renderCam - nowCam). Pure: unit-tested in tests/canvas-fx.ts.
+ */
+export function groundCachePlan(
+  canvasWDev: number, canvasHDev: number, dpr: number,
+  dxCss: number, dyCss: number,
+): GroundCachePlan {
+  const scale = Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
+  const marginDev = Math.max(1, Math.round(GROUND_CACHE_MARGIN_CSS * scale));
+  const cacheWDev = Math.max(1, Math.round(canvasWDev)) + marginDev * 2;
+  const cacheHDev = Math.max(1, Math.round(canvasHDev)) + marginDev * 2;
+  const dxDev = Math.round(dxCss * scale);
+  const dyDev = Math.round(dyCss * scale);
+  return {
+    marginDev,
+    cacheWDev,
+    cacheHDev,
+    covers: Math.abs(dxDev) <= marginDev && Math.abs(dyDev) <= marginDev,
+    blitX: (dxDev - marginDev) / scale,
+    blitY: (dyDev - marginDev) / scale,
+    blitW: cacheWDev / scale,
+    blitH: cacheHDev / scale,
+  };
+}
+
+export interface StaticTile { tx: number; ty: number; type: string }
+
+/**
+ * The two per-zone tile lists the frame loop used to rediscover by scanning
+ * every tile (40x40 in Brindle) with a fresh "tx,ty" string key each frame:
+ * animated ground (water/lava overlays) and elevated tiles (wall blocks).
+ * Zone tile maps never mutate after creation, so build once per zone.
+ */
+export function staticTileLists(
+  width: number, height: number,
+  tileAt: (tx: number, ty: number) => string,
+  animatedTypes: ReadonlySet<string>,
+  elevatedTypes: ReadonlySet<string>,
+): { animated: StaticTile[]; elevated: StaticTile[] } {
+  const animated: StaticTile[] = [];
+  const elevated: StaticTile[] = [];
+  for (let ty = 0; ty < height; ty++) {
+    for (let tx = 0; tx < width; tx++) {
+      const type = tileAt(tx, ty);
+      if (animatedTypes.has(type)) animated.push({ tx, ty, type });
+      if (elevatedTypes.has(type)) elevated.push({ tx, ty, type });
+    }
+  }
+  return { animated, elevated };
 }

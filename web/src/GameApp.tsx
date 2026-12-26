@@ -11,7 +11,7 @@ import { VirtualJoystick } from "./components/VirtualJoystick";
 import { loadSettings, saveSettings, type GameSettings } from "./settings";
 import { hasValidSave } from "./saveSlots";
 import { getNewHeroStartupChoices, type StartupAppearance } from "./startupCharacter";
-import { soundEngine } from "./audio";
+import { soundEngine, applyAudioSettings } from "./audio";
 import { stopNpcVoice } from "./npcVoice";
 import { shouldResumeAfterVisibilityChange } from "./visibilityLifecycle";
 import { installBackBridge, pushBackHandler } from "./backStack";
@@ -105,6 +105,9 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // Update game settings
   const handleSettingsChanged = useCallback((newSettings: GameSettings) => {
     setSettings(newSettings);
+    // Options sliders/mute/voice apply at once, not after a reload.
+    applyAudioSettings(newSettings);
+    if (newSettings.muted || newSettings.npcVoice === false || newSettings.volumeSfx <= 0) stopNpcVoice();
     // Every panel that changes a setting must also save it, or the next
     // screen shows a different value.
     saveSettings(newSettings);
@@ -126,9 +129,7 @@ export const GameApp: React.FC<GameAppProps> = ({ playerName, characterClass, ch
   // Apply the saved mute and volume once on entry: after a reload the music
   // used to come back at the engine defaults, not the player's levels.
   useEffect(() => {
-    soundEngine.setMuted(!!settings.muted);
-    soundEngine.setMusicVolume(Math.min(1, Math.max(0, (settings.volumeMusic ?? 70) / 100)));
-    soundEngine.setSfxVolume(Math.min(1, Math.max(0, (settings.volumeSfx ?? 80) / 100)));
+    applyAudioSettings(settings);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

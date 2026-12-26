@@ -38,8 +38,8 @@ class SoundEngine {
   private isMuted = false;
   private isPausedForBg = false;
   private musicInterval: any = null;
-  private musicVolume = 0.5;
-  private sfxVolume = 0.7;
+  private musicVolume = 0.7; // matches settings defaults (70/80)
+  private sfxVolume = 0.8;
   /** Reused short noise sample for tactile impact transients; allocated once. */
   private impactNoiseBuffer: AudioBuffer | null = null;
   /** One-shot SFX sources may be scheduled ahead; stop them before resuming a suspended context. */
@@ -790,6 +790,8 @@ class SoundEngine {
       Emberwilds: [110, 116.54, 110, 98, 103.83, 98, 92.5, 87.31],
       DeepChambers: [146.83, 174.61, 220, 196, 174.61, 220, 261.63, 220],
       CottageHearth: [261.63, 329.63, 392, 523.25, 440, 392, 349.23, 329.63],
+      // Ember Caves zone + Music panel track; it used to fall back to Harmony.
+      Caldera: [146.83, 174.61, 220, 261.63, 220, 196, 174.61, 164.81],
     };
 
     const cleanKey = trackName.replace(/\s+/g, "");
@@ -797,7 +799,7 @@ class SoundEngine {
     let step = 0;
 
     this.musicInterval = setInterval(() => {
-      if (!this.isMusicPlaying || !this.ctx || !this.musicGain || this.isMuted || this.isPausedForBg || this.ctx.state !== "running") return;
+      if (!this.isMusicPlaying || !this.ctx || !this.musicGain || this.isMuted || this.isPausedForBg || this.musicVolume <= 0 || this.ctx.state !== "running") return;
       try {
         const now = this.ctx.currentTime;
         const freq = notes[step % notes.length];
@@ -850,7 +852,7 @@ class SoundEngine {
     if (this.ambientName === theme && this.ambient) return;
     this.stopAmbient();
     this.ambientName = theme;
-    const cave = /DeepChambers|Spooky|Inferno|Emberwilds/i.test(theme);
+    const cave = /DeepChambers|Spooky|Inferno|Emberwilds|Caldera/i.test(theme);
     const indoor = /CottageHearth/i.test(theme);
     const wind = cave ? 210 : indoor ? 130 : 620;
     const level = cave ? 0.10 : indoor ? 0.035 : 0.06;
@@ -884,7 +886,7 @@ class SoundEngine {
 
       // Birds outdoors, a low drip in caves. Sparse, so it never becomes noise.
       const chirp = () => {
-        if (!this.ctx || this.isMuted || this.isPausedForBg || this.ctx.state !== "running") return;
+        if (!this.ctx || this.isMuted || this.isPausedForBg || this.sfxVolume <= 0 || this.ctx.state !== "running") return;
         const t = this.ctx.currentTime;
         const osc = this.ctx.createOscillator();
         const g = this.ctx.createGain();
@@ -947,3 +949,20 @@ class SoundEngine {
 }
 
 export const soundEngine = new SoundEngine();
+
+/** Track names with a real melody (zone tracks and Music panel must be in here). */
+export const MUSIC_MELODY_KEYS = [
+  "TitleTheme", "FirstSteps", "Harmony", "Warpath", "Dragonfire", "Spooky",
+  "Inferno", "Garden", "Emberwilds", "DeepChambers", "CottageHearth", "Caldera",
+] as const;
+
+/**
+ * Apply saved audio settings to the engine. Every settings change must go
+ * through here: the Options sliders used to save without applying, and the
+ * title screen never applied mute/volume at all.
+ */
+export function applyAudioSettings(s: { muted?: boolean; volumeMusic?: number; volumeSfx?: number }): void {
+  soundEngine.setMuted(!!s.muted);
+  soundEngine.setMusicVolume(Math.min(1, Math.max(0, (s.volumeMusic ?? 70) / 100)));
+  soundEngine.setSfxVolume(Math.min(1, Math.max(0, (s.volumeSfx ?? 80) / 100)));
+}

@@ -5,7 +5,7 @@ import {
   countItem, addChat, changeZone, assignSlayerTask, cancelSlayerTask, buySlayerReward, startEmberCaves, buyFromEmberTokenShop,
   cleanHerb, mixPotion, getSkillLevel, buildHouseRoom, buildFurniture, startRaid, progressRaid,
   finishRaidAndReward, solveRiddleStep, isAtClueTarget, riddleTextOf, summonPet, interactPet,
-  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice
+  createMarketOffer, createGuild, openCryptChest, finishThornsRaid, reclaimGravestone, WORKBENCH_PLANK_RECIPES, sawPlankAtWorkbench, craftProductionRecipe, findPath, setDisplayedTrophy, shopSellPrice, pickpocketTarget
 } from "./engine";
 import { getCottageBonuses } from "./characterStats";
 import { bossRecommendation } from "./progressionEngine";
@@ -32,10 +32,10 @@ function advanceTutorialOnce(
 }
 import { getItem } from "./data/items";
 import { talkTutorialNpc } from "./quests";
-import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, CRAFTING_RECIPES, FLETCHING_RECIPES } from "./data/gameConfig";
+import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, CRAFTING_RECIPES, FLETCHING_RECIPES, THIEVING_TARGETS } from "./data/gameConfig";
 import type { HouseRoomType } from "./types";
 import {
-  questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt,
+  questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt, choiceConsequence,
   objectiveRows, canComplete, npcDialogueLines, npcDialogueTopics, storyOnTalk, journalViewModel,
   trackQuest, setActiveTitle, acceptBounty, completeBounty, restAtInn, INN_REST_COST,
   townLineContext, townScheduleLine, townIdleLine, townErrandView, completeTownErrand,
@@ -378,7 +378,7 @@ export const BankDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate
 export const HerbalismDialog: React.FC<DialogProps> = ({ state, setState, forceUpdate, onClose }) => {
   const [tab, setTab] = useState<"potions" | "clean">("potions");
   const player = state.player;
-  const herbLvl = getSkillLevel(player, "herbalism");
+  const herbLvl = getSkillLevel(player, "herblore"); // skill id is herblore; "herbalism" always read level 1
 
   return (
     <div style={overlayStyle}>
@@ -518,6 +518,7 @@ const StoryQuestSection: React.FC<DialogProps & { entity: WorldEntity }> = ({ st
               <button key={opt.id} style={{ ...storyBtn, marginTop: 4, background: "linear-gradient(180deg, #7B1FA2 0%, #4A148C 100%)" }}
                 onClick={() => act(s => { chooseOption(s, quest.id, opt.id); })}>
                 🧭 {opt.label}
+                <span style={{ display: "block", color: "#E1BEE7", fontSize: 9.5, fontWeight: "normal", marginTop: 2 }}>{choiceConsequence(opt)}</span>
               </button>
             ))}
           </div>
@@ -644,6 +645,9 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
       {row.nextStep && (
         <div style={{ color: "#ECD3A0", fontSize: 10, margin: "2px 0", fontWeight: "bold" }}>▶ Next: {row.nextStep}</div>
       )}
+      {row.branchNote && (
+        <div style={{ color: "#CE93D8", fontSize: 10, margin: "2px 0", lineHeight: 1.4 }}>{row.branchNote}</div>
+      )}
       {(row.status === "active" || row.status === "ready") && row.objectives.map((o, i) => (
         <div key={i} style={{ color: o.done ? "#8FBC6A" : o.isNext ? "#FFF" : "#DDD", fontSize: 10, lineHeight: 1.5, fontWeight: o.isNext ? "bold" : "normal" }}>
           {o.done ? "✅" : o.isNext ? "▶" : "⬜"} {o.objective.text}
@@ -723,7 +727,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                 🏆 {t("Boss Codex")} <span style={{ color: "#8FBC6A", fontSize: 10 }}>{(state.player.defeatedBosses ?? []).length}/{BOSS_CODEX.length} {t("defeated")}</span>
               </div>
               <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>
-                {t("Every boss in Eldmere. Defeat one to unlock its lore, its tactic, and a trophy for your Hero's Cottage. (Rare drops live in the Treasure Album — the 📖 Album button.)")}
+                {t("The catalogued bosses of Eldmere. Defeat one to unlock its lore, its tactic, and a trophy for your Hero's Cottage. Arena bosses like Magmaw are fought in the Ember Caves and are not catalogued here. (Rare drops live in the Treasure Album — the 📖 Album button.)")}
               </div>
               {BOSS_CODEX.map(boss => {
                 const defeated = (state.player.defeatedBosses ?? []).includes(boss.id);
@@ -771,13 +775,17 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
           ))}
           {tab === "factions" && (
             <>
-              {vm.factions.map(({ faction, rep, tier }) => (
+              {vm.factions.map(({ faction, rep, tier, nextTier, nextAt, toNext, howToEarn }) => (
                 <div key={faction.id} style={{ background: "#0E1612", border: "1px solid #263B30", borderRadius: 6, padding: 8, marginBottom: 6 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", gap: 6 }}>
                     <span style={{ color: "#FFF", fontSize: 11, fontWeight: "bold" }}>{faction.emoji ?? "🤝"} {faction.name}</span>
                     <span style={{ color: rep >= 0 ? "#8FBC6A" : "#FF4444", fontSize: 10, whiteSpace: "nowrap" }}>{tier} ({rep})</span>
                   </div>
                   {faction.description && <div style={{ color: "#AAA", fontSize: 10, marginTop: 4, lineHeight: 1.4 }}>{faction.description}</div>}
+                  <div style={{ color: "#63C7B2", fontSize: 9.5, marginTop: 4, lineHeight: 1.4 }}>
+                    {nextTier ? `Next: ${nextTier} at ${nextAt} (${toNext} to go). ` : "Highest standing reached. "}
+                    {howToEarn}
+                  </div>
                 </div>
               ))}
               <div style={{ background: "#0E1612", border: "1px solid #263B30", borderRadius: 6, padding: 8 }}>
@@ -931,7 +939,7 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
   if (entity.type === "npc_leprechaun") {
     lines.push("🧝 Tool Leprechaun: 'Top of the mornin' to ye! I tend to the local farming patches.'");
     lines.push("🌱 Farming Guide:");
-    lines.push("1. Buy a Seed Dibber & Seeds (Moonleaf, Frogflax, Starwort, or Magic Tree Seeds) from me.");
+    lines.push("1. Buy a Seed Dibber from me; Seed Master Martin sells starter Moon Grass seeds (Farming 1).");
     lines.push("2. Click on the nearby Herb or Tree patch to plant your seeds.");
     lines.push("3. Watch your crops grow through their growth cycles, then harvest fresh herbs and logs!");
   }
@@ -1134,6 +1142,24 @@ export const NpcDialog: React.FC<DialogProps & { entity: WorldEntity }> = ({ sta
 
           {/* Special Contextual NPC Actions */}
           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 10 }}>
+            {(() => {
+              // Thieving targets (wave3 audit): pickpocketTarget had no UI
+              // caller, so Thieving could not be trained in play at all.
+              const targetId = {
+                npc_villager: "man", npc_seed_master: "farmer", npc_town_guard: "knight",
+              }[entity.type];
+              const target = THIEVING_TARGETS.find(t2 => t2.id === targetId);
+              if (!target) return null;
+              const lvl = getSkillLevel(player, "thieving");
+              return (
+                <button
+                  onClick={() => { setState(s => { pickpocketTarget(s, target.id); }); forceUpdate(); }}
+                  style={{ ...tabBtn, padding: "6px 0", textAlign: "center", color: lvl >= target.reqLevel ? "#FFCC80" : "#888" }}
+                >
+                  🗡️ Pickpocket {target.name} (Thieving {target.reqLevel}, +{target.xpAward} XP)
+                </button>
+              );
+            })()}
             {entity.type === "npc_leprechaun" && (
               <button
                 onClick={() => setOpenSubShop("npc_leprechaun")}
@@ -2231,7 +2257,7 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
             );
           })}
           <div style={{ ...cardStyle, marginTop: 8, fontSize: 9.5, color: "#C4BBA6", lineHeight: 1.45 }}>
-            💡 <strong>Tip:</strong> Keep a Knife in your pack to carve Yew Logs directly into an Unstrung Yew Shortbow at Fletching 60, or saw logs into planks at your Cottage Workbench.
+            💡 <strong>Tip:</strong> Start with cowhides and logs. Spin farmed flax into bowstring at Crafting 10; carve Yew Logs with a Knife at Fletching 60.
           </div>
         </div>
       </div>

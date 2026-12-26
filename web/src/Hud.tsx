@@ -6,11 +6,11 @@ import { ItemSprite } from "./components/ItemSprite";
 import { LootUI } from "./components/LootUI";
 import { isCasketItem, casketOddsText, openCasketItem } from "./lootEngine";
 import { equipmentBonusAccessor, newSkillDefs } from "./engine";
-import { weakestDefenceStyle } from "./characterStats";
+import { weakestDefenceStyle, SKILL_GUIDE } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import type { EquipmentSlot } from "./types";
-import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots } from "./engine";
+import { equipItem, unequipItem, consumeItem, findPath, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP } from "./engine";
 import { StatusOrb } from "./components/StatusOrb";
 import { Minimap } from "./components/Minimap";
 import { t } from "./i18n";
@@ -21,6 +21,7 @@ import { HeroFigure } from "./components/HeroFigure";
 import { pushBackHandler } from "./backStack";
 import { HerbalismDialog, RiddleScrollDialog, HouseBuilderDialog, ExpeditionDialog, PetMenagerieDialog, GrandMarketDialog, BattleHonoursDialog, TreasureAlbumDialog, GuildHallDialog, SunkenCryptsDialog, ThornsRaidDialog, YourRecordsDialog, QuestJournalDialog, BountyBoardDialog, ArtisanWorkshopDialog, ZoneMapDialog } from "./Dialogs";
 import { soundEngine } from "./audio";
+import { stopNpcVoice } from "./npcVoice";
 import { openRiddleScroll, openRewardCasket, changeZone, summonPet } from "./engine";
 import type { GameSettings } from "./settings";
 import {
@@ -431,11 +432,12 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
     try { localStorage.setItem("eldmere_news_seen", "1"); } catch (_e) {}
   }, [showMoreActions, newsSeen]);
 
-  // Options can change the volumes while the Music panel is open.
+  // Options can change the volumes/mute while the Music panel is open.
   useEffect(() => {
     setMusicVol(Math.min(1, Math.max(0, (settings.volumeMusic ?? 70) / 100)));
     setSfxVol(Math.min(1, Math.max(0, (settings.volumeSfx ?? 80) / 100)));
-  }, [settings.volumeMusic, settings.volumeSfx]);
+    setIsMuted(!!settings.muted);
+  }, [settings.volumeMusic, settings.volumeSfx, settings.muted]);
 
   // Determine current active objective and target entity
   const oath = dailyOathView(player, new Date(), { errandReachable: state.zoneId !== "starter_isle" });
@@ -653,6 +655,13 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
       setState(s => { summonPet(s, slot.itemId); });
     } else if (slot.itemId.startsWith("grimy_")) {
       setState(s => { cleanHerb(s, slotIndex); });
+    } else if (FIREMAKING_XP[slot.itemId]) {
+      // Logs: yew + knife carves a bow (Fletching 60); anything else burns
+      // with a tinderbox (Firemaking). Both actions were test-only before.
+      setState(s => {
+        if (slot.itemId === "yew_logs" && countItem(s.player, "knife") > 0) carveYewBow(s, slotIndex);
+        else burnLog(s, slotIndex);
+      });
     } else if (def.slot) {
       setState(s => { equipItem(s, slotIndex); });
     } else if (def.isConsumable || def.prayerXp || def.isSurpriseChest) {
@@ -711,7 +720,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const xpElapsedHours = (Date.now() - xpSess.startedAt) / 3_600_000;
   const xpRate = xpSess.gained > 0 && xpElapsedHours > 1 / 120 ? Math.floor(xpSess.gained / xpElapsedHours) : null;
   const lastSkillId = xpSess.lastSkill;
-  const lastSkillDef = SKILLS.find(s => s.id === lastSkillId);
+  const lastSkillDef = [...SKILLS, ...newSkillDefs()].find(s => s.id === lastSkillId);
   const lastSkillRow = lastSkillId ? (player.skills as any)?.[lastSkillId] : null;
   const lastSkillName = lastSkillDef?.name ?? (lastSkillId ? lastSkillId : "None yet");
   const lastSkillIcon = lastSkillDef?.iconEmoji ?? "✨";
@@ -1785,6 +1794,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         : slot.itemId === "house_teleport_tab" ? "🌀 Teleport"
                           : def.isPet ? (player.activePet === slot.itemId ? "🐾 Dismiss" : "🐾 Summon")
                             : slot.itemId.startsWith("grimy_") ? "🌿 Clean"
+                              : slot.itemId === "slayer_gem" ? "💎 Check bounty"
+                                : slot.itemId === "slayer_ring" ? "💍 Teleport to Brindle"
+                                  : FIREMAKING_XP[slot.itemId] ? (slot.itemId === "yew_logs" && countItem(player, "knife") > 0 ? "🏹 Carve bow" : "🔥 Burn")
                               : def.slot ? "⚔️ Equip"
                                 : def.prayerXp ? "🕯️ Bury"
                                   : (def.isPotion || slot.itemId.includes("potion") || slot.itemId.includes("brew")) ? "🧪 Drink"
@@ -2341,10 +2353,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     const nextXp = getXpForLevel(level + 1);
                     const pct = nextXp > floorXp ? Math.min(100, Math.max(0, ((s.xp - floorXp) / (nextXp - floorXp)) * 100)) : 100;
                     return (
-                      <div key={skill.id} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "1px 0 2px" }} title={`${skill.name}: ${s.xp.toLocaleString()} XP (next level at ${nextXp.toLocaleString()})`}>
+                      <div key={skill.id} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "1px 0 2px" }} title={`${skill.name} ${level}: ${Math.floor(s.xp).toLocaleString()} XP (next level at ${nextXp.toLocaleString()}). ${SKILL_GUIDE[skill.id] ?? ""}`}>
                         <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
                           <span style={{ fontSize: 9 }}>{skill.iconEmoji}</span>
-                          <span style={{ color: "#FFF", fontSize: 9, width: 42, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
+                          <span style={{ color: "#FFF", fontSize: 9, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
                           <span style={{ color: "#E8C47A", fontSize: 9, fontWeight: "bold", marginLeft: "auto" }}>{level}</span>
                         </div>
                         <div style={{ height: 1.5, background: "rgba(0,0,0,0.5)", borderRadius: 2, overflow: "hidden", opacity: 0.8 }}>
@@ -2670,6 +2682,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     const newMute = !isMuted;
                     setIsMuted(newMute);
                     soundEngine.setMuted(newMute);
+                    if (newMute) stopNpcVoice();
                     // Remember the choice: the game was loud again after a reload.
                     onSettingsChanged({ ...settings, muted: newMute });
                   }}

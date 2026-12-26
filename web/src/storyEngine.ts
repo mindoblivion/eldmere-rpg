@@ -267,7 +267,7 @@ export const STORY_QUESTS: StoryQuest[] = [
     act: 3,
     title: "The Ninth Lantern Ignited",
     main: true,
-    summary: "Conquer the Trials of the Deep in the Sunken Crypts and relight the Ninth Lantern of Eldmere.",
+    summary: "Reach Wave 5 in the Ember Caves, break Malakor in the Graveyard Crypt, and relight the Ninth Lantern of Eldmere. How you light it is remembered.",
     intro: [
       "Guildmaster Brian: 'The last lantern is cold. Only an oathsworn hero can light it.'",
       "'Prove yourself in the Ember Caves, then break the warlord in the deep crypt.'",
@@ -326,8 +326,8 @@ export const STORY_QUESTS: StoryQuest[] = [
     main: true,
     summary: "The wild sigil did not fall to a beast. Grimjaw's band carried the first half out of the cinders, and the second half only wakes in the heat of the Ember Caves.",
     intro: [
-      "Slayer Master Vannor: 'Grimjaw's band looted the wild sigil and ran. The first half sits in his lair.'",
-      "'The second half still sleeps in the arena. It wakes for those who stand in the cinders long enough.'",
+      "Slayer Master Vannor: 'Grimjaw's band looted the wild sigil and ran. The first half sits in his lair, south of Brindle.'",
+      "'Cross the north boundary into the Deep Emberwilds first, so the wild knows your scent. The second half still sleeps in the Ember Caves arena — it wakes at Wave 7.'",
     ],
     completeText: [
       "Slayer Master Vannor: 'Grimjaw's hoard gave up the first half, and the cinders gave up the second. The wild sigil burns whole.'",
@@ -358,7 +358,7 @@ export const STORY_QUESTS: StoryQuest[] = [
     summary: "Three oathbreakers broke their vows and the last sigil went cold. Wake it in the final cinder of the Ember Caves, then swear the Ninth Oath at their two broken halls.",
     intro: [
       "Guildmaster Brian: 'Three oathbreakers broke their vows, and the last sigil went cold with them.'",
-      "'Wake it in the last cinder of the arena. Then stand in their two broken halls and speak the oath. It will answer you.'",
+      "'Wake it in the last cinder of the arena — Magmaw, at Wave 10. Then enter their two broken halls: the Shattered Gods Dungeon by Brindle's west gate, and the Theatre of Thorns by the south gate. The oath will answer you.'",
     ],
     completeText: [
       "Guildmaster Brian: 'Nine lanterns burn, and the last one burns for you. The Ninth Oath is sworn.'",
@@ -711,7 +711,7 @@ export const CODEX_ENTRIES = [
   // Bestiary
   { id: "codex_grimjaw", title: "Grimjaw, the Goblin Warlord", category: "Bestiary", body: "A goblin chief with a crown of stolen spoons. He raids grain wagons south of Brindle and calls it a tax. He keeps his best loot in the lair behind the southern wall." },
   { id: "codex_embermaw", title: "Embermaw the Cinderwyrm", category: "Bestiary", body: "A green wyrm that sleeps in the caldera of Cindervale. Its breath melts stone, and its scales shrug off common steel. The old ferrymen say it wakes when the mountain hums." },
-  { id: "codex_malakor", title: "Malakor the Deathless", category: "Bestiary", body: "A warlord who lost a war and refused the grave. His bones guard the graveyard crypt and the altar that holds Warden Sella's skull. Prayer cuts him deeper than steel." },
+  { id: "codex_malakor", title: "Malakor the Deathless", category: "Bestiary", body: "A warlord who lost a war and refused the grave. His bones guard the graveyard crypt and the altar that holds Warden Sella's skull. Magic cuts him deeper than steel — his magic defence is his weakest." },
 
   // History
   { id: "codex_wardens", title: "The Warden Order", category: "History", body: "The first keepers of the Brindle graves. Each warden swore to guard one name and one stone. Their sigils still mark the chapel floor, and their spirits still ask for their due." },
@@ -800,6 +800,94 @@ export const FACTIONS = [
   { id: "iron_vow", name: "The Iron Vow", emoji: "⚒️", description: "Guildmasters, smiths, and frontline knights sworn to forge unbreakable steel against the tide of shadow." },
   { id: "sylvan_concord", name: "The Sylvan Concord", emoji: "🌿", description: "Rangers and herbalists safeguarding the ancient whisperwoods and living beasts." },
 ];
+
+// Faction standing (Lane A audit, 2026-12-26). Every quest is aligned with
+// one faction — seven quests each — and pays the printed +50 on hand-in, so
+// all three standings can actually move. Before this, every quest silently
+// paid +150 to the Lantern Keepers only: the Iron Vow could reach Friendly
+// once via the Act 3 branch and the Sylvan Concord could never move at all,
+// while the journal showed tiers (Honored/Exalted) two factions could not
+// reach. Standing starts at 50 (Neutral); the Act 3 branch adds +100 to the
+// faction it aligns with. Finishing every quest therefore reaches
+// 50 + 7*50 = 400 with each faction, branch or no branch.
+export const FACTION_BASE_REP = 50;
+export const FACTION_QUEST_REP = 50;
+export const FACTION_TIERS = [
+  { tier: "Neutral", at: 0 },
+  { tier: "Friendly", at: 100 },
+  { tier: "Honored", at: 200 },
+  { tier: "Exalted", at: 350 },
+] as const;
+
+const QUEST_FACTION: Record<string, string> = {
+  // Lantern Keepers: hearth, chapel, lanterns, ash and bones.
+  act1_the_unlit_hearth: "lantern_keepers",
+  act1_whispers_in_the_crypt: "lantern_keepers",
+  act2_fall_of_embermaw: "lantern_keepers",
+  act3_the_ninth_lantern: "lantern_keepers",
+  act5_the_ninth_oath: "lantern_keepers",
+  side_ashes_remember: "lantern_keepers",
+  side_bones_for_the_chapel: "lantern_keepers",
+  // Iron Vow: roads, blades, hulls, guard iron and arena embers.
+  side_the_toll_takers_bell: "iron_vow",
+  act1_blade_of_the_oath: "iron_vow",
+  act2_rebuilding_the_sea_cutter: "iron_vow",
+  side_roads_of_brindle: "iron_vow",
+  side_iron_for_the_guard: "iron_vow",
+  side_blood_in_the_crypt: "iron_vow",
+  side_embers_for_the_champion: "iron_vow",
+  // Sylvan Concord: furrows, supper, rooftops, timber and wild beasts.
+  side_feathers_for_the_furrows: "sylvan_concord",
+  side_supper_for_the_refugees: "sylvan_concord",
+  side_wrens_rooftop_run: "sylvan_concord",
+  side_timber_for_the_ferry: "sylvan_concord",
+  act4_sigil_of_the_wild: "sylvan_concord",
+  side_bats_in_the_belfry: "sylvan_concord",
+  side_the_beast_below: "sylvan_concord",
+};
+
+/** The faction a quest's hand-in pays standing to, if any. */
+export function factionForQuest(questId: string): (typeof FACTIONS)[number] | undefined {
+  return FACTIONS.find(f => f.id === QUEST_FACTION[questId]);
+}
+
+/**
+ * Standing with one faction. Derived from finished aligned quests (plus the
+ * Act 3 branch) so a save from before aligned quests existed is credited
+ * for work already done instead of being locked out of the higher tiers;
+ * a larger stored value (the old +150-per-quest Lantern total) is kept.
+ */
+export function factionRepFor(player: PlayerState, factionId: string): number {
+  let derived = FACTION_BASE_REP;
+  for (const q of STORY_QUESTS) {
+    if (QUEST_FACTION[q.id] === factionId && player.storyQuests?.[q.id]?.done) {
+      derived += FACTION_QUEST_REP;
+    }
+  }
+  for (const q of STORY_QUESTS) {
+    const choiceId = player.storyQuests?.[q.id]?.choiceId;
+    const opt = q.choices?.find(c => c.id === choiceId);
+    if (opt?.factionId === factionId) derived += opt.rep ?? 50;
+  }
+  return Math.max(player.factionRep?.[factionId] ?? 0, derived);
+}
+
+export function factionTierFor(rep: number): {
+  tier: string;
+  nextTier: string | null;
+  nextAt: number | null;
+  toNext: number | null;
+} {
+  let current: (typeof FACTION_TIERS)[number] = FACTION_TIERS[0];
+  for (const t of FACTION_TIERS) if (rep >= t.at) current = t;
+  const next = FACTION_TIERS.find(t => t.at > rep) ?? null;
+  return {
+    tier: current.tier,
+    nextTier: next?.tier ?? null,
+    nextAt: next?.at ?? null,
+    toNext: next ? next.at - rep : null,
+  };
+}
 
 export const BOUNTIES = [
   { id: "bounty_goblins", title: "Curb the Goblin Scavengers", description: "Roving goblins are raiding grain wagons outside Brindle.", targetId: "goblin", needed: 10, rewardCoins: 800 },
@@ -995,6 +1083,8 @@ export function completeQuest(state: GameState, questId: string): boolean {
     }
   }
 
+  const alignedFaction = factionForQuest(questId);
+  const repBefore = alignedFaction ? factionRepFor(player, alignedFaction.id) : 0;
   player.storyQuests[questId].done = true;
   // The HUD pin must not outlive the quest: a stale tracked id left the
   // journal claiming a finished quest was still tracked on the HUD.
@@ -1019,8 +1109,17 @@ export function completeQuest(state: GameState, questId: string): boolean {
     addChat(state, `👑 NEW TITLE UNLOCKED: "${q.rewardTitle}"!`, "#E040FB");
   }
 
-  if (!player.factionRep) player.factionRep = {};
-  player.factionRep["lantern_keepers"] = (player.factionRep["lantern_keepers"] ?? 0) + 150;
+  // Aligned standing, paid in the open: the journal reward line prints it
+  // before accept and this line confirms it on hand-in. (It used to be a
+  // silent +150 to the Lantern Keepers for every quest, whoever it served.)
+  if (alignedFaction) {
+    if (!player.factionRep) player.factionRep = {};
+    const rep = repBefore + FACTION_QUEST_REP;
+    player.factionRep[alignedFaction.id] = rep;
+    addChat(state,
+      `🤝 ${alignedFaction.name} reputation +${FACTION_QUEST_REP} (${factionTierFor(rep).tier}, ${rep}).`,
+      "#E040FB");
+  }
 
   player.storyToast = {
     title: q.title,
@@ -1073,18 +1172,63 @@ export function choicePrompt(quest: StoryQuest): string | null {
   return quest.choices[0].prompt ?? "Choose your path:";
 }
 
-/** Record the player's branch once. Applies faction reputation when set. */
+/**
+ * What a branch option will do, printed on its button before the player
+ * commits: the faction standing it pays and that the ending remembers it.
+ * No scene details — the consequence is previewed, the ending is not.
+ */
+export function choiceConsequence(opt: StoryChoice): string {
+  const faction = opt.factionId ? FACTIONS.find(f => f.id === opt.factionId) : undefined;
+  const parts: string[] = [];
+  if (faction) parts.push(`${faction.name} +${opt.rep ?? 50} reputation`);
+  parts.push("remembered in the final oath scene");
+  parts.push("cannot be changed");
+  return parts.join(" · ");
+}
+
+/**
+ * Journal note for the two quests the branch touches: Act 3 (where the
+ * choice is made) and Act 5 (whose closing scene it changes). Null for
+ * every other quest.
+ */
+export function branchNote(state: GameState, quest: StoryQuest): string | null {
+  const choiceId = state.player.storyQuests?.["act3_the_ninth_lantern"]?.choiceId;
+  const chosen = questById("act3_the_ninth_lantern")?.choices?.find(c => c.id === choiceId);
+  const faction = chosen?.factionId ? FACTIONS.find(f => f.id === chosen.factionId) : undefined;
+  if (quest.id === "act3_the_ninth_lantern") {
+    return chosen
+      ? `🧭 You chose: ${chosen.label}${faction ? ` (${faction.name})` : ""}. The final oath scene will remember it.`
+      : "🧭 At hand-in you will choose how to light the lantern. The choice pays faction reputation, cannot be changed, and changes the final oath scene.";
+  }
+  if (quest.id === BRANCH_ENDING_QUEST) {
+    return chosen
+      ? `🧭 Ending: how you lit the Ninth Lantern${faction ? ` with the ${faction.name}` : ""} decides this quest's closing scene. No other requirement — side quests never block the ending.`
+      : "🧭 Ending: this quest's closing scene depends on the choice you make in \"The Ninth Lantern Ignited\" (Act 3). Side quests never block the ending.";
+  }
+  return null;
+}
+
+/**
+ * Record the player's branch once. Applies faction reputation when set.
+ * A second call is refused: the choice sets the ending, so re-choosing
+ * must neither flip it nor pay the reputation again.
+ */
 export function chooseOption(state: GameState, questId: string, optId: string): boolean {
   const quest = questById(questId);
   const opt = quest?.choices?.find(c => c.id === optId);
   const prog = state.player.storyQuests?.[questId];
-  if (!quest || !opt || !prog) return false;
+  if (!quest || !opt || !prog || prog.done || prog.stage === 0 || prog.choiceId) return false;
+  const repBefore = opt.factionId ? factionRepFor(state.player, opt.factionId) : 0;
   prog.choiceId = optId;
   if (opt.factionId) {
     const rep = opt.rep ?? 50;
-    state.player.factionRep[opt.factionId] = (state.player.factionRep[opt.factionId] ?? 0) + rep;
+    if (!state.player.factionRep) state.player.factionRep = {};
+    const total = repBefore + rep;
+    state.player.factionRep[opt.factionId] = total;
     const faction = FACTIONS.find(f => f.id === opt.factionId);
-    addChat(state, `🤝 ${faction?.name ?? opt.factionId} reputation +${rep}.`, "#E040FB");
+    addChat(state,
+      `🤝 ${faction?.name ?? opt.factionId} reputation +${rep} (${factionTierFor(total).tier}, ${total}). This choice is remembered.`,
+      "#E040FB");
   }
   if (opt.lines?.length) addChat(state, opt.lines.join(" "), "#E0D7FF");
   return true;
@@ -1367,17 +1511,22 @@ export function activeObjective(state: GameState): TrackedObjective | null {
     const rows = objectiveRows(state, quest);
     const next = rows.find(r => !r.done);
     if (!next) {
-      // Nothing left to do: the only remaining step is the hand-in.
+      // Objectives done. A branch quest still needs its choice before the
+      // hand-in unlocks — saying only "hand in" sent the player to an NPC
+      // whose Complete button did not exist yet.
       const npc = quest.turnInNpc ?? quest.giverNpc;
+      const needsChoice = !!quest.choices?.length && !prog.choiceId;
       return {
         questId: quest.id,
         questTitle: quest.title,
-        text: `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
+        text: needsChoice
+          ? `Return to ${npcLabel(npc)} and make your choice to finish "${quest.title}"`
+          : `Return to ${npcLabel(npc)} to hand in "${quest.title}"`,
         // From inside the cottage the hand-in NPC is in another zone, so
         // the hint names the way out instead of leaving a dead Walk button.
         hint: state.zoneId === "hero_cottage"
           ? "Quest ready — leave by the south portal, then find them in Brindle"
-          : "Quest ready",
+          : needsChoice ? "Choice required" : "Quest ready",
         targetEntityId: NPC_ENTITIES[npc] ?? null,
       };
     }
@@ -1434,11 +1583,15 @@ export function journalViewModel(state: GameState) {
     // One explicit next step per row, worded like the HUD banner. A "ready"
     // row used to show all-green objectives and a pill, but never named who
     // takes the hand-in; an "active" row never said which objective is next.
+    const needsChoice = status === "active" && !!q.choices?.length && !prog?.choiceId
+      && objectives.every(o => o.done);
     const nextStep = status === "ready"
       ? `Return to ${npcLabel(q.turnInNpc ?? q.giverNpc)} to hand in "${q.title}"`
-      : status === "active"
-        ? (objectives.find(o => o.isNext)?.objective.text ?? null)
-        : null;
+      : needsChoice
+        ? `Return to ${npcLabel(q.turnInNpc ?? q.giverNpc)} and make your choice to finish "${q.title}"`
+        : status === "active"
+          ? (objectives.find(o => o.isNext)?.objective.text ?? null)
+          : null;
     const row = {
       quest: q,
       status,
@@ -1453,6 +1606,7 @@ export function journalViewModel(state: GameState) {
         ? (questById(q.requires)?.title ?? null) : null,
       startHint: status === "available"
         ? `Speak with ${npcLabel(q.giverNpc)} to start this quest.` : null,
+      branchNote: branchNote(state, q),
     };
 
     if (q.main) main.push(row);
@@ -1468,12 +1622,18 @@ export function journalViewModel(state: GameState) {
   }));
 
   const factions = FACTIONS.map(faction => {
-    const rep = p.factionRep?.[faction.id] ?? 50;
-    let tier = "Neutral";
-    if (rep >= 500) tier = "Exalted";
-    else if (rep >= 250) tier = "Honored";
-    else if (rep >= 100) tier = "Friendly";
-    return { faction, rep, tier };
+    const rep = factionRepFor(p, faction.id);
+    const { tier, nextTier, nextAt, toNext } = factionTierFor(rep);
+    const alignedLeft = STORY_QUESTS.filter(
+      q => QUEST_FACTION[q.id] === faction.id && !p.storyQuests?.[q.id]?.done,
+    ).length;
+    return {
+      faction, rep, tier, nextTier, nextAt, toNext,
+      // How standing moves, in one line the Factions tab can print as-is.
+      howToEarn: alignedLeft > 0
+        ? `+${FACTION_QUEST_REP} for each aligned quest you hand in (${alignedLeft} left — the reward line on each quest names its faction).`
+        : "Every aligned quest is handed in; this standing is final.",
+    };
   });
 
   const bounties = BOUNTIES.map(b => {
@@ -1519,6 +1679,8 @@ export function rewardLine(q: StoryQuest): string {
     const entry = bossCodexEntry(obj.targetId ?? obj.target ?? "");
     if (entry) parts.push(`Boss Codex: ${entry.name} + cottage trophy "${entry.trophyName}"`);
   }
+  const aligned = factionForQuest(q.id);
+  if (aligned) parts.push(`${aligned.name} +${FACTION_QUEST_REP} reputation`);
   parts.push(`${q.qp} QP`);
   return parts.join(" · ");
 }

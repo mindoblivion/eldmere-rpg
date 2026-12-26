@@ -2,7 +2,8 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./App";
 import { installErrorLog } from "./errorLog";
-import { soundEngine } from "./audio";
+import { soundEngine, applyAudioSettings } from "./audio";
+import { loadSettings } from "./settings";
 
 installErrorLog();
 
@@ -62,6 +63,10 @@ if (!__ELDMERE_SPRITE_PACK_PRESENT__) {
     originalSetAttribute.call(this, name, value);
   };
 }
+
+// Saved mute/volume apply before the title screen can make a sound: a
+// muted player used to hear title music at engine defaults after one tap.
+applyAudioSettings(loadSettings());
 
 // Mobile browsers block audio until the user taps. Unlock on the first tap so
 // the music starts even when the first action is silent.

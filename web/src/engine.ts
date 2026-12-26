@@ -272,7 +272,7 @@ export const SHOP_INVENTORIES: Record<string, ShopItem[]> = {
     { itemId: "supercompost", price: 250 },
     { itemId: "plant_cure", price: 40 },
     { itemId: "watermelon_seed", price: 150 },
-    { itemId: "moon_grass_seed", price: 800 },
+    { itemId: "moon_grass_seed", price: 50 },
     { itemId: "papaya_seed", price: 3500 },
     { itemId: "moonleaf_seed", price: 25000 },
   ],
@@ -772,6 +772,13 @@ export const SEED_HARVEST: Record<string, { harvestItemId: string; qtyMin: numbe
   torstol_seed: { harvestItemId: "grimy_torstol", qtyMin: 3, qtyMax: 6, patchType: "HERB" },
   starwort_seed: { harvestItemId: "grimy_torstol", qtyMin: 3, qtyMax: 6, patchType: "HERB" },
   magic_seed: { harvestItemId: "magic_logs", qtyMin: 6, qtyMax: 11, patchType: "TREE" },
+  // Starter + previously unplantable seeds (wave3 audit): Farming's first
+  // mapped seed needed level 32 and moon-grass/watermelon/snape/papaya
+  // seeds could not be planted at all.
+  moon_grass_seed: { harvestItemId: "flax", qtyMin: 3, qtyMax: 5, patchType: "HERB" },
+  watermelon_seed: { harvestItemId: "watermelon", qtyMin: 2, qtyMax: 4, patchType: "HERB" },
+  snape_grass_seed: { harvestItemId: "snape_grass", qtyMin: 3, qtyMax: 5, patchType: "HERB" },
+  papaya_seed: { harvestItemId: "papaya", qtyMin: 4, qtyMax: 7, patchType: "TREE" },
 };
 
 function sanitizePatches(v: any): FarmingPatchState[] {
@@ -1614,7 +1621,13 @@ export function isRangedWeapon(player: PlayerState): boolean {
     ((w.attackRanged ?? 0) > 0 && !(w.attackSlash || w.attackCrush || w.attackStab)));
 }
 
-export function calcMaxHit(player: PlayerState): number {
+/** True when this entity is the player's assigned Slayer bounty target. */
+export function isSlayerTaskTarget(player: PlayerState, target?: { type?: string; npcId?: string } | null): boolean {
+  if (!target || !player.slayerTask) return false;
+  return player.slayerTask.monsterType === target.type || player.slayerTask.monsterType === target.npcId;
+}
+
+export function calcMaxHit(player: PlayerState, target?: WorldEntity | null): number {
   const ranged = weaponIsRanged(player);
   const level = getSkillLevel(player, ranged ? "ranged" : "strength");
   // Rolled affixes carry attackPower, not strengthBonus; count both or the
@@ -1628,6 +1641,15 @@ export function calcMaxHit(player: PlayerState): number {
   }
   if (player.combatBoost && (player.combatBoost.stat === "COMBAT" || player.combatBoost.stat === "STRENGTH")) {
     maxHit = Math.max(maxHit + 1, Math.floor(maxHit * 1.15));
+  }
+  // Slayer level and the Hunter's Helm only help against the assigned
+  // bounty (the helm's printed +15% used to do nothing, and Slayer level
+  // itself was read nowhere).
+  if (isSlayerTaskTarget(player, target)) {
+    const slayerBonus = Math.min(0.10, Math.max(0, getSkillLevel(player, "slayer") - 1) * 0.001);
+    const helmBonus = player.equipment.HEAD === "slayer_helmet" ? 0.15 : 0;
+    const total = slayerBonus + helmBonus;
+    if (total > 0) maxHit = Math.max(maxHit + 1, Math.ceil(maxHit * (1 + total)));
   }
   return maxHit;
 }
@@ -1718,7 +1740,7 @@ export function playerAttackNpc(state: GameState, target: WorldEntity) {
     }
   }
 
-  const baseMaxHit = calcMaxHit(player);
+  const baseMaxHit = calcMaxHit(player, target);
   const maxHit = Math.floor(baseMaxHit * damageMult);
   const baseHitChance = calcHitChance(player, target);
   const hitChance = Math.min(0.98, baseHitChance * accuracyMult);
@@ -2431,6 +2453,25 @@ export function consumeItem(state: GameState, slotIndex: number) {
     const dropId = loot[Math.floor(Math.random() * loot.length)];
     addToInventory(player, dropId, dropId === "bounty_tokens" ? 500 : dropId === "cooked_shark" ? 100 : 1);
     addChat(state, `🎁 You opened ${def.name} and got ${getItem(dropId).name}!`, "#E040FB");
+    return;
+  }
+
+  if (slot.itemId === "slayer_gem") {
+    // Reusable status check, as printed; it used to be eaten for nothing.
+    addChat(state, player.slayerTask
+      ? `💎 Slayer bounty: ${player.slayerTask.countRemaining}/${player.slayerTask.totalCount} ${player.slayerTask.monsterName} left (+${player.slayerTask.pointsReward} pts, +${player.slayerTask.xpReward} Slayer XP).`
+      : "💎 No active Slayer bounty. Ask Slayer Master Vannor in Brindle for one.", "#E040FB");
+    return;
+  }
+  if (slot.itemId === "slayer_ring") {
+    if (player.emberCave?.active || player.raidState?.active || player.thornsRaidState?.active) {
+      addChat(state, "⚠️ Finish or leave this instance before using the Slayer Ring.", "#FF9800");
+      return;
+    }
+    if (changeZone(state, "brindle_mainland")) {
+      removeFromInventory(player, slot.itemId, 1);
+      addChat(state, "💍 The Slayer Ring carries you to Brindle, near Slayer Master Vannor.", "#E040FB");
+    }
     return;
   }
 
@@ -3286,20 +3327,26 @@ export const CLUE_TARGET_RANGE = 2;
  * solvable from any tile of its zone. Coordinate steps keep the two-tile
  * search radius, and a step with no target only needs the right zone.
  */
+/** Cartography benefit: a wider clue search radius (+1 tile per 25 levels, max +2). */
+export function clueSearchRange(player: PlayerState): number {
+  return CLUE_TARGET_RANGE + Math.min(2, Math.floor(getSkillLevel(player, "cartography") / 25));
+}
+
 export function isAtClueTarget(state: GameState, step?: Partial<RiddleStep> | null): boolean {
   if (!step) return false;
   if (step.targetZone && step.targetZone !== state.zoneId) return false;
+  const range = clueSearchRange(state.player);
 
   if (step.targetEntityId) {
     const target = state.entities.find(e => e.id === step.targetEntityId && !e.isDead);
     if (!target) return false;
-    return dist(state.player.tileX, state.player.tileY, target.tileX, target.tileY) <= CLUE_TARGET_RANGE;
+    return dist(state.player.tileX, state.player.tileY, target.tileX, target.tileY) <= range;
   }
 
   const hasX = typeof step.targetX === "number";
   const hasY = typeof step.targetY === "number";
-  if (hasX && Math.abs(state.player.tileX - (step.targetX as number)) > CLUE_TARGET_RANGE) return false;
-  if (hasY && Math.abs(state.player.tileY - (step.targetY as number)) > CLUE_TARGET_RANGE) return false;
+  if (hasX && Math.abs(state.player.tileX - (step.targetX as number)) > range) return false;
+  if (hasY && Math.abs(state.player.tileY - (step.targetY as number)) > range) return false;
   return true;
 }
 
@@ -3400,8 +3447,8 @@ export function completeAgilityLap(state: GameState) {
   player.agilityLapCount = (player.agilityLapCount ?? 0) + 1;
   addXp(player, "agility", 75);
 
-  // Rooftop Token drop chance
-  if (Math.random() < 0.65) {
+  // Rooftop Token drop chance, rising with Agility level (65% -> 90%).
+  if (Math.random() < 0.65 + Math.min(0.25, getSkillLevel(player, "agility") * 0.0025)) {
     addToInventory(player, "mark_of_grace", 1);
     player.rooftopTokens = (player.rooftopTokens ?? 0) + 1;
     addChat(state, "🌟 You spotted a Rooftop Token on the rooftop tiles!", "#FFD700");
@@ -3615,7 +3662,9 @@ export function pickpocketTarget(state: GameState, targetId: string): void {
   if (success) {
     target.lootTable.forEach(l => {
       if (Math.random() <= l.chance) {
-        const qty = Math.floor(Math.random() * (l.qtyMax - l.qtyMin + 1)) + l.qtyMin;
+        // Rogue Mask's printed effect: double pickpocket loot.
+        const qty = (Math.floor(Math.random() * (l.qtyMax - l.qtyMin + 1)) + l.qtyMin)
+          * (player.equipment.HEAD === "rogue_mask" ? 2 : 1);
         addToInventory(player, l.itemId, qty);
         addToCollectionLog(state, l.itemId, qty);
       }

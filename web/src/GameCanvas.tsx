@@ -14,6 +14,8 @@ import {
   drawSoftShadow, drawPropGrounding, drawGlowPool, glowPulse,
   drawEdgeShade, drawWaterSparkle, shadeVariation,
   telegraphCue, drawTelegraphPattern,
+  darkenColour, lightenColour, groundCachePlan, staticTileLists,
+  type StaticTile,
 } from "./canvasFx";
 import type { GameSettings } from "./settings";
 import { crestKindForEmoji, originForClass, headKindForItem, type CrestKind } from "./components/HeroFigure";
@@ -217,18 +219,17 @@ const TILE_COLORS: Record<ZoneTileType, string> = {
 const ELEVATED_TILES = new Set<string>(["WALL_STONE", "WALL_WOOD", "FENCE"]);
 const WATER_TILES = new Set<string>(["WATER", "OCEAN_WATER"]);
 
-function darken(hex: string, amt: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgb(${Math.floor(r * (1 - amt))},${Math.floor(g * (1 - amt))},${Math.floor(b * (1 - amt))})`;
+// Delegates to canvasFx: the old hex-only parser produced
+// "rgb(NaN,NaN,NaN)" for 3-digit hex TILE_COLORS ("#aaa", "#555", ...)
+// and for the rgb() strings tilePalette darkens a second time. Canvas
+// silently ignores an invalid fillStyle, so those tiles painted with the
+// previous tile's colour instead of their own shade.
+function darken(colour: string, amt: number): string {
+  return darkenColour(colour, amt);
 }
 
-function lighten(hex: string, amt: number): string {
-  const r = parseInt(hex.slice(1, 3), 16);
-  const g = parseInt(hex.slice(3, 5), 16);
-  const b = parseInt(hex.slice(5, 7), 16);
-  return `rgb(${Math.min(255, Math.floor(r + (255 - r) * amt))},${Math.min(255, Math.floor(g + (255 - g) * amt))},${Math.min(255, Math.floor(b + (255 - b) * amt))})`;
+function lighten(colour: string, amt: number): string {
+  return lightenColour(colour, amt);
 }
 
 // Stable pseudo-random 0..1 for a tile, so small details never flicker.
@@ -2492,6 +2493,24 @@ function footprintFor(zone: ZoneDefinition): Footprint {
   return rec;
 }
 
+// Animated-ground and elevated tile lists, built once per zone (tile maps
+// never mutate after creation). The frame loop used to rescan every tile
+// with a fresh "tx,ty" key to rediscover these; Brindle is 40x40.
+const ANIMATED_TILES = new Set<string>(["WATER", "OCEAN_WATER", "LAVA"]);
+interface StaticTiles { animated: StaticTile[]; elevated: StaticTile[] }
+const staticTilesCache = new Map<string, StaticTiles>();
+function staticTilesFor(zone: ZoneDefinition): StaticTiles {
+  const hit = staticTilesCache.get(zone.id);
+  if (hit) return hit;
+  const lists = staticTileLists(
+    zone.width, zone.height,
+    (tx, ty) => zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS",
+    ANIMATED_TILES, ELEVATED_TILES,
+  );
+  staticTilesCache.set(zone.id, lists);
+  return lists;
+}
+
 // Pre-shaded tile palette (2026-12-26 perf pass). Pass 1 used to call
 // lighten()/darken() for every visible tile on every frame — three
 // parseInt calls plus a fresh rgb() string per tile — while this cache sat
@@ -2580,6 +2599,11 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const perfRef = useRef<HTMLDivElement>(null);
   const renderScaleRef = useRef(1);
+  // Static ground layer (Pass 1) rendered offscreen; see groundCachePlan.
+  const groundCacheRef = useRef<{
+    canvas: HTMLCanvasElement; key: string; camX: number; camY: number;
+  } | null>(null);
+  const lastZoomChangeRef = useRef(0);
   const prevWasActiveRef = useRef(false);
   const [showIdleFlash, setShowIdleFlash] = useState(false);
   const [zoom, setZoom] = useState<number>(() => {
@@ -2623,6 +2647,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
   useEffect(() => () => cancelLongPress(), [cancelLongPress]);
 
   const updateZoom = useCallback((newZoom: number) => {
+    lastZoomChangeRef.current = Date.now();
     const clamped = Math.min(3.5, Math.max(0.8, +newZoom.toFixed(2)));
     setZoom(clamped);
     localStorage.setItem("dq_camera_zoom", clamped.toString());
@@ -3056,113 +3081,175 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
       ctx.restore();
     };
 
-    // === PASS 1: Flat ground tiles ===
-    for (let ty = 0; ty < zone.height; ty++) {
-      for (let tx = 0; tx < zone.width; tx++) {
-        const s = toScreen(tx, ty);
+    // === PASS 1: Flat ground tiles (static layer cached offscreen) ===
+    // The ground is static per zone/zoom/quality, so it renders once into
+    // an offscreen canvas covering the viewport plus a margin, and each
+    // frame blits it (device-pixel snapped, 1:1 — see groundCachePlan in
+    // canvasFx.ts). Walking re-renders only when the camera leaves the
+    // margin. The two animated bits — water glitter/sparkle and the lava
+    // core, both wholly inside their own tile — draw live over the blit,
+    // so the picture is the same as redrawing every tile every frame.
+    // Headless Brindle profile (2026-12-26): ~4,315 canvas ops/frame, of
+    // which this pass was roughly a third of the paths and half the
+    // strokes; the blit replaces it with one drawImage.
+    const staticTiles = staticTilesFor(zone);
+    const drawGroundStatic = (
+      g: CanvasRenderingContext2D, camX0: number, camY0: number, margin: number,
+    ) => {
+      for (let ty = 0; ty < zone.height; ty++) {
+        for (let tx = 0; tx < zone.width; tx++) {
+          const sx = W / 2 + (tx - ty) * TILE_W / 2 - camX0;
+          const sy = H / 2 + (tx + ty) * TILE_H / 2 - camY0;
+          if (sx < -TILE_W - margin || sx > W + TILE_W + margin
+            || sy < -TILE_H * 2 - margin || sy > H + TILE_H * 2 + margin) continue;
+
+          const tileType = zone.customTileMap.get(`${tx},${ty}`) ?? "GRASS";
+          // Soft per-tile variation so a field does not read as a flat grid.
+          // Hash-based (canvasFx.shadeVariation): the old 3-step pattern left
+          // visible diagonal stripes across large grass fields.
+          const shade = shadeVariation(tx, ty);
+          const palette = tilePalette(tileType);
+          const bucket = tileBucket(shade);
+          const color = palette[0][bucket];
+
+          if (WATER_TILES.has(tileType)) {
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, palette[1][bucket]);
+            drawDiamond(g, sx, sy, TILE_W - 6 * zoom, TILE_H - 3 * zoom, color);
+            drawDiamondStroke(g, sx, sy, TILE_W, TILE_H, "rgba(180, 220, 255, 0.06)");
+
+            // Foam on every edge that touches land, so the shore reads as a shore.
+            const isWaterAt = (x: number, y: number) =>
+              WATER_TILES.has(zone.customTileMap.get(`${x},${y}`) ?? "GRASS");
+            g.strokeStyle = "rgba(226, 244, 255, 0.40)";
+            g.lineWidth = Math.max(1, 1.8 * zoom);
+            g.beginPath();
+            if (!isWaterAt(tx - 1, ty)) { g.moveTo(sx - TILE_W / 2, sy); g.lineTo(sx, sy - TILE_H / 2); }
+            if (!isWaterAt(tx, ty - 1)) { g.moveTo(sx, sy - TILE_H / 2); g.lineTo(sx + TILE_W / 2, sy); }
+            if (!isWaterAt(tx + 1, ty)) { g.moveTo(sx + TILE_W / 2, sy); g.lineTo(sx, sy + TILE_H / 2); }
+            if (!isWaterAt(tx, ty + 1)) { g.moveTo(sx, sy + TILE_H / 2); g.lineTo(sx - TILE_W / 2, sy); }
+            g.stroke();
+          } else if (tileType === "LAVA") {
+            // Heat spill onto the neighbouring floor (static; the animated
+            // core is drawn live over the cache).
+            drawDiamond(g, sx, sy, TILE_W * 1.1, TILE_H * 1.1, "rgba(255, 120, 20, 0.10)");
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, color);
+            // Dark cooled crust along the rim.
+            drawDiamondStroke(g, sx, sy, TILE_W, TILE_H, "rgba(70, 24, 0, 0.55)", Math.max(1, 2 * zoom));
+          } else if (ELEVATED_TILES.has(tileType)) {
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, palette[2][bucket]);
+          } else {
+            drawDiamond(g, sx, sy, TILE_W, TILE_H, color);
+            // Bevel: a light back edge and a dark front edge give the floor depth.
+            g.beginPath();
+            g.moveTo(sx - TILE_W / 2, sy);
+            g.lineTo(sx, sy - TILE_H / 2);
+            g.lineTo(sx + TILE_W / 2, sy);
+            g.strokeStyle = "rgba(255,255,255,0.05)";
+            g.lineWidth = Math.max(1, 1.2 * zoom);
+            g.stroke();
+            g.beginPath();
+            g.moveTo(sx - TILE_W / 2, sy);
+            g.lineTo(sx, sy + TILE_H / 2);
+            g.lineTo(sx + TILE_W / 2, sy);
+            g.strokeStyle = "rgba(0,0,0,0.10)";
+            g.stroke();
+
+            // Ambient occlusion where the floor meets a wall/fence behind it,
+            // so ground tucks under structures instead of butting against them.
+            if (settings.videoQuality !== "low") {
+              const nwElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx - 1},${ty}`) ?? "");
+              const neElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx},${ty - 1}`) ?? "");
+              if (nwElevated || neElevated) {
+                drawEdgeShade(g, sx, sy, TILE_W, TILE_H, nwElevated, neElevated);
+              }
+            }
+
+            // Small ground details: grass blades, a rare flower, grit on stone.
+            const n1 = tileNoise(tx, ty, 1);
+            const n2 = tileNoise(tx, ty, 2);
+            if (tileType === "GRASS" || tileType === "JUNGLE") {
+              const gx = sx + (n1 - 0.5) * TILE_W * 0.45;
+              const gy = sy + (n2 - 0.5) * TILE_H * 0.45;
+              g.strokeStyle = tileType === "JUNGLE" ? "rgba(10,40,10,0.45)" : "rgba(24,60,24,0.40)";
+              g.lineWidth = Math.max(1, 1.1 * zoom);
+              g.beginPath();
+              g.moveTo(gx, gy);
+              g.lineTo(gx - 2 * zoom, gy - 4 * zoom);
+              g.moveTo(gx + 3 * zoom, gy);
+              g.lineTo(gx + 4 * zoom, gy - 5 * zoom);
+              g.stroke();
+              if (n1 > 0.9) {
+                g.fillStyle = "rgba(255, 224, 130, 0.85)";
+                g.fillRect(gx + 1 * zoom, gy - 6 * zoom, 2 * zoom, 2 * zoom);
+              }
+            } else if (n1 > 0.55) {
+              g.fillStyle = "rgba(0,0,0,0.10)";
+              g.fillRect(sx + (n1 - 0.5) * TILE_W * 0.4, sy + (n2 - 0.5) * TILE_H * 0.4, 2.2 * zoom, 1.4 * zoom);
+              // Sun glints on sand and snow.
+              if ((tileType === "SAND" || tileType === "BEACH_SAND" || tileType === "SNOW") && n2 > 0.82) {
+                g.fillStyle = "rgba(255, 252, 240, 0.55)";
+                g.fillRect(sx + (n2 - 0.5) * TILE_W * 0.5, sy + (n1 - 0.5) * TILE_H * 0.5, 1.8 * zoom, 1.2 * zoom);
+              }
+            }
+          }
+        }
+      }
+    };
+
+    {
+      const dpr = W > 0 ? canvas.width / W : 1;
+      const cacheKey = `${zone.id}|${zoom}|${W}x${H}|${canvas.width}x${canvas.height}|${settings.videoQuality === "low" ? "low" : "std"}`;
+      const cache = groundCacheRef.current;
+      const plan = groundCachePlan(
+        canvas.width, canvas.height, dpr,
+        cache && cache.key === cacheKey ? cache.camX - camX : 0,
+        cache && cache.key === cacheKey ? cache.camY - camY : 0,
+      );
+      if (cache && cache.key === cacheKey && plan.covers) {
+        ctx.drawImage(cache.canvas, plan.blitX, plan.blitY, plan.blitW, plan.blitH);
+      } else if (nowMs - lastZoomChangeRef.current < 160 && cache?.key !== cacheKey) {
+        // Mid-pinch the zoom (and so the key) changes every frame; drawing
+        // the viewport directly is cheaper than re-rendering the larger
+        // cached layer each frame. The cache rebuilds when the pinch settles.
+        drawGroundStatic(ctx, camX, camY, 0);
+      } else {
+        const layer = cache?.canvas ?? document.createElement("canvas");
+        if (layer.width !== plan.cacheWDev) layer.width = plan.cacheWDev;
+        if (layer.height !== plan.cacheHDev) layer.height = plan.cacheHDev;
+        const g = layer.getContext("2d");
+        if (g) {
+          g.setTransform(1, 0, 0, 1, 0, 0);
+          g.clearRect(0, 0, layer.width, layer.height);
+          g.setTransform(dpr, 0, 0, dpr, plan.marginDev, plan.marginDev);
+          drawGroundStatic(g, camX, camY, plan.marginDev / dpr);
+          groundCacheRef.current = { canvas: layer, key: cacheKey, camX, camY };
+          const fresh = groundCachePlan(canvas.width, canvas.height, dpr, 0, 0);
+          ctx.drawImage(layer, fresh.blitX, fresh.blitY, fresh.blitW, fresh.blitH);
+        } else {
+          drawGroundStatic(ctx, camX, camY, 0);
+        }
+      }
+
+      // Animated ground overlay: water glitter/sparkle and the lava core.
+      // Precomputed tile list, so this touches only water/lava tiles.
+      for (const t of staticTiles.animated) {
+        const s = toScreen(t.tx, t.ty);
         if (s.x < -TILE_W || s.x > W + TILE_W || s.y < -TILE_H * 2 || s.y > H + TILE_H * 2) continue;
-
-        const tileKey = `${tx},${ty}`;
-        const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
-        // Soft per-tile variation so a field does not read as a flat grid.
-        // Hash-based (canvasFx.shadeVariation): the old 3-step pattern left
-        // visible diagonal stripes across large grass fields.
-        const shade = shadeVariation(tx, ty);
-        const palette = tilePalette(tileType);
-        const bucket = tileBucket(shade);
-        const color = palette[0][bucket];
-
-        if (WATER_TILES.has(tileType)) {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, palette[1][bucket]);
-          drawDiamond(ctx, s.x, s.y, TILE_W - 6 * zoom, TILE_H - 3 * zoom, color);
+        if (t.type === "LAVA") {
+          const glow = 0.5 + Math.sin(nowMs / 380 + (t.tx + t.ty) * 1.1) * 0.5;
+          // Bright molten core, smaller than the tile so it keeps its colour.
+          drawDiamond(ctx, s.x, s.y, TILE_W * 0.55, TILE_H * 0.3, `rgba(255, 226, 120, ${(0.10 + glow * 0.22).toFixed(3)})`);
+        } else {
           // Slow glitter that drifts across the surface.
-          const wave = Math.sin(nowMs / 620 + (tx + ty) * 0.8);
+          const wave = Math.sin(nowMs / 620 + (t.tx + t.ty) * 0.8);
           if (wave > 0.2) {
             const a = (wave - 0.2) * 0.16;
             drawDiamond(ctx, s.x, s.y - TILE_H * 0.07, TILE_W * 0.5, TILE_H * 0.3, `rgba(200, 232, 255, ${a.toFixed(3)})`);
           }
-          drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "rgba(180, 220, 255, 0.06)");
-
-          // Foam on every edge that touches land, so the shore reads as a shore.
-          const isWaterAt = (x: number, y: number) =>
-            WATER_TILES.has(zone.customTileMap.get(`${x},${y}`) ?? "GRASS");
-          ctx.strokeStyle = "rgba(226, 244, 255, 0.40)";
-          ctx.lineWidth = Math.max(1, 1.8 * zoom);
-          ctx.beginPath();
-          if (!isWaterAt(tx - 1, ty)) { ctx.moveTo(s.x - TILE_W / 2, s.y); ctx.lineTo(s.x, s.y - TILE_H / 2); }
-          if (!isWaterAt(tx, ty - 1)) { ctx.moveTo(s.x, s.y - TILE_H / 2); ctx.lineTo(s.x + TILE_W / 2, s.y); }
-          if (!isWaterAt(tx + 1, ty)) { ctx.moveTo(s.x + TILE_W / 2, s.y); ctx.lineTo(s.x, s.y + TILE_H / 2); }
-          if (!isWaterAt(tx, ty + 1)) { ctx.moveTo(s.x, s.y + TILE_H / 2); ctx.lineTo(s.x - TILE_W / 2, s.y); }
-          ctx.stroke();
           // Drifting glint on ~1 in 3 water tiles (hash-gated, low-quality
           // and reduced-motion aware) so open water shimmers, not just foam.
-          drawWaterSparkle(ctx, s.x, s.y, TILE_W, TILE_H, tx, ty, nowMs, zoom,
+          drawWaterSparkle(ctx, s.x, s.y, TILE_W, TILE_H, t.tx, t.ty, nowMs, zoom,
             settings.videoQuality, settings.reduceMotion);
-        } else if (tileType === "LAVA") {
-          const glow = 0.5 + Math.sin(nowMs / 380 + (tx + ty) * 1.1) * 0.5;
-          // Heat spill onto the neighbouring floor.
-          drawDiamond(ctx, s.x, s.y, TILE_W * 1.1, TILE_H * 1.1, "rgba(255, 120, 20, 0.10)");
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, color);
-          // Bright molten core, smaller than before so the tile keeps its colour.
-          drawDiamond(ctx, s.x, s.y, TILE_W * 0.55, TILE_H * 0.3, `rgba(255, 226, 120, ${(0.10 + glow * 0.22).toFixed(3)})`);
-          // Dark cooled crust along the rim.
-          drawDiamondStroke(ctx, s.x, s.y, TILE_W, TILE_H, "rgba(70, 24, 0, 0.55)", Math.max(1, 2 * zoom));
-        } else if (ELEVATED_TILES.has(tileType)) {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, palette[2][bucket]);
-        } else {
-          drawDiamond(ctx, s.x, s.y, TILE_W, TILE_H, color);
-          // Bevel: a light back edge and a dark front edge give the floor depth.
-          ctx.beginPath();
-          ctx.moveTo(s.x - TILE_W / 2, s.y);
-          ctx.lineTo(s.x, s.y - TILE_H / 2);
-          ctx.lineTo(s.x + TILE_W / 2, s.y);
-          ctx.strokeStyle = "rgba(255,255,255,0.05)";
-          ctx.lineWidth = Math.max(1, 1.2 * zoom);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(s.x - TILE_W / 2, s.y);
-          ctx.lineTo(s.x, s.y + TILE_H / 2);
-          ctx.lineTo(s.x + TILE_W / 2, s.y);
-          ctx.strokeStyle = "rgba(0,0,0,0.10)";
-          ctx.stroke();
-
-          // Ambient occlusion where the floor meets a wall/fence behind it,
-          // so ground tucks under structures instead of butting against them.
-          if (settings.videoQuality !== "low") {
-            const nwElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx - 1},${ty}`) ?? "");
-            const neElevated = ELEVATED_TILES.has(zone.customTileMap.get(`${tx},${ty - 1}`) ?? "");
-            if (nwElevated || neElevated) {
-              drawEdgeShade(ctx, s.x, s.y, TILE_W, TILE_H, nwElevated, neElevated);
-            }
-          }
-
-          // Small ground details: grass blades, a rare flower, grit on stone.
-          const n1 = tileNoise(tx, ty, 1);
-          const n2 = tileNoise(tx, ty, 2);
-          if (tileType === "GRASS" || tileType === "JUNGLE") {
-            const gx = s.x + (n1 - 0.5) * TILE_W * 0.45;
-            const gy = s.y + (n2 - 0.5) * TILE_H * 0.45;
-            ctx.strokeStyle = tileType === "JUNGLE" ? "rgba(10,40,10,0.45)" : "rgba(24,60,24,0.40)";
-            ctx.lineWidth = Math.max(1, 1.1 * zoom);
-            ctx.beginPath();
-            ctx.moveTo(gx, gy);
-            ctx.lineTo(gx - 2 * zoom, gy - 4 * zoom);
-            ctx.moveTo(gx + 3 * zoom, gy);
-            ctx.lineTo(gx + 4 * zoom, gy - 5 * zoom);
-            ctx.stroke();
-            if (n1 > 0.9) {
-              ctx.fillStyle = "rgba(255, 224, 130, 0.85)";
-              ctx.fillRect(gx + 1 * zoom, gy - 6 * zoom, 2 * zoom, 2 * zoom);
-            }
-          } else if (n1 > 0.55) {
-            ctx.fillStyle = "rgba(0,0,0,0.10)";
-            ctx.fillRect(s.x + (n1 - 0.5) * TILE_W * 0.4, s.y + (n2 - 0.5) * TILE_H * 0.4, 2.2 * zoom, 1.4 * zoom);
-            // Sun glints on sand and snow.
-            if ((tileType === "SAND" || tileType === "BEACH_SAND" || tileType === "SNOW") && n2 > 0.82) {
-              ctx.fillStyle = "rgba(255, 252, 240, 0.55)";
-              ctx.fillRect(s.x + (n2 - 0.5) * TILE_W * 0.5, s.y + (n1 - 0.5) * TILE_H * 0.5, 1.8 * zoom, 1.2 * zoom);
-            }
-          }
         }
       }
     }
@@ -3211,18 +3298,13 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
     const placedLabels = placedLabelBoxes;
     placedLabels.length = 0;
 
-    for (let ty = 0; ty < zone.height; ty++) {
-      for (let tx = 0; tx < zone.width; tx++) {
-        // Cull before the string-key map lookups: off-screen tiles used to
-        // allocate a `${tx},${ty}` key (twice) every frame.
-        const s = toScreen(tx, ty);
-        if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 4 || s.y > H + TILE_H * 4) continue;
-        const tileKey = `${tx},${ty}`;
-        const tileType = zone.customTileMap.get(tileKey) ?? "GRASS";
-        if (!ELEVATED_TILES.has(tileType)) continue;
-        if (buildingTiles.has(tileKey)) continue;
-        queue.push({ depth: tx + ty, kind: "wall", tx, ty, data: tileType });
-      }
+    // Precomputed elevated list (staticTilesFor): no full-zone rescan and
+    // no per-frame "tx,ty" key allocation for non-wall tiles.
+    for (const t of staticTiles.elevated) {
+      const s = toScreen(t.tx, t.ty);
+      if (s.x < -TILE_W * 2 || s.x > W + TILE_W * 2 || s.y < -TILE_H * 4 || s.y > H + TILE_H * 4) continue;
+      if (buildingTiles.has(`${t.tx},${t.ty}`)) continue;
+      queue.push({ depth: t.tx + t.ty, kind: "wall", tx: t.tx, ty: t.ty, data: t.type });
     }
 
 
@@ -3905,6 +3987,7 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           p95Ms: Math.round(sorted[Math.floor(N * 0.95)] * 100) / 100,
           worstMs: Math.round(sorted[N - 1] * 100) / 100,
           at: Math.round(now),
+          frames: seen,
         };
         (window as any).__eldmerePerf = stats;
         // Dynamic resolution: sustained slow frames shrink the backing
