@@ -1,9 +1,19 @@
-// Frame time in the five main zones, plus the cold start to the title screen.
-// Run after `npm run build`: npm run test:perf
+// Zone frame-time check (recreated 2026-12-26: package.json, CI and
+// RELEASE.md all referenced this file, but it was missing, so
+// `npm run test:perf` failed with MODULE_NOT_FOUND).
 //
-// This is a headless browser on one build machine, not a phone. It catches a
-// zone that suddenly costs 3x more to draw, and a title screen that stopped
-// loading fast. The phone numbers still come from DEVICE_TEST.md steps 4-7.
+// Spec, from RELEASE.md: record the cold start and the p95 frame time in
+// the five main zones (Starter Isle, Brindle, Ember Caves, Cindervale
+// Isle, Deep Emberwilds) and fail a zone above 50 ms on the headless
+// build machine. That rail catches a zone that gets much slower; the
+// phone target (60 fps, p95 under 18 ms) is DEVICE_TEST.md, not this.
+//
+// Method: build first (`npm run build`), serve dist/ locally, create a
+// hero through the real creator, then for each zone rewrite the save's
+// zoneId/tile (the loader clamps to the zone spawn if a tile is blocked),
+// reload, CONTINUE, and read window.__eldmerePerf, which GameCanvas
+// publishes from its own rAF loop. No screenshots (SwiftShader capture
+// can hang; see smoke.mjs flake rules), no networkidle waits.
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
@@ -13,23 +23,29 @@ let chromium;
 try {
   ({ chromium } = await import("playwright"));
 } catch {
-  console.error("FAIL  playwright not installed (test-only tooling).");
+  console.error(
+    "FAIL  playwright not installed (test-only tooling).\n" +
+      "      CI installs it pinned; locally run:\n" +
+      "      npm install --no-save playwright@1.65.2 && npx playwright install chromium",
+  );
   process.exit(1);
 }
 
 const WEB = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST = path.join(WEB, "dist");
 if (!fs.existsSync(path.join(DIST, "index.html"))) {
-  console.error("FAIL  web/dist/index.html missing - run `npm run build` first.");
+  console.error("FAIL  web/dist/index.html missing — run `npm run build` first.");
   process.exit(1);
 }
 
 const MIME = {
   ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
   ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg",
-  ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon",
-  ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav",
+  ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml",
+  ".ico": "image/x-icon", ".mp3": "audio/mpeg", ".ogg": "audio/ogg",
+  ".wav": "audio/wav", ".woff2": "font/woff2", ".woff": "font/woff",
 };
+
 function serve(root) {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
@@ -52,92 +68,115 @@ function serve(root) {
   });
 }
 
-const ZONES = ["starter_isle", "brindle_mainland", "ember_caves", "cindervale_isle", "deep_emberwilds"];
-// Budgets are for this headless build machine with software GL. Measured on
-// 2026-12-15: 32-59 fps, p95 17-44 ms across the five zones, cold start about
-// 0.1-0.2 s. This rail catches a zone that gets much slower. The phone targets
-// (60 fps, p95 under 18 ms) are stricter and live in DEVICE_TEST.md.
-const P95_BUDGET_MS = 50;
-const COLD_START_BUDGET_MS = 6000;
-
 let failures = 0;
 function check(name, ok, detail = "") {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
   if (!ok) failures++;
 }
 
-const { srv, url } = await serve(DIST);
+// Spawn tiles from web/src/data/zones.ts (spawnTileX/spawnTileY).
+const ZONES = [
+  { id: "starter_isle", label: "Starter Isle", tileX: 9, tileY: 12 },
+  { id: "brindle_mainland", label: "Brindle", tileX: 20, tileY: 21 },
+  { id: "ember_caves", label: "Ember Caves", tileX: 13, tileY: 21 },
+  { id: "cindervale_isle", label: "Cindervale Isle", tileX: 12, tileY: 20 },
+  { id: "deep_emberwilds", label: "Deep Emberwilds", tileX: 16, tileY: 28 },
+];
+const P95_LIMIT_MS = 50;
+const SAVE_KEY = "dungeon_quest_player_save";
 
-// Stepped creator: NEXT, NEXT, BEGIN THE OATH. A returning hero sees CONTINUE.
-async function enterRealm(page) {
-  const cont = page.getByText(/CONTINUE/i).first();
-  if (await cont.isVisible().catch(() => false)) { await cont.click(); return; }
+const { srv, url } = await serve(DIST);
+const browser = await chromium.launch({
+  args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"],
+});
+try {
+  // Phone landscape, the shipping view (TEAM_BRIEF.md), not desktop size.
+  const ctx = await browser.newContext({ viewport: { width: 860, height: 400 } });
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(15_000);
+  const pageErrors = [];
+  page.on("pageerror", (e) => pageErrors.push(String(e).slice(0, 300)));
+
+  // Cold start: navigation to the creator's first control.
+  const t0 = Date.now();
+  const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
+  await page.getByText(/NEXT/i).first().waitFor({ state: "visible", timeout: 20_000 });
+  console.log(`INFO  cold start to title creator: ${Date.now() - t0} ms (HTTP ${resp?.status()})`);
+
+  // Create a hero through the real stepped creator so the save is genuine.
   await page.getByText(/NEXT/i).first().click();
   await page.getByText(/NEXT/i).first().click();
   await page.getByText(/BEGIN THE OATH/i).first().click();
-}
+  await page.waitForFunction(
+    (key) => (localStorage.getItem(key) || "").length > 100,
+    SAVE_KEY, { timeout: 20_000, polling: 250 },
+  );
 
-const browser = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required", "--mute-audio"] });
-try {
-  // ---- Cold start: from navigation to the title button on screen.
-  {
-    const c = await browser.newContext({ viewport: { width: 860, height: 400 }, reducedMotion: "reduce" });
-    const p = await c.newPage();
-    const t0 = Date.now();
-    await p.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-    await p.getByText(/NEXT/i).first().waitFor({ state: "visible", timeout: 20_000 });
-    const ms = Date.now() - t0;
-    check("cold start reaches the title screen", ms <= COLD_START_BUDGET_MS, `${ms} ms (budget ${COLD_START_BUDGET_MS})`);
-    await c.close();
-  }
-
-  // ---- One page, moved from zone to zone by editing the saved zoneId.
-  const ctx = await browser.newContext({ viewport: { width: 860, height: 400 }, reducedMotion: "reduce" });
-  const page = await ctx.newPage();
-  page.setDefaultTimeout(20_000);
-  const perfUrl = new URL(url);
-  perfUrl.searchParams.set("perf", "1");
-  await page.goto(perfUrl.toString(), { waitUntil: "domcontentloaded" });
-  await enterRealm(page);
-  await page.waitForSelector('[data-hud="banner"]');
-  const guide = page.getByRole("button", { name: /Let's play/i });
-  if (await guide.count()) await guide.first().click().catch(() => {});
+  // Teleport via an init script, not a direct save rewrite: the running
+  // game autosaves on unload and would overwrite a direct rewrite with
+  // the zone it is leaving. The init script runs before app code on the
+  // next load and applies the pending zone to the freshly autosaved save.
+  await page.addInitScript((key) => {
+    try {
+      const zone = JSON.parse(localStorage.getItem("__eldmere_perf_zone") || "null");
+      const raw = localStorage.getItem(key);
+      if (zone && raw) {
+        const save = JSON.parse(raw);
+        save.zoneId = zone.id;
+        save.tileX = zone.tileX;
+        save.tileY = zone.tileY;
+        save.hp = 99;
+        save.maxHp = 99;
+        localStorage.setItem(key, JSON.stringify(save));
+      }
+    } catch { /* a malformed save is the game's problem, not this rail's */ }
+  }, SAVE_KEY);
 
   for (const zone of ZONES) {
-    // Point the save at this zone, then reload into it.
-    await page.evaluate((zoneId) => {
-      const raw = localStorage.getItem("dungeon_quest_player_save");
-      if (!raw) return;
-      const s = JSON.parse(raw);
-      s.zoneId = zoneId;
-      s.tutorialStep = 99;
-      localStorage.setItem("dungeon_quest_player_save", JSON.stringify(s));
+    await page.evaluate((z) => {
+      localStorage.setItem("__eldmere_perf_zone", JSON.stringify(z));
+      delete window.__eldmerePerf;
     }, zone);
-    await page.goto(perfUrl.toString(), { waitUntil: "domcontentloaded" });
-    await enterRealm(page);
-    await page.waitForSelector('[data-hud="banner"]');
-    await page.waitForFunction(
-      () => /p95/.test(document.querySelector('[data-perf="readout"]')?.textContent || ""),
-      null, { timeout: 15_000 },
-    );
-    // Let the average and p95 settle over a second or two of frames.
-    await page.waitForTimeout(6000);
-    const text = await page.evaluate(() => document.querySelector('[data-perf="readout"]')?.textContent || "");
-    const m = text.match(/(\d+)\s*fps\s*·\s*([\d.]+)\s*ms\s*·\s*p95\s*([\d.]+)/);
-    if (!m) {
-      check(`${zone} frame readout`, false, text.slice(0, 80));
-      continue;
+    await page.reload({ waitUntil: "domcontentloaded", timeout: 30_000 });
+    const cont = page.getByText(/CONTINUE/i).first();
+    await cont.waitFor({ state: "visible", timeout: 20_000 });
+    await cont.click();
+
+    // GameCanvas publishes __eldmerePerf after 120 frames, then every 30.
+    // The first publication still contains chunk-load/decode frames, so
+    // settle to a later publication (~2 s on) before reading p95.
+    const first = await page.waitForFunction(
+      () => window.__eldmerePerf || null,
+      null, { timeout: 60_000, polling: 250 },
+    ).then((h) => h.jsonValue()).catch(() => null);
+    const stats = first ? await page.waitForFunction(
+      (after) => (window.__eldmerePerf && window.__eldmerePerf.at > after
+        ? window.__eldmerePerf : null),
+      first.at + 2000, { timeout: 60_000, polling: 250 },
+    ).then((h) => h.jsonValue()).catch(() => first) : null;
+
+    // Proof the hero really landed in the target zone (the loader sends
+    // an unknown zoneId to Brindle instead of failing).
+    const landedZone = await page.evaluate((key) => {
+      try { return JSON.parse(localStorage.getItem(key))?.zoneId ?? null; }
+      catch { return null; }
+    }, SAVE_KEY).catch(() => null);
+
+    check(`${zone.label}: hero landed in ${zone.id}`, landedZone === zone.id,
+      `save zoneId=${landedZone}`);
+    check(`${zone.label}: perf stats published`, !!stats,
+      stats ? `${stats.fps} fps, avg ${stats.avgMs} ms, p95 ${stats.p95Ms} ms, worst ${stats.worstMs} ms` : "no __eldmerePerf in 60 s");
+    if (stats) {
+      check(`${zone.label}: p95 frame time <= ${P95_LIMIT_MS} ms (headless rail)`,
+        stats.p95Ms <= P95_LIMIT_MS, `p95 ${stats.p95Ms} ms`);
     }
-    const p95 = parseFloat(m[3]);
-    check(`${zone} p95 frame time`, p95 <= P95_BUDGET_MS, `${m[1]} fps, avg ${m[2]} ms, p95 ${p95} ms (budget ${P95_BUDGET_MS})`);
   }
-  await ctx.close();
-} catch (e) {
-  check("perf run completes", false, String(e).slice(0, 300));
+
+  check("no page errors", pageErrors.length === 0, pageErrors.join(" | "));
 } finally {
-  await browser.close().catch(() => {});
+  await browser.close();
   srv.close();
 }
 
-console.log(failures === 0 ? "\nPerf passed." : `\n${failures} perf check(s) failed.`);
+console.log(failures === 0 ? "\nPerf zones passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

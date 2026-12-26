@@ -5,6 +5,7 @@ import {
   atmosphereFor, shadeVariation, glowPulse, tileHash,
   drawSoftShadow, drawPropGrounding, drawGlowPool, drawEdgeShade,
   drawWaterSparkle, drawVignette, drawAtmosphere, gradientCacheSize,
+  telegraphCue, drawTelegraphPattern,
 } from "../src/canvasFx";
 
 let failures = 0;
@@ -111,6 +112,45 @@ check("night atmosphere gradient cached", gradientCacheSize() === afterNight);
 s = stubCtx();
 drawAtmosphere(s.ctx, 800, 600, atmosphereFor(60, false)); // indoor day: nothing
 check("indoor day paints no atmosphere", s.calls.length === 0);
+
+// Telegraph cues: pattern + countdown, not colour alone; real wind-up rate.
+{
+  const slam = telegraphCue("Toll Slam", 3, 3);
+  const fire = telegraphCue("Dragonfire Torrent", 3, 3);
+  const voidCue = telegraphCue("Chaos Vortex", 2, 2);
+  const bolt = telegraphCue("Lightning Surge", 2, 2);
+  check("telegraph families have distinct patterns",
+    new Set([slam.pattern, fire.pattern, voidCue.pattern, bolt.pattern]).size === 4,
+    [slam.pattern, fire.pattern, voidCue.pattern, bolt.pattern].join(","));
+  check("countdown shows ticks left, urgent on last tick",
+    slam.countdown === "3" && !slam.urgent
+    && telegraphCue("Toll Slam", 1, 3).urgent
+    && telegraphCue("Toll Slam", 0, 3).countdown === "!");
+  check("fresh 2- and 3-tick wind-ups start equally unfilled, then fill",
+    telegraphCue("Chaos Vortex", 2, 2).progress === telegraphCue("Toll Slam", 3, 3).progress
+    && telegraphCue("Chaos Vortex", 1, 2).progress > telegraphCue("Chaos Vortex", 2, 2).progress
+    && telegraphCue("Toll Slam", 0, 3).progress === 1,
+    `spawn ${telegraphCue("Chaos Vortex", 2, 2).progress}`);
+  check("telegraph progress bounded",
+    [0, 1, 2, 3, 9].every(t => { const pr = telegraphCue("Ground Slam", t, 3).progress; return pr >= 0.18 && pr <= 1; }));
+  // Pattern drawing against a recording stub (clip + strokes, state restored).
+  const calls: string[] = [];
+  const ctx: any = {
+    save: () => calls.push("save"), restore: () => calls.push("restore"),
+    beginPath: () => {}, closePath: () => {}, moveTo: () => {}, lineTo: () => {},
+    clip: () => calls.push("clip"), arc: () => calls.push("arc"),
+    fill: () => calls.push("fill"), stroke: () => calls.push("stroke"),
+    strokeStyle: "", fillStyle: "", lineWidth: 1, globalAlpha: 1,
+  };
+  const drawn = drawTelegraphPattern(ctx, 50, 25, 96, 48, "hatch", "#FF1744", 1);
+  check("hatch pattern clips to diamond and strokes",
+    drawn > 3 && calls.includes("clip") && calls[0] === "save" && calls[calls.length - 1] === "restore",
+    `${drawn} strokes`);
+  check("every pattern draws something",
+    (["hatch", "chevrons", "dots", "zigzag"] as const).every(pt =>
+      drawTelegraphPattern(ctx, 50, 25, 96, 48, pt, "#FFF", 1) > 0));
+}
+
 
 console.log(failures === 0 ? "\nCanvas-FX checks passed." : `\n${failures} check(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

@@ -25,6 +25,7 @@ import { talkTutorialNpc } from "../src/quests";
 import {
   questsForNpc, startQuest, canComplete, completeQuest, activeObjective,
   rewardLine, questById, storyComplete, STORY_QUESTS,
+  journalViewModel, trackQuest,
 } from "../src/storyEngine";
 import { BOSS_CODEX, bossCodexEntry } from "../src/data/bossCodex";
 import { COMBAT_NPCS } from "../src/data/gameConfig";
@@ -316,6 +317,40 @@ check("save keeps the arc, codex unlock and displayed trophy",
     old.player.storyQuests[q.id] = { stage: 1, progress: [], done: true };
   }
   check("story completes without the first-hour arc", storyComplete(old.player) === true);
+}
+
+// ---- Journal/HUD next-step consistency + tracked-pin lifecycle.
+{
+  const j = freshState();
+  j.player.tutorialStep = 7;
+  changeZone(j, "brindle_mainland");
+  startQuest(j, "act1_the_unlit_hearth");
+  trackQuest(j, "act1_the_unlit_hearth");
+  const rowOf = () => [...journalViewModel(j).main, ...journalViewModel(j).side]
+    .find(r => r.quest.id === "act1_the_unlit_hearth")!;
+  let row = rowOf();
+  check("journal active row names the same next step as the HUD banner",
+    row.status === "active" && row.nextStep === activeObjective(j)?.text,
+    `${row.nextStep} vs ${activeObjective(j)?.text}`);
+  check("exactly one objective is marked next",
+    row.objectives.filter(o => o.isNext).length === 1
+    && row.objectives.find(o => o.isNext)?.objective.text === row.nextStep);
+  check("tracked pin shows while the quest is active", row.tracked === true);
+  // Hand in the ingredients: ready row must name the hand-in NPC.
+  for (const item of ["top_quality_flour", "super_fresh_egg", "fresh_milk"]) {
+    j.player.inventory[j.player.inventory.findIndex(x => !x)] = { itemId: item, amount: 1 };
+  }
+  row = rowOf();
+  check("journal ready row names who takes the hand-in",
+    row.status === "ready" && row.nextStep === 'Return to Head Cook to hand in "The Unlit Hearth"'
+    && row.nextStep === activeObjective(j)?.text,
+    `${row.status}: ${row.nextStep}`);
+  check("ready row has no objective left marked next",
+    row.objectives.every(o => !o.isNext));
+  check("completing clears the tracked pin",
+    completeQuest(j, "act1_the_unlit_hearth") === true
+    && j.player.storyTrackedQuestId === null
+    && rowOf().tracked === false);
 }
 
 // ---- Catalogue shape: 13 codex bosses, Snagtooth the gentlest, all real.

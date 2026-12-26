@@ -209,6 +209,15 @@ check("a11y: dialog tabs expose pressed", count(DIALOGS, "aria-pressed=") >= 12,
 check("a11y: HUD active tab has non-colour underline", HUD.includes('borderBottom: isActive ? "2px solid #E0A458"'));
 check("a11y: weakness and rarity are words, not colour alone",
   HUD.includes('"Weak: magic"') && HUD.includes("{rarity} ·"));
+check("combat: weakness tie is honest, danger banner counts down + locates hero",
+  HUD.includes('"No clear weakness"')
+  && HUD.includes("standingInIt")
+  && HUD.includes("lands ${when}")
+  && HUD.includes('role="alert"'));
+check("quest: progress bar only under an objective banner; journal marks next",
+  HUD.includes("if (!bannerFromObjective) return null;")
+  && DIALOGS.includes("▶ Next: {row.nextStep}")
+  && HUD.includes("row.nextStep ?? row.startHint"));
 
 // Labels: no placeholder-only or unassociated form labels in creator/dialogs.
 check("a11y: hero name input labelled", STARTUP.includes('htmlFor="eld-hero-name"') && STARTUP.includes('id="eld-hero-name"'));

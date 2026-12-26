@@ -16,7 +16,8 @@ const store: Record<string, string> = {};
 
 import { ITEMS } from "../src/data/items";
 import { ZONES } from "../src/data/zones";
-import { STORY_QUESTS } from "../src/storyEngine";
+import { STORY_QUESTS, CODEX_ENTRIES } from "../src/storyEngine";
+import { BOSS_CODEX } from "../src/data/bossCodex";
 import { PETS_DATABASE, SLAYER_BOUNTY_OPTIONS, SKILLS } from "../src/data/gameConfig";
 import { createInitialState } from "../src/engine";
 import { CHANGELOG } from "../src/changelog";
@@ -65,6 +66,39 @@ for (const [name, value] of Object.entries(counts)) {
   check(`listing states "${value} ${name}"`, re.test(LISTING),
     LISTING.match(new RegExp(`\\d+\\s+(?:\\w+\\s+)?${name}`))?.[0] ?? "missing");
 }
+// Total/side quests, quest points, Boss Codex and lore codex counts were
+// stated in docs/promo art but never checked here, so they drifted (promo
+// captions said 20 quests / twelve bosses after the 21st quest and 13th
+// Codex boss landed). Derive every number from data and require the
+// listing to state it. "13 Boss Codex bosses" is the truthful phrasing:
+// Magmaw is a further isBoss stat block outside the Codex catalogue.
+const questTotals = {
+  total: STORY_QUESTS.length,
+  main: STORY_QUESTS.filter(q => q.main).length,
+  side: STORY_QUESTS.filter(q => !q.main).length,
+  qp: STORY_QUESTS.reduce((sum, q) => sum + q.qp, 0),
+  bossCodex: BOSS_CODEX.length,
+  codex: CODEX_ENTRIES.length,
+};
+console.log("quest/codex counts:", JSON.stringify(questTotals));
+check("listing states the true total quest count",
+  LISTING.includes(`${questTotals.total} quests`), `${questTotals.total} quests`);
+check("listing states the true side quest count",
+  LISTING.includes(`${questTotals.side} side quests`), `${questTotals.side} side quests`);
+check("listing states the true quest point total",
+  LISTING.includes(`${questTotals.qp} quest points`), `${questTotals.qp} quest points`);
+check("listing states the true Boss Codex count",
+  LISTING.includes(`${questTotals.bossCodex} Boss Codex bosses`),
+  `${questTotals.bossCodex} Boss Codex bosses`);
+check("listing states the true lore codex count",
+  LISTING.includes(`${questTotals.codex} lore codex entries`),
+  `${questTotals.codex} lore codex entries`);
+const promoGen = readFileSync(join(ROOT, "store-assets", "generate_store_promo.py"), "utf8");
+check("store promo captions state true counts and no MMORPG claim",
+  promoGen.includes(`${questTotals.total} quests`) &&
+  promoGen.includes(`3/${questTotals.bossCodex} defeated`) &&
+  !/MMORPG|twelve bosses|20 quests/.test(promoGen));
+
 const skillLine = LISTING.match(/(\d+) skills \+ (\d+) oath skills/);
 const roster = Object.keys(createInitialState().player.skills).length;
 check("listing states the true skill counts",

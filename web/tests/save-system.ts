@@ -390,5 +390,53 @@ reset();
   check("validate accepts own save strictly", validateSaveText(readSaveText()!, true).ok);
 }
 
+
+// ---- Wave2 lane B: backup clobber, add-only corruption, affix/patch repair.
+reset();
+{
+  // Damaged-progress main text passes the loose check but must never
+  // rotate into (and evict) a good rollback copy.
+  store[SAVE_KEY] = JSON.stringify({ name: "Damaged", skills: "junk", inventory: "junk" });
+  store[BACKUP_KEY] = JSON.stringify({ at: 1, data: heroText({ name: "Good Backup" }) });
+  check("damaged main does not clobber good backup on write",
+    writeSaveText(heroText({ name: "New Hero" }), 9_000_000)
+    && JSON.parse(JSON.parse(store[BACKUP_KEY]).data).name === "Good Backup");
+  // Restore under a full disk leaves the rollback copy intact.
+  quotaChars = 10;
+  check("failed restore keeps the backup",
+    restoreSaveBackup(9_100_000) === false && hasSaveBackup()
+    && JSON.parse(JSON.parse(store[BACKUP_KEY]).data).name === "Good Backup");
+  quotaChars = Infinity;
+  check("fractional/negative save versions are not saves",
+    !validateSaveText(heroText({ saveVersion: 1.5 })).ok
+    && !validateSaveText(heroText({ saveVersion: -1 })).ok
+    && !validateSaveText(heroText({ saveVersion: 0 })).ok);
+}
+reset();
+store[SAVE_KEY] = '{"name":"Edited","zoneId":"brindle_mainland","skills":{"attack":{"xp":1e999,"level":-3}},"inventory":[{"itemId":"steel_scimitar","amount":1,"affix":{"displayName":7,"rarity":null,"mods":{"strengthBonus":1e999,"attackPower":5}}}],"bank":{"coins":1e999,"logs":-2},"defeatedBosses":["boss_snagtooth","boss_fake","boss_snagtooth",42],"displayedTrophy":"boss_fake","dailyBlessingOn":"2026-02-31","dailyOathStreak":99999,"dailyOathBestStreak":-5,"farmingPatches":[{"id":"herb_patch_1","patchType":"HERB","seedId":"ranarr_seed","stage":3,"plantedTick":0,"harvestItemId":null,"harvestQty":999999},{"id":"tree_patch_1","patchType":"TREE","seedId":"nope_seed","stage":3,"plantedTick":0,"harvestItemId":"nope_item","harvestQty":5}]}';
+{
+  const s = createInitialState();
+  check("infinite xp/coins degrade, never persist as Infinity",
+    Number.isFinite(s.player.skills.attack.xp) && s.player.bank.coins === undefined
+    && s.player.bank.logs === undefined);
+  const affixed = s.player.inventory.find(i => i?.itemId === "steel_scimitar") as any;
+  check("bag affix mods sanitized (Infinity dropped, finite kept)",
+    affixed?.affix?.mods?.attackPower === 5 && !("strengthBonus" in (affixed?.affix?.mods ?? {})));
+  check("defeatedBosses keeps known ids once, trophy must be defeated",
+    JSON.stringify(s.player.defeatedBosses) === JSON.stringify(["boss_snagtooth"])
+    && s.player.displayedTrophy === null);
+  check("edited daily streak/best sanitize to zero without a claim day",
+    s.player.dailyOathStreak === 0 && s.player.dailyOathBestStreak === 0);
+  const herb = s.player.farmingPatches.find(x => x.id === "herb_patch_1")!;
+  const tree = s.player.farmingPatches.find(x => x.id === "tree_patch_1")!;
+  check("bricked herb patch re-derives its harvest, qty clamped",
+    herb.stage === 3 && herb.harvestItemId === "grimy_ranarr"
+    && herb.harvestQty >= 4 && herb.harvestQty <= 7);
+  check("unknown-seed patch resets instead of locking the plot",
+    tree.stage === 0 && tree.seedId === null && tree.harvestItemId === null);
+  check("add-only fields round-trip after repair", saveGameState(s)
+    && JSON.parse(readSaveText()!).defeatedBosses[0] === "boss_snagtooth");
+}
+
 console.log(failures === 0 ? "\nAll save-system checks passed." : `\n${failures} save-system check(s) FAILED.`);
 if (failures > 0) (globalThis as any).process?.exit(1);
