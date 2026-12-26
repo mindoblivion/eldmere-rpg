@@ -83,3 +83,42 @@ that rule, so they sit in `screenshots/legacy-860x400/` and must not be uploaded
 Emoji show as empty boxes in a few labels in these captures, because the capture
 browser has no emoji font. A real phone has one. If the listing must be perfect,
 re-take them on the phone in `DEVICE_TEST.md`.
+
+## Promo refresh (2026-12-25, Lane C) — headless promo, NOT device screenshots
+
+`generate_store_promo.py` (Pillow, 100% original Lantern Pine
+compositions: dusk gradient, pine silhouettes, Concord of Three
+Lanterns, hooded hero, boss silhouettes, UI-style panels) produced:
+
+- `feature-graphic-1024x500.png` — refreshed 1024×500 feature graphic.
+  Key art, not a screenshot; makes no gameplay claims.
+- `screenshots/promo-01-title.png` … `promo-04-village.png` —
+  1920×1080 landscape (the game is landscape-locked; the existing real
+  captures are 1280×720 landscape) promo compositions for title,
+  Boss Codex, cottage Trophy Hall, and village.
+
+**Honest labelling:** these `promo-*` images are headless promo
+compositions drawn in code. They are **not** device screenshots and
+**not** Playwright captures of the built game (no built game was
+available in the working checkout for this refresh). Do not upload
+them to Play as gameplay screenshots. The listing screenshots remain
+the real 1280×720 captures above until a fresh capture pass (device,
+or Playwright against the built game on a full checkout) replaces
+them; the promo set is for listing drafts, social posts, and as a
+composition reference for that capture pass. Caption claims were kept
+to shipped facts (offline, 20 quests, 27 skills, three factions,
+twelve Codex bosses).
+
+Generation: `python3 generate_store_promo.py`, then
+`oxipng -o 4 --strip safe` (MIT build tool; output art is original).
+Fonts: Noto Serif Display / Noto Sans (SIL OFL 1.1). No external
+images, stock, or AI-generated assets. License-ledger entry: original
+work by Pip for Walter Scott / Phatass, free for commercial use in
+the Eldmere listing.
+
+
+2026-12-25 Playwright pass: `capture-01-title-creator.png` and
+`capture-02-creator-step2.png` (1280x720) are real headless-Chromium
+captures of the built game showing the new live hero preview, oxipng
+optimized. They are not device screenshots. The promo-* images remain
+labelled headless compositions. Feature graphic refreshed 1024x500.
