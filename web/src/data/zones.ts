@@ -687,6 +687,11 @@ function createPlayerHouse(): ZoneDefinition {
   const props: ZonePropPlacement[] = [
     { id: "blender_trophy_cup", tileX: 16, tileY: 6 },
     { id: "blender_banner_stand", tileX: 8, tileY: 6 },
+    // Cottage lantern display (Lane B): west lamp = Hearth Lantern, east
+    // lamp = the Ninth; each stands dark until its quest is handed in
+    // (lanternWorld.TOWN_LANTERN_PROPS), flanking the chapel altar.
+    { id: "street_lamp", tileX: 10, tileY: 6 },
+    { id: "street_lamp", tileX: 14, tileY: 6 },
     { id: "bookcase", tileX: 6, tileY: 12 },
     { id: "cc0_bed", tileX: 18, tileY: 12 },
     { id: "bench", tileX: 12, tileY: 14 },
