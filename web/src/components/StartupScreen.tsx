@@ -11,6 +11,7 @@ import { readErrorLog, errorLogText } from "../errorLog";
 import titleBg from "../assets/title_bg.jpg";
 import { soundEngine } from "../audio";
 import { DEFAULT_STARTUP_APPEARANCE, type StartupAppearance } from "../startupCharacter";
+import { HeroFigure, CrestGlyph } from "./HeroFigure";
 
 interface StartupScreenProps {
   onPlay: (playerName: string, characterClass: string, characterEmoji: string, appearance?: StartupAppearance) => void;
@@ -469,6 +470,24 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
           {/* Fields scroll on a short screen; the play button stays in flow
               below them, so the way in is never below the fold. */}
           <div className="eld-fields">
+          {/* Live hero preview: persistent across all three steps, so class,
+              origin sash, crest, hair, skin and dyes are seen as chosen. */}
+          <div aria-live="polite" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14,
+            background: "radial-gradient(90% 120% at 50% 0%, rgba(255,180,80,0.14), rgba(0,0,0,0.45) 70%)",
+            border: "1px solid #5A442E", borderRadius: 8, padding: "8px 10px", marginBottom: 10 }}>
+            <HeroFigure appearance={appearance} characterClass={selectedClass} crestEmoji={selectedEmoji} size={104} />
+            <div style={{ fontSize: 10, color: "#CFC2A8", lineHeight: 1.55, minWidth: 0 }}>
+              <div style={{ color: "#FFD700", fontWeight: 900, fontSize: 13, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {settings.playerName.trim() || "Adventurer"}
+              </div>
+              <div>{selectedClassDef.name} · {selectedClassDef.origin}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                <CrestGlyph emoji={selectedEmoji} size={16} color={appearance.trimColor} />
+                <span>{selectedAvatar.title}</span>
+              </div>
+              <div style={{ color: "#A1887F" }}>{selectedClassDef.gear}</div>
+            </div>
+          </div>
           <div role="tablist" aria-label="Character creation steps" style={{ display: "flex", gap: 4, marginBottom: 10 }}>
             {CREATOR_STEPS.map((label, i) => (
               <button key={label} type="button" role="tab" aria-selected={creatorStep === i}
@@ -529,26 +548,16 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
 
           {creatorStep === 1 && (
           <div style={{ marginBottom: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 16, background: "rgba(0,0,0,0.45)", border: "1px solid #3D2E20", borderRadius: 8, padding: 10, marginBottom: 10 }}>
-              <div aria-label="Appearance preview" style={{ position: "relative", width: 54, height: 72, display: "flex", flexDirection: "column", alignItems: "center" }}>
-                {appearance.hairStyle !== "bald" && (
-                  <div style={{ width: appearance.hairStyle === "long" ? 30 : 25,
-                    height: appearance.hairStyle === "spiky" ? 15 : 12, background: appearance.hairColor,
-                    borderRadius: appearance.hairStyle === "spiky" ? "2px 2px 0 0" : "12px 12px 2px 2px", marginBottom: -4, zIndex: 2 }} />
-                )}
-                <div style={{ width: 23, height: 23, borderRadius: "50%", background: appearance.skinColor, border: "1px solid rgba(0,0,0,0.5)", zIndex: 1 }} />
-                <div style={{ width: 36, height: 32, marginTop: 2, background: appearance.outfitColor,
-                  borderBottom: `5px solid ${appearance.trimColor}`, borderRadius: "8px 8px 3px 3px" }} />
-              </div>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, background: "rgba(0,0,0,0.45)", border: "1px solid #3D2E20", borderRadius: 8, padding: "6px 10px", marginBottom: 10 }}>
               <div style={{ fontSize: 10, color: "#CFC2A8", lineHeight: 1.5 }}>
-                <div style={{ color: "#FFD700", fontWeight: "bold" }}>{selectedEmoji} {selectedClassDef.name}</div>
-                <div>Hair: {appearance.hairStyle}</div>
-                <button type="button" onClick={randomizeAppearance}
-                  style={{ minHeight: 44, marginTop: 4, padding: "6px 12px", borderRadius: 6, cursor: "pointer",
-                    background: "#2D2015", color: "#FFD700", border: "1.5px solid #FFD700", fontWeight: 900, fontSize: 10 }}>
-                  🎲 Randomize
-                </button>
+                <div style={{ color: "#FFD700", fontWeight: "bold" }}>{selectedClassDef.name} · {selectedAvatar.title}</div>
+                <div>Hair: {appearance.hairStyle} — watch the hero above</div>
               </div>
+              <button type="button" onClick={randomizeAppearance}
+                style={{ minHeight: 44, padding: "6px 12px", borderRadius: 6, cursor: "pointer", flexShrink: 0,
+                  background: "#2D2015", color: "#FFD700", border: "1.5px solid #FFD700", fontWeight: 900, fontSize: 10 }}>
+                🎲 Randomize
+              </button>
             </div>
             <label style={labelStyle}>HAIR STYLE:</label>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 5, marginBottom: 8 }}>
@@ -587,15 +596,17 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
                     style={{ ...avatarBtnStyle, minHeight: 44,
                       background: isSelected ? "linear-gradient(180deg, #6B4F31 0%, #2D2015 100%)" : "#140F0B",
                       borderColor: isSelected ? "#FFD700" : "#4A3A2A", position: "relative" }}
-                    title={`${t(opt.label)} - ${t(opt.title)}`}>
-                    <span style={{ fontSize: 20 }}>{opt.emoji}</span>
+                    title={`${t(opt.label)} - ${t(opt.title)}`}
+                    aria-label={`${t(opt.label)} crest - ${t(opt.title)}`}>
+                    <CrestGlyph emoji={opt.emoji} size={26} color={isSelected ? appearance.trimColor : "#c9b18a"} />
                     {isSelected && <span style={crestCheckStyle}>✓</span>}
                   </button>
                 );
               })}
             </div>
-            <div style={{ marginTop: 4, fontSize: 9, color: "#A1887F", textAlign: "right" }}>
-              {selectedEmoji} {t(selectedAvatar.label)} · {t(selectedAvatar.title)}
+            <div style={{ marginTop: 4, fontSize: 9, color: "#A1887F", display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 5 }}>
+              <CrestGlyph emoji={selectedEmoji} size={15} color={appearance.trimColor} />
+              <span>{t(selectedAvatar.label)} · {t(selectedAvatar.title)} — worn on the chest</span>
             </div>
           </div>
           )}
@@ -619,7 +630,11 @@ export const StartupScreen: React.FC<StartupScreenProps> = ({ onPlay, onPrefetch
               <div style={{ color: "#FFD700", fontWeight: 900, letterSpacing: 1 }}>✦ THE NINTH OATH</div>
               <div>Name: <strong style={{ color: "#FFF" }}>{settings.playerName.trim() || "Adventurer"}</strong></div>
               <div>Class: {selectedClassDef.icon} {selectedClassDef.name} · {selectedClassDef.origin}</div>
-              <div>Crest: {selectedEmoji} {selectedAvatar.title}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <span>Crest:</span>
+                <CrestGlyph emoji={selectedEmoji} size={16} color={appearance.trimColor} />
+                <span>{selectedAvatar.title}</span>
+              </div>
               <div>Stats: {Object.entries(selectedClassDef.stats).map(([k, v]) => `${k} ${v}`).join(" · ")}</div>
               <div>Gear: {selectedClassDef.gear}</div>
               <div>Appearance: {appearance.hairStyle} hair · outfit <span style={{ color: appearance.outfitColor }}>■</span> trim <span style={{ color: appearance.trimColor }}>■</span></div>

@@ -3,6 +3,7 @@ import { pushBackHandler } from "../backStack";
 import type { GameState, PlayerAppearance } from "../engine";
 import { updatePlayerAppearance, addChat } from "../engine";
 import { soundEngine } from "../audio";
+import { HeroFigure, CrestGlyph, originForClass } from "./HeroFigure";
 
 interface Props {
   state: GameState;
@@ -123,45 +124,22 @@ export const AppearanceModal: React.FC<Props> = ({ state, setState, forceUpdate,
           </button>
         </div>
 
-        {/* Live CSS Preview Avatar */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 12, background: "rgba(0,0,0,0.45)", borderRadius: 8, padding: 12, border: "1px solid #3D2E20" }}>
-          <div style={{ position: "relative", width: 54, height: 68, display: "flex", flexDirection: "column", alignItems: "center" }}>
-            {/* Hair preview */}
-            {app.hairStyle !== "bald" && (
-              <div style={{
-                width: app.hairStyle === "long" ? 28 : 24,
-                height: app.hairStyle === "spiky" ? 14 : 11,
-                background: app.hairColor,
-                borderRadius: app.hairStyle === "spiky" ? "2px 2px 0 0" : "12px 12px 2px 2px",
-                marginBottom: -4,
-                zIndex: 2,
-              }} />
-            )}
-            {/* Head */}
-            <div style={{
-              width: 22,
-              height: 22,
-              borderRadius: "50%",
-              background: app.skinColor,
-              border: "1px solid rgba(0,0,0,0.5)",
-              zIndex: 1,
-            }} />
-            {/* Robe/Tunic */}
-            <div style={{
-              width: 34,
-              height: 30,
-              marginTop: 2,
-              background: app.outfitColor,
-              borderTop: "1px solid rgba(0,0,0,0.5)",
-              borderLeft: "1px solid rgba(0,0,0,0.5)",
-              borderRight: "1px solid rgba(0,0,0,0.5)",
-              borderBottom: `5px solid ${app.trimColor}`,
-              borderRadius: "8px 8px 3px 3px",
-            }} />
-          </div>
-          <div style={{ marginLeft: 14, fontSize: 11, color: "#CFC2A8", lineHeight: 1.4 }}>
-            <div style={{ color: "#FFD700", fontWeight: "bold" }}>{state.player.name}</div>
-            <div>Hair: {app.hairStyle}</div>
+        {/* Live hero preview: same figure as creator/sheet, worn gear included */}
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 14, marginBottom: 12, background: "rgba(0,0,0,0.45)", borderRadius: 8, padding: 10, border: "1px solid #3D2E20" }}>
+          <HeroFigure
+            appearance={app}
+            characterClass={state.player.class}
+            crestEmoji={state.player.emoji}
+            equipment={state.player.equipment}
+            size={96}
+          />
+          <div style={{ fontSize: 11, color: "#CFC2A8", lineHeight: 1.5 }}>
+            <div style={{ color: "#FFD700", fontWeight: "bold", display: "flex", alignItems: "center", gap: 6 }}>
+              <CrestGlyph emoji={state.player.emoji} size={17} color={app.trimColor} />
+              <span>{state.player.name}</span>
+            </div>
+            <div>{state.player.class || "Warrior"} · {originForClass(state.player.class).name}</div>
+            <div>Hair: {app.hairStyle}{state.player.equipment?.HEAD ? " (peeks under head gear)" : ""}</div>
             <div style={{ fontSize: 10, color: "#9C8E75" }}>Changes update live on the map!</div>
           </div>
         </div>

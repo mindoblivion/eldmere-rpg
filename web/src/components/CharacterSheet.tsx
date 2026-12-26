@@ -3,6 +3,7 @@ import type { PlayerState } from "../engine";
 import { getItem } from "../data/items";
 import { ArmorPreview, ItemSprite } from "./ItemSprite";
 import { deriveStats, getCottageBonuses } from "../characterStats";
+import { HeroFigure, CrestGlyph, originForClass } from "./HeroFigure";
 import { t } from "../i18n";
 
 interface CharacterSheetProps {
@@ -166,7 +167,7 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
                 border: "1px solid #8D6E63", boxShadow: "inset 0 0 8px rgba(255,215,0,0.18)",
               }}
             >
-              {heroEmoji}
+              <CrestGlyph emoji={heroEmoji} size={26} color={player.appearance?.trimColor || "#e0c56a"} />
             </div>
             <div style={{ minWidth: 0 }}>
               <div style={{ color: "#FFD700", fontWeight: 900, fontSize: 15, letterSpacing: 0.5, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -201,34 +202,52 @@ export const CharacterSheet: React.FC<CharacterSheetProps> = ({ player, equipBon
 
         {/* Scrollable Content */}
         <div className="eldmere-character-sheet-content" style={{ overflowY: "auto", padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
-          {/* Identity & Rank Badge */}
+          {/* Identity & Rank Badge — the hero as worn: appearance,
+              crest, origin sash and equipped gear all on the figure.
+              Kept as content child 1 so the landscape grid rules hold. */}
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: 6,
+              display: "flex",
+              alignItems: "center",
+              gap: 12,
               background: "#18120E",
               padding: 10,
               borderRadius: 8,
               border: "1px solid #3A2B20",
-              textAlign: "center",
             }}
           >
-            <div>
-              <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("CLASS")}</div>
-              <div style={{ color: "#FFF", fontSize: 12, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis" }}>{heroClass}</div>
-            </div>
-            <div>
-              <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("COMBAT")}</div>
-              <div style={{ color: "#00FF80", fontSize: 14, fontWeight: 900 }}>{player.combatLevel ?? 3}</div>
-            </div>
-            <div>
-              <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("QUEST PTS")}</div>
-              <div style={{ color: "#FFD700", fontSize: 14, fontWeight: 900 }}>{player.questPoints ?? 0}</div>
-            </div>
-            <div>
-              <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("TOTAL LVL")}</div>
-              <div style={{ color: "#FFD700", fontSize: 14, fontWeight: 900 }}>{totalLevel}</div>
+            <HeroFigure
+              appearance={player.appearance}
+              characterClass={heroClass}
+              crestEmoji={heroEmoji}
+              equipment={player.equipment}
+              size={92}
+            />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, color: "#E8D9BC", fontSize: 11, fontWeight: "bold", marginBottom: 8 }}>
+                <CrestGlyph emoji={heroEmoji} size={17} color={player.appearance?.trimColor || "#e0c56a"} />
+                <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                  {heroClass} · {originForClass(heroClass).name}
+                </span>
+              </div>
+              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 6, textAlign: "center" }}>
+                <div>
+                  <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("CLASS")}</div>
+                  <div style={{ color: "#FFF", fontSize: 12, fontWeight: "bold", overflow: "hidden", textOverflow: "ellipsis" }}>{heroClass}</div>
+                </div>
+                <div>
+                  <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("COMBAT")}</div>
+                  <div style={{ color: "#00FF80", fontSize: 14, fontWeight: 900 }}>{player.combatLevel ?? 3}</div>
+                </div>
+                <div>
+                  <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("QUEST PTS")}</div>
+                  <div style={{ color: "#FFD700", fontSize: 14, fontWeight: 900 }}>{player.questPoints ?? 0}</div>
+                </div>
+                <div>
+                  <div style={{ color: "#8A8078", fontSize: 9, letterSpacing: 0.6 }}>{t("TOTAL LVL")}</div>
+                  <div style={{ color: "#FFD700", fontSize: 14, fontWeight: 900 }}>{totalLevel}</div>
+                </div>
+              </div>
             </div>
           </div>
 
