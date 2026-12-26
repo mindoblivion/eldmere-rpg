@@ -69,9 +69,39 @@ it says so with a date.
   Isle 51.3 ms, Brindle 77.8 ms, Ember Caves 47.6 ms, Cindervale Isle
   46.4 ms, Deep Emberwilds 40.4 ms. Brindle (40×40, buildings, most
   entities) is the hot zone; Starter/Brindle exceeded the 50 ms rail
-  here. Re-measure on CI hardware; if Brindle still exceeds it there,
-  the next structural win is caching the static ground layer offscreen
-  instead of redrawing every tile each frame (not done blind).
+  here.
+- **Wave 3 (2026-12-26): static ground layer cached offscreen** (the
+  structural win named above). Profiled first: Brindle drew ~4,315 canvas
+  ops/frame (800 beginPath / 497 fill / 397 stroke; JS only ~11% of CPU,
+  software raster the rest). Pass 1 now renders once into a
+  viewport-plus-192px-margin layer, blitted 1:1 device-pixel-snapped each
+  frame; water glitter/sparkle and the lava core draw live over it, and
+  animated/elevated tile lists are precomputed per zone instead of a
+  40×40 rescan. Same scene afterwards: **2,396 ops/frame (−44%)**,
+  strokes 397 → 205, settled Brindle window avg 34.5 → 19.2 ms and p95
+  67.3 → 23.0 ms on this loaded machine; screenshot compared visually
+  identical (the only intentional pixel change is the tile-palette NaN
+  fix below). `test:perf` now waits out its 120-frame buffer before
+  reading p95, so chunk-load frames no longer contaminate the first
+  zones. Final run on this machine (parallel lanes running):
+  **rail passed all five zones** — Starter 33.2 ms, **Brindle 30.0 ms**
+  (avg 22.9), Ember Caves 26.1, Cindervale 30.3, Deep Emberwilds 16.8;
+  Brindle baseline before the cache on the same machine was p95 89.7 ms.
+  Re-measure on CI hardware and on device before treating the rail as
+  settled; headless still does not substitute for the phone check below.
+- **Tile-palette NaN fix (same wave):** `darken`/`lighten` only parsed
+  `#rrggbb`, so 3-digit `TILE_COLORS` (`#aaa`, `#555`, `#ddd`, `#eef`)
+  and tilePalette's second darkening of an `rgb()` string produced
+  `rgb(NaN,NaN,NaN)` — an invalid fillStyle canvas silently ignores, so
+  water rims, elevated bases and stone/snow/marble tiles painted with
+  the previous tile's colour. Now parsed properly (`canvasFx.ts`,
+  unit-tested). Expect those tiles to take their intended shade.
+- **Save delete/import/restore fix (same wave):** the reload after
+  Delete save / WIPE / import / restore let the pagehide autosave rewrite
+  the in-memory hero over the result (deleted heroes resurrected;
+  verified headless). Autosave is now suspended before those reloads and
+  WIPE uses the verified delete. Device proof is still on the checklist
+  below (export → delete → import).
 - [ ] Device frame check (`DEVICE_TEST.md` steps 4–7): Show FPS on,
   Starter Isle → Brindle → Ember Caves, record fps/p95 per zone.
   Target 60 fps, p95 < 18 ms on a mid-range phone; back of phone not
