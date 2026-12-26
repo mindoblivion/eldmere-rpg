@@ -68,6 +68,12 @@ def find_tool(name: str, *fallbacks: str) -> str | None:
 OXIPNG = find_tool("oxipng", "~/workspace/tools/oxipng/oxipng")
 CWEBP = find_tool("cwebp")
 GLTF_TRANSFORM = find_tool("gltf-transform", "~/workspace/tools/gltf-transform/node_modules/.bin/gltf-transform")
+# Adopted Dec 26 2026 (Walter): sharp/free-tex-packer/gltf-validator live in
+# ~/workspace/tools/art-tools, driven by scripts/art-tools.mjs (build-time only).
+ART_TOOLS = Path("~/workspace/tools/art-tools/node_modules").expanduser()
+SHARP = (ART_TOOLS / "sharp").is_dir()
+TEX_PACKER = (ART_TOOLS / "free-tex-packer-core").is_dir()
+GLTF_VALIDATOR = (ART_TOOLS / "gltf-validator").is_dir()
 
 
 def sniff_format(data: bytes) -> str | None:
@@ -144,7 +150,9 @@ def report(entries: list[dict]) -> tuple[int, int]:
     print(f"validation: {'Pillow decode + header' if Image else 'header only (Pillow not installed)'}; "
           f"{len(invalid)} invalid")
     print(f"tools: oxipng={'yes' if OXIPNG else 'absent'} cwebp={'yes' if CWEBP else 'absent (Pillow WebP fallback)'} "
-          f"gltf-transform={'present, no GLB input in this repo' if GLTF_TRANSFORM else 'absent'}")
+          f"gltf-transform={'present, no GLB input in this repo' if GLTF_TRANSFORM else 'absent'} "
+          f"sharp={'yes' if SHARP else 'absent'} free-tex-packer={'yes' if TEX_PACKER else 'absent'} "
+          f"gltf-validator={'yes (gate: node scripts/art-tools.mjs gltf <file.glb>)' if GLTF_VALIDATOR else 'absent'}")
     for e in invalid:
         print(f"  INVALID {e['path']}: {'; '.join(e['problems'])}")
     largest = sorted(entries, key=lambda e: -e["bytes"])[:5]
