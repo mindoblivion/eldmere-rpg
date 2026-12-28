@@ -15,3 +15,36 @@
 
 ## Verification
 - `cd web && npx tsc --noEmit` → exit 0. No build, server or browser run, per the brief.
+## systems — wave P1 note (Slice 0 Foundations, 2026-12-28)
+
+## What I changed
+- **New `web/src/loops.ts` (Crafting Ledger view-model, pure):** derives the
+  three loops from real data — Forge (`SMELTING_CONFIG` + the anvil Bronze
+  dagger from `tick.ts`), Grove (`CRAFTING_RECIPES`, `FLETCHING_RECIPES`,
+  `WORKBENCH_PLANK_RECIPES`), Hearth (`COOKING_CONFIG`, `HERBLORE_RECIPES`).
+  Exports: `LoopId`, `LedgerIngredient`, `LedgerRecipe`, `LedgerSkill`,
+  `LedgerLoop`, `CraftingLedgerView`, `RAW_RECIPES`,
+  `craftingLedgerViewModel(state)`.
+  Each card prints owned/needed (inventory + bank), skill and level, XP,
+  output, ingredient sources derived from real `ZONES` entities, shop stock,
+  `SEED_HARVEST` crops, `COMBAT_NPCS` always/rare drops, or the recipe that
+  makes it ("Made with Smelt Bronze bar (Smithing 1)"); otherwise "No known
+  source". Cooking burn chance is the same formula `tick.ts` runs. Quality
+  odds come from `qualityOdds(reqLevel, currentLevel)` for worn gear only
+  (not bars, food, or ammo). Next unlock per skill lists the next recipe,
+  node or fishing catch; the guide line comes from `SKILL_GUIDE`.
+- **`web/src/Dialogs.tsx`:** new journal tab key `"works"` ("⚒️ Works") in
+  `QuestJournalDialog` — tab unions, tab row (after Hearth), and the tab body
+  (three loop sections, skill lines, recipe cards with locked ones greyed,
+  then a "Drop tables" section from `dropTables()` with true chance %, qty
+  range, always-drops, no pity claims). Tab buttons padding 6x10 so the 8
+  tabs wrap cleanly; text floor is 9 px.
+
+## What I saw in peer areas
+- `quality.ts` and `dropTables.ts` were not on disk during this pass; my
+  typecheck fails only on those two imports (contract imports, no stubs).
+- No save shape change. No commit, no build, no server.
+
+## One thing blocking a Play Store release
+- The Works tab is type-checked only; nobody has looked at it on a 640x360
+  landscape screen yet, and the tab row now holds 8 tabs.

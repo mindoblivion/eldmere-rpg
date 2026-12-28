@@ -100,13 +100,16 @@ try {
   // Cold start: navigation to the creator's first control.
   const t0 = Date.now();
   const resp = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 30_000 });
-  await page.getByText(/NEXT/i).first().waitFor({ state: "visible", timeout: 20_000 });
+  // Match the button, not a hidden span: the title card has a hidden
+  // "NEXT" step marker that made getByText(/NEXT/).first() strict-fail.
+  const nextBtn = () => page.getByRole("button", { name: /NEXT/i }).first();
+  await nextBtn().waitFor({ state: "visible", timeout: 20_000 });
   console.log(`INFO  cold start to title creator: ${Date.now() - t0} ms (HTTP ${resp?.status()})`);
 
   // Create a hero through the real stepped creator so the save is genuine.
-  await page.getByText(/NEXT/i).first().click();
-  await page.getByText(/NEXT/i).first().click();
-  await page.getByText(/BEGIN THE OATH/i).first().click();
+  await nextBtn().click();
+  await nextBtn().click();
+  await page.getByRole("button", { name: /BEGIN THE OATH/i }).first().click();
   await page.waitForFunction(
     (key) => (localStorage.getItem(key) || "").length > 100,
     SAVE_KEY, { timeout: 20_000, polling: 250 },

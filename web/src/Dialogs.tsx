@@ -18,6 +18,8 @@ import { defaultLedgerState, ledgerViewModel } from "./ledgers";
 import { defaultDimmingState, dimmingViewModel, SIGHT_UPGRADES, hasSightUpgrade, DIMMING_RULES_TEXT, SIGHT_RULES_TEXT } from "./dimming";
 import { defaultHearthState, hearthView, hearthGreeting, displayableIds, displayName } from "./hearth";
 import { getCottageBonuses } from "./characterStats";
+import { craftingLedgerViewModel } from "./loops";
+import { dropTables } from "./dropTables";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
 import { AppearanceModal } from "./components/AppearanceModal";
@@ -687,8 +689,8 @@ export const BountyBoardDialog: React.FC<DialogProps> = ({ state, setState, forc
   );
 };
 
-export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" | "codex" | "deepening" | "ledgers" | "hearth" }> = ({ state, setState, forceUpdate, onClose, initialTab }) => {
-  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles" | "deepening" | "ledgers" | "hearth">(initialTab ?? "quests");
+export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" | "codex" | "deepening" | "ledgers" | "hearth" | "works" }> = ({ state, setState, forceUpdate, onClose, initialTab }) => {
+  const [tab, setTab] = useState<"quests" | "codex" | "factions" | "titles" | "deepening" | "ledgers" | "hearth" | "works">(initialTab ?? "quests");
   const vm = journalViewModel(state);
   const act = (fn: (s: GameState) => void) => { setState(fn); forceUpdate(); };
   const statusColor = (st: string) =>
@@ -753,9 +755,9 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
           <button onClick={onClose} style={closeBtn} aria-label="Close">✕</button>
         </div>
         <div style={{ display: "flex", gap: 4, padding: 6, flexWrap: "wrap" }}>
-          {(["quests", "codex", "deepening", "ledgers", "hearth", "factions", "titles"] as const).map(tabKey => (
-            <button key={tabKey} aria-pressed={tab === tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "deepening" ? t("Expedition keys, boss remnants and your oath") : tabKey === "ledgers" ? t("Region diaries: tasks, tiers and printed perks") : tabKey === "hearth" ? t("Cottage museum, town memory, Realm Dimming and Gloom Sight") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 12px", fontSize: 11, textTransform: "capitalize" }}>
-              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "deepening" ? t("🗝️ Deepening") : tabKey === "ledgers" ? t("📒 Ledgers") : tabKey === "hearth" ? t("🏠 Hearth") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
+          {(["quests", "codex", "deepening", "ledgers", "hearth", "works", "factions", "titles"] as const).map(tabKey => (
+            <button key={tabKey} aria-pressed={tab === tabKey} onClick={() => setTab(tabKey)} title={tabKey === "quests" ? t("Every quest, and what to do next") : tabKey === "codex" ? t("Bosses you have defeated, their lore and tactics") : tabKey === "deepening" ? t("Expedition keys, boss remnants and your oath") : tabKey === "ledgers" ? t("Region diaries: tasks, tiers and printed perks") : tabKey === "hearth" ? t("Cottage museum, town memory, Realm Dimming and Gloom Sight") : tabKey === "works" ? t("Crafting Ledger: recipes, ingredients and where they come from") : tabKey === "factions" ? t("How each faction feels about you") : t("Titles you can wear")} style={{ ...(tab === tabKey ? activeTabBtn : tabBtn), padding: "6px 10px", fontSize: 11, textTransform: "capitalize" }}>
+              {tabKey === "quests" ? t("📜 Quests") : tabKey === "codex" ? t("🏆 Boss Codex") : tabKey === "deepening" ? t("🗝️ Deepening") : tabKey === "ledgers" ? t("📒 Ledgers") : tabKey === "hearth" ? t("🏠 Hearth") : tabKey === "works" ? t("⚒️ Works") : tabKey === "factions" ? t("🤝 Factions") : t("👑 Titles")}
             </button>
           ))}
         </div>
@@ -970,7 +972,83 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               {SIGHT_UPGRADES.map(u=>{const owned=hasSightUpgrade(dim,u.id); return <div key={u.id} style={{...cardStyle,display:"flex",justifyContent:"space-between",gap:6,alignItems:"center"}}><span style={{color:"#DDD",fontSize:10}}>👁️ <b>{u.name}</b> ({u.cost}) — {u.text}</span><button disabled={owned} style={{...tabBtn,minHeight:44,color:owned?"#8FBC6A":"#E0A458"}} onClick={()=>act(s=>{spendGloomSight(s,u.id);})}>{owned?t("Owned ✓"):t("Spend")}</button></div>;})}
             </>);
           })()}
-{tab === "factions" && (
+          {tab === "works" && (() => {
+            const ledger = craftingLedgerViewModel(state);
+            const drops = dropTables();
+            return (<>
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "2px 0 6px" }}>⚒️ {t("Crafting Ledger")}</div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 8px" }}>
+                {t("Three loops: Forge (bars and weapons), Grove (logs, leather and cloth) and Hearth (food and potions). Owned counts include your pack and your bank. Locked recipes stay listed greyed with the level that opens them. Ingredient sources come from the real map, shops and drop tables.")}
+              </div>
+              {ledger.loops.map(loop => (
+                <div key={loop.id} style={{ marginBottom: 10 }}>
+                  <div style={{ color: "#FFF", fontSize: 12, fontWeight: "bold", margin: "6px 0 2px" }}>🔨 {loop.name}</div>
+                  <div style={{ color: "#AAA", fontSize: 9.5, marginBottom: 4, lineHeight: 1.4 }}>{loop.blurb}</div>
+                  {loop.skills.map(sk => (
+                    <div key={sk.skillId} style={{ ...cardStyle, background: "#101A15" }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 6, alignItems: "baseline" }}>
+                        <span style={{ color: "#ECD3A0", fontSize: 10, fontWeight: "bold" }}>{sk.skillName} {sk.level}</span>
+                        <span style={{ color: "#8FBC6A", fontSize: 9 }}>{sk.xpToNext === "MAX" ? t("Level 99 (max)") : `${sk.xpToNext.toLocaleString()} ${t("XP to next")}`}</span>
+                      </div>
+                      <div style={{ color: "#63C7B2", fontSize: 9.5, lineHeight: 1.4 }}>
+                        {sk.nextUnlock ? `Next: ${sk.nextUnlock}` : t("Every recipe and node in this loop is open.")}
+                      </div>
+                      {sk.guide && <div style={{ color: "#9DB8A6", fontSize: 9, lineHeight: 1.4 }}>{sk.guide}</div>}
+                    </div>
+                  ))}
+                  {loop.recipes.map(r => (
+                    <div key={r.id} style={{ ...cardStyle, opacity: r.locked ? 0.55 : 1 }}>
+                      <div style={{ display: "flex", justifyContent: "space-between", gap: 6, alignItems: "baseline" }}>
+                        <span style={{ color: r.locked ? "#AAA" : "#FFF", fontSize: 10.5, fontWeight: "bold" }}>{r.locked ? "🔒" : "⚒️"} {r.name}</span>
+                        <span style={{ color: "#8FBC6A", fontSize: 9, whiteSpace: "nowrap" }}>{r.skillName} {r.reqLevel}</span>
+                      </div>
+                      <div style={{ color: "#ECD3A0", fontSize: 9.5, lineHeight: 1.45 }}>
+                        {t("Makes")} {r.output.qty > 1 ? `${r.output.qty}× ` : ""}{r.output.name} · +{r.xp} {r.skillName} {t("XP")}{r.note ? ` · ${r.note}` : ""}
+                      </div>
+                      {r.inputs.map(i => (
+                        <div key={i.itemId} style={{ color: i.short ? "#FF6B6B" : "#8FBC6A", fontSize: 9.5, lineHeight: 1.45 }}>
+                          {i.short ? "✗" : "✓"} {i.qtyOwned}/{i.qtyNeeded} {i.name}
+                          <span style={{ color: "#9DB8A6" }}> — {i.source}</span>
+                        </div>
+                      ))}
+                      {r.quality && (
+                        <div style={{ color: "#E0A458", fontSize: 9, lineHeight: 1.45 }}>
+                          {t("Quality at your level:")} Plain {r.quality.plain}% · Fine {r.quality.fine}% · Masterwork {r.quality.masterwork}%
+                        </div>
+                      )}
+                      {r.locked && (
+                        <div style={{ color: "#E0A458", fontSize: 9, lineHeight: 1.45 }}>🔒 {t("Unlocks at")} {r.skillName} {r.reqLevel} ({t("you are at")} {r.currentLevel})</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              ))}
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "12px 0 6px" }}>🎁 {t("Drop tables")}</div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>
+                {t("Every monster and boss drop, printed with its true chance per kill. No pity counter exists in the game yet, so none is shown.")}
+              </div>
+              {drops.map(entry => (
+                <div key={entry.npcId} style={cardStyle}>
+                  <div style={{ color: "#FFF", fontSize: 10.5, fontWeight: "bold" }}>
+                    {entry.isBoss ? "🐲" : "⚔️"} {entry.name}
+                    <span style={{ color: "#888", fontSize: 9, fontWeight: "normal" }}> · {t("Combat")} {entry.combatLevel}</span>
+                  </div>
+                  {entry.alwaysDrops.length > 0 && (
+                    <div style={{ color: "#8FBC6A", fontSize: 9.5, lineHeight: 1.45 }}>{t("Always")}: {entry.alwaysDrops.map(d => d.itemName).join(", ")}</div>
+                  )}
+                  {entry.rows.map((row, i) => (
+                    <div key={`${row.itemId}_${i}`} style={{ color: row.isRare ? "#E0A458" : "#DDD", fontSize: 9.5, lineHeight: 1.45 }}>
+                      {row.itemName} ×{row.qtyMin === row.qtyMax ? row.qtyMin : `${row.qtyMin}–${row.qtyMax}`} — {row.chancePct}%{row.isRare ? ` (${t("rare")})` : ""}
+                    </div>
+                  ))}
+                  {entry.rows.length === 0 && (
+                    <div style={{ color: "#888", fontSize: 9.5 }}>{t("No extra drops listed.")}</div>
+                  )}
+                </div>
+              ))}
+            </>);
+          })()}
+          {tab === "factions" && (
             <>
               {/* The nine lanterns (Lane B): derived from hand-ins, so this
                   list, Brindle's lamps and the cottage pair always agree. */}

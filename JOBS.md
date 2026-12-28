@@ -184,3 +184,96 @@ and lamp; a fence, hay bale, sack, pot and log pile remain.
 
 `RELEASE.md` holds the steps no script can check: the phone, the signed bundle
 and the Play Console forms.
+
+---
+
+# Job board — Heartwood layer (PLAN.md, 2026-12-28)
+
+This part turns the attached `PLAN.md` (Heartwood-inspired offline MMO-lite
+layer) into owner jobs with done-checks. Slices stay in the plan's order
+(0 → 6). Each slice is add-only on saves, keeps the offline/no-gacha rules,
+and updates counts in the same change.
+
+## Review notes on the plan (head dev, 2026-12-28)
+
+The plan is a good layer, not a rewrite. It keeps the light-vs-gloom
+identity, the 27 skills, the 21 quests and the offline save. These points
+need a call before code depends on them:
+
+1. **Pity does not exist in the data yet.** Drop tables carry plain `chance`
+   only. Slice 0 must print the true odds, never a pity promise. Pity
+   counters arrive with saved state in Slice 1 (boss mats) and Slice 4
+   (cosmetics), each with a sanitizer and a test.
+2. **G1 (T1 in ≤30 min) already passes.** The tutorial gives smelt + bronze
+   dagger in the first minutes. The useful guard is the next step: T2 iron
+   (or the Slice 1 Forge tier) within the first hour. Keep G1, add a T2
+   timing line to the probe.
+3. **Masterwork "1 bonus affix" and the 12-affix pool come from §2.4.**
+   Slice 0 prints quality odds only. Affix effects land with the tier work
+   in Slice 1; do not print an effect that does nothing.
+4. **Journal tabs are full at 640 wide.** Seven tabs already scroll on a
+   small landscape screen. An eighth "Works" tab needs a short-screen rule
+   (scroll row or shorter labels). hud owns the fit check.
+5. **Art budget.** Wayfarers are humanoid canvas figures (procedural), not
+   PNG files, so 8–12 of them cost no art budget. Keep new PNG props at
+   zero in Slice 2 unless a device verdict asks for a raise (D9).
+6. **Skill guide text in `eldmere-swarm` is stale.** It says 8 quests, 20
+   codex entries, 291 Spanish keys and partial Spanish. The repo is English
+   only with 21 quests, 28 lore codex entries and 13 Boss Codex bosses.
+   Trust the data and `test:release`.
+7. **Pacing numbers are targets.** The Slice 0 harness prints measured
+   values and marks guards that cannot be measured yet as OPEN, not green.
+8. **Defaults D1–D12 are taken as written** (autopilot), except D5 stays (a)
+   unless a probe fails. Walter can still change any call.
+
+## Slices and owners
+
+| Slice | Job | Owner | Done-check |
+|---|---|---|---|
+| 0 | `web/src/loops.ts`: Forge/Grove/Hearth loops from real recipes, recipe cards (owned/needed, skill req, XP, output, ingredient zones), next unlock per skill | systems | module tests/checks pass; every input id exists in items/zones |
+| 0 | `web/src/quality.ts`: Plain/Fine/Masterwork odds (80/18/2 at req → 45/42/13 at req+20), pity rule, multipliers | balance | `test:balance` pins anchors, sum 100, monotonic odds |
+| 0 | Journal "Works" tab: three loop columns, locked recipes greyed, recipe cards, drop-table section | systems + hud | opens at 860x400 and 640x360, no clipped tab |
+| 0 | `web/src/dropTables.ts`: every mob/boss drop printed with true chance %, no fake pity | locale | rows match `COMBAT_NPCS` drop tables exactly |
+| 0 | `web/tests/plan-guards.ts`: G1–G10 audit table (measured / OPEN), wired into `test:all` | qa | `npm run test:plan-guards` exits 0 and prints all ten guards |
+| 0 | HUD entry to the Works tab, day-one next-unlock hint | hud | 9 px floor, 44 px targets, landscape fit |
+| 1 | Brindle outskirts band 1–10, Forge loop to T2, tools as gear, Q1–Q3, Hearth Wisp offering summon | systems, balance, canvas, hud | fresh hero crafts T1 ≤30 min, first summon ≤60 min |
+| 2 | 8–12 NPC wayfarers, order/commission board, price drift, crates, Q5 Circle join | systems, canvas, balance, hud, locale | Brindle feels lived-in, perf rail holds, save round-trip |
+| 3 | 3 companions, Grove/Hearth loops to T4, skill quests, wardrobe/dyes, festival 1 | all | solo-clear with companion scaling printed |
+| 4 | T5–T7 tiers, Gloom nodes, Codex pity tables, mastery 50/75/99, records + guestbook | balance, systems, qa | G3/G4/G8 pass, pity counters visible |
+| 5 | Cindervale hub, hauling prices, Q9, weekly ledger + affix week | systems, balance, locale | haul loop optional and profitable (G7) |
+| 6 | Circle Elder capstone, festival 2, milestone journal, pacing pass, listing refresh | all | G1–G10 green, device verdict |
+
+No Slice 0 canvas job: Slice 0 changes no drawn world. canvas starts with the
+band-1 families and zone props in Slice 1.
+
+## Wave P1 (this wave) — Slice 0 Foundations
+
+Owners and files are fixed. Do not edit another owner's files. No commits.
+Do not run `npm run build` (head dev builds once at the end). Typecheck with
+`npx tsc --noEmit`; tests bundle with esbuild to their own `dist-test` file.
+
+- **systems** — `web/src/loops.ts` (new), `web/src/Dialogs.tsx`: pure loop
+  module and the journal "Works" tab (recipes + drop tables from
+  `dropTables()`).
+- **balance** — `web/src/quality.ts` (new), `web/tests/balance.ts`:
+  `qualityOdds(reqLevel, skillLevel)`, `QUALITY_PITY_CRAFTS = 10`,
+  `qualityMultiplier(quality)`, `pityText(craftsWithoutFine)`; tests.
+- **hud** — `web/src/Hud.tsx`: HUD button to open the journal at `"works"`,
+  short-screen fit, 9 px text floor, 44 px targets.
+- **locale** — `web/src/dropTables.ts` (new): `dropTables()` view model of
+  every `COMBAT_NPCS` drop table, sorted by combat level, true chance %.
+- **qa** — `web/tests/plan-guards.ts` (new), `web/package.json`: G1–G10
+  audit table printed honestly, script wired into `test:all`.
+- **canvas** — no file this wave.
+
+### Data gaps found by `test:works-data` (2026-12-28)
+
+The Works cards tell the truth ("No known source") for two ingredients that
+the game itself never hands out. Close them in Slice 1, do not hide them:
+- **Willow Logs**: `RESOURCES.willow_tree` exists, but no zone holds a willow
+  tree. Two recipes need the logs: `fletch_willow_shafts` (Fletching 30) and
+  `saw_plank_teak` (Construction 35, in `WORKBENCH_PLANK_RECIPES`).
+- **Limpwurt Root**: needed by `brew_super_strength` (Herblore). No node,
+  crop, shop stock or drop table gives it.
+The test allowlists exactly these three ingredient rows, so any new
+"No known source" ingredient fails the run.

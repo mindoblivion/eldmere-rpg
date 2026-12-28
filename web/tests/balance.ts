@@ -22,6 +22,11 @@ import {
   startQuest, completeQuest, canComplete, storyOnWave, chooseOption, STORY_QUESTS,
 } from "../src/storyEngine";
 import { COMBAT_NPCS, getXpForLevel } from "../src/data/gameConfig";
+import {
+  qualityOdds, qualityMultiplier, effectiveOdds, rollQuality,
+  applyCraftToPity, pityGuaranteed, pityText, QUALITY_PITY_CRAFTS, QUALITY_SPAN,
+  type GearQuality, type QualityOdds,
+} from "../src/quality";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -217,6 +222,90 @@ for (const q of STORY_QUESTS) {
       `${rec.tips.length} chars`,
     );
   }
+}
+
+// ---- Crafted-gear quality (PLAN.md §3.3, Slice 0 Foundations).
+// Odds are printed before a craft, so the anchors and the 100% sum are pinned.
+{
+  const near = (a: number, b: number) => Math.abs(a - b) < 1e-9;
+  const atReq = qualityOdds(20, 20);
+  check("quality at req: plain 80", near(atReq.plain, 80), `${atReq.plain}`);
+  check("quality at req: fine 18", near(atReq.fine, 18), `${atReq.fine}`);
+  check("quality at req: masterwork 2", near(atReq.masterwork, 2), `${atReq.masterwork}`);
+  const belowReq = qualityOdds(20, 5);
+  check("quality below req stays at base odds", near(belowReq.plain, 80) && near(belowReq.fine, 18) && near(belowReq.masterwork, 2));
+  const atTop = qualityOdds(20, 20 + QUALITY_SPAN);
+  check("quality at req+20: plain 45", near(atTop.plain, 45), `${atTop.plain}`);
+  check("quality at req+20: fine 42", near(atTop.fine, 42), `${atTop.fine}`);
+  check("quality at req+20: masterwork 13", near(atTop.masterwork, 13), `${atTop.masterwork}`);
+  const above = qualityOdds(20, 80);
+  check("quality above req+20 clamps", near(above.plain, 45) && near(above.fine, 42) && near(above.masterwork, 13));
+  const mid = qualityOdds(20, 30);
+  check("quality midpoint is halfway", near(mid.plain, 62.5) && near(mid.fine, 30) && near(mid.masterwork, 7.5), `${mid.plain}/${mid.fine}/${mid.masterwork}`);
+
+  let sumOk = true, monoOk = true, plainMonoOk = true, negOk = true;
+  for (let req = 1; req <= 99; req++) {
+    let prev: QualityOdds | null = null;
+    for (let skill = 0; skill <= 99; skill++) {
+      const o = qualityOdds(req, skill);
+      if (!near(o.plain + o.fine + o.masterwork, 100)) sumOk = false;
+      if (o.plain < 0 || o.fine < 0 || o.masterwork < 0) negOk = false;
+      if (prev) {
+        if (o.masterwork < prev.masterwork || o.fine < prev.fine) monoOk = false;
+        if (skill > req && o.plain > prev.plain) plainMonoOk = false;
+      }
+      prev = o;
+    }
+  }
+  check("quality odds sum to 100 at every req/skill", sumOk);
+  check("quality odds are never negative", negOk);
+  check("fine and masterwork odds never fall as skill rises", monoOk);
+  check("plain odds never rise above req", plainMonoOk);
+
+  const zero = qualityOdds(0, 0);
+  check("zero req/skill is safe", near(zero.plain, 80) && near(zero.fine, 18) && near(zero.masterwork, 2));
+  const weird = qualityOdds(-5, -10);
+  check("negative req/skill is safe", near(weird.plain + weird.fine + weird.masterwork, 100));
+  const nanOdds = qualityOdds(NaN, NaN);
+  check("NaN req/skill is safe", near(nanOdds.plain, 80) && near(nanOdds.fine, 18) && near(nanOdds.masterwork, 2));
+
+  const plainMul = qualityMultiplier("plain");
+  const fineMul = qualityMultiplier("fine");
+  const mwMul = qualityMultiplier("masterwork");
+  check("plain multiplier is 1x stats / 1x value", plainMul.stats === 1 && plainMul.value === 1);
+  check("fine multiplier is +8% stats / +15% value", near(fineMul.stats, 1.08) && near(fineMul.value, 1.15));
+  check("masterwork multiplier is +16% stats / +50% value", near(mwMul.stats, 1.16) && near(mwMul.value, 1.5));
+
+  check("pity limit is 10 crafts", QUALITY_PITY_CRAFTS === 10);
+  let counter = 0;
+  for (let i = 0; i < 9; i++) counter = applyCraftToPity(counter, "plain");
+  check("9 plain crafts leave counter at 9", counter === 9, `${counter}`);
+  check("no guarantee before 10", !pityGuaranteed(counter));
+  counter = applyCraftToPity(counter, "plain");
+  check("10 plain crafts reach the guarantee", counter === 10 && pityGuaranteed(counter), `${counter}`);
+  check("guaranteed craft resets counter to 0", applyCraftToPity(10, "fine") === 0 && applyCraftToPity(10, "masterwork") === 0);
+  check("fine resets counter", applyCraftToPity(5, "fine") === 0);
+  check("counter caps at the limit", applyCraftToPity(25, "plain") === 0);
+  check("pity text at 0", pityText(0) === "Fine guaranteed in at most 10 crafts.", pityText(0));
+  check("pity text at 3", pityText(3) === "Fine guaranteed in at most 7 more crafts.", pityText(3));
+  check("pity text at 9", pityText(9) === "Fine guaranteed in at most 1 more craft.", pityText(9));
+  check("pity text at 10", pityText(10) === "Next craft is guaranteed Fine or better.", pityText(10));
+  check("pity text handles bad input", pityText(-3) === "Fine guaranteed in at most 10 crafts." && pityText(NaN) === "Fine guaranteed in at most 10 crafts.");
+
+  const base: QualityOdds = { plain: 80, fine: 18, masterwork: 2 };
+  check("roll 0 is plain", rollQuality(base, 0) === "plain");
+  check("roll 0.799 is plain", rollQuality(base, 0.799) === "plain");
+  check("roll 0.8 is fine", rollQuality(base, 0.8) === "fine");
+  check("roll 0.979 is fine", rollQuality(base, 0.979) === "fine");
+  check("roll 0.98 is masterwork", rollQuality(base, 0.98) === "masterwork");
+  check("roll 1 is masterwork", rollQuality(base, 1) === "masterwork");
+  check("roll clamps bad input", rollQuality(base, -1) === "plain" && rollQuality(base, NaN) === "plain" && rollQuality(base, 5) === "masterwork");
+  check("guaranteed fine turns a plain roll into fine", rollQuality(base, 0.1, true) === "fine");
+  check("guaranteed fine keeps masterwork", rollQuality(base, 0.99, true) === "masterwork");
+  const boosted = effectiveOdds(base, true);
+  check("guaranteed odds move plain into fine", boosted.plain === 0 && boosted.fine === 98 && boosted.masterwork === 2, `${boosted.plain}/${boosted.fine}/${boosted.masterwork}`);
+  const guaranteedResults: GearQuality[] = [0, 0.3, 0.6, 0.97, 0.99].map(r => rollQuality(base, r, true));
+  check("guaranteed craft never yields plain", guaranteedResults.every(q => q !== "plain"), guaranteedResults.join(","));
 }
 
 console.log(failures === 0 ? "\nBalance probe passed." : `\n${failures} balance check(s) failed.`);

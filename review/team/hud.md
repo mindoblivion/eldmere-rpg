@@ -29,3 +29,36 @@
 ## One thing blocking a Play Store release
 - Touch targets are now the right size, but daylight contrast and thumb reach
   still need a real Android phone.
+
+# hud — Heartwood Slice 0 note (2026-12-28)
+
+## What I changed (`web/src/Hud.tsx` only)
+- `journalInitialTab` state type now includes `"works"`.
+- **Works button** added to the "More" drawer (after Hearth) and to the wide
+  desktop inline row (before Craft). Label `⚒️ Works`, same style as the
+  neighbouring journal buttons (bg `#263B30`, border `#7D9684`, text
+  `#E0A458`, 9.5 px in the drawer / 9 px inline, minHeight 44 px in the drawer).
+  It calls `setJournalInitialTab("works")` then opens the journal.
+- **Next unlock hint** lives in the Works button tooltip: "Closest level-up:
+  <Skill> <level> (<n> XP to <level+1>)", taken from the live save skills
+  (fewest XP left to next level, 99s skipped). No import from `loops.ts`.
+- The full 13-tab quick-action row is untouched, so the 860x400 one-row fit
+  stays as it was.
+
+## Landscape fit (reasoned from the layout code, not viewed in a browser)
+- 860x400 and 640x360 are `short`, so the entry is one 44 px row inside the
+  More drawer. The drawer is a single column with `maxHeight: calc(100vh - 72px)`
+  and `overflow-y: auto`; one more row scrolls, it cannot overlap the world
+  HUD or another control. It sits on the right side, in thumb reach.
+- Text is 9.5 px in the drawer (above the 9 px floor). No new CSS files.
+
+## Checks
+- `cd web && npx tsc --noEmit`: zero errors in Hud.tsx. The only error was
+  `Dialogs.tsx: Cannot find module './dropTables'` — systems' and locale's
+  files were still in flight at that moment.
+- Not run: build, dev server, browser. A real look at 860x400 / 640x360 is
+  still needed once the Works tab itself lands.
+
+## One thing blocking a Play Store release
+- Unchanged: daylight contrast and thumb reach on a real mid-range Android
+  phone, now also for the new Works tab at 640x360.
