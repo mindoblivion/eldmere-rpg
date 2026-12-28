@@ -770,7 +770,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const fmtXp = (n: number) => Math.floor(n).toLocaleString();
   // Works (Crafting Ledger) button tooltip. The hint is the skill with the
   // fewest XP left to its next level, read from the live save only.
-  let worksHint = "Crafting Ledger: Forge, Grove and Hearth loops, recipe ingredients and where they are found.";
+  let worksHint = "Crafting Ledger: Forge, Grove and Hearth loops, recipe ingredients and where they are found. Forge bronze and iron gear at the anvil and craft offerings for the Brindle shrine.";
   {
     let best: { name: string; level: number; remaining: number } | null = null;
     for (const def of [...SKILLS, ...newSkillDefs()]) {

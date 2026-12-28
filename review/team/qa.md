@@ -77,3 +77,55 @@
 ## One thing blocking a Play Store release
 - Unchanged: no real-phone run yet. Add the device fps/contrast numbers and a
   signed AAB before upload.
+
+# qa — wave 7 note (Slice 1, 2026-12-28)
+
+## What I changed
+- `web/tests/slice1.ts` (new): 69 checks for the Slice 1 data and real engine
+  paths — band 1–10 mobs and Brindle entities/tiles, Forge T1–T2 smithing,
+  Hearth Vessel, tool yield bonus, the offering craft → summon → real tick
+  combat → Ember trophy loop (twice), `player.offering` save round trip /
+  corrupt sanitize / old-save default, and the Q1–Q4 quest chain on one hero.
+- `web/package.json`: added `test:slice1`, put in `test:all` after
+  `test:works-data`.
+- `web/tests/works-data.ts`: counts now include SMITHING_RECIPES and
+  OFFERING_RECIPES (Forge 12, Grove 16, Hearth 17); Willow Logs gap removed
+  (Brindle now has a willow tree); bronze bar accepts the Old Brambleback drop.
+- `web/tests/playthrough.ts`: 8 main + 17 side = 25 quests.
+- `web/tests/combat-save-loot-progression.ts`: 8 + 17, and the four loop
+  quests are allowed qp 0 on purpose (others stay qp 1).
+- `web/tests/sideways-wisps.ts`: listing quest count now reads
+  `STORY_QUESTS.length` instead of a hardcoded 21.
+
+## Output (tail)
+- `test:slice1`: 67 PASS, 2 FAIL — both are NEW zone-entity tile clashes in
+  `web/src/data/zones.ts` (qa cannot edit src):
+  - `bramble_hare_1` (15,28) and `elite_brambleback_1` (10,28) stand on the
+    south town wall (`WALL_STONE`, blocked). Free GRASS right below: (15,29)
+    and (10,29).
+  - `rock_tin_brindle_2` (33,4) and `tree_willow_brindle` (34,3) are in the
+    river (`WATER`). Free GRASS nearby: (32,4) and (32,3) / (31,3).
+- `npm test`, `test:plan-guards`, `test:works-data`, `test:save`,
+  `test:combat`, `test:first-ten`, `test:first-minute`, `test:first-hour`,
+  `test:walk`, `test:audit`, `test:daily-town`, `test:hearth`, `test:guard`
+  pass. `tsc -p tsconfig.test.json` clean.
+- Pending other owners:
+  - `test:balance` fails: `boss tip fits one row: boss_hearth_wisp (74 chars)`
+    because Q4 makes the summoned wisp a quest boss and BOSS_ADVICE has no
+    entry. Needs a ≤60-char tip in progressionEngine (balance owner) or a
+    skip for non-Codex mini-bosses.
+  - `test:release` + `test:sideways-wisps` fail only on docs counts until
+    locale updates LISTING.md / README.md / generate_store_promo.py:
+    298 items, 25 quests, 17 side quests (8 story), 40 oath points, 28 codex
+    entries, 13 Boss Codex bosses unchanged.
+
+## What I saw in peer areas
+- offerings.ts + engine hooks compile; real combat path kills the wisp and
+  drops the Ember on the ground (pickupGroundItem). Second summon replaces the
+  first entity and drops a second Ember.
+- Q3 keepItem works; Q2 giveOnStart gives both tools; completion consumes
+  other item objectives as before.
+
+## One thing blocking a Play Store release
+- Unchanged: no real-phone run; plus the two blocked/water entity tiles above
+  must be moved before Slice 1 is done.

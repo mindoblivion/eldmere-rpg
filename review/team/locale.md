@@ -27,3 +27,27 @@
 ### Worth checking
 - When pity counters arrive (Slice 1 boss mats, Slice 4 cosmetics), extend
   `DropTableEntry` with an optional printed pity field; do not fake it now.
+
+## Wave P2 — Slice 1 copy and counts (locale, 2026-12-28)
+
+- README.md: 293 -> 298 items; 8 story + 13 -> 17 side quests (21 -> 25 quests,
+  40 oath points unchanged); added the Slice 1 sentence: Brindle band 1–10
+  outskirts, Bronze/Iron anvil gear and tools (+5%/+10% bonus yield),
+  four loop-teaching side quests (0 Oath Points), Hearth Wisp Offering mini-
+  boss (not a Boss Codex boss), Works tab.
+- LISTING.md: story bullet "thirteen side quests (21 quests)" -> "seventeen
+  side quests (25 quests in all)"; two new bullets (Brindle band 1–10 + forge
+  and tools + four side quests; Offerings summon the Hearth Wisp mini-boss,
+  already marked as not a Boss Codex boss); "The world" line 293 -> 298 items,
+  13 -> 17 side quests, 21 -> 25 quests, 40 oath points unchanged.
+- store-assets/generate_store_promo.py: village caption "21 quests" ->
+  "25 quests"; 3/13 defeated and thirteen Codex bosses stay true.
+- Copy guard: new quest/NPC/item text has no copied names and no false claims
+  (word-boundary scan; "summoned" only looked like "MMO" in a substring grep).
+- `npm run test:release` passes on this tree (counts 16/298/8/7/8 and
+  25 total, 8 main, 17 side, 40 qp, 13 Boss Codex, 28 lore codex).
+- LootUI.tsx / CharacterSheet.tsx need no change: generic item cards and
+  sprites render the 5 new items (longest new name "Hearth Wisp Offering" is
+  shorter than existing bow names). i18n.ts stays the English identity.
+- Not run: promo images were not regenerated (script needs PIL, absent here);
+  the captions in the script are updated for the next run on a machine with PIL.

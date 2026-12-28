@@ -256,6 +256,19 @@ function createBrindleMainland(): ZoneDefinition {
     // Villagers
     { id: "brindle_villager_1", entityType: "npc_villager", name: "Brindle Villager", emoji: "🧑", tileX: 19, tileY: 19, examineText: "A citizen of Brindle.", wanderRadius: 3, isNpc: true, chatterLines: ["Did you hear the Chef is preparing a royal banquet?", "The graveyard crypt has been cursed recently..."] },
     { id: "brindle_villager_2", entityType: "npc_villager", name: "Brindle Villager", emoji: "👩", tileX: 21, tileY: 21, examineText: "A local townsperson.", wanderRadius: 3, isNpc: true, chatterLines: ["Only true heroes dare venture to Cindervale to slay Embermaw!", "Equip a Dragonscale Shield before facing dragons!"] },
+    // ---- Slice 1 (PLAN.md): band 1–10 Brindle outskirts families + nodes ----
+    { id: "bramble_hare_1", entityType: "bramble_hare", name: "Bramble Hare", emoji: "🐇", tileX: 15, tileY: 29, examineText: "A quick hare from the bramble. It bolts when struck.", combatLevel: 3, wanderRadius: 3, isCombatNpc: true },
+    { id: "bramble_hare_2", entityType: "bramble_hare", name: "Bramble Hare", emoji: "🐇", tileX: 12, tileY: 29, examineText: "A quick hare from the bramble.", combatLevel: 3, wanderRadius: 3, isCombatNpc: true },
+    { id: "bramble_hare_3", entityType: "bramble_hare", name: "Bramble Hare", emoji: "🐇", tileX: 17, tileY: 29, examineText: "A quick hare from the bramble.", combatLevel: 3, wanderRadius: 3, isCombatNpc: true },
+    { id: "lantern_moth_1", entityType: "lantern_moth", name: "Lantern Moth", emoji: "🦋", tileX: 28, tileY: 18, examineText: "A pale moth whose wings hold a little lantern light.", combatLevel: 5, wanderRadius: 3, isCombatNpc: true },
+    { id: "lantern_moth_2", entityType: "lantern_moth", name: "Lantern Moth", emoji: "🦋", tileX: 29, tileY: 15, examineText: "A pale moth whose wings hold a little lantern light.", combatLevel: 5, wanderRadius: 3, isCombatNpc: true },
+    { id: "lantern_moth_3", entityType: "lantern_moth", name: "Lantern Moth", emoji: "🦋", tileX: 30, tileY: 20, examineText: "A pale moth whose wings hold a little lantern light.", combatLevel: 5, wanderRadius: 3, isCombatNpc: true },
+    { id: "elite_brambleback_1", entityType: "elite_brambleback", name: "Old Brambleback", emoji: "🐗", tileX: 10, tileY: 29, examineText: "The old boar of the bramble. A band 1–10 elite.", combatLevel: 9, wanderRadius: 2, isCombatNpc: true },
+    { id: "rock_copper_brindle_1", entityType: "copper_rock", name: "Copper Rock", emoji: "🪨", tileX: 30, tileY: 3, examineText: "Copper ore for bronze bars.", isResource: true, isBlocked: true },
+    { id: "rock_copper_brindle_2", entityType: "copper_rock", name: "Copper Rock", emoji: "🪨", tileX: 8, tileY: 3, examineText: "Copper ore for bronze bars.", isResource: true, isBlocked: true },
+    { id: "rock_tin_brindle_1", entityType: "tin_rock", name: "Tin Rock", emoji: "🪨", tileX: 17, tileY: 3, examineText: "Tin ore for bronze bars.", isResource: true, isBlocked: true },
+    { id: "rock_tin_brindle_2", entityType: "tin_rock", name: "Tin Rock", emoji: "🪨", tileX: 32, tileY: 4, examineText: "Tin ore for bronze bars.", isResource: true, isBlocked: true },
+    { id: "tree_willow_brindle", entityType: "willow_tree", name: "Willow Tree", emoji: "🌳", tileX: 32, tileY: 3, examineText: "A willow by the north stream. Requires 30 Woodcutting.", isResource: true, isBlocked: true },
   ];
   spawns.filter(s => s.isBlocked).forEach(s => blocked.add(key(s.tileX, s.tileY)));
 

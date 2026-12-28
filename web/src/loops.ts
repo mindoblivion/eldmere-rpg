@@ -15,7 +15,8 @@ import type { GameState } from "./engine";
 import { SHOP_INVENTORIES, WORKBENCH_PLANK_RECIPES, SEED_HARVEST } from "./engine";
 import {
   SMELTING_CONFIG, COOKING_CONFIG, CRAFTING_RECIPES, FLETCHING_RECIPES,
-  HERBLORE_RECIPES, RESOURCES, FISHING_SPOTS, COMBAT_NPCS, SKILLS, getXpForLevel,
+  HERBLORE_RECIPES, SMITHING_RECIPES, OFFERING_RECIPES, TOOL_YIELD_BONUS,
+  RESOURCES, FISHING_SPOTS, COMBAT_NPCS, SKILLS, getXpForLevel,
 } from "./data/gameConfig";
 import { getItem } from "./data/items";
 import { ZONES } from "./data/zones";
@@ -115,6 +116,19 @@ function buildRawRecipes(): RawRecipe[] {
     reqLevel: 1, xp: 12.5, inputs: [{ itemId: "bronze_bar", qty: 1 }],
     outputItemId: "bronze_dagger", outputQty: 1, note: "Anvil (needs a hammer)",
   });
+  // Forge — anvil recipes (SMITHING_RECIPES): T1 Bronze and T2 Iron.
+  for (const r of SMITHING_RECIPES) {
+    const tool = TOOL_YIELD_BONUS[r.outputItemId];
+    const bonusNote = tool
+      ? ` · +${Math.round(tool.bonus * 100)}% bonus ${tool.skillName === "Mining" ? "ore" : "log"} per gather`
+      : "";
+    out.push({
+      id: r.id, name: r.name, loopId: "forge", skillId: "smithing", skillName: "Smithing",
+      reqLevel: r.reqLevel, xp: r.xp, inputs: r.inputs,
+      outputItemId: r.outputItemId, outputQty: r.outputQty,
+      note: `Anvil (needs a hammer)${bonusNote}`,
+    });
+  }
 
   // Grove — Crafting + Fletching production recipes.
   for (const r of CRAFTING_RECIPES) {
@@ -166,6 +180,15 @@ function buildRawRecipes(): RawRecipe[] {
       loopId: "hearth", skillId: "herblore", skillName: "Herblore",
       reqLevel: r.levelReq, xp: r.xp, inputs,
       outputItemId: r.resultId, outputQty: 1,
+    });
+  }
+  // Hearth — offering recipes: a cooked meal + a gathered trophy + a vessel.
+  for (const r of OFFERING_RECIPES) {
+    out.push({
+      id: r.id, name: r.name, loopId: "hearth", skillId: "cooking", skillName: "Cooking",
+      reqLevel: r.reqLevel, xp: r.xp, inputs: r.inputs,
+      outputItemId: r.outputItemId, outputQty: r.outputQty,
+      note: "Offering — use beside the Brindle plaza shrine",
     });
   }
   return out;

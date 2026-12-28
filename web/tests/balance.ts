@@ -21,7 +21,13 @@ import { canEnterZone, bossRecommendation } from "../src/progressionEngine";
 import {
   startQuest, completeQuest, canComplete, storyOnWave, chooseOption, STORY_QUESTS,
 } from "../src/storyEngine";
-import { COMBAT_NPCS, getXpForLevel } from "../src/data/gameConfig";
+import {
+  COMBAT_NPCS, getXpForLevel, SMITHING_RECIPES, OFFERING_RECIPES, TOOL_YIELD_BONUS,
+  COOKING_CONFIG, CRAFTING_RECIPES,
+} from "../src/data/gameConfig";
+import { ITEMS, getItem } from "../src/data/items";
+import { ZONES } from "../src/data/zones";
+import { isBossCodexId } from "../src/data/bossCodex";
 import {
   qualityOdds, qualityMultiplier, effectiveOdds, rollQuality,
   applyCraftToPity, pityGuaranteed, pityText, QUALITY_PITY_CRAFTS, QUALITY_SPAN,
@@ -306,6 +312,120 @@ for (const q of STORY_QUESTS) {
   check("guaranteed odds move plain into fine", boosted.plain === 0 && boosted.fine === 98 && boosted.masterwork === 2, `${boosted.plain}/${boosted.fine}/${boosted.masterwork}`);
   const guaranteedResults: GearQuality[] = [0, 0.3, 0.6, 0.97, 0.99].map(r => rollQuality(base, r, true));
   check("guaranteed craft never yields plain", guaranteedResults.every(q => q !== "plain"), guaranteedResults.join(","));
+}
+
+// ---- Slice 1 (PLAN.md): band 1–10 Brindle, Forge T1–T2, tools, offering ----
+{
+  const band = ["bramble_hare", "lantern_moth", "elite_brambleback", "boss_hearth_wisp"];
+  const newMobs = band.map(id => COMBAT_NPCS[id]);
+  check("all four Slice 1 Brindle mobs exist", newMobs.every(m => !!m));
+  check("band 1–10 mobs sit at combat 1–10",
+    newMobs.every(m => m.combatLevel >= 1 && m.combatLevel <= 10),
+    newMobs.map(m => `${m.name} ${m.combatLevel}`).join(", "));
+
+  const normal = newMobs.filter(m => m.id === "bramble_hare" || m.id === "lantern_moth");
+  check("normal band mobs hit softly (maxHit <= 2)", normal.every(m => m.maxHit <= 2),
+    normal.map(m => `${m.name} ${m.maxHit}`).join(", "));
+
+  const elite = COMBAT_NPCS.elite_brambleback;
+  const bandNormals = Object.values(COMBAT_NPCS).filter(m =>
+    m.combatLevel >= 1 && m.combatLevel <= 10 && !m.isBoss
+    && !m.id.startsWith("boss_") && !m.id.startsWith("elite_") && m.id !== "practice_dummy");
+  const maxNormalHp = Math.max(...bandNormals.map(m => m.hp));
+  check("elite HP is 30–60 and beat every normal in the band",
+    elite.hp >= 30 && elite.hp <= 60 && elite.hp > maxNormalHp,
+    `elite ${elite.hp} vs max normal ${maxNormalHp}`);
+  check("elite maxHit <= 4", elite.maxHit <= 4, `${elite.maxHit}`);
+
+  const wisp = COMBAT_NPCS.boss_hearth_wisp;
+  check("Hearth Wisp is a mini-boss: hp 45–80, maxHit <= 5",
+    wisp.hp >= 45 && wisp.hp <= 80 && wisp.maxHit <= 5, `hp ${wisp.hp}, maxHit ${wisp.maxHit}`);
+  check("Hearth Wisp is NOT a Boss Codex boss (summon-only)", !isBossCodexId("boss_hearth_wisp"));
+
+  const badDrops: string[] = [];
+  for (const m of newMobs) {
+    const ids = [...m.alwaysDrops, ...m.dropTable.map(d => d.itemId)];
+    if (ids.length === 0) badDrops.push(`${m.id}: no drops`);
+    for (const id of ids) if (!ITEMS[id]) badDrops.push(`${m.id}:${id}`);
+  }
+  check("every new Brindle mob has real drops", badDrops.length === 0, badDrops.join("; "));
+  check("lantern_moth always drops the offering trophy",
+    COMBAT_NPCS.lantern_moth.alwaysDrops.includes("lantern_moth_wing"));
+
+  // ---- Forge ladder: T1 Bronze (Smithing 5–10), T2 Iron (15–17) ----
+  const bronzeRecipes = SMITHING_RECIPES.filter(r => r.outputItemId.startsWith("bronze_"));
+  const ironRecipes = SMITHING_RECIPES.filter(r => r.outputItemId.startsWith("iron_"));
+  check("bronze T1 recipes sit at Smithing 5–10",
+    bronzeRecipes.length > 0 && bronzeRecipes.every(r => r.reqLevel >= 5 && r.reqLevel <= 10),
+    `${bronzeRecipes.length} recipes`);
+  check("iron T2 recipes sit at Smithing 15–17 (iron bar smelt level is 15)",
+    ironRecipes.length > 0 && ironRecipes.every(r => r.reqLevel >= 15 && r.reqLevel <= 17)
+    && Math.min(...ironRecipes.map(r => r.reqLevel)) === 15,
+    ironRecipes.map(r => `${r.name}@${r.reqLevel}`).join(", "));
+
+  const byOut = (id: string) => SMITHING_RECIPES.find(r => r.outputItemId === id);
+  const barCost = (r: typeof SMITHING_RECIPES[number], bar: string) =>
+    r.inputs.filter(i => i.itemId === bar).reduce((s, i) => s + i.qty, 0);
+  const t1Set = [byOut("bronze_sword"), byOut("bronze_platebody"), byOut("bronze_platelegs")];
+  const t1Bars = t1Set.reduce((s, r) => s + (r ? barCost(r, "bronze_bar") : 0), 0);
+  check("a full T1 bronze set (sword + body + legs) costs <= 8 bronze bars",
+    t1Set.every(r => !!r) && t1Bars >= 1 && t1Bars <= 8, `${t1Bars} bars`);
+  const t2Weapon = byOut("iron_scimitar");
+  check("the T2 iron weapon costs 2 iron bars",
+    !!t2Weapon && barCost(t2Weapon, "iron_bar") === 2, t2Weapon ? `${barCost(t2Weapon, "iron_bar")} bars` : "missing");
+  check("every smithing recipe gives 0 < xp <= 80",
+    SMITHING_RECIPES.every(r => r.xp > 0 && r.xp <= 80));
+
+  const badSmith = SMITHING_RECIPES.filter(r =>
+    !ITEMS[r.outputItemId] || r.inputs.some(i => !ITEMS[i.itemId]));
+  check("every smithing recipe uses real items", badSmith.length === 0, badSmith.map(r => r.id).join("; "));
+
+  const bronzeSword = getItem("bronze_sword");
+  const ironScim = getItem("iron_scimitar");
+  check("the T2 iron weapon out-hits the T1 bronze sword",
+    ironScim.attackBonus > bronzeSword.attackBonus && ironScim.strengthBonus > bronzeSword.strengthBonus,
+    `atk ${bronzeSword.attackBonus}->${ironScim.attackBonus}, str ${bronzeSword.strengthBonus}->${ironScim.strengthBonus}`);
+
+  // ---- Tools as gear ----
+  check("tool yield bonus is 5% bronze / 10% iron, printed on the item",
+    TOOL_YIELD_BONUS.bronze_pickaxe?.bonus === 0.05 && TOOL_YIELD_BONUS.iron_pickaxe?.bonus === 0.10
+    && TOOL_YIELD_BONUS.bronze_axe?.bonus === 0.05 && TOOL_YIELD_BONUS.iron_axe?.bonus === 0.10);
+  check("iron tools beat bronze tools on yield",
+    TOOL_YIELD_BONUS.iron_pickaxe.bonus > TOOL_YIELD_BONUS.bronze_pickaxe.bonus
+    && TOOL_YIELD_BONUS.iron_axe.bonus > TOOL_YIELD_BONUS.bronze_axe.bonus);
+  const toolItemsOk = ["bronze_pickaxe", "iron_pickaxe", "bronze_axe", "iron_axe"].every(id => {
+    const it = ITEMS[id];
+    const pct = Math.round(TOOL_YIELD_BONUS[id].bonus * 100);
+    return !!it && typeof it.examine === "string" && it.examine.includes(`+${pct}%`);
+  });
+  check("each tool prints its +yield % on the item card", toolItemsOk);
+  const rBronzeTool = SMITHING_RECIPES.find(r => r.outputItemId === "bronze_pickaxe");
+  const rIronTool = SMITHING_RECIPES.find(r => r.outputItemId === "iron_pickaxe");
+  check("iron tools need a higher Smithing level than bronze tools",
+    !!rBronzeTool && !!rIronTool && rIronTool.reqLevel > rBronzeTool.reqLevel);
+
+  // ---- Offering: 3 ingredients, each obtainable in band 1–10 Brindle ----
+  const offer = OFFERING_RECIPES.find(r => r.outputItemId === "hearth_wisp_offering");
+  const brindle = ZONES.brindle_mainland;
+  const hasEntity = (type: string) => brindle.entities.some(e => e.entityType === type);
+  const vesselRecipe = CRAFTING_RECIPES.find(r => r.outputItemId === "hearth_vessel");
+  check("offering recipe exists with 3 real inputs",
+    !!offer && offer.inputs.length === 3 && offer.inputs.every(i => !!ITEMS[i.itemId]),
+    offer ? offer.inputs.map(i => `${i.qty}x ${i.itemId}`).join(" + ") : "missing");
+  const offerIds = offer ? offer.inputs.map(i => i.itemId) : [];
+  check("offering needs a cooked meal, a moth wing and a vessel",
+    offerIds.includes("cooked_chicken") && offerIds.includes("lantern_moth_wing") && offerIds.includes("hearth_vessel"));
+  check("cooked chicken comes from a real cooking recipe",
+    !!COOKING_CONFIG.raw_chicken && COOKING_CONFIG.raw_chicken.cookedId === "cooked_chicken");
+  check("lantern_moth_wing drops in Brindle (moths stand in the zone)",
+    hasEntity("lantern_moth") && COMBAT_NPCS.lantern_moth.alwaysDrops.includes("lantern_moth_wing"));
+  check("hearth_vessel is crafted from oak logs, and Brindle has an oak tree",
+    !!vesselRecipe && vesselRecipe.inputs.some(i => i.itemId === "oak_logs") && hasEntity("oak_tree"));
+  check("offering grants positive XP", !!offer && offer.xp > 0, offer ? `${offer.xp} XP` : "");
+  check("Brindle band 1–10 now has copper, tin and willow nodes",
+    hasEntity("copper_rock") && hasEntity("tin_rock") && hasEntity("willow_tree"));
+
+  console.log("INFO  G1: the tutorial bronze dagger already meets T1; a bronze sword is 4 ore (2 copper + 2 tin) -> 2 bars -> Smithing 5, a few minutes at Brindle's north rocks.");
 }
 
 console.log(failures === 0 ? "\nBalance probe passed." : `\n${failures} balance check(s) failed.`);

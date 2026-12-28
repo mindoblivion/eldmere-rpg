@@ -16,6 +16,7 @@ import { phaseForTick, villagerAnchor } from "./townLife";
 import { getCottageBonuses, deriveStats } from "./characterStats";
 import { COMBAT_NPCS, RESOURCES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, PETS_DATABASE } from "./data/gameConfig";
 import { getItem } from "./data/items";
+import { toolYieldChance } from "./offerings";
 import { soundEngine } from "./audio";
 import { loadSettings } from "./settings";
 
@@ -780,6 +781,15 @@ function handleSkilling(state: GameState, target: WorldEntity) {
         addXp(player, resConfig.skillName, resConfig.xpAwarded);
         addChat(state, `You got some ${getItem(resConfig.rewardedItem).name}.`, "#4CAF50");
         soundEngine.playSkillSound(resConfig.skillName); // "Mining" / "Woodcutting" as configured
+        // Tools are gear: a crafted pickaxe/axe adds its printed bonus yield chance.
+        if (resConfig.skillName === "Mining" || resConfig.skillName === "Woodcutting") {
+          const bonus = toolYieldChance(player, resConfig.skillName);
+          if (bonus > 0 && Math.random() < bonus) {
+            if (addToInventory(player, resConfig.rewardedItem, 1)) {
+              addChat(state, `${resConfig.skillName === "Mining" ? "⛏️" : "🪓"} Bonus yield from your tool! (+1 ${getItem(resConfig.rewardedItem).name})`, "#FFD700");
+            }
+          }
+        }
 
         if (player.tutorialStep === 1 && resConfig.rewardedItem === "logs") {
           player.tutorialStep = 2;

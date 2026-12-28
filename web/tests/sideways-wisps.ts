@@ -26,7 +26,7 @@ import { LANTERN_SECRETS } from "../src/lantern";
 import { LANTERN_SHRINES } from "../src/shrines";
 import { GLOOM_SECRETS } from "../src/sideways";
 import { ZONES } from "../src/data/zones";
-import { CODEX_ENTRIES, journalViewModel } from "../src/storyEngine";
+import { CODEX_ENTRIES, journalViewModel, STORY_QUESTS } from "../src/storyEngine";
 import { CHANGELOG } from "../src/changelog";
 import {
   SIDEWAYS_IN_NOTES, SIDEWAYS_OUT_NOTES, WISP_READ_NOTES,
@@ -348,7 +348,7 @@ function stubCtx() {
   check("listing states the true shrine/secret/wisp counts",
     listing.includes("13 lantern shrines") && listing.includes("10 gloom secrets")
     && listing.includes(`${WISP_NOTES.length} authored wisp notes`)
-    && listing.includes("21 quests") && listing.includes("40 oath points"));
+    && listing.includes(`${STORY_QUESTS.length} quests`) && listing.includes("40 oath points"));
   check("listing/README/RC state the true codex count",
     listing.includes(`${CODEX_ENTRIES.length} lore codex entries`)
     && readme.includes(`${CODEX_ENTRIES.length} lore codex entries`)

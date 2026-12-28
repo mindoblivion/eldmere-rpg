@@ -449,10 +449,11 @@ check("every shop item exists", missingShopItems.length === 0, missingShopItems.
 // ---- Content guards: Acts 4-5, the codex, the clue tiles and the endgame.
 // These read the data the page renders, so a broken entry fails here first.
 
-// Story shape: 8 main chapters in five acts + 13 side quests (the
-// first-hour Toll-Taker arc included), 40 oath points in all (27 from
-// the main story), one top rank.
-check("story has 8 main + 13 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 21, `${STORY_QUESTS.length}`);
+// Story shape: 8 main chapters in five acts + 17 side quests (the
+// first-hour Toll-Taker arc + the four Slice 1 loop-teaching quests with
+// 0 Oath Points included), 40 oath points in all (27 from the main
+// story), one top rank.
+check("story has 8 main + 17 side quests", STORY_QUESTS.filter(q => q.main).length === 8 && STORY_QUESTS.length === 25, `${STORY_QUESTS.length}`);
 check("story quest ids are unique", new Set(STORY_QUESTS.map(q => q.id)).size === STORY_QUESTS.length);
 const storyActs = new Set(STORY_QUESTS.map(q => q.act));
 check("story covers acts 1 to 5", [1, 2, 3, 4, 5].every(a => storyActs.has(a)), [...storyActs].join(","));

@@ -784,6 +784,7 @@ export const THIEVING_TARGETS = [
 export const CRAFTING_RECIPES = [
   { id: "craft_tan_hide", name: "Tan Cowhide", skillName: "Crafting" as const, reqLevel: 1, xp: 25, emoji: "📜", inputs: [{ itemId: "cowhide", qty: 1 }], outputItemId: "leather", outputQty: 1 },
   { id: "craft_leather_gloves", name: "Leather Gloves", skillName: "Crafting" as const, reqLevel: 5, xp: 35, emoji: "🧤", inputs: [{ itemId: "leather", qty: 1 }], outputItemId: "leather_gloves", outputQty: 1 },
+  { id: "craft_hearth_vessel", name: "Hearth Vessel", skillName: "Crafting" as const, reqLevel: 1, xp: 20, emoji: "🏺", inputs: [{ itemId: "oak_logs", qty: 2 }], outputItemId: "hearth_vessel", outputQty: 1 },
   { id: "craft_spin_flax", name: "Spin Flax into Bowstring", skillName: "Crafting" as const, reqLevel: 10, xp: 30, emoji: "🧵", inputs: [{ itemId: "flax", qty: 1 }], outputItemId: "bow_string", outputQty: 1 },
   { id: "craft_leather_body", name: "Leather Body", skillName: "Crafting" as const, reqLevel: 14, xp: 70, emoji: "🥋", inputs: [{ itemId: "leather", qty: 2 }], outputItemId: "leather_body", outputQty: 1 },
   { id: "craft_green_body", name: "Green D'hide Body", skillName: "Crafting" as const, reqLevel: 63, xp: 186, emoji: "🥋", inputs: [{ itemId: "green_dragonhide", qty: 3 }], outputItemId: "green_dhide_body", outputQty: 1 },
@@ -841,3 +842,69 @@ export const HERBALISM_RECIPES = HERBLORE_RECIPES;
 
 
 
+
+// ---- Slice 1 (PLAN.md): band 1–10 Brindle outskirts, Forge T1–T2, offerings ----
+
+// Brindle band 1–10 families and the summonable Hearth Wisp mini-boss.
+// The wisp is NOT in the Boss Codex: it is a mini-boss called with an offering.
+COMBAT_NPCS.bramble_hare = {
+  id: "bramble_hare", name: "Bramble Hare", combatLevel: 3, hp: 6, attackSpeed: 4, maxHit: 1,
+  attackLevel: 2, strengthLevel: 2, defenceLevel: 1, defBonus: 0, rangedDefBonus: -2,
+  aggressive: false, aggroRange: 0, wanderRange: 3, respawnTicks: 20,
+  emoji: "🐇", examineText: "A quick hare that nests in the bramble.",
+  alwaysDrops: ["raw_beef"],
+  dropTable: [{ itemId: "bones", qtyMin: 1, qtyMax: 1, chance: 0.5 }, { itemId: "feathers", qtyMin: 1, qtyMax: 3, chance: 0.4 }],
+};
+COMBAT_NPCS.lantern_moth = {
+  id: "lantern_moth", name: "Lantern Moth", combatLevel: 5, hp: 8, attackSpeed: 3, maxHit: 2,
+  attackLevel: 4, strengthLevel: 4, defenceLevel: 3, defBonus: 0, magicDefBonus: -4,
+  aggressive: false, aggroRange: 0, wanderRange: 3, respawnTicks: 25,
+  emoji: "🦋", examineText: "A pale moth whose wings hold a little lantern light.",
+  alwaysDrops: ["lantern_moth_wing"],
+  dropTable: [{ itemId: "coins", qtyMin: 2, qtyMax: 8, chance: 0.6 }],
+};
+COMBAT_NPCS.elite_brambleback = {
+  id: "elite_brambleback", name: "Old Brambleback", combatLevel: 9, hp: 45, attackSpeed: 5, maxHit: 4,
+  attackLevel: 9, strengthLevel: 9, defenceLevel: 8, defBonus: 12, rangedDefBonus: 6, magicDefBonus: 0,
+  aggressive: false, aggroRange: 0, wanderRange: 2, respawnTicks: 120,
+  emoji: "🐗", examineText: "The old boar of the bramble. It winds up before it charges.",
+  alwaysDrops: ["brambleback_tusk", "raw_beef"],
+  dropTable: [{ itemId: "bones", qtyMin: 1, qtyMax: 1, chance: 0.75 }, { itemId: "bronze_bar", qtyMin: 1, qtyMax: 1, chance: 0.5 }, { itemId: "iron_bar", qtyMin: 1, qtyMax: 1, chance: 0.25 }],
+};
+COMBAT_NPCS.boss_hearth_wisp = {
+  id: "boss_hearth_wisp", name: "Hearth Wisp", combatLevel: 8, hp: 60, attackSpeed: 4, maxHit: 4,
+  attackLevel: 8, strengthLevel: 8, defenceLevel: 7, defBonus: 6, rangedDefBonus: 4, magicDefBonus: -6,
+  aggressive: true, aggroRange: 6, wanderRange: 0, respawnTicks: 0,
+  emoji: "🔥", examineText: "A summoned mini-boss of warm flame. Called by a Hearth Wisp Offering.",
+  alwaysDrops: ["hearth_wisp_trophy"],
+  dropTable: [],
+};
+
+/** Anvil recipes (T1 Bronze and T2 Iron). Smithing skill, bars from the furnace. */
+export const SMITHING_RECIPES = [
+  { id: "smith_bronze_sword", name: "Bronze sword", skillName: "Smithing" as const, reqLevel: 5, xp: 25, emoji: "🗡️", inputs: [{ itemId: "bronze_bar", qty: 2 }], outputItemId: "bronze_sword", outputQty: 1 },
+  { id: "smith_bronze_pickaxe", name: "Bronze pickaxe", skillName: "Smithing" as const, reqLevel: 8, xp: 30, emoji: "⛏️", inputs: [{ itemId: "bronze_bar", qty: 2 }, { itemId: "oak_logs", qty: 1 }], outputItemId: "bronze_pickaxe", outputQty: 1 },
+  { id: "smith_bronze_axe", name: "Bronze axe", skillName: "Smithing" as const, reqLevel: 8, xp: 30, emoji: "🪓", inputs: [{ itemId: "bronze_bar", qty: 2 }, { itemId: "oak_logs", qty: 1 }], outputItemId: "bronze_axe", outputQty: 1 },
+  { id: "smith_bronze_platebody", name: "Bronze platebody", skillName: "Smithing" as const, reqLevel: 10, xp: 40, emoji: "🛡️", inputs: [{ itemId: "bronze_bar", qty: 3 }], outputItemId: "bronze_platebody", outputQty: 1 },
+  { id: "smith_bronze_platelegs", name: "Bronze platelegs", skillName: "Smithing" as const, reqLevel: 10, xp: 35, emoji: "👖", inputs: [{ itemId: "bronze_bar", qty: 2 }], outputItemId: "bronze_platelegs", outputQty: 1 },
+  { id: "smith_iron_scimitar", name: "Iron scimitar", skillName: "Smithing" as const, reqLevel: 15, xp: 50, emoji: "⚔️", inputs: [{ itemId: "iron_bar", qty: 2 }], outputItemId: "iron_scimitar", outputQty: 1 },
+  { id: "smith_iron_pickaxe", name: "Iron pickaxe", skillName: "Smithing" as const, reqLevel: 17, xp: 55, emoji: "⛏️", inputs: [{ itemId: "iron_bar", qty: 2 }, { itemId: "oak_logs", qty: 1 }], outputItemId: "iron_pickaxe", outputQty: 1 },
+  { id: "smith_iron_axe", name: "Iron axe", skillName: "Smithing" as const, reqLevel: 17, xp: 55, emoji: "🪓", inputs: [{ itemId: "iron_bar", qty: 2 }, { itemId: "oak_logs", qty: 1 }], outputItemId: "iron_axe", outputQty: 1 },
+];
+
+/** Offering recipes (Hearth): a cooked meal + a gathered trophy + a crafted vessel. */
+export const OFFERING_RECIPES = [
+  {
+    id: "offer_hearth_wisp", name: "Hearth Wisp Offering", skillName: "Cooking" as const, reqLevel: 1, xp: 30, emoji: "🕯️",
+    inputs: [{ itemId: "cooked_chicken", qty: 1 }, { itemId: "lantern_moth_wing", qty: 1 }, { itemId: "hearth_vessel", qty: 1 }],
+    outputItemId: "hearth_wisp_offering", outputQty: 1,
+  },
+];
+
+/** Tools are gear: each crafted tool tier adds a printed chance of +1 bonus yield. */
+export const TOOL_YIELD_BONUS: Record<string, { skillName: "Mining" | "Woodcutting"; bonus: number }> = {
+  bronze_pickaxe: { skillName: "Mining", bonus: 0.05 },
+  iron_pickaxe: { skillName: "Mining", bonus: 0.10 },
+  bronze_axe: { skillName: "Woodcutting", bonus: 0.05 },
+  iron_axe: { skillName: "Woodcutting", bonus: 0.10 },
+};

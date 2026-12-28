@@ -90,11 +90,11 @@ register(item("golden_skull", "Sella's Oath Medallion", "The medallion Sella mus
 register(item("draconic_visage", "Cindercrest Visage", "A legendary dragon skeletal faceplate.", "LEGENDARY", 25000000, { iconEmoji: "🐲" }));
 
 // Tools
-register(item("bronze_axe", "Bronze axe", "A basic woodcutting axe.", "COMMON", 100, { slot: "WEAPON", attackBonus: 3, strengthBonus: 3, levelRequirement: 1, iconEmoji: "🪓" }));
-register(item("iron_axe", "Iron axe", "An iron woodcutting axe.", "COMMON", 500, { slot: "WEAPON", attackBonus: 5, strengthBonus: 4, levelRequirement: 1, iconEmoji: "🪓" }));
+register(item("bronze_axe", "Bronze axe", "A basic woodcutting axe. +5% chance of a bonus log per chop.", "COMMON", 100, { slot: "WEAPON", attackBonus: 3, strengthBonus: 3, levelRequirement: 1, iconEmoji: "🪓" }));
+register(item("iron_axe", "Iron axe", "An iron woodcutting axe. +10% chance of a bonus log per chop.", "COMMON", 500, { slot: "WEAPON", attackBonus: 5, strengthBonus: 4, levelRequirement: 1, iconEmoji: "🪓" }));
 register(item("steel_axe", "Steel axe", "A steel woodcutting axe.", "COMMON", 1200, { slot: "WEAPON", attackBonus: 9, strengthBonus: 7, levelRequirement: 5, skillRequirement: "Attack", iconEmoji: "🪓" }));
-register(item("bronze_pickaxe", "Bronze pickaxe", "A basic mining pickaxe.", "COMMON", 100, { slot: "WEAPON", attackBonus: 2, strengthBonus: 2, levelRequirement: 1, iconEmoji: "⛏️" }));
-register(item("iron_pickaxe", "Iron pickaxe", "An iron mining pickaxe.", "COMMON", 500, { slot: "WEAPON", attackBonus: 4, strengthBonus: 3, levelRequirement: 1, iconEmoji: "⛏️" }));
+register(item("bronze_pickaxe", "Bronze pickaxe", "A basic mining pickaxe. +5% chance of a bonus ore per gather.", "COMMON", 100, { slot: "WEAPON", attackBonus: 2, strengthBonus: 2, levelRequirement: 1, iconEmoji: "⛏️" }));
+register(item("iron_pickaxe", "Iron pickaxe", "An iron mining pickaxe. +10% chance of a bonus ore per gather.", "COMMON", 500, { slot: "WEAPON", attackBonus: 4, strengthBonus: 3, levelRequirement: 1, iconEmoji: "⛏️" }));
 register(item("steel_pickaxe", "Steel pickaxe", "A steel mining pickaxe.", "COMMON", 1200, { slot: "WEAPON", attackBonus: 8, strengthBonus: 6, levelRequirement: 5, skillRequirement: "Attack", iconEmoji: "⛏️" }));
 register(item("small_fishing_net", "Small Fishing Net", "A small net for catching shrimps.", "COMMON", 100, { iconEmoji: "🕸️" }));
 register(item("fly_fishing_rod", "Fly Fishing Rod", "A fishing rod for fly fishing.", "COMMON", 500, { iconEmoji: "🎣" }));
@@ -103,7 +103,7 @@ register(item("fly_fishing_rod", "Fly Fishing Rod", "A fishing rod for fly fishi
 register(item("bronze_dagger", "Bronze dagger", "A short bronze dagger.", "COMMON", 10, { slot: "WEAPON", attackBonus: 4, attackStab: 4, attackSlash: 2, strengthBonus: 3, attackSpeedTicks: 4, levelRequirement: 1, skillRequirement: "Attack", iconEmoji: "🗡️" }));
 register(item("bronze_sword", "Bronze sword", "A razor sharp bronze sword.", "COMMON", 26, { slot: "WEAPON", attackBonus: 6, attackStab: 5, attackSlash: 6, strengthBonus: 5, attackSpeedTicks: 4, levelRequirement: 1, skillRequirement: "Attack", iconEmoji: "🗡️" }));
 register(item("bronze_scimitar", "Bronze scimitar", "A vicious curved bronze sword.", "COMMON", 32, { slot: "WEAPON", attackBonus: 7, attackSlash: 7, attackStab: 1, strengthBonus: 6, attackSpeedTicks: 4, levelRequirement: 1, skillRequirement: "Attack", iconEmoji: "🗡️" }));
-register(item("iron_scimitar", "Iron scimitar", "A vicious curved iron sword.", "COMMON", 112, { slot: "WEAPON", attackBonus: 10, attackSlash: 10, attackStab: 2, strengthBonus: 9, attackSpeedTicks: 4, levelRequirement: 1, skillRequirement: "Attack", iconEmoji: "⚔️" }));
+register(item("iron_scimitar", "Iron scimitar", "A vicious curved iron sword. T2 Iron gear needs Combat 15.", "COMMON", 112, { slot: "WEAPON", attackBonus: 10, attackSlash: 10, attackStab: 2, strengthBonus: 9, attackSpeedTicks: 4, levelRequirement: 15, skillRequirement: "Attack", iconEmoji: "⚔️" }));
 register(item("steel_scimitar", "Steel scimitar", "A vicious curved steel sword.", "COMMON", 400, { slot: "WEAPON", attackBonus: 15, attackSlash: 15, attackStab: 3, strengthBonus: 14, attackSpeedTicks: 4, levelRequirement: 5, skillRequirement: "Attack", iconEmoji: "⚔️" }));
 register(item("iron_dagger", "Iron dagger", "A short iron dagger.", "COMMON", 35, { slot: "WEAPON", attackBonus: 7, attackStab: 7, attackSlash: 3, strengthBonus: 5, attackSpeedTicks: 4, levelRequirement: 1, skillRequirement: "Attack", iconEmoji: "🗡️" }));
 register(item("shortbow", "Shortbow", "A short wooden bow.", "COMMON", 50, { slot: "WEAPON", levelRequirement: 1, skillRequirement: "Ranged", attackRanged: 8, attackSpeedTicks: 4, iconEmoji: "🏹" }));
@@ -128,8 +128,8 @@ register(item("bronze_platebody", "Bronze platebody", "Provides good protection.
 register(item("bronze_platelegs", "Bronze platelegs", "These look pretty protective.", "COMMON", 80, { slot: "LEGS", defenceBonus: 8, defenceMelee: 8, levelRequirement: 1, iconEmoji: "👖" }));
 register(item("bronze_kiteshield", "Bronze kiteshield", "A large bronze shield.", "COMMON", 68, { slot: "SHIELD", defenceBonus: 6, defenceMelee: 6, levelRequirement: 1, iconEmoji: "🛡️" }));
 register(item("iron_full_helm", "Iron full helm", "A full iron helmet.", "COMMON", 150, { slot: "HEAD", defenceBonus: 7, defenceMelee: 7, levelRequirement: 1, iconEmoji: "🪖" }));
-register(item("iron_platebody", "Iron platebody", "Provides good protection.", "COMMON", 560, { slot: "BODY", defenceBonus: 21, defenceMelee: 21, levelRequirement: 1, iconEmoji: "🛡️" }));
-register(item("iron_platelegs", "Iron platelegs", "These look pretty protective.", "COMMON", 280, { slot: "LEGS", defenceBonus: 11, defenceMelee: 11, levelRequirement: 1, iconEmoji: "👖" }));
+register(item("iron_platebody", "Iron platebody", "Provides good protection. T2 Iron gear needs Defence 15.", "COMMON", 560, { slot: "BODY", defenceBonus: 21, defenceMelee: 21, levelRequirement: 15, iconEmoji: "🛡️" }));
+register(item("iron_platelegs", "Iron platelegs", "These look pretty protective. T2 Iron gear needs Defence 15.", "COMMON", 280, { slot: "LEGS", defenceBonus: 11, defenceMelee: 11, levelRequirement: 15, iconEmoji: "👖" }));
 register(item("iron_kiteshield", "Iron kiteshield", "A large iron shield.", "COMMON", 238, { slot: "SHIELD", defenceBonus: 9, defenceMelee: 9, levelRequirement: 1, iconEmoji: "🛡️" }));
 register(item("steel_full_helm", "Steel full helm", "A full steel helmet.", "COMMON", 480, { slot: "HEAD", defenceBonus: 11, defenceMelee: 11, levelRequirement: 5, iconEmoji: "🪖" }));
 register(item("steel_platebody", "Steel platebody", "Provides excellent protection.", "COMMON", 1400, { slot: "BODY", defenceBonus: 32, defenceMelee: 32, levelRequirement: 5, iconEmoji: "🛡️" }));
@@ -422,3 +422,10 @@ export function getItem(id: string): ItemDefinition {
     iconEmoji: "📦",
   };
 }
+
+// ---- Slice 1 (PLAN.md): band 1–10 Brindle outskirts, offerings, tools ----
+register(item("lantern_moth_wing", "Lantern Moth Wing", "A soft wing that glows faintly. Used in a Hearth Wisp offering.", "COMMON", 25, { isStackable: true, iconEmoji: "🦋" }));
+register(item("brambleback_tusk", "Brambleback Tusk", "A curved tusk from Old Brambleback. Brindle smiths prize them.", "UNCOMMON", 120, { isStackable: true, iconEmoji: "🦷" }));
+register(item("hearth_vessel", "Hearth Vessel", "A small oak vessel for an offering. Fill it with a cooked meal and a trophy.", "COMMON", 20, { isStackable: true, iconEmoji: "🏺" }));
+register(item("hearth_wisp_offering", "Hearth Wisp Offering", "A meal, a moth wing and a vessel. Use it at the Brindle shrine to call the Hearth Wisp.", "UNCOMMON", 60, { isStackable: true, iconEmoji: "🕯️" }));
+register(item("hearth_wisp_trophy", "Hearth Wisp Ember", "The warm ember left by a summoned Hearth Wisp. Proof you called it and won.", "RARE", 500, { isStackable: true, iconEmoji: "🔥" }));

@@ -9,7 +9,8 @@ import {
   relightShrine, restAtShrine, travelToShrine, setRespawnShrine, shrineBlocker,
   abandonRun, chooseBossRemnant, setRemnantAttuned, claimLedgerPerk, ledgerSnapshot,
   swearSecondOath, startExpeditionRun, spendGloomSight, autoFillCottageMuseum, setSigilArt,
-  restAtHearth, setCottageDisplay, xpGrantFor, formatXpGrant
+  restAtHearth, setCottageDisplay, xpGrantFor, formatXpGrant,
+  craftSmithingRecipe, craftOffering, useOfferingAtShrine
 } from "./engine";
 import { SIGIL_ARTS, SIGIL_ARTS_RULES_TEXT, defaultSigilArts, sigilArtById, sigilArtForBoss } from "./sigilArts";
 import { defaultDeepening, DEEPENING_RULES_TEXT, deepeningSummaryLines, remnantChoiceLines, remnantsForBoss, remnantById, expeditionKeyLines, EXPEDITIONS, type ExpeditionId } from "./deepening";
@@ -20,6 +21,8 @@ import { defaultHearthState, hearthView, hearthGreeting, displayableIds, display
 import { getCottageBonuses } from "./characterStats";
 import { craftingLedgerViewModel } from "./loops";
 import { dropTables } from "./dropTables";
+import { SMITHING_RECIPES, OFFERING_RECIPES } from "./data/gameConfig";
+import { OFFERINGS, OFFERING_RULES, canSummonCheck, offeringSummary } from "./offerings";
 import { bossRecommendation } from "./progressionEngine";
 import { ZONES } from "./data/zones";
 import { AppearanceModal } from "./components/AppearanceModal";
@@ -980,8 +983,13 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
               <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 8px" }}>
                 {t("Three loops: Forge (bars and weapons), Grove (logs, leather and cloth) and Hearth (food and potions). Owned counts include your pack and your bank. Locked recipes stay listed greyed with the level that opens them. Ingredient sources come from the real map, shops and drop tables.")}
               </div>
+              <div role="navigation" aria-label={t("Jump to Crafting Ledger section")} style={{ position: "sticky", top: -8, zIndex: 2, display: "flex", gap: 4, flexWrap: "wrap", margin: "0 -8px 8px", padding: "4px 8px", background: PANEL_BACKGROUND, borderBottom: "1px solid #2E483B" }}>
+                {([["works-loop-forge", "🔨 Forge"], ["works-loop-grove", "🌲 Grove"], ["works-loop-hearth", "🔥 Hearth"], ["works-offerings", "🕯️ Offerings"]] as const).map(([id, label]) => (
+                  <button key={id} onClick={() => document.getElementById(id)?.scrollIntoView({ block: "start" })} style={{ ...tabBtn, color: "#ECD3A0", fontWeight: "bold" }}>{t(label)}</button>
+                ))}
+              </div>
               {ledger.loops.map(loop => (
-                <div key={loop.id} style={{ marginBottom: 10 }}>
+                <div key={loop.id} id={`works-loop-${loop.id}`} style={{ marginBottom: 10, scrollMarginTop: 54 }}>
                   <div style={{ color: "#FFF", fontSize: 12, fontWeight: "bold", margin: "6px 0 2px" }}>🔨 {loop.name}</div>
                   <div style={{ color: "#AAA", fontSize: 9.5, marginBottom: 4, lineHeight: 1.4 }}>{loop.blurb}</div>
                   {loop.skills.map(sk => (
@@ -1019,6 +1027,12 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                       {r.locked && (
                         <div style={{ color: "#E0A458", fontSize: 9, lineHeight: 1.45 }}>🔒 {t("Unlocks at")} {r.skillName} {r.reqLevel} ({t("you are at")} {r.currentLevel})</div>
                       )}
+                      {!r.locked && SMITHING_RECIPES.some(x => x.id === r.id) && (
+                        <button onClick={() => { craftSmithingRecipe(state, r.id); forceUpdate(); }} style={{ marginTop: 4, background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 10px", minHeight: 36, borderRadius: 3, cursor: "pointer" }}>⚒️ {t("Smith")}</button>
+                      )}
+                      {!r.locked && OFFERING_RECIPES.some(x => x.id === r.id) && (
+                        <button onClick={() => { craftOffering(state, r.id); forceUpdate(); }} style={{ marginTop: 4, background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 10px", minHeight: 36, borderRadius: 3, cursor: "pointer" }}>🕯️ {t("Craft offering")}</button>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1046,6 +1060,22 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                   )}
                 </div>
               ))}
+              <div id="works-offerings" style={{ scrollMarginTop: 54 }}>
+              <div style={{ color: "#E0A458", fontSize: 11, fontWeight: "bold", margin: "12px 0 6px" }}>🕯️ {t("Offerings")}</div>
+              <div style={{ color: "#9DB8A6", fontSize: 9.5, lineHeight: 1.45, margin: "0 0 7px" }}>{OFFERING_RULES}</div>
+              {OFFERINGS.map(def => {
+                const check = canSummonCheck(state, def.id);
+                return (
+                  <div key={def.id} style={cardStyle}>
+                    <div style={{ color: "#FFF", fontSize: 10.5, fontWeight: "bold" }}>🔥 {def.name}</div>
+                    <div style={{ color: "#AAA", fontSize: 9.5, lineHeight: 1.45 }}>{def.blurb}</div>
+                    <div style={{ color: "#ECD3A0", fontSize: 9.5, lineHeight: 1.45 }}>{offeringSummary(state)}</div>
+                    <div style={{ color: check.ok ? "#8FBC6A" : "#E0A458", fontSize: 9.5, lineHeight: 1.45 }}>{check.reason}</div>
+                    <button disabled={!check.ok} onClick={() => { useOfferingAtShrine(state, def.id); forceUpdate(); }} style={{ marginTop: 5, background: "#263B30", border: "1px solid #7D9684", color: check.ok ? "#E0A458" : "#666", fontSize: 10, fontWeight: "bold", padding: "5px 12px", minHeight: 36, borderRadius: 3, cursor: check.ok ? "pointer" : "not-allowed", opacity: check.ok ? 1 : 0.6 }}>🔥 {t("Call the Hearth Wisp")}</button>
+                  </div>
+                );
+              })}
+              </div>
             </>);
           })()}
           {tab === "factions" && (

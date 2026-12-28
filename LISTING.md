@@ -8,7 +8,7 @@ Create your hero — Warrior, Ranger, or Wizard — and train on friendly Starte
 Isle, then set out into the kingdom of Eldmere, where the lanterns are going
 out and the dead are restless.
 
-• A five-act story: eight story quests and thirteen side quests (21 quests in
+• A five-act story: eight story quests and seventeen side quests (25 quests in
   all) from a cold kitchen hearth in Brindle
   to the Ninth Oath at the broken halls of the Emberwilds, with one real branch
   that sets your standing with three factions and changes the closing scene of
@@ -41,6 +41,16 @@ out and the dead are restless.
   graded clears, 26 boss remnants to choose and attune, Lantern Ledgers
   (7 region diaries, 109 tasks), Iron/Ashen oath modes for new heroes,
   and the Second Oath (new-game-plus) after the story
+• Brindle's band 1–10 outskirts: bramble hares, lantern moths and the elite
+  Old Brambleback, with copper, tin, oak and willow to gather; forge Bronze
+  (T1) and Iron (T2) gear and tools at the anvil (tools carry a printed
+  bonus-yield chance); and four loop-teaching side quests (0 Oath Points)
+  walk a new hero through fight and loot, Ore and Oak, a first forged blade
+  and the Offering rite
+• Offerings: craft a Hearth Wisp Offering from a cooked meal, a lantern moth
+  wing and an oak vessel, use it at Brindle's shrine to summon the Hearth
+  Wisp mini-boss (a summonable mini-boss, not a Boss Codex boss), and win
+  its ember
 • Step sideways into the Gloom with your lantern lit: the same places
   drained of colour, stronger and richer creatures, 10 gloom secrets
   behind shadow stones, and Hollow Echo hunters if you stay too long.
@@ -48,8 +58,8 @@ out and the dead are restless.
   secrets, bosses and gloom gates — most hint true, a few giggling
   tricksters may mislead
 
-The world: 16 regions, 293 items, 24 skills + 3 oath skills, 8 story quests + 13 side quests
-(21 quests, 40 oath points in all), 7 bounties, 8 pets, 13 Boss Codex bosses,
+The world: 16 regions, 298 items, 24 skills + 3 oath skills, 8 story quests + 17 side quests
+(25 quests, 40 oath points in all), 7 bounties, 8 pets, 13 Boss Codex bosses,
 13 lantern shrines, 10 gloom secrets, 37 wisp notes, 28 lore codex entries,
 26 boss remnants, 6 Sigil Arts, 7 lantern ledgers (109 tasks) and expedition keys to Depth 10.
 

@@ -48,3 +48,30 @@
 ## One thing blocking a Play Store release
 - The Works tab is type-checked only; nobody has looked at it on a 640x360
   landscape screen yet, and the tab row now holds 8 tabs.
+
+## Wave P2 — Slice 1 systems (2026-12-28)
+
+- New `web/src/offerings.ts` (pure): `OFFERINGS` (hearth_wisp at shrine_brindle,
+  coords from LANTERN_SHRINES), `OFFERING_RANGE = 3`, `OFFERING_RULES`,
+  `OfferingState` + `defaultOfferingState` / `sanitizeOfferingState`
+  (tolerant; unknown keys ride through, dangerous keys dropped),
+  `toolYieldChance`, `canSummonCheck` (accepts GameState or a small actor),
+  `recordSummon` / `recordDefeat`, `offeringSummary`.
+- `web/src/engine.ts`: add-only `player.offering` field (save, load, initial
+  state, `ensureStoryState` sanitizer, KNOWN_SAVE_FIELDS). New
+  `craftSmithingRecipe` (SMITHING_RECIPES, needs Hammer + level),
+  `craftOffering` (OFFERING_RECIPES), `useOfferingAtShrine` (consumes one
+  offering, clears any earlier summon, spawns `boss_hearth_wisp` at a free tile
+  beside the shrine). `handleNpcDeath` records the wisp defeat and sets
+  respawnTicks 999999 so a summon never respawns.
+- `web/src/tick.ts`: gather rolls now add the printed tool bonus yield
+  (bronze 5% / iron 10%) from TOOL_YIELD_BONUS, with a chat line. Tutorial and
+  anvil bronze-dagger flow unchanged.
+- `web/src/loops.ts`: Forge loop gains SMITHING_RECIPES cards (anvil + tool
+  bonus printed in the note); Hearth loop gains OFFERING_RECIPES cards.
+- `web/src/Dialogs.tsx` Works tab: Smith / Craft offering buttons on the new
+  cards, plus an Offerings panel with rules, status and the "Call the Hearth
+  Wisp" button (disabled with the truthful reason when not allowed).
+- Probed headless: craft offering -> check ok near shrine -> summon spawns
+  wisp (60 HP, no respawn) and consumes the offering; far from shrine reports
+  the real reason. `npx tsc --noEmit` clean.

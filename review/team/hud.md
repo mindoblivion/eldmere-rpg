@@ -62,3 +62,33 @@
 ## One thing blocking a Play Store release
 - Unchanged: daylight contrast and thumb reach on a real mid-range Android
   phone, now also for the new Works tab at 640x360.
+
+## Wave P2 (Slice 1) — 2026-12-28
+
+Checked the shipped landscape shapes in the live browser (dev server 3003,
+same origin save; Smithing 15 injected through an init script so the Smith
+buttons show).
+
+Measured at **640x360** (Works tab open in Brindle):
+- Dialog 440x317 at x=100, y=22; bottom 338 of 360. No page or scroller
+  horizontal overflow (scroller 426/426, doc 640).
+- Journal tab row: 8 tabs, 2 rows of 104 px, no tab cut, no tab text clipped.
+- No text under 9 px, no clipped text elements, no dialog button under 32 px.
+- 6 "⚒️ Smith" buttons (64x36, 9.5 px), 1 "🕯️ Craft offering" (98x36),
+  1 "🔥 Call the Hearth Wisp" (140x36, 10 px). All inside the scroller
+  (right 260 of 538), none cut off. Offerings panel prints rules + summary.
+- Quests tab: all 4 new Town Guard quests present, 25 total; no clipped
+  titles, no tiny text, no horizontal overflow.
+
+Measured at **860x400**: dialog 440x352 at x=210, y=24; tab row clean; no
+tiny/clipped/overflow/small buttons. HUD is in `short` mode at both sizes,
+so Works is reached from the More drawer (44 px row) and the quick-row
+Works button only shows on taller screens (unchanged).
+
+Note (Dialogs owner, not edited): the Works scroll body is 9,285 px tall
+at 640x360 inside a 144 px viewport (179 px at 860x400). Nothing clips, but
+it is a long scroll to reach Offerings; a loop jump row (Forge/Grove/Hearth/
+Offerings) would help on a phone.
+
+Changed in Hud.tsx: Works tooltip now also mentions bronze/iron forge gear
+and shrine offerings. No other HUD or Chatbox change was needed.

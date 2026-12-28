@@ -277,3 +277,36 @@ the game itself never hands out. Close them in Slice 1, do not hide them:
   crop, shop stock or drop table gives it.
 The test allowlists exactly these three ingredient rows, so any new
 "No known source" ingredient fails the run.
+
+## Wave P2 — Slice 1 status (2026-12-28)
+
+Done locally, release gate green on commit ee0fd60 + working tree:
+- **Band 1–10 Brindle outskirts**: Bramble Hare, Lantern Moth, Old Brambleback
+  (elite), Hearth Wisp (summon-only mini-boss, not Boss Codex), plus copper
+  and tin rocks and a willow tree in Brindle. Canvas draws all four new
+  foes procedurally (glow on moth/wisp, elite scale, name labels).
+- **Forge loop to T2**: 8 anvil recipes (`SMITHING_RECIPES`), Bronze T1 at
+  Smithing 5–10 and Iron T2 at 15–17, Bronze Sword kept by Q3. Iron T2
+  gear (scimitar, platebody, platelegs) now needs Defence/Attack 15.
+- **Tools as gear**: Bronze/Iron pickaxe and axe are craftable; +5% / +10%
+  bonus yield rolls in `tick.ts` and prints on the item card.
+- **Q1–Q4**: A Lantern for the Road, Ore and Oak, Your First Blade, The
+  Offering (Town Guard, side class, 0 Oath Points → total stays 40).
+  Counts now 25 quests (8 story + 17 side), 298 items. README, LISTING and
+  the promo caption are updated.
+- **Offering summon**: `web/src/offerings.ts` + engine hooks. Craft a Hearth
+  Wisp Offering (cooked chicken + lantern moth wing + oak vessel), stand
+  within 3 tiles of Brindle's shrine, call the wisp; it never respawns and
+  always drops the Hearth Wisp Ember. Add-only `player.offering` save field
+  with sanitizer and round-trip tests.
+- **Tests**: `test:slice1` (69 checks) joined `test:all`; `test:works-data`
+  updated (Forge 12, Grove 16, Hearth 17 cards); balance probe 128 checks;
+  release test green. Gate: art, typecheck, build, test:all, test:perf pass.
+
+Open notes for later slices:
+- Promo PNGs were not regenerated (the generator needs PIL, absent here).
+- Works scroll body is very long at 640x360 (~9,285 px); DONE 2026-12-28: sticky
+  Forge / Grove / Hearth / Offerings jump row added at the top of the Works tab
+  (4 buttons, 44 px tall, tab button style; checked at 640x360).
+- Real device verdict and genuine screenshots stay Walter's gates.
+- Slice 1 changes are committed on branch freebuff/a75bbdaba95340a2b1f104c2.

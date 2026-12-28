@@ -25,7 +25,7 @@ import {
 } from "../src/engine";
 import {
   SMELTING_CONFIG, COOKING_CONFIG, CRAFTING_RECIPES, FLETCHING_RECIPES,
-  HERBLORE_RECIPES, SKILLS, getXpForLevel,
+  HERBLORE_RECIPES, SMITHING_RECIPES, OFFERING_RECIPES, SKILLS, getXpForLevel,
 } from "../src/data/gameConfig";
 import { ITEMS, getItem } from "../src/data/items";
 import { ZONES } from "../src/data/zones";
@@ -72,15 +72,18 @@ const loopIds = lowVm.loops.map(l => l.id);
 check("three loops in plan order: forge, grove, hearth",
   loopIds.join(",") === "forge,grove,hearth", loopIds.join(","));
 
-const expectedForge = SMELTING_CONFIG.length + 1; // + the anvil Bronze dagger
+// Slice 1: + SMITHING_RECIPES (T1 Bronze / T2 Iron anvil cards) and
+// + OFFERING_RECIPES (Hearth Wisp Offering). Grove picks up the extra
+// CRAFTING_RECIPES entry (Hearth Vessel) automatically.
+const expectedForge = SMELTING_CONFIG.length + 1 + SMITHING_RECIPES.length; // + the anvil Bronze dagger
 const expectedGrove = CRAFTING_RECIPES.length + FLETCHING_RECIPES.length + WORKBENCH_PLANK_RECIPES.length;
-const expectedHearth = Object.keys(COOKING_CONFIG).length + HERBLORE_RECIPES.length;
+const expectedHearth = Object.keys(COOKING_CONFIG).length + HERBLORE_RECIPES.length + OFFERING_RECIPES.length;
 const counts = Object.fromEntries(lowVm.loops.map(l => [l.id, l.recipes.length]));
-check("forge cards = smelts + anvil dagger",
+check("forge cards = smelts + anvil dagger + smithing recipes",
   counts.forge === expectedForge, `${counts.forge} of ${expectedForge}`);
 check("grove cards = crafting + fletching + workbench planks",
   counts.grove === expectedGrove, `${counts.grove} of ${expectedGrove}`);
-check("hearth cards = cooking + herblore",
+check("hearth cards = cooking + herblore + offerings",
   counts.hearth === expectedHearth, `${counts.hearth} of ${expectedHearth}`);
 
 const allCards = lowVm.loops.flatMap(l => l.recipes);
@@ -155,16 +158,15 @@ check("every gather/farm source names a real zone", badSources.length === 0,
   badSources.slice(0, 8).join("; "));
 check("zone sources were actually checked", gatherChecks > 0 && dropChecks >= 0,
   `${gatherChecks} gather/farm zone names`);
-// Two items are real data gaps in the game itself (no zone node, shop, crop
-// or drop gives them). The card must say "No known source" rather than make
-// one up, so these exact gaps are allowed; a new unexplained gap fails.
+// One item is a real data gap in the game itself (no zone node, shop, crop
+// or drop gives it). The card must say "No known source" rather than make
+// one up, so this exact gap is allowed; a new unexplained gap fails.
+// Slice 1 closed the Willow Logs gap (Brindle now holds a willow tree).
 const KNOWN_SOURCE_GAPS = [
-  "fletch_willow_shafts:willow_logs",
-  "saw_plank_teak:willow_logs",
   "brew_super_strength:limpwurt_root",
 ];
 const unexplained = unknownSources.filter(u => !KNOWN_SOURCE_GAPS.includes(u));
-check("every ingredient names a real source (only the 2 known game data gaps have none)",
+check("every ingredient names a real source (only the 1 known game data gap has none)",
   unexplained.length === 0,
   unexplained.length ? unexplained.slice(0, 8).join("; ") : `${unknownSources.length} known gaps`);
 const carve = recipe(lowVm, "fletch_yew_shortbow").inputs.find(i => i.itemId === "unstrung_yew_bow");
@@ -177,8 +179,11 @@ check("copper ore source names a real Starter Isle gather",
   !!copper && /^Gather in /.test(copper.source) && copper.source.includes("Starter Isle"),
   copper?.source ?? "missing");
 const bronzeBar = recipe(lowVm, "forge_bronze_dagger").inputs.find(i => i.itemId === "bronze_bar");
-check("bronze bar source points at its smelt recipe",
-  !!bronzeBar && /^Made with (Smelt Bronze bar|Bronze bar)/.test(bronzeBar.source),
+// Slice 1: Old Brambleback drops a bronze bar, so the card prints that drop
+// first; the smelt recipe is the fallback source. Both are truthful.
+check("bronze bar source names a real source (Brambleback drop or its smelt recipe)",
+  !!bronzeBar && (/^Dropped by Old Brambleback in Brindle/.test(bronzeBar.source)
+    || /^Made with (Smelt Bronze bar|Bronze bar)/.test(bronzeBar.source)),
   bronzeBar?.source ?? "missing");
 
 // ---- 4. Owned / needed from inventory + bank, and lock state ----

@@ -9,7 +9,7 @@ import { bossCodexEntry, isBossCodexId } from "./data/bossCodex";
 import {
   COMBAT_NPCS, SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
   RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
-  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
+  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, SMITHING_RECIPES, OFFERING_RECIPES, getLevelForXp, getXpForLevel
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
@@ -53,9 +53,11 @@ export type { OathModesState } from "./oathModes";
 import { defaultLedgerState, sanitizeLedgerState, recordLedgerDeed, recordLedgerVisit, claimLedgerTier, ledgerViewModel, completedLedgerTaskIds, LEDGER_TIER_LABEL, type LedgerState, type LedgerDeed, type LedgerTierId } from "./ledgers";
 import { defaultDimmingState, sanitizeDimmingState, applyDimmingDeed, earnSight, spendSight, type DimmingState } from "./dimming";
 import { defaultHearthState, sanitizeHearthState, autoFillDisplay, setDisplaySlot, cottageComfort, type HearthState, type DisplayKind } from "./hearth";
+import { defaultOfferingState, sanitizeOfferingState, OFFERINGS, canSummonCheck, recordSummon, recordDefeat, type OfferingState, type OfferingId } from "./offerings";
 import { defaultSigilArts, sanitizeSigilArts, sigilArtById, sigilArtForBoss, sigilArtForQuest, artMaxHit, ART_WEAPON_ACC_CAP, ART_SPELL_ACC_CAP, ART_TICK_SECONDS, type SigilArtDef, type SigilArtsState } from "./sigilArts";
 export type { SigilArtDef, SigilArtsState } from "./sigilArts";
 export type { DimmingState } from "./dimming"; export type { HearthState } from "./hearth";
+export type { OfferingState } from "./offerings";
 export type { LedgerState } from "./ledgers";
 import {
   SAVE_VERSION, isAutosaveSuspended, quarantineCorruptSave, resumeAutosave,
@@ -207,6 +209,8 @@ export interface PlayerState {
   ledgers?: LedgerState;
   dimming?: DimmingState;
   hearth?: HearthState;
+  /** Offerings summoned/defeated (add-only; sanitized by sanitizeOfferingState). */
+  offering?: OfferingState;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
 }
 
@@ -393,7 +397,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
   "dailyOathObjectiveOn", "dailyOathObjectiveProgress", "dailyOathObjectiveClaimedOn",
   "dailyOathTalkedTo", "dailyOathObjectiveId",
-  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers", "dimming", "hearth", "sigilArts",
+  "townErrandsDone", "lantern", "sideways", "oathFlaskCharges", "difficulty", "deepening", "oathModes", "ledgers", "dimming", "hearth", "sigilArts", "offering",
   // Legacy fields consumed by migration; never resurrect them.
   "quests", "embermawQuest",
 ]);
@@ -494,6 +498,7 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       dimming: state.player.dimming ?? defaultDimmingState(),
       hearth: state.player.hearth ?? defaultHearthState(),
       sigilArts: state.player.sigilArts ?? defaultSigilArts(),
+      offering: state.player.offering ?? defaultOfferingState(),
     };
     const ok = writeSaveText(JSON.stringify(saveData), now);
     if (!ok) warnSaveFailed(state, now);
@@ -934,6 +939,7 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.ledgers = sanitizeLedgerState(p.ledgers);
   p.dimming = sanitizeDimmingState(p.dimming);
   p.hearth = sanitizeHearthState(p.hearth, p);
+  p.offering = sanitizeOfferingState(p.offering);
   p.difficulty = clampDifficultyForMode(p.oathModes.mode, difficultyFor(p.difficulty).id) as DifficultyId;
   p.oathFlaskCharges = int(p.oathFlaskCharges, flaskMaxFor(p.defeatedBosses.length), 0, flaskMaxFor(p.defeatedBosses.length));
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
@@ -1319,6 +1325,7 @@ export function createInitialState(): GameState {
     ledgers: saved?.ledgers ?? defaultLedgerState(),
     dimming: saved?.dimming ?? defaultDimmingState(),
     hearth: saved?.hearth ?? defaultHearthState(),
+    offering: saved?.offering ?? defaultOfferingState(),
     bounties: saved?.bounties ?? {},
     storyTrackedQuestId: saved?.storyTrackedQuestId ?? null,
     dailyBlessingOn: saved?.dailyBlessingOn ?? undefined,
@@ -3470,6 +3477,13 @@ function handleNpcDeath(state: GameState, npc: WorldEntity) {
   const config = COMBAT_NPCS[npc.npcId ?? npc.type];
   if (!config) return;
   addChat(state, `🏆 ${npc.name} has been defeated!`, "#4CAF50");
+  if (npc.type === "boss_hearth_wisp") {
+    // Summoned mini-boss (not a Boss Codex boss): record the defeat and make
+    // sure the entity never respawns on its own.
+    state.player.offering = recordDefeat(state.player.offering, "hearth_wisp");
+    npc.respawnTicks = 999999;
+    addChat(state, "🔥 The Hearth Wisp fades. The Hearth Wisp Ember is yours — guaranteed on every defeat.", "#FFD700");
+  }
   recordBossDefeat(state, npc.type);
   { const rem=onBossDefeated(ensureDeepening(state),npc.type); state.player.deepening=rem.state;
     if(rem.outcome==="choice-pending") addChat(state,`🪨 ${bossCodexEntry(npc.type)?.name??npc.name} leaves two remnants — choose 1 of 2 in Journal → Deepening first — only then does defeating it again earn the other (a rematch before choosing earns nothing).`,"#FFD700");
@@ -5525,3 +5539,143 @@ export function restAtHearth(state: GameState): boolean {
 }
 
 export function noteQuestDimming(state: GameState): void { state.player.dimming = applyDimmingDeed(state.player.dimming ?? defaultDimmingState(), state.zoneId, "quest_complete").state; }
+
+
+// ---- Slice 1 (PLAN.md): Forge smithing, offerings, summoned mini-boss -----
+
+/** Anvil recipes from SMITHING_RECIPES (T1 Bronze, T2 Iron). Needs a Hammer. */
+export function craftSmithingRecipe(state: GameState, recipeId: string): boolean {
+  const player = state.player;
+  const recipe = SMITHING_RECIPES.find(r => r.id === recipeId);
+  if (!recipe) return false;
+  if (countItem(player, "hammer") < 1) {
+    addChat(state, "You need a Hammer to smith items.", "#FF4444");
+    return false;
+  }
+  const skill = recipe.skillName.toLowerCase();
+  if (getSkillLevel(player, skill) < recipe.reqLevel) {
+    addChat(state, `You need level ${recipe.reqLevel} ${recipe.skillName} to make ${recipe.name}.`, "#FF4444");
+    return false;
+  }
+  for (const input of recipe.inputs) {
+    if (countItem(player, input.itemId) < input.qty) {
+      addChat(state, `You need ${input.qty}x ${getItem(input.itemId).name} to make ${recipe.name}.`, "#FF4444");
+      return false;
+    }
+  }
+  for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
+  if (!addToInventory(player, recipe.outputItemId, recipe.outputQty))
+    player.bank[recipe.outputItemId] = (player.bank[recipe.outputItemId] ?? 0) + recipe.outputQty;
+  const grantedXp = addXp(player, skill, recipe.xp);
+  soundEngine.playSkillSound(recipe.skillName);
+  addChat(state, `${recipe.emoji} You hammer out a ${recipe.name}. (+${formatXpGrant(grantedXp)} ${recipe.skillName} XP)`, "#00FF80");
+  return true;
+}
+
+/** Offering recipes from OFFERING_RECIPES: cooked meal + trophy + vessel. */
+export function craftOffering(state: GameState, recipeId: string): boolean {
+  const player = state.player;
+  const recipe = OFFERING_RECIPES.find(r => r.id === recipeId);
+  if (!recipe) return false;
+  const skill = recipe.skillName.toLowerCase();
+  if (getSkillLevel(player, skill) < recipe.reqLevel) {
+    addChat(state, `You need level ${recipe.reqLevel} ${recipe.skillName} to make ${recipe.name}.`, "#FF4444");
+    return false;
+  }
+  for (const input of recipe.inputs) {
+    if (countItem(player, input.itemId) < input.qty) {
+      addChat(state, `You need ${input.qty}x ${getItem(input.itemId).name} for a ${recipe.name}.`, "#FF4444");
+      return false;
+    }
+  }
+  for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
+  if (!addToInventory(player, recipe.outputItemId, recipe.outputQty))
+    player.bank[recipe.outputItemId] = (player.bank[recipe.outputItemId] ?? 0) + recipe.outputQty;
+  const grantedXp = addXp(player, skill, recipe.xp);
+  soundEngine.playSkillSound(recipe.skillName);
+  addChat(state, `${recipe.emoji} You set a ${recipe.name} in its vessel. Use it at the Brindle shrine. (+${formatXpGrant(grantedXp)} ${recipe.skillName} XP)`, "#00FF80");
+  return true;
+}
+
+/** First free tile near the shrine for a summoned boss. */
+function findSummonTile(state: GameState, shrineX: number, shrineY: number): { x: number; y: number } {
+  const [px, py] = [state.player.tileX, state.player.tileY];
+  const offsets = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 1], [1, 2], [-2, -1], [-1, -2]];
+  for (const [dx, dy] of offsets) {
+    const x = shrineX + dx, y = shrineY + dy;
+    if (x < 1 || y < 1 || x >= state.zone.width - 1 || y >= state.zone.height - 1) continue;
+    if (state.zone.blockedTiles.has(`${x},${y}`)) continue;
+    if (state.entities.some(e => e.tileX === x && e.tileY === y && (e.isCombatNpc || e.isBlocked || e.isResource))) continue;
+    if (px === x && py === y) continue;
+    return { x, y };
+  }
+  return { x: Math.max(1, shrineX - 1), y: Math.max(1, shrineY - 2) };
+}
+
+function createSummonEntity(id: string, npcId: string, tileX: number, tileY: number): WorldEntity {
+  const conf = COMBAT_NPCS[npcId];
+  return {
+    id,
+    name: conf?.name ?? "Hearth Wisp",
+    emoji: conf?.emoji ?? "🔥",
+    tileX,
+    tileY,
+    type: npcId,
+    examineText: conf?.examineText ?? "A summoned mini-boss.",
+    combatLevel: conf?.combatLevel ?? 8,
+    currentHp: conf?.hp ?? 60,
+    maxHp: conf?.hp ?? 60,
+    attackSpeed: conf?.attackSpeed ?? 4,
+    maxHit: conf?.maxHit ?? 4,
+    attackLevel: conf?.attackLevel ?? 8,
+    strengthLevel: conf?.strengthLevel ?? 8,
+    defenceLevel: conf?.defenceLevel ?? 8,
+    npcId,
+    aggressive: true,
+    aggroRange: conf?.aggroRange ?? 6,
+    wanderRange: 0,
+    respawnTicks: 999999,
+    spawnTileX: tileX,
+    spawnTileY: tileY,
+    isDead: false,
+    deadTicks: 0,
+    isResource: false,
+    isCombatNpc: true,
+    isInteractiveObject: false,
+    isNpc: false,
+    isBlocked: false,
+    depleted: false,
+    depletedTicks: 0,
+    attackStyle: conf?.attackStyle ?? "MELEE",
+    attackRange: conf?.attackRange,
+    defBonus: conf?.defBonus ?? 0,
+    rangedDefBonus: conf?.rangedDefBonus ?? conf?.defBonus ?? 0,
+    magicDefBonus: conf?.magicDefBonus ?? conf?.defBonus ?? 0,
+    chatterLines: [],
+    isBoss: false,
+    frozenTicks: 0,
+  };
+}
+
+/**
+ * Use a crafted offering within 3 tiles of its zone shrine: consumes one
+ * offering and summons the mini-boss beside the shrine. On failure the chat
+ * line says exactly why and the offering stays in the pack.
+ */
+export function useOfferingAtShrine(state: GameState, offeringId: OfferingId = "hearth_wisp"): boolean {
+  const check = canSummonCheck(state, offeringId);
+  if (!check.ok) {
+    addChat(state, check.reason, "#FF4444");
+    return false;
+  }
+  const def = check.def;
+  removeFromInventory(state.player, def.offeringItemId, 1);
+  // One summoned wisp at a time: clear any earlier summon (dead or alive).
+  state.entities = state.entities.filter(e => !String(e.id).startsWith("summon_hearth_wisp_"));
+  const tile = findSummonTile(state, def.x, def.y);
+  state.entities.push(createSummonEntity(`summon_hearth_wisp_${state.tick}`, def.bossNpcId, tile.x, tile.y));
+  state.player.offering = recordSummon(state.player.offering, offeringId);
+  addChat(state, `🔥 You set the offering at the ${def.shrineName}. A ${def.name} rises to answer — defeat it for its ember!`, "#FFD700");
+  soundEngine.playBossRoar();
+  return true;
+}

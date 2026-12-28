@@ -34,3 +34,28 @@
 ## One thing blocking a Play Store release
 - Unchanged: no real-device frame budget or daylight readability verdict
   exists; desktop and headless numbers are not an Android verdict.
+
+## Wave P2 (2026-12-28) — Slice 1 balance checks
+
+- Added a Slice 1 block to `web/tests/balance.ts`: band 1–10 mobs (levels,
+  soft normals, elite HP 30–60 and above every normal, Hearth Wisp hp 45–80
+  and not a Codex boss, real drops), Forge tiers (T1 bronze Smithing 5–10,
+  T2 iron 15–17 with min 15, full T1 set 7 bars ≤ 8, T2 weapon 2 iron bars,
+  xp 1–80, real items, iron out-hits bronze sword), tools as gear (5%/10%
+  yield bonus printed on the item cards, iron needs a higher level), and the
+  offering (3 real ingredients, each obtainable in Brindle: cooked chicken,
+  lantern moth wing from a Brindle moth, hearth vessel from 2 oak logs and a
+  Brindle oak). INFO line records the G1 fact.
+- Fixed a real failure this surfaced: the new `boss_hearth_wisp` had no boss
+  advice, so the one-row tip check failed at 74 chars. Added a short
+  `BOSS_ADVICE` entry in `web/src/progressionEngine.ts` (advised 8, 44-char
+  tip). Not a Codex boss, so no Codex count moves.
+- `tests/balance.ts`: 128 PASS, exit 0. Typecheck (app + tests) clean.
+- Open concern for the head dev: `iron_scimitar` (and iron plate) still have
+  `levelRequirement: 1` in items.ts, and Old Brambleback drops one iron bar
+  at 25%. A lucky low-level hero can wear/wield T2 gear before Combat 15.
+  The plan says T2 = Combat 15; consider adding a combat-level requirement
+  or lowering the elite's iron bar chance in a later pass.
+- Did not edit `tests/first-hour.ts` or `tests/first-ten-minutes.ts`; the
+  probe values I know of (upgrade ladder, combat-10 timing) do not depend on
+  the new mobs because they are not on the tutorial or story route.
