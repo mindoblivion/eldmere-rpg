@@ -816,7 +816,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                         {defeated ? (
                           <>
                             <div style={{ color: "#CCC", fontSize: 10, marginTop: 4, lineHeight: 1.5 }}>{boss.lore}</div>
-                            <div style={{ color: "#E0A458", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}{(() => { const art = sigilArtForBoss(boss.id); return art ? \` ✨ \${t("First defeat teaches the Sigil Art (weapon skill)")}: \${art.emoji} \${art.name}.\` : ""; })()}</div>
+                            <div style={{ color: "#E0A458", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}{(() => { const art = sigilArtForBoss(boss.id); return art ? ` ✨ ${t("First defeat teaches the Sigil Art (weapon skill)")}: ${art.emoji} ${art.name}.` : ""; })()}</div>
                             {(() => {
                               const npc = COMBAT_NPCS[boss.id];
                               if (!npc) return <div style={{ color: "#E0A458", fontSize: 9, marginTop: 5 }}>Drop table not indexed for this boss yet.</div>;
@@ -827,7 +827,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                                   <div style={{ color: "#E0A458", fontSize: 9.5, fontWeight: "bold", marginBottom: 3 }}>📦 {t("Drop table")} · {t("true odds for selected difficulty")}</div>
                                   {npc.alwaysDrops.length > 0 && (
                                     <div style={{ color: "#AFC6B3", fontSize: 9, lineHeight: 1.4 }}>
-                                      {t("Guaranteed")}: {npc.alwaysDrops.map(id => \`\${getItem(id).name} ×1\`).join(", ")}
+                                      {t("Guaranteed")}: {npc.alwaysDrops.map(id => `${getItem(id).name} ×1`).join(", ")}
                                     </div>
                                   )}
                                   {npc.dropTable.map((drop, index) => {
@@ -835,8 +835,8 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                                     const minQty = drop.itemId === "coins" ? scaledCoinQty(Math.ceil(drop.qtyMin * lootMultiplier), cycle) : drop.qtyMin;
                                     const maxQty = drop.itemId === "coins" ? scaledCoinQty(Math.ceil(drop.qtyMax * lootMultiplier), cycle) : drop.qtyMax;
                                     return (
-                                      <div key={\`\${drop.itemId}-\${index}\`} style={{ color: "#D6DDD6", fontSize: 9, lineHeight: 1.4 }}>
-                                        {getItem(drop.itemId).name} ×{minQty === maxQty ? minQty : \`\${minQty}–\${maxQty}\`} · {(chance * 100).toFixed(chance * 100 % 1 ? 1 : 0)}%
+                                      <div key={`${drop.itemId}-${index}`} style={{ color: "#D6DDD6", fontSize: 9, lineHeight: 1.4 }}>
+                                        {getItem(drop.itemId).name} ×{minQty === maxQty ? minQty : `${minQty}–${maxQty}`} · {(chance * 100).toFixed(chance * 100 % 1 ? 1 : 0)}%
                                       </div>
                                     );
                                   })}
