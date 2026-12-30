@@ -392,7 +392,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "storyQuests", "factionRep", "titles", "activeTitle", "codexUnlocked",
   "defeatedBosses", "displayedTrophy",
   "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
-  "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount",
+  "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount", "craftingQualityPity", "recipeMastery",
   "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
   "activeRiddle", "completedRiddles", "raidState", "thornsRaidState", "appearance",
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
