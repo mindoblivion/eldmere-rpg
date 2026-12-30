@@ -161,6 +161,58 @@ export function auditEconomyCatalogs(): string[] {
   return errors;
 }
 
+/**
+ * Audits the currently implemented starter melee and plate-armor ladders.
+ * This is intentionally a guard, not a rebalance: shipped values remain
+ * untouched and missing tiers are reported as roadmap gaps rather than
+ * silently filled with invented equipment.
+ */
+export function auditGearProgression(): string[] {
+  const errors: string[] = [];
+  const equipment = Object.values(ITEMS).filter(item => !!item.slot);
+  for (const item of equipment) {
+    if (!Number.isInteger(item.levelRequirement ?? 1) || (item.levelRequirement ?? 1) < 1 || (item.levelRequirement ?? 1) > 99) {
+      errors.push(`Invalid equipment level requirement: ${item.id}`);
+    }
+    for (const [stat, value] of Object.entries({
+      attackBonus: item.attackBonus ?? 0,
+      strengthBonus: item.strengthBonus ?? 0,
+      defenceBonus: item.defenceBonus ?? 0,
+      attackSlash: item.attackSlash ?? 0,
+      attackStab: item.attackStab ?? 0,
+      attackCrush: item.attackCrush ?? 0,
+      attackRanged: item.attackRanged ?? 0,
+      attackMagic: item.attackMagic ?? 0,
+      defenceMelee: item.defenceMelee ?? 0,
+      defenceRanged: item.defenceRanged ?? 0,
+      defenceMagic: item.defenceMagic ?? 0,
+    })) {
+      if (!Number.isFinite(value) || value < 0) errors.push(`Invalid ${stat} on equipment: ${item.id}`);
+    }
+  }
+  const ladders = [
+    { label: "scimitar slash", ids: ["bronze_scimitar", "iron_scimitar", "steel_scimitar"], stat: "attackSlash" as const },
+    { label: "scimitar strength", ids: ["bronze_scimitar", "iron_scimitar", "steel_scimitar"], stat: "strengthBonus" as const },
+    { label: "platebody defence", ids: ["bronze_platebody", "iron_platebody", "steel_platebody"], stat: "defenceBonus" as const },
+  ];
+  for (const ladder of ladders) {
+    const values = ladder.ids.map(id => getItem(id)[ladder.stat] ?? 0);
+    if (ladder.ids.some(id => !ITEMS[id])) {
+      errors.push(`Incomplete implemented gear ladder: ${ladder.label}`);
+      continue;
+    }
+    for (let i = 1; i < values.length; i++) {
+      if (values[i] <= values[i - 1]) errors.push(`Non-increasing ${ladder.label} ladder: ${ladder.ids[i - 1]} -> ${ladder.ids[i]}`);
+    }
+  }
+  return errors;
+}
+
+export const IMPLEMENTED_GEAR_LADDERS = [
+  { slot: "WEAPON", label: "Melee scimitars", tiers: ["bronze_scimitar", "iron_scimitar", "steel_scimitar"] },
+  { slot: "BODY", label: "Platebody armour", tiers: ["bronze_platebody", "iron_platebody", "steel_platebody"] },
+] as const;
+
 /** Data-integrity findings used by the roadmap regression test. */
 export function auditRecipeLedger(): string[] {
   const errors: string[] = [];
