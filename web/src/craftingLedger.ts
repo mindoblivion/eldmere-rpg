@@ -231,6 +231,44 @@ export const IMPLEMENTED_GEAR_LADDERS = [
   { slot: "BODY", label: "Platebody armour", tiers: ["bronze_platebody", "iron_platebody", "steel_platebody", "dragon_platebody", "rune_platebody", "third_age_platebody"] },
 ] as const;
 
+/**
+ * Audits the implemented early-to-midgame boss teaching ladder. Late-game
+ * raid and wilderness bosses remain separate encounters, not forced into this
+ * starter progression sequence.
+ */
+export const IMPLEMENTED_BOSS_LADDER = [
+  "boss_snagtooth",
+  "boss_malakor",
+  "boss_grimjaw",
+  "boss_elvarg",
+  "boss_tztok_jad",
+] as const;
+
+export function auditBossProgression(): string[] {
+  const errors: string[] = [];
+  const bosses = IMPLEMENTED_BOSS_LADDER.map(id => COMBAT_NPCS[id]);
+  for (let i = 0; i < IMPLEMENTED_BOSS_LADDER.length; i++) {
+    const id = IMPLEMENTED_BOSS_LADDER[i];
+    const boss = bosses[i];
+    if (!boss || !boss.isBoss) {
+      errors.push(`Missing boss progression entry: ${id}`);
+      continue;
+    }
+    if (!Number.isInteger(boss.combatLevel) || boss.combatLevel < 1
+      || !Number.isInteger(boss.hp) || boss.hp < 1
+      || !Number.isInteger(boss.maxHit) || boss.maxHit < 0) {
+      errors.push(`Invalid boss combat profile: ${id}`);
+    }
+    if (i > 0 && bosses[i - 1]) {
+      const previous = bosses[i - 1];
+      if (boss.combatLevel <= previous.combatLevel || boss.hp <= previous.hp || boss.maxHit <= previous.maxHit) {
+        errors.push(`Non-increasing starter boss difficulty: ${IMPLEMENTED_BOSS_LADDER[i - 1]} -> ${id}`);
+      }
+    }
+  }
+  return errors;
+}
+
 /** Data-integrity findings used by the roadmap regression test. */
 export function auditRecipeLedger(): string[] {
   const errors: string[] = [];
