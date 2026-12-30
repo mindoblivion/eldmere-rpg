@@ -1,7 +1,7 @@
 // Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
 import "./seed";
 import { createInitialState, addToInventory, craftProductionRecipe, equipItem, ensureStoryState, getXpForLevel, saveGameState } from "../src/engine";
-import { auditRecipeLedger, auditProductionCatalogs, auditSkillLedger, LEDGER_SKILLS, nextSkillUnlockFor, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
+import { auditRecipeLedger, auditProductionCatalogs, auditEconomyCatalogs, auditSkillLedger, LEDGER_SKILLS, nextSkillUnlockFor, recipeLedger, recipeEconomyLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
 import { craftQualityChances, rollCraftQuality, sanitizeCraftingQualityPity, sanitizeRecipeMastery } from "../src/craftingQuality";
 
 const saveStore: Record<string, string> = {};
@@ -23,6 +23,10 @@ check("all existing production recipes have valid ids, inputs, outputs and XP", 
 check("ledger includes every current Crafting and Fletching recipe", recipeLedger({}, {}).length === LEDGER_RECIPES.length);
 const skillErrors = auditSkillLedger();
 check("all 27 existing skills have unique ids and truthful train/benefit guides", LEDGER_SKILLS.length === 27 && skillErrors.length === 0, skillErrors.join("; "));
+const economyErrors = auditEconomyCatalogs();
+const economyRows = recipeEconomyLedger();
+check("existing item reference values and recipe input/output valuations are finite and non-negative", economyErrors.length === 0 && economyRows.length === LEDGER_RECIPES.length, economyErrors.join("; "));
+check("recipe economy ledger exposes input cost, output value and margin without assuming live market prices", economyRows.every(row => Number.isFinite(row.inputValue) && Number.isFinite(row.outputValue) && Number.isFinite(row.valueDelta) && row.inputValue > 0), `${economyRows.length} recipes valued`);
 const productionErrors = auditProductionCatalogs();
 check("existing resource, fishing, cooking, smelting, Firemaking, Herblore, Construction and Boss Codex catalogs reference valid data", productionErrors.length === 0, productionErrors.join("; "));
 const first = recipeLedger({ cowhide: 1 }, { crafting: 1 }).find(r => r.id === "craft_tan_hide");
@@ -90,4 +94,4 @@ legacyQualityState.player.craftingQualityPity = { craft_tan_hide: 999, "bad key"
 ensureStoryState(legacyQualityState.player);
 check("old-save migration safely clamps recipe pity and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${31 - failures}/31 checks passed`);
+console.log(`Roadmap ledger: ${33 - failures}/33 checks passed`);
