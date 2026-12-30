@@ -29,5 +29,7 @@ const farmingUnlock = nextSkillUnlockFor("farming", 1);
 check("Farming ledger points to a real seed unlock", farmingUnlock.level > 1 && farmingUnlock.label.startsWith("Plant "));
 const thievingUnlock = nextSkillUnlockFor("thieving", 1);
 check("Thieving ledger points to a real pickpocket target", thievingUnlock.level > 1 && thievingUnlock.label.startsWith("Pickpocket "));
+const firemakingUnlock = nextSkillUnlockFor("firemaking", 1);
+check("Firemaking ledger points to a real log unlock", firemakingUnlock.level === 15 && firemakingUnlock.label.startsWith("Burn "));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${15 - failures}/15 checks passed`);
+console.log(`Roadmap ledger: ${16 - failures}/16 checks passed`);
