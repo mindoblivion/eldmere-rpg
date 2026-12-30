@@ -46,15 +46,14 @@ export function sourceZonesForIngredient(itemId: string, seen = new Set<string>(
       )) found.add(zone.name);
     }
   }
-  // Refined ingredients inherit the source zones of their recipe inputs.
-  // This makes "leather" trace back to cowhide rather than pretending it
-  // appears as a raw node drop; the visited set prevents recipe cycles.
-  if (found.size === 0) {
-    for (const recipe of LEDGER_RECIPES) {
-      if (recipe.outputItemId !== itemId) continue;
-      for (const input of recipe.inputs) {
-        for (const zoneName of sourceZonesForIngredient(input.itemId, seen)) found.add(zoneName);
-      }
+  // Also include recipe-input sources, even when the output itself has a
+  // direct spawn. Some materials can be gathered and crafted; hiding either
+  // path would make the ledger incomplete. Each input gets its own path-local
+  // visited set so one alternative recipe cannot suppress another's sources.
+  for (const recipe of LEDGER_RECIPES) {
+    if (recipe.outputItemId !== itemId) continue;
+    for (const input of recipe.inputs) {
+      for (const zoneName of sourceZonesForIngredient(input.itemId, new Set(seen))) found.add(zoneName);
     }
   }
   return [...found].sort((a, b) => a.localeCompare(b));
