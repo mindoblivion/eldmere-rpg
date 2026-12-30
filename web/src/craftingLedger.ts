@@ -1,7 +1,7 @@
 // Roadmap foundation: a truthful, data-derived crafting ledger.
 // It never invents a source location: zones are listed only when a live
 // resource spawn or combat drop in that zone can produce the ingredient.
-import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES, BRINDLE_AGILITY_OBSTACLES, SLAYER_BOUNTY_OPTIONS } from "./data/gameConfig";
+import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES, BRINDLE_AGILITY_OBSTACLES, SLAYER_BOUNTY_OPTIONS, THIEVING_TARGETS } from "./data/gameConfig";
 import { ZONES } from "./data/zones";
 import { getItem, ITEMS } from "./data/items";
 import { BOSS_CODEX } from "./data/bossCodex";
@@ -281,6 +281,14 @@ export function nextSkillUnlockFor(skillId: string, currentLevel: number): Skill
   }
   if (skillId.toLowerCase() === "slayer") {
     for (const task of SLAYER_BOUNTY_OPTIONS) add(task.minLevel, `Beastwarden task: ${task.monsterName}`);
+  }
+  if (skillId.toLowerCase() === "thieving") {
+    for (const target of THIEVING_TARGETS) add(target.reqLevel, `Pickpocket ${target.name}`);
+  }
+  if (skillId.toLowerCase() === "farming") {
+    for (const item of Object.values(ITEMS)) {
+      if (item.isSeed && item.levelRequirement) add(item.levelRequirement, `Plant ${item.name} in a herb patch`);
+    }
   }
   for (const item of Object.values(ITEMS)) {
     if (item.skillRequirement?.toLowerCase() === skillId.toLowerCase() && item.levelRequirement) {
