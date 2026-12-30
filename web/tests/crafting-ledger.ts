@@ -1,8 +1,17 @@
 // Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
 import "./seed";
-import { createInitialState, addToInventory, craftProductionRecipe, equipItem, ensureStoryState, getXpForLevel } from "../src/engine";
+import { createInitialState, addToInventory, craftProductionRecipe, equipItem, ensureStoryState, getXpForLevel, saveGameState } from "../src/engine";
 import { auditRecipeLedger, auditProductionCatalogs, auditSkillLedger, LEDGER_SKILLS, nextSkillUnlockFor, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
 import { craftQualityChances, rollCraftQuality, sanitizeCraftingQualityPity, sanitizeRecipeMastery } from "../src/craftingQuality";
+
+const saveStore: Record<string, string> = {};
+(globalThis as any).localStorage = {
+  getItem: (key: string) => saveStore[key] ?? null,
+  setItem: (key: string, value: string) => { saveStore[key] = value; },
+  removeItem: (key: string) => { delete saveStore[key]; },
+};
+(globalThis as any).window = globalThis;
+
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -63,9 +72,12 @@ check("production crafting attaches Masterwork quality to the actual new gear in
 check("successful production crafts advance persistent recipe mastery", craftState.player.recipeMastery?.craft_leather_gloves === 1);
 if (craftedGloveIndex >= 0) equipItem(craftState, craftedGloveIndex);
 check("crafted quality affix transfers to the equipped item", craftState.player.equipmentAffixes?.GLOVES?.rarity === "MASTERWORK" && (craftState.player.equipmentAffixes?.GLOVES?.mods?.defenceBonus ?? 0) === 2);
+const saveOk = saveGameState(craftState, 123456789);
+const persistedQuality = Object.values(saveStore).some(raw => { try { const parsed = JSON.parse(raw); return parsed.craftingQualityPity?.craft_leather_gloves === 0 && parsed.recipeMastery?.craft_leather_gloves === 1; } catch { return false; } });
+check("autosave persists recipe mastery and quality pity together", saveOk && persistedQuality);
 const legacyQualityState = createInitialState();
 legacyQualityState.player.craftingQualityPity = { craft_tan_hide: 999, "bad key": 2 };
 ensureStoryState(legacyQualityState.player);
 check("old-save migration safely clamps recipe pity and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${28 - failures}/28 checks passed`);
+console.log(`Roadmap ledger: ${29 - failures}/29 checks passed`);
