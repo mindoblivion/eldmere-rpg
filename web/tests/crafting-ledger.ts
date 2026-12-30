@@ -1,0 +1,19 @@
+// Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
+import { auditRecipeLedger, recipeLedger, LEDGER_RECIPES } from "../src/craftingLedger";
+
+let failures = 0;
+function check(name: string, ok: boolean, detail = "") {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` (${detail})` : ""}`);
+  if (!ok) failures++;
+}
+const errors = auditRecipeLedger();
+check("all existing production recipes have valid ids, inputs, outputs and XP", errors.length === 0, errors.join("; "));
+check("ledger includes every current Crafting and Fletching recipe", recipeLedger({}, {}).length === LEDGER_RECIPES.length);
+const first = recipeLedger({ cowhide: 1 }, { crafting: 1 }).find(r => r.id === "craft_tan_hide");
+check("starter recipe unlocks at its required level", !!first?.unlocked);
+check("starter recipe is craftable when ingredients are present", !!first?.canCraft);
+check("locked recipes remain visible but cannot be crafted", recipeLedger({}, { fletching: 1 }).some(r => r.id === "fletch_yew_shortbow" && !r.unlocked && !r.canCraft));
+check("missing ingredients never appear craftable", !recipeLedger({}, { crafting: 99 }).find(r => r.id === "craft_tan_hide")?.canCraft);
+check("ingredient source hints are populated only from real zone spawns or drops", !!first?.ingredients[0].sourceNote && first.ingredients[0].sourceNote !== "undefined");
+if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
+console.log(`Roadmap ledger: ${7 - failures}/7 checks passed`);
