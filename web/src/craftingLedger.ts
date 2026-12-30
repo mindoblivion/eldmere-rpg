@@ -1,7 +1,7 @@
 // Roadmap foundation: a truthful, data-derived crafting ledger.
 // It never invents a source location: zones are listed only when a live
 // resource spawn or combat drop in that zone can produce the ingredient.
-import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES, BRINDLE_AGILITY_OBSTACLES, SLAYER_BOUNTY_OPTIONS, THIEVING_TARGETS } from "./data/gameConfig";
+import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES, BRINDLE_AGILITY_OBSTACLES, SLAYER_BOUNTY_OPTIONS, THIEVING_TARGETS, FIREMAKING_LOGS } from "./data/gameConfig";
 import { ZONES } from "./data/zones";
 import { getItem, ITEMS } from "./data/items";
 import { BOSS_CODEX } from "./data/bossCodex";
@@ -144,6 +144,11 @@ export function auditProductionCatalogs(): string[] {
   const validLevel = (level: number) => Number.isInteger(level) && level >= 1 && level <= 99;
   const validXp = (xp: number) => Number.isFinite(xp) && xp > 0;
 
+  for (const log of FIREMAKING_LOGS) {
+    if (!hasItem(log.itemId)) errors.push(`Unknown Firemaking log: ${log.itemId}`);
+    if (!validLevel(log.levelReq) || !validXp(log.xp)) errors.push(`Invalid Firemaking progression: ${log.itemId}`);
+  }
+
   for (const [id, resource] of Object.entries(RESOURCES)) {
     if (!hasSkill(resource.skillName)) errors.push(`Unknown resource skill: ${id} (${resource.skillName})`);
     if (!validLevel(resource.requiredLevel)) errors.push(`Invalid resource level: ${id}`);
@@ -284,6 +289,9 @@ export function nextSkillUnlockFor(skillId: string, currentLevel: number): Skill
   }
   if (skillId.toLowerCase() === "thieving") {
     for (const target of THIEVING_TARGETS) add(target.reqLevel, `Pickpocket ${target.name}`);
+  }
+  if (skillId.toLowerCase() === "firemaking") {
+    for (const log of FIREMAKING_LOGS) add(log.levelReq, `Burn ${getItem(log.itemId).name} with a tinderbox`);
   }
   if (skillId.toLowerCase() === "farming") {
     for (const item of Object.values(ITEMS)) {
