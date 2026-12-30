@@ -2731,6 +2731,9 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
                   <span style={{ color: meetsLevel ? "#8FBC6A" : "#FF5252", fontSize: 9 }}>
                     Req: Lvl {recipe.reqLevel} {recipe.skillName} · +{recipe.xp} XP
                   </span>
+                  <span style={{ color: "#9AB9D2", fontSize: 9 }}>
+                    ✨ Quality: Fine 12% · Masterwork 2% · Pity {Math.min(29, player.craftingQualityPity?.[recipe.id] ?? 0)}/29
+                  </span>
                   <span style={{ color: "#CBBFA3", fontSize: 9 }}>
                     {recipe.inputs.map(inp => {
                       const have = countItem(player, inp.itemId);
