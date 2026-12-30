@@ -16,5 +16,6 @@ check("locked recipes remain visible but cannot be crafted", recipeLedger({}, { 
 check("missing ingredients never appear craftable", !recipeLedger({}, { crafting: 99 }).find(r => r.id === "craft_tan_hide")?.canCraft);
 check("ingredient source hints are populated only from real zone spawns or drops", !!first?.ingredients[0].sourceNote && first.ingredients[0].sourceNote !== "undefined");
 check("farmed flax points to zones with herb patches", sourceZonesForIngredient("flax").length > 0);
+check("refined leather traces back through its recipe to cowhide zones", sourceZonesForIngredient("leather").length > 0);
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${8 - failures}/8 checks passed`);
+console.log(`Roadmap ledger: ${9 - failures}/9 checks passed`);
