@@ -1,5 +1,5 @@
 // Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
-import { auditRecipeLedger, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
+import { auditRecipeLedger, auditProductionCatalogs, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -9,6 +9,8 @@ function check(name: string, ok: boolean, detail = "") {
 const errors = auditRecipeLedger();
 check("all existing production recipes have valid ids, inputs, outputs and XP", errors.length === 0, errors.join("; "));
 check("ledger includes every current Crafting and Fletching recipe", recipeLedger({}, {}).length === LEDGER_RECIPES.length);
+const productionErrors = auditProductionCatalogs();
+check("existing resource, fishing, cooking, smelting, Herblore and Construction catalogs reference valid data", productionErrors.length === 0, productionErrors.join("; "));
 const first = recipeLedger({ cowhide: 1 }, { crafting: 1 }).find(r => r.id === "craft_tan_hide");
 check("starter recipe unlocks at its required level", !!first?.unlocked);
 check("starter recipe is craftable when ingredients are present", !!first?.canCraft);
@@ -18,4 +20,4 @@ check("ingredient source hints are populated only from real zone spawns or drops
 check("farmed flax points to zones with herb patches", sourceZonesForIngredient("flax").length > 0);
 check("refined leather traces back through its recipe to cowhide zones", sourceZonesForIngredient("leather").length > 0);
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${9 - failures}/9 checks passed`);
+console.log(`Roadmap ledger: ${10 - failures}/10 checks passed`);
