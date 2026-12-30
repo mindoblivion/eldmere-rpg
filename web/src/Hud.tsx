@@ -9,6 +9,7 @@ import { equipmentBonusAccessor, newSkillDefs } from "./engine";
 import { weakestDefenceStyle, SKILL_GUIDE } from "./characterStats";
 import { getLevelForXp, getXpForLevel, SKILLS, COMBAT_NPCS } from "./data/gameConfig";
 import { getItem } from "./data/items";
+import { nextSkillUnlockFor } from "./craftingLedger";
 import type { EquipmentSlot } from "./types";
 import { equipItem, unequipItem, consumeItem, findPathBeside, equipTutorialDagger, cleanHerb, addChat, equipBestGear, eatBestFood, dropInventoryItem, homeTeleport, isBoundItem, countItem, swapInventorySlots, burnLog, carveYewBow, FIREMAKING_XP, toggleLantern, placeLantern, retrieveLantern, stepSideways, armParry, drinkOathFlask, setDifficulty, armSigilArt, toggleSpecialAttack } from "./engine";
 import { difficultyFor, flaskMaxFor, flaskHealFor, FLASK_COOLDOWN_TICKS } from "./kindled";
@@ -1668,7 +1669,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           aria-label="Open chat"
           style={{
             position: "absolute", left: "calc(196px + env(safe-area-inset-left))",
-            bottom: "calc(8px + env(safe-area-inset-bottom))", zIndex: 6,
+            bottom: `calc(${tabbarH + 14}px + env(safe-area-inset-bottom))`, zIndex: 6,
             maxWidth: "min(230px, calc(100vw - 210px))", minHeight: 44,
             display: "flex", alignItems: "center", gap: 5,
             background: "rgba(14,21,17,0.92)", border: "1px solid #3d5546",
@@ -2476,8 +2477,10 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                     const floorXp = getXpForLevel(level);
                     const nextXp = getXpForLevel(level + 1);
                     const pct = nextXp > floorXp ? Math.min(100, Math.max(0, ((s.xp - floorXp) / (nextXp - floorXp)) * 100)) : 100;
+                    const nextUnlock = nextSkillUnlockFor(skill.id, level);
+                    const xpRemaining = Math.max(0, Math.ceil(nextXp - s.xp));
                     return (
-                      <div key={skill.id} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "1px 0 2px" }} title={`${skill.name} ${level}: ${Math.floor(s.xp).toLocaleString()} XP (next level at ${nextXp.toLocaleString()}). ${SKILL_GUIDE[skill.id] ?? ""}`}>
+                      <div key={skill.id} style={{ display: "flex", flexDirection: "column", gap: 1, padding: "1px 0 2px" }} title={`${skill.name} ${level}: ${Math.floor(s.xp).toLocaleString()} XP; ${xpRemaining.toLocaleString()} XP to next level. Next unlock at ${nextUnlock.level}: ${nextUnlock.label}. ${SKILL_GUIDE[skill.id] ?? ""}`}>
                         <div style={{ display: "flex", alignItems: "center", gap: 2 }}>
                           <span style={{ fontSize: 9 }}>{skill.iconEmoji}</span>
                           <span style={{ color: "#FFF", fontSize: 9, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{skill.name}</span>
@@ -2486,6 +2489,9 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
                         <div style={{ height: 1.5, background: "rgba(0,0,0,0.5)", borderRadius: 2, overflow: "hidden", opacity: 0.8 }}>
                           <div style={{ width: `${pct}%`, height: "100%", background: "linear-gradient(90deg, #7A5A34, #C9A05E)" }} />
                         </div>
+                        <span style={{ color: "#A9B9AA", fontSize: 9, lineHeight: 1.15, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          Next: Lv {nextUnlock.level} · {nextUnlock.label}
+                        </span>
                       </div>
                     );
                   })}

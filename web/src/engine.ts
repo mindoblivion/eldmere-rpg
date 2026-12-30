@@ -9,10 +9,11 @@ import { bossCodexEntry, isBossCodexId } from "./data/bossCodex";
 import {
   COMBAT_NPCS, SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
   RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
-  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
+  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, FIREMAKING_LOGS, getLevelForXp, getXpForLevel
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
+import { rollCraftQuality, sanitizeCraftingQualityPity, sanitizeRecipeMastery } from "./craftingQuality";
 import { isQuestDone, storyOnKill, storyOnVisit, storyOnWave, unlockCodex, storyComplete, factionRepFor, mainQuestsDone, STORY_QUESTS, BOUNTIES, CODEX_ENTRIES, FACTIONS } from "./storyEngine";
 import {
   defaultLanternState, gloomGateAt, secretsRevealedBy, tileDist,
@@ -208,6 +209,12 @@ export interface PlayerState {
   dimming?: DimmingState;
   hearth?: HearthState;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
+  /** Crafts since any quality result; 0–9, add-only save field. */
+  craftingQualityPity?: Record<string, number>;
+  /** Crafts since the last Masterwork result; Fine results do not reset this. */
+  craftingMasterworkPity?: Record<string, number>;
+  /** Successful crafts per recipe; add-only, sanitized save field. */
+  recipeMastery?: Record<string, number>;
 }
 
 export interface GameState {
@@ -387,7 +394,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "storyQuests", "factionRep", "titles", "activeTitle", "codexUnlocked",
   "defeatedBosses", "displayedTrophy",
   "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
-  "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount",
+  "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount", "craftingQualityPity", "craftingMasterworkPity", "recipeMastery",
   "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
   "activeRiddle", "completedRiddles", "raidState", "thornsRaidState", "appearance",
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
@@ -454,6 +461,9 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       clockOffsetTicks: state.player.clockOffsetTicks ?? 0,
       gravestone: state.player.gravestone ?? null,
       equipmentAffixes: state.player.equipmentAffixes ?? {},
+      craftingQualityPity: sanitizeCraftingQualityPity(state.player.craftingQualityPity, 9),
+      craftingMasterworkPity: sanitizeCraftingQualityPity(state.player.craftingMasterworkPity),
+      recipeMastery: sanitizeRecipeMastery(state.player.recipeMastery),
       treasureAlbum: state.player.treasureAlbum ?? {},
       rooftopTokens: state.player.rooftopTokens ?? 0,
       agilityLapCount: state.player.agilityLapCount ?? 0,
@@ -939,6 +949,9 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
   p.gravestone = sanitizeGravestone(p.gravestone);
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
+  p.craftingQualityPity = sanitizeCraftingQualityPity(p.craftingQualityPity, 9);
+  p.craftingMasterworkPity = sanitizeCraftingQualityPity(p.craftingMasterworkPity, 29);
+  p.recipeMastery = sanitizeRecipeMastery(p.recipeMastery);
   if (!isRecord(p.equipmentAffixes)) p.equipmentAffixes = {};
   for (const [slot, v] of Object.entries<any>(p.equipmentAffixes)) {
     const affix = sanitizeAffix(v);
@@ -1344,6 +1357,9 @@ export function createInitialState(): GameState {
     sideways: sanitizeSideways(saved?.sideways,
       !!saved && ((saved.tutorialStep ?? 0) > 0 || zoneId !== "starter_isle")),
     equipmentAffixes: saved?.equipmentAffixes ?? {},
+    craftingQualityPity: saved?.craftingQualityPity ?? {},
+    craftingMasterworkPity: saved?.craftingMasterworkPity ?? {},
+    recipeMastery: saved?.recipeMastery ?? {},
     oathFlaskCharges: saved?.oathFlaskCharges,
     difficulty: saved?.difficulty,
   };
@@ -4423,13 +4439,8 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
 // are supply-bound (logs/hides/timber) and tick-locked where click-speed
 // would otherwise fountain XP.
 
-export const FIREMAKING_XP: Record<string, { xp: number; levelReq: number }> = {
-  logs: { xp: 25, levelReq: 1 },
-  oak_logs: { xp: 37.5, levelReq: 15 },
-  willow_logs: { xp: 67.5, levelReq: 30 },
-  yew_logs: { xp: 175, levelReq: 60 },
-  magic_logs: { xp: 250, levelReq: 75 },
-};
+export const FIREMAKING_XP: Record<string, { xp: number; levelReq: number }> =
+  Object.fromEntries(FIREMAKING_LOGS.map(log => [log.itemId, { xp: log.xp, levelReq: log.levelReq }]));
 
 export function burnLog(state: GameState, slotIndex: number): boolean {
   const player = state.player;
@@ -4470,12 +4481,48 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
       return false;
     }
   }
+  const outputDef = getItem(recipe.outputItemId);
+  // A quality affix belongs to a distinct inventory instance. Never let a
+  // successful equipment craft silently fall back to the bank, where the
+  // current bank model cannot preserve per-instance affixes.
+  if (outputDef.slot && recipe.outputQty === 1) {
+    const previewPlayer = { ...player, inventory: player.inventory.map(slot => slot ? { ...slot } : null) };
+    for (const input of recipe.inputs) removeFromInventory(previewPlayer, input.itemId, input.qty);
+    if (!addToInventory(previewPlayer, recipe.outputItemId, 1)) {
+      addChat(state, "Make room in your inventory before crafting equipment.", "#FF4444");
+      return false;
+    }
+  }
   for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
-  if (!addToInventory(player, recipe.outputItemId, recipe.outputQty))
+  player.craftingQualityPity = sanitizeCraftingQualityPity(player.craftingQualityPity, 9);
+  player.craftingMasterworkPity = sanitizeCraftingQualityPity(player.craftingMasterworkPity);
+  player.recipeMastery = sanitizeRecipeMastery(player.recipeMastery);
+  const masteryBefore = player.recipeMastery[recipe.id] ?? 0;
+  const quality = rollCraftQuality(player.craftingQualityPity[recipe.id] ?? 0, Math.random, masteryBefore, player.craftingMasterworkPity[recipe.id] ?? 0);
+  player.craftingQualityPity[recipe.id] = quality.nextFinePity;
+  player.craftingMasterworkPity[recipe.id] = quality.nextMasterworkPity;
+  player.recipeMastery[recipe.id] = Math.min(100_000, masteryBefore + 1);
+  const priorOutputSlots = new Set(player.inventory.filter(slot => slot?.itemId === recipe.outputItemId));
+  const storedInInventory = addToInventory(player, recipe.outputItemId, recipe.outputQty);
+  if (!storedInInventory) {
     player.bank[recipe.outputItemId] = (player.bank[recipe.outputItemId] ?? 0) + recipe.outputQty;
-  const grantedXp = addXp(player, skill, recipe.xp);
+  } else if (quality.tier && outputDef.slot && recipe.outputQty === 1) {
+    // Affixed crafted gear occupies its own inventory slot, never a plain stack.
+    const outputSlot = player.inventory.find(slot => slot?.itemId === recipe.outputItemId && !slot.affix && !priorOutputSlots.has(slot));
+    if (outputSlot) {
+      const statKey = outputDef.slot === "WEAPON" ? "attackBonus"
+        : (outputDef.strengthBonus ?? 0) > 0 ? "strengthBonus" : "defenceBonus";
+      outputSlot.affix = {
+        displayName: (quality.tier === "MASTERWORK" ? "Masterwork " : "Fine ") + outputDef.name,
+        rarity: quality.tier,
+        mods: { [statKey]: quality.bonus },
+      };
+    }
+  }
+  const grantedXp = addXp(player, skill, recipe.xp * quality.xpMultiplier);
   soundEngine.playSkillSound(recipe.skillName);
-  addChat(state, `${recipe.emoji} You made ${recipe.name}. (+${formatXpGrant(grantedXp)} ${recipe.skillName} XP)`, "#00FF80");
+  const qualityText = quality.tier ? " ✨ " + quality.tier + " quality!" : "";
+  addChat(state, recipe.emoji + " You made " + recipe.name + "." + qualityText + " (+" + formatXpGrant(grantedXp) + " " + recipe.skillName + " XP)", quality.tier === "MASTERWORK" ? "#FFD700" : quality.tier === "FINE" ? "#9AD7FF" : "#00FF80");
   return true;
 }
 

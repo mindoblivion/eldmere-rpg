@@ -13,7 +13,9 @@ import {
 } from "./engine";
 import { SIGIL_ARTS, SIGIL_ARTS_RULES_TEXT, defaultSigilArts, sigilArtById, sigilArtForBoss } from "./sigilArts";
 import { defaultDeepening, DEEPENING_RULES_TEXT, deepeningSummaryLines, remnantChoiceLines, remnantsForBoss, remnantById, expeditionKeyLines, EXPEDITIONS, type ExpeditionId } from "./deepening";
-import { defaultOathModes, oathSummary, badgeView, canEnterSecondOath, SECOND_OATH_RULES_TEXT, canUseGrandMarket, marketRefusalText, IRON_RULES_TEXT } from "./oathModes";
+import { defaultOathModes, oathSummary, badgeView, canEnterSecondOath, SECOND_OATH_RULES_TEXT, canUseGrandMarket, marketRefusalText, IRON_RULES_TEXT, scaledCoinQty } from "./oathModes";
+import { difficultyFor } from "./kindled";
+import { craftQualityChances } from "./craftingQuality";
 import { defaultLedgerState, ledgerViewModel } from "./ledgers";
 import { defaultDimmingState, dimmingViewModel, SIGHT_UPGRADES, hasSightUpgrade, DIMMING_RULES_TEXT, SIGHT_RULES_TEXT } from "./dimming";
 import { defaultHearthState, hearthView, hearthGreeting, displayableIds, displayName } from "./hearth";
@@ -41,8 +43,9 @@ function advanceTutorialOnce(
   setTimeout(() => setState(s => { talkTutorialNpc(s, entityType); }), 120);
 }
 import { getItem } from "./data/items";
+import { sourceZonesForIngredient } from "./craftingLedger";
 import { talkTutorialNpc } from "./quests";
-import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, CRAFTING_RECIPES, FLETCHING_RECIPES, THIEVING_TARGETS } from "./data/gameConfig";
+import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, CRAFTING_RECIPES, FLETCHING_RECIPES, THIEVING_TARGETS, COMBAT_NPCS } from "./data/gameConfig";
 import type { HouseRoomType } from "./types";
 import {
   questsForNpc, startQuest, completeQuest, chooseOption, choiceOptions, choicePrompt, choiceConsequence,
@@ -70,6 +73,36 @@ const NPC_DISPLAY: Record<string, string> = {
 function npcName(npcId: string): string {
   return NPC_DISPLAY[npcId] ?? npcId.replace(/^npc_/, "").replace(/_/g, " ");
 }
+
+
+const BossDropTable: React.FC<{ state: GameState; bossId: string }> = ({ state, bossId }) => {
+  const npc = COMBAT_NPCS[bossId];
+  if (!npc) return <div style={{ color: "#E0A458", fontSize: 9, marginTop: 5 }}>Drop table not indexed for this boss yet.</div>;
+  const lootMultiplier = difficultyFor(state.player.difficulty).loot;
+  const cycle = state.player.oathModes?.cycle ?? 0;
+  return (
+    <div style={{ marginTop: 7, padding: "6px 7px", background: "rgba(7,12,9,.65)", border: "1px solid #30483A", borderRadius: 4 }}>
+      <div style={{ color: "#E0A458", fontSize: 9.5, fontWeight: "bold", marginBottom: 3 }}>📦 {t("Drop table")} · {t("true odds for selected difficulty")}</div>
+      {npc.alwaysDrops.length > 0 && (
+        <div style={{ color: "#AFC6B3", fontSize: 9, lineHeight: 1.4 }}>
+          {t("Guaranteed")}: {npc.alwaysDrops.map(id => `${getItem(id).name} ×1`).join(", ")}
+        </div>
+      )}
+      {npc.dropTable.map((drop, index) => {
+        const chance = drop.itemId === "coins" ? drop.chance : Math.min(1, drop.chance * lootMultiplier);
+        const minQty = drop.itemId === "coins" ? scaledCoinQty(Math.ceil(drop.qtyMin * lootMultiplier), cycle) : drop.qtyMin;
+        const maxQty = drop.itemId === "coins" ? scaledCoinQty(Math.ceil(drop.qtyMax * lootMultiplier), cycle) : drop.qtyMax;
+        return (
+          <div key={`${drop.itemId}-${index}`} style={{ color: "#D6DDD6", fontSize: 9, lineHeight: 1.4 }}>
+            {getItem(drop.itemId).name} ×{minQty === maxQty ? minQty : `${minQty}–${maxQty}`} · {(chance * 100).toFixed(chance * 100 % 1 ? 1 : 0)}%
+          </div>
+        );
+      })}
+      <div style={{ color: "#D6DDD6", fontSize: 9, lineHeight: 1.4 }}>{getItem(npc.combatLevel > 40 ? "clue_scroll_hard" : "clue_scroll").name} ×1 · 8% (base, separate roll)</div>
+      <div style={{ color: "#809487", fontSize: 9, marginTop: 3 }}>{t("Non-coin table odds include difficulty scaling; coin quantities include difficulty and oath-cycle scaling. The separate riddle-scroll roll stays at 8%.")}</div>
+    </div>
+  );
+};
 
 interface DialogProps {
   state: GameState;
@@ -815,6 +848,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                           <>
                             <div style={{ color: "#CCC", fontSize: 10, marginTop: 4, lineHeight: 1.5 }}>{boss.lore}</div>
                             <div style={{ color: "#E0A458", fontSize: 9.5, marginTop: 3, lineHeight: 1.45 }}>⚔️ {boss.tactic}{(() => { const art = sigilArtForBoss(boss.id); return art ? ` ✨ ${t("First defeat teaches the Sigil Art (weapon skill)")}: ${art.emoji} ${art.name}.` : ""; })()}</div>
+
                             <button style={{ ...tabBtn, marginTop: 6, padding: "5px 10px", fontSize: 10, color: displayed ? "#8FBC6A" : "#E0A458" }}
                               onClick={() => act(st => { setDisplayedTrophy(st, displayed ? null : boss.id); })}>
                               {displayed ? `🏆 ${t("Displayed in cottage — tap to clear")}` : `🏆 ${t("Display")} ${boss.trophyName} ${t("in cottage")}`}
@@ -823,6 +857,7 @@ export const QuestJournalDialog: React.FC<DialogProps & { initialTab?: "quests" 
                         ) : (
                           <div style={{ color: "#888", fontSize: 9.5, marginTop: 3 }}>{t("Defeat this boss to unlock its lore, tactic and cottage trophy.")}</div>
                         )}
+                        <BossDropTable state={state} bossId={boss.id} />
                       </div>
                     </div>
                   </div>
@@ -2685,6 +2720,8 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
 
         <div style={listStyle}>
           {shown.map(recipe => {
+            const mastery = player.recipeMastery?.[recipe.id] ?? 0;
+            const qualityOdds = craftQualityChances(mastery);
             const skillLvl = getSkillLevel(player, recipe.skillName.toLowerCase());
             const meetsLevel = skillLvl >= recipe.reqLevel;
             const hasMats = recipe.inputs.every(inp => countItem(player, inp.itemId) >= inp.qty);
@@ -2697,12 +2734,26 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
                   <span style={{ color: meetsLevel ? "#8FBC6A" : "#FF5252", fontSize: 9 }}>
                     Req: Lvl {recipe.reqLevel} {recipe.skillName} · +{recipe.xp} XP
                   </span>
+                  <span style={{ color: "#9AB9D2", fontSize: 9 }}>
+                    ✨ Quality: Fine {(qualityOdds.fine * 100).toFixed(0)}% · Masterwork {(qualityOdds.masterwork * 100).toFixed(1)}% · Pity {Math.min(9, player.craftingQualityPity?.[recipe.id] ?? 0)}/9 Fine · {Math.min(29, player.craftingMasterworkPity?.[recipe.id] ?? 0)}/29 Masterwork
+                  </span>
+                  <span style={{ color: "#B8A98A", fontSize: 9 }}>
+                    Mastery {mastery} crafts · {mastery >= 50 ? "Master Artisan" : mastery >= 25 ? "Artisan" : mastery >= 10 ? "Journeyman" : "Novice"} · Next milestone {mastery < 10 ? 10 : mastery < 25 ? 25 : mastery < 50 ? 50 : "complete"}
+                  </span>
                   <span style={{ color: "#CBBFA3", fontSize: 9 }}>
                     {recipe.inputs.map(inp => {
                       const have = countItem(player, inp.itemId);
                       return `${inp.qty}× ${getItem(inp.itemId).name} (${have}/${inp.qty} ${have >= inp.qty ? "✅" : "❌"})`;
                     }).join(" + ")}
                   </span>
+                  {recipe.inputs.map(inp => {
+                    const zones = sourceZonesForIngredient(inp.itemId);
+                    return (
+                      <span key={inp.itemId} style={{ color: "#91A99A", fontSize: 9 }}>
+                        {getItem(inp.itemId).name}: {zones.length ? zones.join(", ") : "Source not indexed"}
+                      </span>
+                    );
+                  })}
                 </div>
                 <button
                   disabled={!canCraft}
