@@ -1,5 +1,5 @@
 // Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
-import { auditRecipeLedger, auditProductionCatalogs, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
+import { auditRecipeLedger, auditProductionCatalogs, nextSkillUnlockFor, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -19,5 +19,9 @@ check("missing ingredients never appear craftable", !recipeLedger({}, { crafting
 check("ingredient source hints are populated only from real zone spawns or drops", !!first?.ingredients[0].sourceNote && first.ingredients[0].sourceNote !== "undefined");
 check("farmed flax points to zones with herb patches", sourceZonesForIngredient("flax").length > 0);
 check("refined leather traces back through its recipe to cowhide zones", sourceZonesForIngredient("leather").length > 0);
+const miningUnlock = nextSkillUnlockFor("mining", 1);
+check("skill ledger derives a real next mining unlock", miningUnlock.level > 1 && miningUnlock.label.toLowerCase().includes("mine"));
+const oathUnlock = nextSkillUnlockFor("oathkeeping", 1);
+check("skills without a catalogued recipe receive a truthful mastery milestone", oathUnlock.level === 50 && oathUnlock.label.includes("mastery"));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${10 - failures}/10 checks passed`);
+console.log(`Roadmap ledger: ${12 - failures}/12 checks passed`);
