@@ -28,7 +28,7 @@ export interface LedgerRecipe {
   canCraft: boolean;
 }
 
-function zonesForItem(itemId: string): string[] {
+export function sourceZonesForIngredient(itemId: string): string[] {
   const found = new Set<string>();
   for (const zone of Object.values(ZONES)) {
     for (const spawn of zone.entities) {
@@ -51,7 +51,7 @@ export function recipeLedger(
   return LEDGER_RECIPES.map(recipe => {
     const skillLevel = skillLevels[recipe.skillName.toLowerCase()] ?? 1;
     const ingredients = recipe.inputs.map(input => {
-      const sourceZones = zonesForItem(input.itemId);
+      const sourceZones = sourceZonesForIngredient(input.itemId);
       return {
         itemId: input.itemId,
         itemName: getItem(input.itemId).name,
