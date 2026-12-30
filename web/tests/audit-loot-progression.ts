@@ -341,5 +341,48 @@ check("verza/graalor/zilvara have combat configs",
   check("addXp ignores unlisted skills", Object.keys(g.player.skills).length === 27);
 }
 
+// --- launch economy and progression integrity: fixed values are guarded, not rebalanced
+{
+  const general = new Map((SHOP_INVENTORIES.npc_shopkeeper_general ?? []).map(entry => [entry.itemId, entry.price]));
+  const weapons = new Map((SHOP_INVENTORIES.npc_shopkeeper_weapons ?? []).map(entry => [entry.itemId, entry.price]));
+  const expected = [
+    general.get("tinderbox") === 50,
+    general.get("bread") === 12,
+    general.get("cooked_chicken") === 60,
+    general.get("small_fishing_net") === 100,
+    weapons.get("bronze_dagger") === 10,
+    weapons.get("bronze_sword") === 26,
+    weapons.get("bronze_scimitar") === 32,
+    weapons.get("iron_scimitar") === 112,
+    weapons.get("leather_gloves") === 6,
+    weapons.get("leather_boots") === 6,
+  ];
+  check("launch first-hour shop prices match the fixed economy contract", expected.every(Boolean), expected.map(Boolean).join(","));
+}
+{
+  const entries = Object.entries(SHOP_INVENTORIES).flatMap(([shop, stock]) => stock.map(entry => ({ shop, ...entry })));
+  check("all shop stock references valid items with positive whole-number prices",
+    entries.every(entry => ITEMS[entry.itemId] && Number.isSafeInteger(entry.price) && entry.price > 0),
+    `${entries.length} shop entries`);
+}
+{
+  const npcs = Object.values(COMBAT_NPCS);
+  check("all NPC guaranteed and rolled drops reference registered items",
+    npcs.every(npc => npc.alwaysDrops.every(id => !!ITEMS[id]) && npc.dropTable.every(drop => !!ITEMS[drop.itemId])));
+  check("all NPC drop chances and quantity ranges are valid",
+    npcs.every(npc => npc.dropTable.every(drop => Number.isFinite(drop.chance) && drop.chance >= 0 && drop.chance <= 1
+      && Number.isInteger(drop.qtyMin) && Number.isInteger(drop.qtyMax) && drop.qtyMin >= 1 && drop.qtyMax >= drop.qtyMin)));
+}
+{
+  const nodes = Object.entries(RESOURCES);
+  check("all gathering nodes reference valid rewards and bounded skill requirements",
+    nodes.every(([, node]) => !!ITEMS[node.rewardedItem] && Number.isInteger(node.requiredLevel)
+      && node.requiredLevel >= 1 && node.requiredLevel <= 99 && Number.isFinite(node.xpAwarded) && node.xpAwarded > 0),
+    `${nodes.length} resource nodes`);
+  check("gathering probability ranges are ordered and bounded",
+    nodes.every(([, node]) => Number.isFinite(node.lowChance) && Number.isFinite(node.highChance)
+      && node.lowChance >= 0 && node.highChance <= 1 && node.lowChance <= node.highChance));
+}
+
 console.log(`\n${total - failures}/${total} checks passed`);
 process.exit(failures > 0 ? 1 : 0);
