@@ -41,6 +41,7 @@ function advanceTutorialOnce(
   setTimeout(() => setState(s => { talkTutorialNpc(s, entityType); }), 120);
 }
 import { getItem } from "./data/items";
+import { sourceZonesForIngredient } from "./craftingLedger";
 import { talkTutorialNpc } from "./quests";
 import { HERBALISM_RECIPES, FURNITURE_RECIPES, PETS_DATABASE, BATTLE_HONOURS, TREASURE_ALBUM_CATEGORIES, CRAFTING_RECIPES, FLETCHING_RECIPES, THIEVING_TARGETS } from "./data/gameConfig";
 import type { HouseRoomType } from "./types";
@@ -2703,6 +2704,14 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
                       return `${inp.qty}× ${getItem(inp.itemId).name} (${have}/${inp.qty} ${have >= inp.qty ? "✅" : "❌"})`;
                     }).join(" + ")}
                   </span>
+                  {recipe.inputs.map(inp => {
+                    const zones = sourceZonesForIngredient(inp.itemId);
+                    return (
+                      <span key={inp.itemId} style={{ color: "#91A99A", fontSize: 8.5 }}>
+                        {getItem(inp.itemId).name}: {zones.length ? zones.join(", ") : "Source not indexed"}
+                      </span>
+                    );
+                  })}
                 </div>
                 <button
                   disabled={!canCraft}
