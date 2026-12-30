@@ -205,7 +205,9 @@ export function auditGearProgression(): string[] {
   const ladders = [
     { label: "scimitar slash", ids: ["bronze_scimitar", "iron_scimitar", "steel_scimitar"], stat: "attackSlash" as const },
     { label: "scimitar strength", ids: ["bronze_scimitar", "iron_scimitar", "steel_scimitar"], stat: "strengthBonus" as const },
-    { label: "platebody defence", ids: ["bronze_platebody", "iron_platebody", "steel_platebody"], stat: "defenceBonus" as const },
+    // The existing body ladder is a genuine, data-backed progression from
+    // starter bronze through steel, Cindersteel, rune and relic armour.
+    { label: "platebody defence", ids: ["bronze_platebody", "iron_platebody", "steel_platebody", "dragon_platebody", "rune_platebody", "third_age_platebody"], stat: "defenceBonus" as const },
   ];
   for (const ladder of ladders) {
     const values = ladder.ids.map(id => getItem(id)[ladder.stat] ?? 0);
@@ -216,13 +218,17 @@ export function auditGearProgression(): string[] {
     for (let i = 1; i < values.length; i++) {
       if (values[i] <= values[i - 1]) errors.push(`Non-increasing ${ladder.label} ladder: ${ladder.ids[i - 1]} -> ${ladder.ids[i]}`);
     }
+    const levels = ladder.ids.map(id => ITEMS[id].levelRequirement ?? 1);
+    for (let i = 1; i < levels.length; i++) {
+      if (levels[i] < levels[i - 1]) errors.push(`Decreasing unlock level in ${ladder.label} ladder: ${ladder.ids[i - 1]} -> ${ladder.ids[i]}`);
+    }
   }
   return errors;
 }
 
 export const IMPLEMENTED_GEAR_LADDERS = [
   { slot: "WEAPON", label: "Melee scimitars", tiers: ["bronze_scimitar", "iron_scimitar", "steel_scimitar"] },
-  { slot: "BODY", label: "Platebody armour", tiers: ["bronze_platebody", "iron_platebody", "steel_platebody"] },
+  { slot: "BODY", label: "Platebody armour", tiers: ["bronze_platebody", "iron_platebody", "steel_platebody", "dragon_platebody", "rune_platebody", "third_age_platebody"] },
 ] as const;
 
 /** Data-integrity findings used by the roadmap regression test. */
