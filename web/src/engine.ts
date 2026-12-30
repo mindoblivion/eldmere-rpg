@@ -950,6 +950,7 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.gravestone = sanitizeGravestone(p.gravestone);
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
   p.craftingQualityPity = sanitizeCraftingQualityPity(p.craftingQualityPity, 9);
+  p.craftingMasterworkPity = sanitizeCraftingQualityPity(p.craftingMasterworkPity, 29);
   p.recipeMastery = sanitizeRecipeMastery(p.recipeMastery);
   if (!isRecord(p.equipmentAffixes)) p.equipmentAffixes = {};
   for (const [slot, v] of Object.entries<any>(p.equipmentAffixes)) {
@@ -1357,6 +1358,7 @@ export function createInitialState(): GameState {
       !!saved && ((saved.tutorialStep ?? 0) > 0 || zoneId !== "starter_isle")),
     equipmentAffixes: saved?.equipmentAffixes ?? {},
     craftingQualityPity: saved?.craftingQualityPity ?? {},
+    craftingMasterworkPity: saved?.craftingMasterworkPity ?? {},
     recipeMastery: saved?.recipeMastery ?? {},
     oathFlaskCharges: saved?.oathFlaskCharges,
     difficulty: saved?.difficulty,
