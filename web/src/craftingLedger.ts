@@ -34,6 +34,9 @@ export function sourceZonesForIngredient(itemId: string): string[] {
     for (const spawn of zone.entities) {
       const resource = RESOURCES[spawn.entityType];
       if (resource?.rewardedItem === itemId) found.add(zone.name);
+      // Flax is a Farming harvest, not a resource-node drop. Its starter
+      // seed grows in the existing herb patches, so surface those real zones.
+      if (itemId === "flax" && spawn.entityType === "farming_herb_patch") found.add(zone.name);
       const npc = COMBAT_NPCS[spawn.entityType];
       if (npc && (
         npc.alwaysDrops.includes(itemId) ||
