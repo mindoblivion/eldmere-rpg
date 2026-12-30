@@ -44,13 +44,15 @@ check("Thieving ledger points to a real pickpocket target", thievingUnlock.level
 const firemakingUnlock = nextSkillUnlockFor("firemaking", 1);
 check("Firemaking ledger points to a real log unlock", firemakingUnlock.level === 15 && firemakingUnlock.label.startsWith("Burn "));
 const plainRoll = rollCraftQuality(0, () => 0.5);
-check("ordinary craft preserves base XP and increments recipe pity", !plainRoll.tier && plainRoll.xpMultiplier === 1 && plainRoll.nextPity === 1);
+check("ordinary craft preserves base XP and increments recipe pity", !plainRoll.tier && plainRoll.xpMultiplier === 1 && plainRoll.nextFinePity === 1 && plainRoll.nextMasterworkPity === 1);
 const fineRoll = rollCraftQuality(0, () => 0.1);
 check("Fine quality is a modest XP upgrade", fineRoll.tier === "FINE" && fineRoll.xpMultiplier === 1.15 && fineRoll.bonus === 1);
 const masterworkRoll = rollCraftQuality(0, () => 0.01);
 check("Masterwork quality has the stronger but rarer upgrade", masterworkRoll.tier === "MASTERWORK" && masterworkRoll.xpMultiplier === 1.35 && masterworkRoll.bonus === 2);
 check("Fine pity guarantees a quality result after nine misses", rollCraftQuality(9, () => 0.99).tier === "FINE");
-check("Masterwork pity guarantees Masterwork after 29 misses", rollCraftQuality(29, () => 0.99).tier === "MASTERWORK");
+check("Masterwork pity guarantees Masterwork after 29 misses", rollCraftQuality(0, () => 0.99, 0, 29).tier === "MASTERWORK");
+const fineWithoutMasterworkReset = rollCraftQuality(0, () => 0.1, 0, 12);
+check("Fine results reset Fine pity but preserve independent Masterwork progress", fineWithoutMasterworkReset.tier === "FINE" && fineWithoutMasterworkReset.nextFinePity === 0 && fineWithoutMasterworkReset.nextMasterworkPity === 13);
 const noviceOdds = craftQualityChances(0);
 const masterOdds = craftQualityChances(50);
 check("recipe mastery improves Fine and Masterwork odds at milestones", masterOdds.fine > noviceOdds.fine && masterOdds.masterwork > noviceOdds.masterwork);
@@ -81,11 +83,11 @@ const fullGearCrafted = craftProductionRecipe(fullGearState, "craft_leather_glov
 check("equipment crafting refuses a full inventory without consuming inputs or losing a quality affix", !fullGearCrafted && fullGearState.player.inventory[0]?.amount === 2 && !fullGearState.player.recipeMastery?.craft_leather_gloves);
 
 const saveOk = saveGameState(craftState, 123456789);
-const persistedQuality = Object.values(saveStore).some(raw => { try { const parsed = JSON.parse(raw); return parsed.craftingQualityPity?.craft_leather_gloves === 0 && parsed.recipeMastery?.craft_leather_gloves === 1; } catch { return false; } });
+const persistedQuality = Object.values(saveStore).some(raw => { try { const parsed = JSON.parse(raw); return parsed.craftingQualityPity?.craft_leather_gloves === 0 && parsed.craftingMasterworkPity?.craft_leather_gloves === 0 && parsed.recipeMastery?.craft_leather_gloves === 1; } catch { return false; } });
 check("autosave persists recipe mastery and quality pity together", saveOk && persistedQuality);
 const legacyQualityState = createInitialState();
 legacyQualityState.player.craftingQualityPity = { craft_tan_hide: 999, "bad key": 2 };
 ensureStoryState(legacyQualityState.player);
 check("old-save migration safely clamps recipe pity and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${30 - failures}/30 checks passed`);
+console.log(`Roadmap ledger: ${31 - failures}/31 checks passed`);
