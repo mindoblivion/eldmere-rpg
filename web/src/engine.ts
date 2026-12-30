@@ -209,7 +209,7 @@ export interface PlayerState {
   dimming?: DimmingState;
   hearth?: HearthState;
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
-  /** Consecutive non-quality crafts by recipe; 0–29, add-only save field. */
+  /** Crafts since any quality result; 0–9, add-only save field. */
   craftingQualityPity?: Record<string, number>;
   /** Crafts since the last Masterwork result; Fine results do not reset this. */
   craftingMasterworkPity?: Record<string, number>;
