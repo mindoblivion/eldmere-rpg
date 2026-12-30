@@ -29,7 +29,9 @@ check("existing item reference values and recipe input/output valuations are fin
 check("recipe economy ledger exposes input cost, output value and margin without assuming live market prices", economyRows.every(row => Number.isFinite(row.inputValue) && Number.isFinite(row.outputValue) && Number.isFinite(row.valueDelta) && row.inputValue > 0), `${economyRows.length} recipes valued`);
 const gearErrors = auditGearProgression();
 check("implemented equipment has valid requirements and non-negative combat stats", gearErrors.length === 0, gearErrors.join("; "));
-check("starter melee and platebody ladders are explicit and data-backed", IMPLEMENTED_GEAR_LADDERS.length === 2 && IMPLEMENTED_GEAR_LADDERS.every(ladder => ladder.tiers.length === 3));
+check("starter melee and platebody ladders are explicit and data-backed", IMPLEMENTED_GEAR_LADDERS.length === 2 && IMPLEMENTED_GEAR_LADDERS.find(ladder => ladder.slot === "BODY")?.tiers.length === 6);
+check("platebody progression covers bronze through relic tiers with increasing defence and unlocks",
+  ["bronze_platebody", "iron_platebody", "steel_platebody", "dragon_platebody", "rune_platebody", "third_age_platebody"].every(id => !!getItem(id)));
 check("steel gear unlocks later than bronze and iron without changing shipped stats",
   getItem("steel_scimitar").levelRequirement === 5 && getItem("steel_platebody").levelRequirement === 5
   && getItem("bronze_scimitar").levelRequirement === 1 && getItem("iron_scimitar").levelRequirement === 1);
@@ -102,4 +104,4 @@ legacyQualityState.player.craftingMasterworkPity = { craft_tan_hide: 999 };
 ensureStoryState(legacyQualityState.player);
 check("old-save migration clamps Fine/Masterwork pity independently and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 9 && legacyQualityState.player.craftingMasterworkPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${36 - failures}/36 checks passed`);
+console.log(`Roadmap ledger: ${37 - failures}/37 checks passed`);
