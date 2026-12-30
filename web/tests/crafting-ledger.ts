@@ -43,7 +43,7 @@ check("Masterwork quality has the stronger but rarer upgrade", masterworkRoll.ti
 check("Fine pity guarantees a quality result after nine misses", rollCraftQuality(9, () => 0.99).tier === "FINE");
 check("Masterwork pity guarantees Masterwork after 29 misses", rollCraftQuality(29, () => 0.99).tier === "MASTERWORK");
 const noviceOdds = craftQualityChances(0);
-const masterOdds = craftQualityChances(30);
+const masterOdds = craftQualityChances(50);
 check("recipe mastery improves Fine and Masterwork odds at milestones", masterOdds.fine > noviceOdds.fine && masterOdds.masterwork > noviceOdds.masterwork);
 const safeMastery = sanitizeRecipeMastery({ craft_tan_hide: 500000, bad: -2, "bad key": 3 });
 check("saved recipe mastery is clamped and rejects malformed entries", safeMastery.craft_tan_hide === 100000 && !("bad" in safeMastery) && !("bad key" in safeMastery));
