@@ -12,7 +12,7 @@ check("ledger includes every current Crafting and Fletching recipe", recipeLedge
 const skillErrors = auditSkillLedger();
 check("all 27 existing skills have unique ids and truthful train/benefit guides", LEDGER_SKILLS.length === 27 && skillErrors.length === 0, skillErrors.join("; "));
 const productionErrors = auditProductionCatalogs();
-check("existing resource, fishing, cooking, smelting, Herblore and Construction catalogs reference valid data", productionErrors.length === 0, productionErrors.join("; "));
+check("existing resource, fishing, cooking, smelting, Firemaking, Herblore, Construction and Boss Codex catalogs reference valid data", productionErrors.length === 0, productionErrors.join("; "));
 const first = recipeLedger({ cowhide: 1 }, { crafting: 1 }).find(r => r.id === "craft_tan_hide");
 check("starter recipe unlocks at its required level", !!first?.unlocked);
 check("starter recipe is craftable when ingredients are present", !!first?.canCraft);
