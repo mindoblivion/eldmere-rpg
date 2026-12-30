@@ -1,7 +1,7 @@
 // Roadmap foundation: a truthful, data-derived crafting ledger.
 // It never invents a source location: zones are listed only when a live
 // resource spawn or combat drop in that zone can produce the ingredient.
-import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES } from "./data/gameConfig";
+import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES, BRINDLE_AGILITY_OBSTACLES, SLAYER_BOUNTY_OPTIONS } from "./data/gameConfig";
 import { ZONES } from "./data/zones";
 import { getItem, ITEMS } from "./data/items";
 
@@ -175,4 +175,83 @@ export function auditProductionCatalogs(): string[] {
   }
 
   return errors;
+}
+
+
+export interface SkillUnlockHint {
+  level: number;
+  label: string;
+}
+
+/**
+ * Returns the nearest real, data-backed unlock above the current level.
+ * If no catalogued unlock exists for a skill, show its next mastery
+ * milestone rather than fabricating a recipe or training location.
+ */
+export function nextSkillUnlockFor(skillId: string, currentLevel: number): SkillUnlockHint {
+  const candidates: SkillUnlockHint[] = [];
+  const add = (level: number, label: string) => {
+    if (Number.isInteger(level) && level > currentLevel && level <= 99) {
+      candidates.push({ level, label });
+    }
+  };
+  const zonesForSpawnType = (entityType: string) =>
+    Object.values(ZONES)
+      .filter(zone => zone.entities.some(spawn => spawn.entityType === entityType))
+      .map(zone => zone.name)
+      .sort((a, b) => a.localeCompare(b));
+
+  for (const [entityType, resource] of Object.entries(RESOURCES)) {
+    if (resource.skillName.toLowerCase() !== skillId.toLowerCase()) continue;
+    const zones = zonesForSpawnType(entityType);
+    const location = zones.length ? zones.join(", ") : "zone not indexed";
+    add(resource.requiredLevel, `${resource.actionName} ${getItem(resource.rewardedItem).name} — ${location}`);
+  }
+
+  for (const spot of Object.values(FISHING_SPOTS)) {
+    if (spot.skillName.toLowerCase() !== skillId.toLowerCase()) continue;
+    const zones = zonesForSpawnType(spot.id);
+    for (const catchEntry of spot.catches) {
+      const location = zones.length ? zones.join(", ") : "fishing spot";
+      add(catchEntry.level, `Catch ${getItem(catchEntry.itemId).name} — ${location}`);
+    }
+  }
+
+  for (const recipe of LEDGER_RECIPES) {
+    if (recipe.skillName.toLowerCase() === skillId.toLowerCase()) {
+      add(recipe.reqLevel, `Craft ${recipe.name} at the Artisan Workshop`);
+    }
+  }
+  if (skillId.toLowerCase() === "herblore") {
+    for (const recipe of HERBLORE_RECIPES) add(recipe.levelReq, `Make ${recipe.name} at the Herbalism Lab`);
+  }
+  if (skillId.toLowerCase() === "cooking") {
+    for (const recipe of Object.values(COOKING_CONFIG)) {
+      add(recipe.requiredLevel, `Cook ${getItem(recipe.cookedId).name} at a range`);
+    }
+  }
+  if (skillId.toLowerCase() === "smithing") {
+    for (const recipe of SMELTING_CONFIG) add(recipe.requiredLevel, `Smelt ${getItem(recipe.barId).name} at a furnace`);
+  }
+  if (skillId.toLowerCase() === "construction") {
+    for (const recipe of FURNITURE_RECIPES) add(recipe.levelReq, `Build ${recipe.name} in your cottage`);
+  }
+  if (skillId.toLowerCase() === "agility") {
+    for (const obstacle of BRINDLE_AGILITY_OBSTACLES) add(obstacle.levelReq, `Rooftop course: ${obstacle.name}`);
+  }
+  if (skillId.toLowerCase() === "slayer") {
+    for (const task of SLAYER_BOUNTY_OPTIONS) add(task.minLevel, `Beastwarden task: ${task.monsterName}`);
+  }
+  for (const item of Object.values(ITEMS)) {
+    if (item.skillRequirement?.toLowerCase() === skillId.toLowerCase() && item.levelRequirement) {
+      add(item.levelRequirement, `Equip ${item.name}`);
+    }
+  }
+
+  candidates.sort((a, b) => a.level - b.level || a.label.localeCompare(b.label));
+  if (candidates.length) return candidates[0];
+  for (const milestone of [50, 75, 99]) {
+    if (milestone > currentLevel) return { level: milestone, label: milestone === 99 ? "Level 99 skill capstone" : `Level ${milestone} mastery milestone` };
+  }
+  return { level: 99, label: "Skill cap reached" };
 }
