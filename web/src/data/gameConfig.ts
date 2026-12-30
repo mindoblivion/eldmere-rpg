@@ -561,6 +561,14 @@ export const SLAYER_BOUNTY_OPTIONS = [
 ];
 
 
+export const FIREMAKING_LOGS = [
+  { itemId: "logs", xp: 25, levelReq: 1 },
+  { itemId: "oak_logs", xp: 37.5, levelReq: 15 },
+  { itemId: "willow_logs", xp: 67.5, levelReq: 30 },
+  { itemId: "yew_logs", xp: 175, levelReq: 60 },
+  { itemId: "magic_logs", xp: 250, levelReq: 75 },
+] as const;
+
 export const RESOURCES: Record<string, ResourceNodeDefinition> = {
   tree: { id: "tree", skillName: "Woodcutting", requiredLevel: 1, xpAwarded: 25, rewardedItem: "logs", lowChance: 0.25, highChance: 0.9, baseIntervalTicks: 4, toolRequiredPrefix: "axe", depletionChance: 1.0, respawnTicks: 10, actionName: "Chop down" },
   oak_tree: { id: "oak_tree", skillName: "Woodcutting", requiredLevel: 15, xpAwarded: 37.5, rewardedItem: "oak_logs", lowChance: 0.15, highChance: 0.6, baseIntervalTicks: 4, toolRequiredPrefix: "axe", depletionChance: 0.12, respawnTicks: 25, actionName: "Chop down" },
