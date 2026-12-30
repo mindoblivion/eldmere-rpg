@@ -2735,7 +2735,7 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
                     Req: Lvl {recipe.reqLevel} {recipe.skillName} · +{recipe.xp} XP
                   </span>
                   <span style={{ color: "#9AB9D2", fontSize: 9 }}>
-                    ✨ Quality: Fine {(qualityOdds.fine * 100).toFixed(0)}% · Masterwork {(qualityOdds.masterwork * 100).toFixed(1)}% · Pity {Math.min(29, player.craftingQualityPity?.[recipe.id] ?? 0)}/29
+                    ✨ Quality: Fine {(qualityOdds.fine * 100).toFixed(0)}% · Masterwork {(qualityOdds.masterwork * 100).toFixed(1)}% · Pity {Math.min(9, player.craftingQualityPity?.[recipe.id] ?? 0)}/9 Fine · {Math.min(29, player.craftingQualityPity?.[recipe.id] ?? 0)}/29 Masterwork
                   </span>
                   <span style={{ color: "#B8A98A", fontSize: 9 }}>
                     Mastery {mastery} crafts · {mastery >= 50 ? "Master Artisan" : mastery >= 25 ? "Artisan" : mastery >= 10 ? "Journeyman" : "Novice"} · Next milestone {mastery < 10 ? 10 : mastery < 25 ? 25 : mastery < 50 ? 50 : "complete"}
