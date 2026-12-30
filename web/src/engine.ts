@@ -211,6 +211,8 @@ export interface PlayerState {
   equipmentAffixes?: Record<string, { displayName: string; rarity: string; mods: Record<string, number> }>;
   /** Consecutive non-quality crafts by recipe; 0–29, add-only save field. */
   craftingQualityPity?: Record<string, number>;
+  /** Crafts since the last Masterwork result; Fine results do not reset this. */
+  craftingMasterworkPity?: Record<string, number>;
   /** Successful crafts per recipe; add-only, sanitized save field. */
   recipeMastery?: Record<string, number>;
 }
@@ -392,7 +394,7 @@ const KNOWN_SAVE_FIELDS = new Set([
   "storyQuests", "factionRep", "titles", "activeTitle", "codexUnlocked",
   "defeatedBosses", "displayedTrophy",
   "bounties", "storyTrackedQuestId", "clockOffsetTicks", "gravestone",
-  "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount", "craftingQualityPity", "recipeMastery",
+  "equipmentAffixes", "treasureAlbum", "rooftopTokens", "agilityLapCount", "craftingQualityPity", "craftingMasterworkPity", "recipeMastery",
   "activeSigils", "battleHonours", "guild", "marketOffers", "cryptState",
   "activeRiddle", "completedRiddles", "raidState", "thornsRaidState", "appearance",
   "dailyBlessingOn", "dailyOathStreak", "dailyOathBestStreak", "dailyOathTotalClaims",
@@ -460,6 +462,7 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       gravestone: state.player.gravestone ?? null,
       equipmentAffixes: state.player.equipmentAffixes ?? {},
       craftingQualityPity: sanitizeCraftingQualityPity(state.player.craftingQualityPity),
+      craftingMasterworkPity: sanitizeCraftingQualityPity(state.player.craftingMasterworkPity),
       recipeMastery: sanitizeRecipeMastery(state.player.recipeMastery),
       treasureAlbum: state.player.treasureAlbum ?? {},
       rooftopTokens: state.player.rooftopTokens ?? 0,
@@ -4490,10 +4493,12 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
   }
   for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
   player.craftingQualityPity = sanitizeCraftingQualityPity(player.craftingQualityPity);
+  player.craftingMasterworkPity = sanitizeCraftingQualityPity(player.craftingMasterworkPity);
   player.recipeMastery = sanitizeRecipeMastery(player.recipeMastery);
   const masteryBefore = player.recipeMastery[recipe.id] ?? 0;
-  const quality = rollCraftQuality(player.craftingQualityPity[recipe.id] ?? 0, Math.random, masteryBefore);
-  player.craftingQualityPity[recipe.id] = quality.nextPity;
+  const quality = rollCraftQuality(player.craftingQualityPity[recipe.id] ?? 0, Math.random, masteryBefore, player.craftingMasterworkPity[recipe.id] ?? 0);
+  player.craftingQualityPity[recipe.id] = quality.nextFinePity;
+  player.craftingMasterworkPity[recipe.id] = quality.nextMasterworkPity;
   player.recipeMastery[recipe.id] = Math.min(100_000, masteryBefore + 1);
   const priorOutputSlots = new Set(player.inventory.filter(slot => slot?.itemId === recipe.outputItemId));
   const storedInInventory = addToInventory(player, recipe.outputItemId, recipe.outputQty);
