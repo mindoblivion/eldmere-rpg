@@ -174,6 +174,18 @@ export function auditGearProgression(): string[] {
     if (!Number.isInteger(item.levelRequirement ?? 1) || (item.levelRequirement ?? 1) < 1 || (item.levelRequirement ?? 1) > 99) {
       errors.push(`Invalid equipment level requirement: ${item.id}`);
     }
+    if (item.skillRequirement && !SKILLS.some(skill =>
+      skill.id === item.skillRequirement!.toLowerCase() || skill.name.toLowerCase() === item.skillRequirement!.toLowerCase()
+    )) errors.push(`Unknown equipment skill requirement: ${item.id} (${item.skillRequirement})`);
+    if (item.attackSpeedTicks !== undefined && (!Number.isInteger(item.attackSpeedTicks) || item.attackSpeedTicks < 1)) {
+      errors.push(`Invalid equipment attack speed: ${item.id}`);
+    }
+    if (item.specialAttackCost !== undefined && (!Number.isFinite(item.specialAttackCost) || item.specialAttackCost < 0 || item.specialAttackCost > 100)) {
+      errors.push(`Invalid special attack cost: ${item.id}`);
+    }
+    if (item.specialAttackCost !== undefined && (!item.specialAttackName || !item.specialAttackDescription)) {
+      errors.push(`Incomplete special attack metadata: ${item.id}`);
+    }
     for (const [stat, value] of Object.entries({
       attackBonus: item.attackBonus ?? 0,
       strengthBonus: item.strengthBonus ?? 0,
