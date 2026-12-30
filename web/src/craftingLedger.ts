@@ -1,7 +1,7 @@
 // Roadmap foundation: a truthful, data-derived crafting ledger.
 // It never invents a source location: zones are listed only when a live
 // resource spawn or combat drop in that zone can produce the ingredient.
-import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS } from "./data/gameConfig";
+import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS } from "./data/gameConfig";
 import { ZONES } from "./data/zones";
 import { getItem, ITEMS } from "./data/items";
 
@@ -100,6 +100,7 @@ export function auditRecipeLedger(): string[] {
     if (ids.has(recipe.id)) errors.push(`Duplicate recipe id: ${recipe.id}`);
     ids.add(recipe.id);
     if (!recipe.id || !recipe.name || !recipe.skillName) errors.push(`Incomplete recipe identity: ${recipe.id}`);
+    if (!SKILLS.some(skill => skill.id === recipe.skillName.toLowerCase() || skill.name.toLowerCase() === recipe.skillName.toLowerCase())) errors.push(`Unknown recipe skill: ${recipe.id} (${recipe.skillName})`);
     if (!Number.isInteger(recipe.reqLevel) || recipe.reqLevel < 1 || recipe.reqLevel > 99) errors.push(`Invalid skill requirement: ${recipe.id}`);
     if (!Number.isFinite(recipe.xp) || recipe.xp <= 0) errors.push(`Invalid XP: ${recipe.id}`);
     if (!recipe.inputs.length || recipe.inputs.some(i => !Number.isInteger(i.qty) || i.qty < 1 || !ITEMS[i.itemId])) errors.push(`Invalid ingredients: ${recipe.id}`);
