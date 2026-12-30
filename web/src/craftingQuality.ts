@@ -2,7 +2,8 @@ export type CraftQualityTier = "FINE" | "MASTERWORK";
 
 export interface CraftQualityRoll {
   tier: CraftQualityTier | null;
-  nextPity: number;
+  nextFinePity: number;
+  nextMasterworkPity: number;
   xpMultiplier: number;
   bonus: number;
 }
@@ -18,18 +19,22 @@ export function craftQualityChances(mastery: number): { fine: number; masterwork
  * changing material costs or multiplying item output. Pity counts consecutive
  * crafts without a quality result for that recipe and is save-safe.
  */
-export function rollCraftQuality(pity: number, random = Math.random, mastery = 0): CraftQualityRoll {
-  const safePity = Number.isFinite(pity) ? Math.max(0, Math.min(29, Math.floor(pity))) : 0;
+export function rollCraftQuality(finePity: number, random = Math.random, mastery = 0, masterworkPity = 0): CraftQualityRoll {
+  const safeFinePity = Number.isFinite(finePity) ? Math.max(0, Math.min(9, Math.floor(finePity))) : 0;
+  const safeMasterworkPity = Number.isFinite(masterworkPity) ? Math.max(0, Math.min(29, Math.floor(masterworkPity))) : 0;
   const roll = random();
   const chances = craftQualityChances(mastery);
   let tier: CraftQualityTier | null = null;
 
-  if (safePity >= 29 || roll < chances.masterwork) tier = "MASTERWORK";
-  else if (safePity >= 9 || roll < chances.masterwork + chances.fine) tier = "FINE";
+  if (safeMasterworkPity >= 29 || roll < chances.masterwork) tier = "MASTERWORK";
+  else if (safeFinePity >= 9 || roll < chances.masterwork + chances.fine) tier = "FINE";
 
   return {
     tier,
-    nextPity: tier ? 0 : Math.min(29, safePity + 1),
+    // Fine pity resets on either quality result; Masterwork pity only resets
+    // on Masterwork, so Fine cannot erase progress toward its own guarantee.
+    nextFinePity: tier ? 0 : Math.min(9, safeFinePity + 1),
+    nextMasterworkPity: tier === "MASTERWORK" ? 0 : Math.min(29, safeMasterworkPity + 1),
     xpMultiplier: tier === "MASTERWORK" ? 1.35 : tier === "FINE" ? 1.15 : 1,
     bonus: tier === "MASTERWORK" ? 2 : tier === "FINE" ? 1 : 0,
   };
