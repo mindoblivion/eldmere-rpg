@@ -4476,12 +4476,13 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
   const quality = rollCraftQuality(player.craftingQualityPity[recipe.id] ?? 0);
   player.craftingQualityPity[recipe.id] = quality.nextPity;
   const outputDef = getItem(recipe.outputItemId);
+  const priorOutputSlots = new Set(player.inventory.filter(slot => slot?.itemId === recipe.outputItemId));
   const storedInInventory = addToInventory(player, recipe.outputItemId, recipe.outputQty);
   if (!storedInInventory) {
     player.bank[recipe.outputItemId] = (player.bank[recipe.outputItemId] ?? 0) + recipe.outputQty;
   } else if (quality.tier && outputDef.slot && recipe.outputQty === 1) {
     // Affixed crafted gear occupies its own inventory slot, never a plain stack.
-    const outputSlot = player.inventory.find(slot => slot?.itemId === recipe.outputItemId && !slot.affix);
+    const outputSlot = player.inventory.find(slot => slot?.itemId === recipe.outputItemId && !slot.affix && !priorOutputSlots.has(slot));
     if (outputSlot) {
       const statKey = outputDef.slot === "WEAPON" ? "attackBonus"
         : (outputDef.strengthBonus ?? 0) > 0 ? "strengthBonus" : "defenceBonus";
