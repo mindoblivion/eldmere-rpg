@@ -1,7 +1,7 @@
 // Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
 import "./seed";
 import { createInitialState, addToInventory, craftProductionRecipe, equipItem, ensureStoryState, getXpForLevel, saveGameState } from "../src/engine";
-import { auditRecipeLedger, auditProductionCatalogs, auditEconomyCatalogs, auditSkillLedger, auditGearProgression, IMPLEMENTED_GEAR_LADDERS, LEDGER_SKILLS, nextSkillUnlockFor, recipeLedger, recipeEconomyLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
+import { auditRecipeLedger, auditProductionCatalogs, auditEconomyCatalogs, auditSkillLedger, auditGearProgression, auditBossProgression, IMPLEMENTED_GEAR_LADDERS, IMPLEMENTED_BOSS_LADDER, LEDGER_SKILLS, nextSkillUnlockFor, recipeLedger, recipeEconomyLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
 import { craftQualityChances, rollCraftQuality, sanitizeCraftingQualityPity, sanitizeRecipeMastery } from "../src/craftingQuality";
 
 const saveStore: Record<string, string> = {};
@@ -27,6 +27,9 @@ const economyErrors = auditEconomyCatalogs();
 const economyRows = recipeEconomyLedger();
 check("existing item reference values and recipe input/output valuations are finite and non-negative", economyErrors.length === 0 && economyRows.length === LEDGER_RECIPES.length, economyErrors.join("; "));
 check("recipe economy ledger exposes input cost, output value and margin without assuming live market prices", economyRows.every(row => Number.isFinite(row.inputValue) && Number.isFinite(row.outputValue) && Number.isFinite(row.valueDelta) && row.inputValue > 0), `${economyRows.length} recipes valued`);
+const bossErrors = auditBossProgression();
+check("starter boss ladder has valid, increasing combat profiles", bossErrors.length === 0, bossErrors.join("; "));
+check("starter boss ladder covers the intended first-to-midgame encounters", IMPLEMENTED_BOSS_LADDER.length === 5);
 const gearErrors = auditGearProgression();
 check("implemented equipment has valid requirements and non-negative combat stats", gearErrors.length === 0, gearErrors.join("; "));
 check("starter melee and platebody ladders are explicit and data-backed", IMPLEMENTED_GEAR_LADDERS.length === 2 && IMPLEMENTED_GEAR_LADDERS.find(ladder => ladder.slot === "BODY")?.tiers.length === 6);
@@ -104,4 +107,4 @@ legacyQualityState.player.craftingMasterworkPity = { craft_tan_hide: 999 };
 ensureStoryState(legacyQualityState.player);
 check("old-save migration clamps Fine/Masterwork pity independently and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 9 && legacyQualityState.player.craftingMasterworkPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${37 - failures}/37 checks passed`);
+console.log(`Roadmap ledger: ${39 - failures}/39 checks passed`);
