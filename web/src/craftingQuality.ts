@@ -10,7 +10,7 @@ export interface CraftQualityRoll {
 
 export function craftQualityChances(mastery: number): { fine: number; masterwork: number } {
   const safeMastery = Number.isFinite(mastery) ? Math.max(0, Math.floor(mastery)) : 0;
-  const ranks = Math.min(3, Math.floor(safeMastery / 10));
+  const ranks = safeMastery >= 50 ? 3 : safeMastery >= 25 ? 2 : safeMastery >= 10 ? 1 : 0;
   return { fine: 0.12 + ranks * 0.01, masterwork: 0.02 + ranks * 0.005 };
 }
 /**
