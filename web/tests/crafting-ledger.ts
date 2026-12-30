@@ -72,6 +72,14 @@ check("production crafting attaches Masterwork quality to the actual new gear in
 check("successful production crafts advance persistent recipe mastery", craftState.player.recipeMastery?.craft_leather_gloves === 1);
 if (craftedGloveIndex >= 0) equipItem(craftState, craftedGloveIndex);
 check("crafted quality affix transfers to the equipped item", craftState.player.equipmentAffixes?.GLOVES?.rarity === "MASTERWORK" && (craftState.player.equipmentAffixes?.GLOVES?.mods?.defenceBonus ?? 0) === 2);
+const fullGearState = createInitialState();
+fullGearState.player.skills.crafting = { xp: getXpForLevel(5), level: 5 };
+fullGearState.player.inventory = fullGearState.player.inventory.map((_, index) =>
+  index === 0 ? { itemId: "leather", amount: 2 } : { itemId: "bones", amount: 1 }
+);
+const fullGearCrafted = craftProductionRecipe(fullGearState, "craft_leather_gloves");
+check("equipment crafting refuses a full inventory without consuming inputs or losing a quality affix", !fullGearCrafted && fullGearState.player.inventory[0]?.amount === 2 && !fullGearState.player.recipeMastery?.craft_leather_gloves);
+
 const saveOk = saveGameState(craftState, 123456789);
 const persistedQuality = Object.values(saveStore).some(raw => { try { const parsed = JSON.parse(raw); return parsed.craftingQualityPity?.craft_leather_gloves === 0 && parsed.recipeMastery?.craft_leather_gloves === 1; } catch { return false; } });
 check("autosave persists recipe mastery and quality pity together", saveOk && persistedQuality);
@@ -80,4 +88,4 @@ legacyQualityState.player.craftingQualityPity = { craft_tan_hide: 999, "bad key"
 ensureStoryState(legacyQualityState.player);
 check("old-save migration safely clamps recipe pity and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${29 - failures}/29 checks passed`);
+console.log(`Roadmap ledger: ${30 - failures}/30 checks passed`);
