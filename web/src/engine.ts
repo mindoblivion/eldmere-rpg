@@ -9,7 +9,7 @@ import { bossCodexEntry, isBossCodexId } from "./data/bossCodex";
 import {
   COMBAT_NPCS, SKILLS, HERBALISM_RECIPES, SLAYER_BOUNTY_OPTIONS, FURNITURE_RECIPES,
   RIDDLE_STEPS_DATABASE, BRINDLE_AGILITY_OBSTACLES, PETS_DATABASE,
-  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, getLevelForXp, getXpForLevel
+  BATTLE_HONOURS, THIEVING_TARGETS, CRAFTING_RECIPES, FLETCHING_RECIPES, FIREMAKING_LOGS, getLevelForXp, getXpForLevel
 } from "./data/gameConfig";
 import { getItem, ITEMS } from "./data/items";
 import { soundEngine } from "./audio";
@@ -4423,13 +4423,8 @@ export function mixPotion(state: GameState, recipeId: string): boolean {
 // are supply-bound (logs/hides/timber) and tick-locked where click-speed
 // would otherwise fountain XP.
 
-export const FIREMAKING_XP: Record<string, { xp: number; levelReq: number }> = {
-  logs: { xp: 25, levelReq: 1 },
-  oak_logs: { xp: 37.5, levelReq: 15 },
-  willow_logs: { xp: 67.5, levelReq: 30 },
-  yew_logs: { xp: 175, levelReq: 60 },
-  magic_logs: { xp: 250, levelReq: 75 },
-};
+export const FIREMAKING_XP: Record<string, { xp: number; levelReq: number }> =
+  Object.fromEntries(FIREMAKING_LOGS.map(log => [log.itemId, { xp: log.xp, levelReq: log.levelReq }]));
 
 export function burnLog(state: GameState, slotIndex: number): boolean {
   const player = state.player;
