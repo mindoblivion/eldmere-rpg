@@ -461,7 +461,7 @@ export function saveGameState(state: GameState, now: number = Date.now()): boole
       clockOffsetTicks: state.player.clockOffsetTicks ?? 0,
       gravestone: state.player.gravestone ?? null,
       equipmentAffixes: state.player.equipmentAffixes ?? {},
-      craftingQualityPity: sanitizeCraftingQualityPity(state.player.craftingQualityPity),
+      craftingQualityPity: sanitizeCraftingQualityPity(state.player.craftingQualityPity, 9),
       craftingMasterworkPity: sanitizeCraftingQualityPity(state.player.craftingMasterworkPity),
       recipeMastery: sanitizeRecipeMastery(state.player.recipeMastery),
       treasureAlbum: state.player.treasureAlbum ?? {},
@@ -949,7 +949,7 @@ export function ensureStoryState(player: PlayerState): PlayerState {
   p.clockOffsetTicks = int(p.clockOffsetTicks, 0, -10_000_000, 10_000_000);
   p.gravestone = sanitizeGravestone(p.gravestone);
   p.treasureAlbum = numericRecord(p.treasureAlbum, 0, MAX_AMOUNT);
-  p.craftingQualityPity = sanitizeCraftingQualityPity(p.craftingQualityPity);
+  p.craftingQualityPity = sanitizeCraftingQualityPity(p.craftingQualityPity, 9);
   p.recipeMastery = sanitizeRecipeMastery(p.recipeMastery);
   if (!isRecord(p.equipmentAffixes)) p.equipmentAffixes = {};
   for (const [slot, v] of Object.entries<any>(p.equipmentAffixes)) {
@@ -4492,7 +4492,7 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
     }
   }
   for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
-  player.craftingQualityPity = sanitizeCraftingQualityPity(player.craftingQualityPity);
+  player.craftingQualityPity = sanitizeCraftingQualityPity(player.craftingQualityPity, 9);
   player.craftingMasterworkPity = sanitizeCraftingQualityPity(player.craftingMasterworkPity);
   player.recipeMastery = sanitizeRecipeMastery(player.recipeMastery);
   const masteryBefore = player.recipeMastery[recipe.id] ?? 0;
