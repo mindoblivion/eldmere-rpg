@@ -112,6 +112,55 @@ export function recipeLedger(
   });
 }
 
+export interface RecipeEconomyRow {
+  recipeId: string;
+  skillName: string;
+  inputValue: number;
+  outputValue: number;
+  valueDelta: number;
+  valueMultiple: number;
+}
+
+/**
+ * A transparent baseline using the existing item.value field. This is a
+ * reference-price comparison, not a claim about live player-market prices.
+ * It helps identify recipes that deserve a closer vendor/economy review.
+ */
+export function recipeEconomyLedger(): RecipeEconomyRow[] {
+  return LEDGER_RECIPES.map(recipe => {
+    const inputValue = recipe.inputs.reduce((sum, input) =>
+      sum + getItem(input.itemId).value * input.qty, 0);
+    const outputValue = getItem(recipe.outputItemId).value * recipe.outputQty;
+    return {
+      recipeId: recipe.id,
+      skillName: recipe.skillName,
+      inputValue,
+      outputValue,
+      valueDelta: outputValue - inputValue,
+      valueMultiple: inputValue > 0 ? outputValue / inputValue : 0,
+    };
+  });
+}
+
+/** Checks the existing reference-value economy for malformed or suspicious data. */
+export function auditEconomyCatalogs(): string[] {
+  const errors: string[] = [];
+  for (const item of Object.values(ITEMS)) {
+    if (!Number.isFinite(item.value) || item.value < 0) {
+      errors.push(`Invalid reference value: ${item.id}`);
+    }
+  }
+  for (const row of recipeEconomyLedger()) {
+    if (![row.inputValue, row.outputValue, row.valueDelta, row.valueMultiple].every(Number.isFinite)) {
+      errors.push(`Non-finite recipe economy row: ${row.recipeId}`);
+    }
+    if (row.inputValue <= 0 || row.outputValue < 0) {
+      errors.push(`Invalid recipe reference value: ${row.recipeId}`);
+    }
+  }
+  return errors;
+}
+
 /** Data-integrity findings used by the roadmap regression test. */
 export function auditRecipeLedger(): string[] {
   const errors: string[] = [];
