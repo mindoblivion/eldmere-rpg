@@ -1668,7 +1668,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           aria-label="Open chat"
           style={{
             position: "absolute", left: "calc(196px + env(safe-area-inset-left))",
-            bottom: "calc(8px + env(safe-area-inset-bottom))", zIndex: 6,
+            bottom: `calc(${tabbarH + 14}px + env(safe-area-inset-bottom))`, zIndex: 6,
             maxWidth: "min(230px, calc(100vw - 210px))", minHeight: 44,
             display: "flex", alignItems: "center", gap: 5,
             background: "rgba(14,21,17,0.92)", border: "1px solid #3d5546",
