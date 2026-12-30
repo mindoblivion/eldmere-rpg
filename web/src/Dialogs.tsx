@@ -2707,7 +2707,7 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
                   {recipe.inputs.map(inp => {
                     const zones = sourceZonesForIngredient(inp.itemId);
                     return (
-                      <span key={inp.itemId} style={{ color: "#91A99A", fontSize: 8.5 }}>
+                      <span key={inp.itemId} style={{ color: "#91A99A", fontSize: 9 }}>
                         {getItem(inp.itemId).name}: {zones.length ? zones.join(", ") : "Source not indexed"}
                       </span>
                     );
