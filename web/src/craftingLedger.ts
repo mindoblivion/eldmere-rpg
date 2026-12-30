@@ -28,7 +28,9 @@ export interface LedgerRecipe {
   canCraft: boolean;
 }
 
-export function sourceZonesForIngredient(itemId: string): string[] {
+export function sourceZonesForIngredient(itemId: string, seen = new Set<string>()): string[] {
+  if (seen.has(itemId)) return [];
+  seen.add(itemId);
   const found = new Set<string>();
   for (const zone of Object.values(ZONES)) {
     for (const spawn of zone.entities) {
@@ -42,6 +44,17 @@ export function sourceZonesForIngredient(itemId: string): string[] {
         npc.alwaysDrops.includes(itemId) ||
         npc.dropTable.some(drop => drop.itemId === itemId)
       )) found.add(zone.name);
+    }
+  }
+  // Refined ingredients inherit the source zones of their recipe inputs.
+  // This makes "leather" trace back to cowhide rather than pretending it
+  // appears as a raw node drop; the visited set prevents recipe cycles.
+  if (found.size === 0) {
+    for (const recipe of LEDGER_RECIPES) {
+      if (recipe.outputItemId !== itemId) continue;
+      for (const input of recipe.inputs) {
+        for (const zoneName of sourceZonesForIngredient(input.itemId, seen)) found.add(zoneName);
+      }
     }
   }
   return [...found].sort((a, b) => a.localeCompare(b));
