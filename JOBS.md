@@ -4,6 +4,83 @@ The user asked for a sharper-looking game: assets, meshes, buildings, UI and HUD
 This file gives every specialist real jobs. Take one job per wave. Each job has
 a done-check, so nobody guesses when it is finished.
 
+## Next wave — do these in this order (pinned 2026-12-29)
+
+The game is built. The bottleneck now is proof and reach, not volume. Work
+these ten items in order. Do not start item N+1 while item N has an open
+done-check, unless the item says it runs in parallel. A done-check is a
+piece of evidence, not an intention.
+
+1. **Real phone run (`DEVICE_TEST.md`, one-page sheet:
+   `DEVICE_RUN_SHEET.md`).** No human has played this build on
+   Android. Headless numbers prove nothing about daylight contrast, thumb
+   reach, heat or WebView behaviour.
+   Done: one mid-range phone (and a small phone if available) has the table
+   filled in, with fps/p95 for Starter Isle, Brindle and Ember Caves, and the
+   heat result after 10 minutes.
+
+2. **Signed release build and green CI.** (Runs in parallel with 1.) Without
+   the four signing secrets, CI only makes a NOT FOR PLAY rehearsal. Actions
+   minutes reset 2027-01-01, so CI is billing-blocked before then.
+   Done: the four secrets are set by Walter, the Android bundle run is green
+   on `main`, the AAB is production-signed, and the R8 mapping step passed.
+
+3. **Save safety proven on the device.** The delete/wipe/import/restore
+   autosave fix has headless proof only, and save loss is a stop-the-line
+   event.
+   Done: on the signed build, Home-then-reopen, task kill, and export →
+   delete → import all keep the hero; an install over the previous build with
+   the production key loads the old save with no reset.
+
+4. **Genuine phone screenshots replace the web captures.** The store images
+   now show emoji boxes and some are labelled compositions, not device shots.
+   Done: `store-assets/screenshots/` holds 2 to 8 real landscape captures
+   from the signed build on a phone (≥1920×1080 preferred), no promo or
+   headless image is used as a screenshot, and `store-assets/README.md` is
+   updated to match.
+
+5. **First ten minutes and the level wall.** A player who quits in minute five
+   never sees the 16 regions or 13 Boss Codex bosses. The level 9→10 wall went
+   from 63.6 to 14.7 minutes; confirm that with thumb-stick play.
+   Done: `npm run test:first-ten` prints the ladder, the worst first-hour
+   upgrade gap is under 8 minutes with stick-only input, and every tutorial
+   step names the exact next action and reward in one short line.
+
+6. **Readability measured, not guessed.** The text floor is 9 px, but nobody
+   measured contrast, and gold on brown is the known weak spot.
+   Done: the smallest HUD labels (OBJECTIVE, quest rows, tab labels) measure
+   at least 4.5:1 contrast, and a daylight read of them on the phone (item 1)
+   passes.
+
+7. **Performance rail checked on hardware.** The cached ground layer halved
+   Brindle's canvas ops headless; the rail must be confirmed on a device
+   before more canvas work.
+   Done: the five zone p95s are recorded from the phone in item 1, and Brindle
+   p95 is at or under 18 ms on the mid-range phone. Only then decide if more
+   canvas work is needed.
+
+8. **Policy and Console forms settled.** Three open decisions: merged-manifest
+   permissions on the signed AAB, VIBRATE versus zero-permission, and the
+   contact email plus deletion wording.
+   Done: `aapt2 dump permissions` output is pasted into `PLAY_POLICY_AUDIT.md`,
+   the VIBRATE decision is written down, and policy, listing and test pack all
+   name the same contact email and deletion text.
+
+9. **Closed test opened only on the release candidate.** The 12 testers × 14
+   days clock starts at the first rollout and cannot be restarted cheaply.
+   Done: 14 to 16 testers are confirmed with the Google account emails, the
+   feedback form link is filled in, Walter approved the exact tester text, and
+   the rollout build is the same lineage that item 3 was tested on.
+
+10. **Polish and feel last.** Fight feel, ambient life, arrival beats, the
+    8-way rotation sheet (after a facing pick exists), the remaining Blender
+    props, the 640-wide tab clip and the emoji boxes.
+    Done: each change has its own done-check from the job list below, plus a
+    visual check in landscape 860×400 and 640×360, and none of them changes a
+    save format or a listing count without the matching test update.
+
+Not now: new regions, systems or modes. Volume is not the bottleneck.
+
 ## Tools on this machine (checked 2026-12-11)
 
 | tool | available | note |

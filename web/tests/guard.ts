@@ -215,6 +215,10 @@ check("a refused save warns in chat",
     WORKFLOW.includes("gpu=swangle_indirect") && WORKFLOW.includes("2) gpu=swiftshader_indirect"));
   check("the emulator smoke launches in airplane mode",
     WORKFLOW.includes("airplane-mode enable") && WORKFLOW.includes("airplane_mode_on"));
+  check("the emulator smoke cold-starts in airplane mode from a stopped process",
+    WORKFLOW.includes("am force-stop") && WORKFLOW.includes("airplane_is_on") && WORKFLOW.includes("still_offline") && WORKFLOW.includes("rm -f \"$MARKER\""));
+  check("the emulator smoke relaunches offline after the app has rendered",
+    WORKFLOW.includes("cold_restart") && WORKFLOW.includes("Offline cold start:") && WORKFLOW.includes("relaunch.log"));
   check("the emulator smoke checks the installed versionCode",
     WORKFLOW.includes("versionCode=([0-9]+)") && WORKFLOW.includes("does not match the built versionCode"));
   check("the emulator smoke waits 30 s after the marker and checks for a crash",

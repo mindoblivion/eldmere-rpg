@@ -325,6 +325,7 @@ jobs:
           LIVE_WAIT=30
           FAULT=""
           MARKER_SECS=0
+          RELAUNCH_SECS=0
           CRASH_BASE=0
           APK=$(ls app/build/outputs/apk/release/*.apk 2>/dev/null | head -n 1 || true)
           DEBUG_APK=$(ls app/build/outputs/apk/debug/*.apk 2>/dev/null | head -n 1 || true)
@@ -509,6 +510,25 @@ jobs:
             return 1
           }
 
+          # True while the system reports airplane mode on. The offline claim is
+          # only proven if the radio stays off for the whole check, so this is
+          # read again after launch, after resume and after the cold restart.
+          airplane_is_on() {
+            local mode
+            mode=$(timeout -k 5 20 "$ADB" shell settings get global airplane_mode_on 2>/dev/null | tr -d '\r' || true)
+            [ "$mode" = "1" ]
+          }
+
+          # 0 = still in airplane mode, 1 = the radio came back on.
+          still_offline() {
+            local i
+            for i in 1 2 3; do
+              if airplane_is_on; then return 0; fi
+              sleep 1
+            done
+            return 1
+          }
+
           # PID of the app process, or empty when adb gave no answer.
           app_pid() {
             timeout -k 5 25 "$ADB" shell pidof "$PACKAGE" 2>/dev/null | tr -d '\r' | tr -s ' ' | sed 's/^ //; s/ $//' || true
@@ -603,6 +623,85 @@ jobs:
             return 0
           }
 
+          # Offline cold start: the app already rendered once in airplane mode.
+          # Confirm the radio is still off, kill the app process, delete the
+          # ready marker and start the app again with no network and no stale
+          # marker to pass the wait. This proves the game boots and renders from
+          # its own bundled files after it has already written its save data.
+          # 0 = pass, 2 = emulator/adb fault, 3 = app fault (FAULT set).
+          cold_restart() {
+            local pid pid2 r
+            STAGE=offline2
+            if ! still_offline; then
+              note "Airplane mode turned off during the run; the offline claim was not checked."
+              return 2
+            fi
+            echo "::notice::[offline] airplane mode is still on after the first launch and resume."
+            timeout -k 5 30 "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+            sleep 3
+            pid=$(app_pid)
+            if [ -n "$pid" ]; then
+              device_state; r=$?
+              if [ "$r" -eq 0 ]; then
+                FAULT="The app process (pid $pid) is still running after force-stop, so the offline cold start could not be checked: $(diag)"
+                return 3
+              fi
+              note "adb did not answer the pid check after force-stop: $(diag). kvm: $KVM_STATE"
+              return 2
+            fi
+            timeout -k 5 30 "$ADB" shell rm -f "$MARKER" >/dev/null 2>&1 || true
+            # Clear the crash buffers again so only a crash from this second
+            # launch counts; the first launch was already checked above.
+            timeout -k 5 40 "$ADB" logcat -b crash -c >/dev/null 2>&1 || true
+            CRASH_BASE=$(timeout -k 5 40 "$ADB" shell dumpsys dropbox --print data_app_crash 2>/dev/null | grep -c "$PACKAGE" || true)
+            STAGE=relaunch
+            echo "::notice::[relaunch] no app process, no marker: starting the offline cold start."
+            # The clock starts before am start, same as the first launch, so the
+            # marker time includes the process start and not only the wait.
+            RELAUNCH_AT=$SECONDS
+            timeout -k 5 120 "$ADB" shell am start -W -n "$PACKAGE/.MainActivity" > "$RUNNER_TEMP/relaunch.log" 2>&1 || true
+            sleep 3
+            wait_ready
+            r=$?
+            if [ "$r" -eq 2 ]; then
+              note "The emulator or adb went away during the offline cold start: $(diag). kvm: $KVM_STATE"
+              return 2
+            fi
+            if [ "$r" -ne 0 ]; then
+              echo "::notice::[relaunch] No marker after ${READY_ELAPSED}s on a live device."
+              FAULT="The app did not render again after a cold start in airplane mode: $(diag)"
+              return 3
+            fi
+            RELAUNCH_SECS=$((SECONDS - RELAUNCH_AT))
+            echo "::notice::[relaunch] marker seen ${RELAUNCH_SECS}s after the offline cold start (limit ${READY_LIMIT}s)."
+            if [ "$RELAUNCH_SECS" -gt "$READY_LIMIT" ]; then
+              FAULT="The app rendered after the offline cold start, but the marker took ${RELAUNCH_SECS}s after launch (limit ${READY_LIMIT}s)."
+              return 3
+            fi
+            sleep 3
+            kill -0 "$EMU_PID" 2>/dev/null || { note "The emulator exited after the offline cold start: $(diag). kvm: $KVM_STATE"; return 2; }
+            pid2=$(app_pid)
+            if [ -z "$pid2" ]; then
+              device_state; r=$?
+              if [ "$r" -eq 0 ]; then
+                FAULT="The app process was gone after the offline cold start: $(diag)"
+                return 3
+              fi
+              note "adb did not answer the pid check after the offline cold start: $(diag). kvm: $KVM_STATE"
+              return 2
+            fi
+            if crash_record; then
+              FAULT="A crash record appeared after the offline cold start: $(diag)"
+              return 3
+            fi
+            if ! still_offline; then
+              note "Airplane mode turned off during the offline cold start; the offline claim was not checked."
+              return 2
+            fi
+            echo "::notice::[relaunch] process $pid2 rendered and stayed alive in airplane mode, with no crash record."
+            return 0
+          }
+
           diag() {
             local pid drop crash oom status
             local alive devs
@@ -654,11 +753,21 @@ jobs:
             echo "::notice::[verify] installed versionCode $installed matches the build."
 
             STAGE=offline
+            # Cold start: make sure no copy of the app is running before launch,
+            # and remove any stale marker so the wait can only pass on a fresh
+            # render. Then turn on airplane mode and confirm it from the system.
+            timeout -k 5 30 "$ADB" shell am force-stop "$PACKAGE" >/dev/null 2>&1 || true
+            timeout -k 5 30 "$ADB" shell rm -f "$MARKER" >/dev/null 2>&1 || true
+            sleep 2
+            if [ -n "$(app_pid)" ]; then
+              note "The app process was still running after force-stop; a cold start could not be checked."
+              return 2
+            fi
             if ! airplane_on; then
               note "Could not enable airplane mode before launch."
               return 2
             fi
-            echo "::notice::[offline] airplane mode is on before launch."
+            echo "::notice::[offline] airplane mode is on and no app process is running before launch."
 
             timeout -k 5 40 "$ADB" logcat -c >/dev/null 2>&1 || true
             timeout -k 5 40 "$ADB" logcat -b crash -c >/dev/null 2>&1 || true
@@ -679,6 +788,9 @@ jobs:
                 return 3
               fi
               post_marker_checks
+              r=$?
+              if [ "$r" -ne 0 ]; then return "$r"; fi
+              cold_restart
               return $?
             fi
             if [ "$r" -eq 2 ]; then
@@ -723,6 +835,8 @@ jobs:
               echo "- Installed versionCode: ${VERSION_CODE} (matches the build)."
               echo "- The app process stayed alive ${LIVE_WAIT} s after the marker, with no crash record."
               echo "- Home sent the app to the background and resume returned it to the front."
+              echo "- Offline: airplane mode was on before the first launch and stayed on after resume."
+              echo "- Offline cold start: after a force-stop, the app rendered again in ${RELAUNCH_SECS} s with no crash record."
             } >> "$GITHUB_STEP_SUMMARY"
             stop_emulator
             exit 0
