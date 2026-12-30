@@ -4476,6 +4476,18 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
       return false;
     }
   }
+  const outputDef = getItem(recipe.outputItemId);
+  // A quality affix belongs to a distinct inventory instance. Never let a
+  // successful equipment craft silently fall back to the bank, where the
+  // current bank model cannot preserve per-instance affixes.
+  if (outputDef.slot && recipe.outputQty === 1) {
+    const previewPlayer = { ...player, inventory: player.inventory.map(slot => slot ? { ...slot } : null) };
+    for (const input of recipe.inputs) removeFromInventory(previewPlayer, input.itemId, input.qty);
+    if (!addToInventory(previewPlayer, recipe.outputItemId, 1)) {
+      addChat(state, "Make room in your inventory before crafting equipment.", "#FF4444");
+      return false;
+    }
+  }
   for (const input of recipe.inputs) removeFromInventory(player, input.itemId, input.qty);
   player.craftingQualityPity = sanitizeCraftingQualityPity(player.craftingQualityPity);
   player.recipeMastery = sanitizeRecipeMastery(player.recipeMastery);
@@ -4483,7 +4495,6 @@ export function craftProductionRecipe(state: GameState, recipeId: string): boole
   const quality = rollCraftQuality(player.craftingQualityPity[recipe.id] ?? 0, Math.random, masteryBefore);
   player.craftingQualityPity[recipe.id] = quality.nextPity;
   player.recipeMastery[recipe.id] = Math.min(100_000, masteryBefore + 1);
-  const outputDef = getItem(recipe.outputItemId);
   const priorOutputSlots = new Set(player.inventory.filter(slot => slot?.itemId === recipe.outputItemId));
   const storedInInventory = addToInventory(player, recipe.outputItemId, recipe.outputQty);
   if (!storedInInventory) {
