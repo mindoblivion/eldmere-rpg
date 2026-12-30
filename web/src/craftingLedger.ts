@@ -218,7 +218,7 @@ export function auditGearProgression(): string[] {
     for (let i = 1; i < values.length; i++) {
       if (values[i] <= values[i - 1]) errors.push(`Non-increasing ${ladder.label} ladder: ${ladder.ids[i - 1]} -> ${ladder.ids[i]}`);
     }
-    const levels = ladder.ids.map(id => ITEMS[id].levelRequirement ?? 1);
+    const levels = ladder.ids.map(id => getItem(id).levelRequirement ?? 1);
     for (let i = 1; i < levels.length; i++) {
       if (levels[i] < levels[i - 1]) errors.push(`Decreasing unlock level in ${ladder.label} ladder: ${ladder.ids[i - 1]} -> ${ladder.ids[i]}`);
     }
