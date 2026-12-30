@@ -1,5 +1,6 @@
 // Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
 import { auditRecipeLedger, auditProductionCatalogs, auditSkillLedger, LEDGER_SKILLS, nextSkillUnlockFor, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
+import { rollCraftQuality, sanitizeCraftingQualityPity } from "../src/craftingQuality";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -31,5 +32,15 @@ const thievingUnlock = nextSkillUnlockFor("thieving", 1);
 check("Thieving ledger points to a real pickpocket target", thievingUnlock.level > 1 && thievingUnlock.label.startsWith("Pickpocket "));
 const firemakingUnlock = nextSkillUnlockFor("firemaking", 1);
 check("Firemaking ledger points to a real log unlock", firemakingUnlock.level === 15 && firemakingUnlock.label.startsWith("Burn "));
+const plainRoll = rollCraftQuality(0, () => 0.5);
+check("ordinary craft preserves base XP and increments recipe pity", !plainRoll.tier && plainRoll.xpMultiplier === 1 && plainRoll.nextPity === 1);
+const fineRoll = rollCraftQuality(0, () => 0.1);
+check("Fine quality is a modest XP upgrade", fineRoll.tier === "FINE" && fineRoll.xpMultiplier === 1.15 && fineRoll.bonus === 1);
+const masterworkRoll = rollCraftQuality(0, () => 0.01);
+check("Masterwork quality has the stronger but rarer upgrade", masterworkRoll.tier === "MASTERWORK" && masterworkRoll.xpMultiplier === 1.35 && masterworkRoll.bonus === 2);
+check("Fine pity guarantees a quality result after nine misses", rollCraftQuality(9, () => 0.99).tier === "FINE");
+check("Masterwork pity guarantees Masterwork after 29 misses", rollCraftQuality(29, () => 0.99).tier === "MASTERWORK");
+const safePity = sanitizeCraftingQualityPity({ craft_tan_hide: 500, bad: -2, "invalid key": 8, craft_spin_flax: 4.8 });
+check("saved recipe pity is clamped, floored and rejects malformed keys", safePity.craft_tan_hide === 29 && safePity.craft_spin_flax === 4 && !("bad" in safePity) && !("invalid key" in safePity));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${16 - failures}/16 checks passed`);
+console.log(`Roadmap ledger: ${22 - failures}/22 checks passed`);
