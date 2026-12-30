@@ -5,8 +5,27 @@ import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HE
 import { ZONES } from "./data/zones";
 import { getItem, ITEMS } from "./data/items";
 import { BOSS_CODEX } from "./data/bossCodex";
+import { NEW_SKILLS, SKILL_GUIDE } from "./characterStats";
 
 export const LEDGER_RECIPES = [...CRAFTING_RECIPES, ...FLETCHING_RECIPES];
+
+export const LEDGER_SKILLS = [...SKILLS, ...NEW_SKILLS];
+
+export function auditSkillLedger(): string[] {
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (const skill of LEDGER_SKILLS) {
+    if (!skill.id || !skill.name || !skill.iconEmoji) errors.push(`Incomplete skill definition: ${skill.id}`);
+    if (ids.has(skill.id)) errors.push(`Duplicate skill id: ${skill.id}`);
+    ids.add(skill.id);
+    const guide = SKILL_GUIDE[skill.id];
+    if (!guide || !guide.includes("Train:") || !guide.includes("Benefit:")) {
+      errors.push(`Missing training/benefit guide: ${skill.id}`);
+    }
+  }
+  if (LEDGER_SKILLS.length !== 27) errors.push(`Expected 27 existing skills, found ${LEDGER_SKILLS.length}`);
+  return errors;
+}
 
 export interface LedgerIngredient {
   itemId: string;
