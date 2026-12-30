@@ -97,7 +97,8 @@ const BossDropTable: React.FC<{ state: GameState; bossId: string }> = ({ state, 
           </div>
         );
       })}
-      <div style={{ color: "#809487", fontSize: 9, marginTop: 3 }}>{t("Non-coin odds and coin quantities include your selected difficulty and oath-cycle scaling.")}</div>
+      <div style={{ color: "#D6DDD6", fontSize: 9, lineHeight: 1.4 }}>{getItem(npc.combatLevel > 40 ? "clue_scroll_hard" : "clue_scroll").name} ×1 · 8% (base, separate roll)</div>
+      <div style={{ color: "#809487", fontSize: 9, marginTop: 3 }}>{t("Non-coin table odds include difficulty scaling; coin quantities include difficulty and oath-cycle scaling. The separate riddle-scroll roll stays at 8%.")}</div>
     </div>
   );
 };
