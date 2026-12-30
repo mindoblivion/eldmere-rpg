@@ -3,7 +3,7 @@
 // resource spawn or combat drop in that zone can produce the ingredient.
 import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS } from "./data/gameConfig";
 import { ZONES } from "./data/zones";
-import { getItem } from "./data/items";
+import { getItem, ITEMS } from "./data/items";
 
 export const LEDGER_RECIPES = [...CRAFTING_RECIPES, ...FLETCHING_RECIPES];
 
@@ -90,8 +90,8 @@ export function auditRecipeLedger(): string[] {
     if (!recipe.id || !recipe.name || !recipe.skillName) errors.push(`Incomplete recipe identity: ${recipe.id}`);
     if (!Number.isInteger(recipe.reqLevel) || recipe.reqLevel < 1 || recipe.reqLevel > 99) errors.push(`Invalid skill requirement: ${recipe.id}`);
     if (!Number.isFinite(recipe.xp) || recipe.xp <= 0) errors.push(`Invalid XP: ${recipe.id}`);
-    if (!recipe.inputs.length || recipe.inputs.some(i => !Number.isInteger(i.qty) || i.qty < 1 || !getItem(i.itemId))) errors.push(`Invalid ingredients: ${recipe.id}`);
-    if (!getItem(recipe.outputItemId) || !Number.isInteger(recipe.outputQty) || recipe.outputQty < 1) errors.push(`Invalid output: ${recipe.id}`);
+    if (!recipe.inputs.length || recipe.inputs.some(i => !Number.isInteger(i.qty) || i.qty < 1 || !ITEMS[i.itemId])) errors.push(`Invalid ingredients: ${recipe.id}`);
+    if (!ITEMS[recipe.outputItemId] || !Number.isInteger(recipe.outputQty) || recipe.outputQty < 1) errors.push(`Invalid output: ${recipe.id}`);
   }
   return errors;
 }
