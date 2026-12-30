@@ -15,6 +15,7 @@ import { SIGIL_ARTS, SIGIL_ARTS_RULES_TEXT, defaultSigilArts, sigilArtById, sigi
 import { defaultDeepening, DEEPENING_RULES_TEXT, deepeningSummaryLines, remnantChoiceLines, remnantsForBoss, remnantById, expeditionKeyLines, EXPEDITIONS, type ExpeditionId } from "./deepening";
 import { defaultOathModes, oathSummary, badgeView, canEnterSecondOath, SECOND_OATH_RULES_TEXT, canUseGrandMarket, marketRefusalText, IRON_RULES_TEXT, scaledCoinQty } from "./oathModes";
 import { difficultyFor } from "./kindled";
+import { craftQualityChances } from "./craftingQuality";
 import { defaultLedgerState, ledgerViewModel } from "./ledgers";
 import { defaultDimmingState, dimmingViewModel, SIGHT_UPGRADES, hasSightUpgrade, DIMMING_RULES_TEXT, SIGHT_RULES_TEXT } from "./dimming";
 import { defaultHearthState, hearthView, hearthGreeting, displayableIds, displayName } from "./hearth";
@@ -2719,6 +2720,8 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
 
         <div style={listStyle}>
           {shown.map(recipe => {
+            const mastery = player.recipeMastery?.[recipe.id] ?? 0;
+            const qualityOdds = craftQualityChances(mastery);
             const skillLvl = getSkillLevel(player, recipe.skillName.toLowerCase());
             const meetsLevel = skillLvl >= recipe.reqLevel;
             const hasMats = recipe.inputs.every(inp => countItem(player, inp.itemId) >= inp.qty);
@@ -2732,7 +2735,10 @@ export const ArtisanWorkshopDialog: React.FC<DialogProps> = ({ state, setState, 
                     Req: Lvl {recipe.reqLevel} {recipe.skillName} · +{recipe.xp} XP
                   </span>
                   <span style={{ color: "#9AB9D2", fontSize: 9 }}>
-                    ✨ Quality: Fine 12% · Masterwork 2% · Pity {Math.min(29, player.craftingQualityPity?.[recipe.id] ?? 0)}/29
+                    ✨ Quality: Fine {(qualityOdds.fine * 100).toFixed(0)}% · Masterwork {(qualityOdds.masterwork * 100).toFixed(1)}% · Pity {Math.min(29, player.craftingQualityPity?.[recipe.id] ?? 0)}/29
+                  </span>
+                  <span style={{ color: "#B8A98A", fontSize: 9 }}>
+                    Mastery {mastery} crafts · {mastery >= 50 ? "Master Artisan" : mastery >= 25 ? "Artisan" : mastery >= 10 ? "Journeyman" : "Novice"} · Next milestone {mastery < 10 ? 10 : mastery < 25 ? 25 : mastery < 50 ? 50 : "complete"}
                   </span>
                   <span style={{ color: "#CBBFA3", fontSize: 9 }}>
                     {recipe.inputs.map(inp => {
