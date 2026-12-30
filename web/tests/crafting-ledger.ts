@@ -17,4 +17,4 @@ check("missing ingredients never appear craftable", !recipeLedger({}, { crafting
 check("ingredient source hints are populated only from real zone spawns or drops", !!first?.ingredients[0].sourceNote && first.ingredients[0].sourceNote !== "undefined");
 check("farmed flax points to zones with herb patches", sourceZonesForIngredient("flax").length > 0);
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${8 - failures}/7 checks passed`);
+console.log(`Roadmap ledger: ${8 - failures}/8 checks passed`);
