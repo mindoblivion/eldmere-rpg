@@ -190,7 +190,9 @@ try {
 
       const boxes = await lp.evaluate(() => {
         const pick = (name) => {
-          const el = document.querySelector(`[data-hud="${name}"]`);
+          const el = name === "chat"
+            ? (document.querySelector(`[data-hud="chat"]`) || document.querySelector(`[data-hud="chat-pill"]`))
+            : document.querySelector(`[data-hud="${name}"]`);
           if (!el) return null;
           const r = el.getBoundingClientRect();
           return {
