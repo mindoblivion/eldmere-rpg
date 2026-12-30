@@ -16,8 +16,9 @@ export function craftQualityChances(mastery: number): { fine: number; masterwork
 }
 /**
  * Recipe quality is intentionally modest: it rewards repeat crafting without
- * changing material costs or multiplying item output. Pity counts consecutive
- * crafts without a quality result for that recipe and is save-safe.
+ * changing material costs or multiplying item output. Fine pity counts crafts
+ * without any quality result; Masterwork pity counts crafts without Masterwork.
+ * The counters are independent and save-safe.
  */
 export function rollCraftQuality(finePity: number, random = Math.random, mastery = 0, masterworkPity = 0): CraftQualityRoll {
   const safeFinePity = Number.isFinite(finePity) ? Math.max(0, Math.min(9, Math.floor(finePity))) : 0;
