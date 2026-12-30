@@ -2,7 +2,7 @@
 import "./seed";
 import { createInitialState, addToInventory, craftProductionRecipe, equipItem, ensureStoryState, getXpForLevel } from "../src/engine";
 import { auditRecipeLedger, auditProductionCatalogs, auditSkillLedger, LEDGER_SKILLS, nextSkillUnlockFor, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
-import { rollCraftQuality, sanitizeCraftingQualityPity } from "../src/craftingQuality";
+import { craftQualityChances, rollCraftQuality, sanitizeCraftingQualityPity, sanitizeRecipeMastery } from "../src/craftingQuality";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -42,6 +42,11 @@ const masterworkRoll = rollCraftQuality(0, () => 0.01);
 check("Masterwork quality has the stronger but rarer upgrade", masterworkRoll.tier === "MASTERWORK" && masterworkRoll.xpMultiplier === 1.35 && masterworkRoll.bonus === 2);
 check("Fine pity guarantees a quality result after nine misses", rollCraftQuality(9, () => 0.99).tier === "FINE");
 check("Masterwork pity guarantees Masterwork after 29 misses", rollCraftQuality(29, () => 0.99).tier === "MASTERWORK");
+const noviceOdds = craftQualityChances(0);
+const masterOdds = craftQualityChances(30);
+check("recipe mastery improves Fine and Masterwork odds at milestones", masterOdds.fine > noviceOdds.fine && masterOdds.masterwork > noviceOdds.masterwork);
+const safeMastery = sanitizeRecipeMastery({ craft_tan_hide: 500000, bad: -2, "bad key": 3 });
+check("saved recipe mastery is clamped and rejects malformed entries", safeMastery.craft_tan_hide === 100000 && !("bad" in safeMastery) && !("bad key" in safeMastery));
 const safePity = sanitizeCraftingQualityPity({ craft_tan_hide: 500, bad: -2, "invalid key": 8, craft_spin_flax: 4.8 });
 check("saved recipe pity is clamped, floored and rejects malformed keys", safePity.craft_tan_hide === 29 && safePity.craft_spin_flax === 4 && !("bad" in safePity) && !("invalid key" in safePity));
 const craftState = createInitialState();
@@ -55,6 +60,7 @@ try {
 } finally { Math.random = savedRandom; }
 const craftedGloveIndex = craftState.player.inventory.findIndex(slot => slot?.itemId === "leather_gloves" && slot.affix?.rarity === "MASTERWORK");
 check("production crafting attaches Masterwork quality to the actual new gear instance", craftedMasterwork && craftedGloveIndex >= 0);
+check("successful production crafts advance persistent recipe mastery", craftState.player.recipeMastery?.craft_leather_gloves === 1);
 if (craftedGloveIndex >= 0) equipItem(craftState, craftedGloveIndex);
 check("crafted quality affix transfers to the equipped item", craftState.player.equipmentAffixes?.GLOVES?.rarity === "MASTERWORK" && (craftState.player.equipmentAffixes?.GLOVES?.mods?.defenceBonus ?? 0) === 2);
 const legacyQualityState = createInitialState();
@@ -62,4 +68,4 @@ legacyQualityState.player.craftingQualityPity = { craft_tan_hide: 999, "bad key"
 ensureStoryState(legacyQualityState.player);
 check("old-save migration safely clamps recipe pity and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${25 - failures}/25 checks passed`);
+console.log(`Roadmap ledger: ${28 - failures}/28 checks passed`);
