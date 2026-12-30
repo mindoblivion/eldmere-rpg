@@ -4,6 +4,7 @@
 import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES, BRINDLE_AGILITY_OBSTACLES, SLAYER_BOUNTY_OPTIONS } from "./data/gameConfig";
 import { ZONES } from "./data/zones";
 import { getItem, ITEMS } from "./data/items";
+import { BOSS_CODEX } from "./data/bossCodex";
 
 export const LEDGER_RECIPES = [...CRAFTING_RECIPES, ...FLETCHING_RECIPES];
 
@@ -171,6 +172,26 @@ export function auditProductionCatalogs(): string[] {
     if (!validLevel(recipe.levelReq) || !validXp(recipe.xp)) errors.push(`Invalid Construction progression: ${recipe.id}`);
     if (!recipe.materials.length || recipe.materials.some(material => !hasItem(material.itemId) || !Number.isInteger(material.qty) || material.qty < 1)) {
       errors.push(`Invalid Construction materials: ${recipe.id}`);
+    }
+  }
+
+  for (const boss of BOSS_CODEX) {
+    const npc = COMBAT_NPCS[boss.id];
+    if (!npc) {
+      errors.push(`Boss Codex entry has no combat/drop definition: ${boss.id}`);
+      continue;
+    }
+    for (const itemId of npc.alwaysDrops) {
+      if (!hasItem(itemId)) errors.push(`Unknown guaranteed boss drop: ${boss.id} (${itemId})`);
+    }
+    for (const drop of npc.dropTable) {
+      if (!hasItem(drop.itemId)) errors.push(`Unknown boss drop: ${boss.id} (${drop.itemId})`);
+      if (!Number.isInteger(drop.qtyMin) || !Number.isInteger(drop.qtyMax) || drop.qtyMin < 1 || drop.qtyMax < drop.qtyMin) {
+        errors.push(`Invalid boss drop quantity: ${boss.id} (${drop.itemId})`);
+      }
+      if (!Number.isFinite(drop.chance) || drop.chance < 0 || drop.chance > 1) {
+        errors.push(`Invalid boss drop chance: ${boss.id} (${drop.itemId})`);
+      }
     }
   }
 
