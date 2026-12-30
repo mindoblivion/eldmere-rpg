@@ -1,5 +1,5 @@
 // Roadmap Slice 0: crafting ledger data integrity and truthful source hints.
-import { auditRecipeLedger, recipeLedger, LEDGER_RECIPES } from "../src/craftingLedger";
+import { auditRecipeLedger, recipeLedger, LEDGER_RECIPES, sourceZonesForIngredient } from "../src/craftingLedger";
 
 let failures = 0;
 function check(name: string, ok: boolean, detail = "") {
@@ -15,5 +15,6 @@ check("starter recipe is craftable when ingredients are present", !!first?.canCr
 check("locked recipes remain visible but cannot be crafted", recipeLedger({}, { fletching: 1 }).some(r => r.id === "fletch_yew_shortbow" && !r.unlocked && !r.canCraft));
 check("missing ingredients never appear craftable", !recipeLedger({}, { crafting: 99 }).find(r => r.id === "craft_tan_hide")?.canCraft);
 check("ingredient source hints are populated only from real zone spawns or drops", !!first?.ingredients[0].sourceNote && first.ingredients[0].sourceNote !== "undefined");
+check("farmed flax points to zones with herb patches", sourceZonesForIngredient("flax").length > 0);
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
-console.log(`Roadmap ledger: ${7 - failures}/7 checks passed`);
+console.log(`Roadmap ledger: ${8 - failures}/7 checks passed`);
