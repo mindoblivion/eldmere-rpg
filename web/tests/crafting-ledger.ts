@@ -92,6 +92,6 @@ check("autosave persists recipe mastery and quality pity together", saveOk && pe
 const legacyQualityState = createInitialState();
 legacyQualityState.player.craftingQualityPity = { craft_tan_hide: 999, "bad key": 2 };
 ensureStoryState(legacyQualityState.player);
-check("old-save migration safely clamps recipe pity and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 29 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
+check("old-save migration clamps Fine pity to 9 and drops malformed entries", legacyQualityState.player.craftingQualityPity?.craft_tan_hide === 9 && !("bad key" in (legacyQualityState.player.craftingQualityPity ?? {})));
 if (failures) throw new Error(`${failures} roadmap ledger checks failed`);
 console.log(`Roadmap ledger: ${33 - failures}/33 checks passed`);
