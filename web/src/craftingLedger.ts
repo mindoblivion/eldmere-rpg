@@ -1,7 +1,7 @@
 // Roadmap foundation: a truthful, data-derived crafting ledger.
 // It never invents a source location: zones are listed only when a live
 // resource spawn or combat drop in that zone can produce the ingredient.
-import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS } from "./data/gameConfig";
+import { CRAFTING_RECIPES, FLETCHING_RECIPES, RESOURCES, COMBAT_NPCS, SKILLS, HERBLORE_RECIPES, FISHING_SPOTS, COOKING_CONFIG, SMELTING_CONFIG, FURNITURE_RECIPES } from "./data/gameConfig";
 import { ZONES } from "./data/zones";
 import { getItem, ITEMS } from "./data/items";
 
@@ -106,5 +106,73 @@ export function auditRecipeLedger(): string[] {
     if (!recipe.inputs.length || recipe.inputs.some(i => !Number.isInteger(i.qty) || i.qty < 1 || !ITEMS[i.itemId])) errors.push(`Invalid ingredients: ${recipe.id}`);
     if (!ITEMS[recipe.outputItemId] || !Number.isInteger(recipe.outputQty) || recipe.outputQty < 1) errors.push(`Invalid output: ${recipe.id}`);
   }
+  return errors;
+}
+
+
+/**
+ * Audits the other production systems that already exist in game data.
+ * This deliberately validates existing catalogs only; it does not pretend
+ * that every skill has a complete recipe catalogue yet.
+ */
+export function auditProductionCatalogs(): string[] {
+  const errors: string[] = [];
+  const hasItem = (id: string) => Boolean(ITEMS[id]);
+  const hasSkill = (name: string) => SKILLS.some(skill =>
+    skill.id === name.toLowerCase() || skill.name.toLowerCase() === name.toLowerCase()
+  );
+  const validLevel = (level: number) => Number.isInteger(level) && level >= 1 && level <= 99;
+  const validXp = (xp: number) => Number.isFinite(xp) && xp > 0;
+
+  for (const [id, resource] of Object.entries(RESOURCES)) {
+    if (!hasSkill(resource.skillName)) errors.push(`Unknown resource skill: ${id} (${resource.skillName})`);
+    if (!validLevel(resource.requiredLevel)) errors.push(`Invalid resource level: ${id}`);
+    if (!validXp(resource.xpAwarded)) errors.push(`Invalid resource XP: ${id}`);
+    if (!hasItem(resource.rewardedItem)) errors.push(`Unknown resource reward: ${id} (${resource.rewardedItem})`);
+  }
+
+  for (const [id, spot] of Object.entries(FISHING_SPOTS)) {
+    if (!hasSkill(spot.skillName)) errors.push(`Unknown fishing skill: ${id} (${spot.skillName})`);
+    if (!hasItem(spot.toolRequired)) errors.push(`Unknown fishing tool: ${id} (${spot.toolRequired})`);
+    if (!validLevel(spot.requiredLevel)) errors.push(`Invalid fishing level: ${id}`);
+    if (!spot.catches.length) errors.push(`Fishing spot has no catches: ${id}`);
+    for (const catchEntry of spot.catches) {
+      if (!hasItem(catchEntry.itemId)) errors.push(`Unknown fishing catch: ${id} (${catchEntry.itemId})`);
+      if (!validLevel(catchEntry.level) || !validXp(catchEntry.xp)) errors.push(`Invalid fishing catch progression: ${id} (${catchEntry.itemId})`);
+      if (!Number.isFinite(catchEntry.chance) || catchEntry.chance < 0 || catchEntry.chance > 1) errors.push(`Invalid fishing catch chance: ${id} (${catchEntry.itemId})`);
+    }
+  }
+
+  for (const [id, recipe] of Object.entries(COOKING_CONFIG)) {
+    if (recipe.rawId !== id) errors.push(`Cooking key/raw item mismatch: ${id}`);
+    for (const itemId of [recipe.rawId, recipe.cookedId, recipe.burntId]) {
+      if (!hasItem(itemId)) errors.push(`Unknown cooking item: ${id} (${itemId})`);
+    }
+    if (!validLevel(recipe.requiredLevel) || !validXp(recipe.xp)) errors.push(`Invalid cooking progression: ${id}`);
+    if (!Number.isFinite(recipe.burnChance) || recipe.burnChance < 0 || recipe.burnChance > 1) errors.push(`Invalid cooking burn chance: ${id}`);
+  }
+
+  for (const recipe of SMELTING_CONFIG) {
+    if (!hasItem(recipe.barId)) errors.push(`Unknown smelting output: ${recipe.barId}`);
+    if (!validLevel(recipe.requiredLevel) || !validXp(recipe.xp)) errors.push(`Invalid smelting progression: ${recipe.barId}`);
+    if (!recipe.ores.length || recipe.ores.some(ore => !hasItem(ore.itemId) || !Number.isInteger(ore.qty) || ore.qty < 1)) {
+      errors.push(`Invalid smelting inputs: ${recipe.barId}`);
+    }
+  }
+
+  for (const recipe of HERBLORE_RECIPES) {
+    for (const itemId of [recipe.herbId, recipe.resultId, ...(recipe.secondaryId ? [recipe.secondaryId] : [])]) {
+      if (!hasItem(itemId)) errors.push(`Unknown Herblore item: ${recipe.id} (${itemId})`);
+    }
+    if (!validLevel(recipe.levelReq) || !validXp(recipe.xp)) errors.push(`Invalid Herblore progression: ${recipe.id}`);
+  }
+
+  for (const recipe of FURNITURE_RECIPES) {
+    if (!validLevel(recipe.levelReq) || !validXp(recipe.xp)) errors.push(`Invalid Construction progression: ${recipe.id}`);
+    if (!recipe.materials.length || recipe.materials.some(material => !hasItem(material.itemId) || !Number.isInteger(material.qty) || material.qty < 1)) {
+      errors.push(`Invalid Construction materials: ${recipe.id}`);
+    }
+  }
+
   return errors;
 }
