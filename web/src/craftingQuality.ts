@@ -41,12 +41,12 @@ export function rollCraftQuality(finePity: number, random = Math.random, mastery
   };
 }
 
-export function sanitizeCraftingQualityPity(value: unknown): Record<string, number> {
+export function sanitizeCraftingQualityPity(value: unknown, maximum = 29): Record<string, number> {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const out: Record<string, number> = {};
   for (const [key, raw] of Object.entries(value as Record<string, unknown>)) {
     if (!/^[a-z0-9_]{1,80}$/.test(key) || typeof raw !== "number" || !Number.isFinite(raw)) continue;
-    out[key] = Math.max(0, Math.min(29, Math.floor(raw)));
+    out[key] = Math.max(0, Math.min(Math.max(0, Math.floor(maximum)), Math.floor(raw)));
   }
   return out;
 }
