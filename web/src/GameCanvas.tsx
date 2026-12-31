@@ -3986,7 +3986,9 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.font = `bold ${Math.max(11, Math.round(12 * zoom))}px sans-serif`;
           ctx.fillStyle = getRelativeCombatLevelColor(e.combatLevel, state.player.combatLevel);
           ctx.textAlign = "center";
-          const yOffset = e.isNpc || e.isInteractiveObject || isNamedFoe ? 24 * zoom : 14 * zoom;
+          // Named foes stack two text lines (name + level), so lift the
+          // level higher to keep the two from overlapping.
+          const yOffset = isNamedFoe ? 34 * zoom : e.isNpc || e.isInteractiveObject ? 24 * zoom : 14 * zoom;
           ctx.shadowColor = "rgba(0,0,0,0.9)";
           ctx.shadowBlur = settings.videoQuality === "low" || settings.videoQuality === "medium" ? 0 : Math.max(2, Math.round(3 * zoom));
           const lvText = `Lv.${e.combatLevel}`;

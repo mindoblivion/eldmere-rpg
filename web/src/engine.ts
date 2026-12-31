@@ -5600,7 +5600,9 @@ export function craftOffering(state: GameState, recipeId: string): boolean {
 /** First free tile near the shrine for a summoned boss. */
 function findSummonTile(state: GameState, shrineX: number, shrineY: number): { x: number; y: number } {
   const [px, py] = [state.player.tileX, state.player.tileY];
-  const offsets = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1], [2, 1], [1, 2], [-2, -1], [-1, -2]];
+  // Open plaza tiles south and west of the shrine come first: the shrine
+  // arrive tile (19,20) and the fountain footprint hide a sprite there.
+  const offsets = [[0, 2], [1, 2], [-1, 2], [-1, 1], [-2, 1], [1, 1], [1, 0], [-1, 0], [0, 1], [0, -1], [1, -1], [-1, -1], [2, 2], [-2, 2], [2, 1], [-2, -1], [-1, -2], [1, -2]];
   for (const [dx, dy] of offsets) {
     const x = shrineX + dx, y = shrineY + dy;
     if (x < 1 || y < 1 || x >= state.zone.width - 1 || y >= state.zone.height - 1) continue;

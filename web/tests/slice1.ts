@@ -44,8 +44,8 @@ import { ITEMS } from "../src/data/items";
 import { ZONES } from "../src/data/zones";
 import { BOSS_CODEX, bossCodexEntry } from "../src/data/bossCodex";
 import {
-  toolYieldChance, canSummonCheck, sanitizeOfferingState, defaultOfferingState,
-  offeringSummary,
+  OFFERINGS, toolYieldChance, canSummonCheck, sanitizeOfferingState,
+  defaultOfferingState, offeringSummary,
 } from "../src/offerings";
 import { SAVE_KEY, resumeAutosave } from "../src/saveSlots";
 
@@ -459,6 +459,24 @@ check("beside the Shrine of the Plaza Hearth the offering summons the Hearth Wis
   `ok ${nearCheck.ok}, used ${used}, entity ${summon?.id ?? "none"}`);
 check("the summoned wisp keeps the real stat block (hp 60, combat 8)",
   !!summon && summon.maxHp === 60 && summon.currentHp === 60 && summon.combatLevel === 8);
+
+// Spawn tile (fixed 2026-12-31): the wisp must stand on an open plaza tile
+// south of the shrine, clear of the fountain sprite at (20,20) and of the
+// shrine arrive tile (19,20), so the player can see and reach it.
+const wispDef = OFFERINGS.find(o => o.id === "hearth_wisp")!;
+const fountain = s.entities.find(e => e.id === "brindle_fountain");
+const spawnTile = summon ? { x: summon.tileX, y: summon.tileY } : null;
+check("the wisp spawns on an open plaza tile south of the shrine, clear of the fountain",
+  !!summon && !!spawnTile && !!fountain && !!s.zone
+  && !isBlocked(s, spawnTile.x, spawnTile.y)
+  && !s.zone.blockedTiles.has(`${spawnTile.x},${spawnTile.y}`)
+  && Math.max(Math.abs(spawnTile.x - fountain.tileX), Math.abs(spawnTile.y - fountain.tileY)) >= 2
+  && !(spawnTile.x === wispDef.x && spawnTile.y === wispDef.y)
+  && !(spawnTile.x === 19 && spawnTile.y === 20)
+  && spawnTile.y > wispDef.y && Math.abs(spawnTile.x - wispDef.x) <= 1
+  && Math.max(Math.abs(spawnTile.x - wispDef.x), Math.abs(spawnTile.y - wispDef.y)) <= 3
+  && !s.entities.some(e => e.isBlocked && e.tileX === spawnTile.x && e.tileY === spawnTile.y),
+  `tile ${spawnTile?.x},${spawnTile?.y}, fountain ${fountain?.tileX},${fountain?.tileY}`);
 
 // Fight it through the real tick loop: strong hero, real weapon, no shortcuts.
 setLevel(s, "attack", 70);
