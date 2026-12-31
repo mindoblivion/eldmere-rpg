@@ -1,6 +1,7 @@
 package com.phatass.eldmere
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
@@ -48,6 +49,11 @@ class MainActivity : Activity() {
                 try {
                     @Suppress("DEPRECATION")
                     startActivityForResult(intent, REQUEST_EXPORT_SAVE)
+                } catch (_: ActivityNotFoundException) {
+                    // Fire OS can ship without the Android document picker.
+                    // Fall back to the share sheet so the backup can still
+                    // leave the device.
+                    shareSaveText(safeName, text)
                 } catch (_: Throwable) {
                     pendingExportText = null
                 }
@@ -70,6 +76,21 @@ class MainActivity : Activity() {
                 val dir = getExternalFilesDir(null) ?: filesDir
                 File(dir, "eldmere-ready").writeText("ready")
             } catch (_: Throwable) {}
+        }
+    }
+
+    /** Fire OS fallback: share the save JSON as text when no picker exists. */
+    private fun shareSaveText(filename: String, text: String) {
+        pendingExportText = null
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, filename)
+            putExtra(Intent.EXTRA_TEXT, text)
+        }
+        try {
+            startActivity(Intent.createChooser(send, "Export save"))
+        } catch (_: Throwable) {
+            // No share target either: the save stays on the device.
         }
     }
 
@@ -175,17 +196,29 @@ class MainActivity : Activity() {
             ): Boolean {
                 fileChooserCallback?.onReceiveValue(null)
                 fileChooserCallback = callback
-                val intent = params?.createIntent() ?: Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                // ACTION_GET_CONTENT is the picker Fire OS tablets support;
+                // ACTION_OPEN_DOCUMENT is the fallback on stock Android.
+                val intent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
                     addCategory(Intent.CATEGORY_OPENABLE)
-                    type = "application/json"
+                    type = "*/*"
                 }
                 return try {
                     @Suppress("DEPRECATION")
                     startActivityForResult(intent, REQUEST_IMPORT_SAVE)
                     true
                 } catch (_: Throwable) {
-                    fileChooserCallback = null
-                    false
+                    try {
+                        val fallback = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                        @Suppress("DEPRECATION")
+                        startActivityForResult(fallback, REQUEST_IMPORT_SAVE)
+                        true
+                    } catch (_: Throwable) {
+                        fileChooserCallback = null
+                        false
+                    }
                 }
             }
         }

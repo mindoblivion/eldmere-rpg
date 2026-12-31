@@ -64,7 +64,10 @@ export default defineConfig({
   // Minify + tree-shake via esbuild.
   esbuild: { drop: ["console", "debugger"] },
   build: {
-    target: "es2020",
+    // es2019, not es2020: Fire tablets run Amazon WebView, which can be an
+    // older Chromium than Google's updatable WebView. This only lowers
+    // syntax (optional chaining, nullish coalescing) and changes nothing else.
+    target: "es2019",
     minify: "esbuild",
     cssMinify: "esbuild",
     sourcemap: false,

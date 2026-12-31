@@ -156,6 +156,16 @@ it. Google installs the build on real phones and returns crashes, ANRs, warnings
 and screenshots. Read the screenshots first: they show the HUD at 640x360 and
 860x400 on hardware, which no browser here can prove.
 
+## Amazon Appstore (Fire tablets)
+
+Amazon ended its Android mobile store on 2025-08-20; only the Fire OS release
+track remains (Fire tablets, Fire TV). The `Android bundle` workflow already
+produces the signed release APK and AAB that the Fire OS track accepts (same
+package, same rising `versionCode`). `STORE_FORM.md` lists the Fire listing
+assets (114x114 icon, 512x512 icon, 3 to 10 screenshots, optional 1024x500
+promotional image) and the Fire OS notes. A real Fire tablet pass (offline
+launch, save export/import, Back, landscape) has not been done.
+
 ## Play Console
 
 - App content: Data safety form says **no data collected** (no accounts, no
