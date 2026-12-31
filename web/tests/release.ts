@@ -125,6 +125,20 @@ const icon = pngSize(join(ROOT, "store-assets", "store-icon-512.png"));
 check("store icon is 512x512", !!icon && icon[0] === 512 && icon[1] === 512, icon ? `${icon[0]}x${icon[1]}` : "missing");
 const feature = pngSize(join(ROOT, "store-assets", "feature-graphic-1024x500.png"));
 check("feature graphic is 1024x500", !!feature && feature[0] === 1024 && feature[1] === 500, feature ? `${feature[0]}x${feature[1]}` : "missing");
+// Play wants a 32-bit PNG icon and Amazon wants a transparent PNG icon: both
+// need an alpha channel (PNG colour type 6 = RGBA).
+const pngColorType = (path: string) => existsSync(path) ? readFileSync(path)[25] : -1;
+check("store icon is a 32-bit RGBA PNG for Play and Amazon",
+  pngColorType(join(ROOT, "store-assets", "store-icon-512.png")) === 6,
+  `colour type ${pngColorType(join(ROOT, "store-assets", "store-icon-512.png"))}`);
+// ---- Amazon Appstore / Fire OS: the same build must clear Fire uploads.
+const amazonIconPath = join(ROOT, "store-assets", "amazon-icon-114.png");
+const amazonIcon = pngSize(amazonIconPath);
+check("Amazon small icon is 114x114 RGBA",
+  !!amazonIcon && amazonIcon[0] === 114 && amazonIcon[1] === 114 && pngColorType(amazonIconPath) === 6,
+  amazonIcon ? `${amazonIcon[0]}x${amazonIcon[1]}, colour type ${pngColorType(amazonIconPath)}` : "missing");
+check("the app requires a touchscreen (Fire TV is filtered out)",
+  /<uses-feature\s+android:name="android\.hardware\.touchscreen"\s+android:required="true"\s*\/>/.test(MANIFEST));
 const shotDir = join(ROOT, "store-assets", "screenshots");
 const shots = existsSync(shotDir) ? readdirSync(shotDir).filter(f => /\.(png|jpg|jpeg)$/i.test(f)) : [];
 check("two phone screenshots are ready for upload", shots.length >= 2, `${shots.length} in store-assets/screenshots`);
@@ -138,10 +152,25 @@ if (shots.length > 0) {
   const bad = sizes.filter(s => !s || Math.min(...s) < 320 || Math.max(...s) > 3840);
   check("every screenshot is a supported size", bad.length === 0, `${bad.length} bad`);
 }
+// Amazon Fire tablet screenshots: 3 to 10 images at one of the listed sizes.
+const AMAZON_SHOT_SIZES = new Set([
+  "800x480", "1024x600", "1280x720", "1280x800", "1920x1080", "1920x1200", "2560x1600",
+]);
+const shotSizes = shots.map(f => pngSize(join(shotDir, f)));
+const badAmazonShots = shotSizes.filter(s => !s || !AMAZON_SHOT_SIZES.has(`${s[0]}x${s[1]}`));
+check("screenshots meet Amazon Fire tablet rules (3 to 10 at listed sizes)",
+  shots.length >= 3 && shots.length <= 10 && badAmazonShots.length === 0,
+  `${shots.length} shots, ${badAmazonShots.length} bad`);
+// Amazon limits the long description to 4,000 characters (Play allows 4,000 too).
+const longDesc = LISTING.match(/Full description:\n([\s\S]*?)\n\nCategory:/)?.[1] ?? "";
+check("full description fits Amazon's 4000-character limit",
+  longDesc.length > 0 && longDesc.length <= 4000, `${longDesc.length} chars`);
 
 // ---- Android: the store checks the target SDK and the 16 KB page rule.
 const target = GRADLE.match(/targetSdk = (\d+)/)?.[1];
 check("targetSdk is 36 (Play requirement for 2026)", target === "36", target ?? "missing");
+// Amazon's Fire OS table: Fire OS 16 asks for 36, 14 for 34, 8 for 30, 7 for 28, 6 for 25.
+check("targetSdk clears every Amazon Fire OS minimum", Number(target) >= 36, target ?? "missing");
 const minSdk = GRADLE.match(/minSdk = (\d+)/)?.[1];
 check("minSdk is 24", minSdk === "24", minSdk ?? "missing");
 check("the app is landscape locked", /android:screenOrientation="landscape"/.test(MANIFEST));

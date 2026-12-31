@@ -267,7 +267,7 @@ def shot_village() -> Image.Image:
     hero(d, w // 2, int(h * 0.86), 380)
     three_lanterns(d, w // 2, int(h * 0.22), 44)
     caption_bar(img, "Brindle, Starter Isle and beyond",
-                "21 quests, 27 skills, three factions — and a clear next step, always.")
+                "25 quests, 27 skills, three factions — and a clear next step, always.")
     return img
 
 

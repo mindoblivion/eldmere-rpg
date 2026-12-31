@@ -51,6 +51,8 @@ export interface StoryObjective {
   hint?: string;
   /** Talk objectives only count while this item is worn. */
   requiresEquipped?: string;
+  /** Item objectives only: check the pack but do NOT take the items on hand-in. */
+  keepItem?: boolean;
 }
 
 /** A branch the player picks once per quest (faction alignment, ending path). */
@@ -703,6 +705,102 @@ export const STORY_QUESTS: StoryQuest[] = [
     rewardTitle: "Beastbane",
     qp: 1,
   },
+  // ---- Slice 1 (PLAN.md): loop-teaching side quests. Side class, 0 Oath
+  // Points on purpose: the 40-point total and the story endings do not move.
+  {
+    id: "side_a_lantern_for_the_road",
+    act: 1,
+    title: "A Lantern for the Road",
+    main: false,
+    summary: "Bramble hares have moved into Brindle's outskirts and lantern moths now drift by the lane. Thin the hares, gather a glowing wing, and learn what the wild gives back.",
+    intro: [
+      "Town Guard: 'Road's busier than it used to be. Hares in the bramble, moths by the lane.'",
+      "'Clear three bramble hares and bring me one lantern moth wing. Fight, then loot: that is how a hero gets fed.'",
+    ],
+    completeText: ["Town Guard: 'You see? Fight, loot, walk on. The road pays those who look.'"],
+    giverNpc: "npc_town_guard",
+    objectives: [
+      { text: "Defeat 3 Bramble Hares in Brindle's outskirts", kind: "kill", target: "bramble_hare", countNeeded: 3, hint: "South of the plaza, near the General Store" },
+      { text: "Bring 1 Lantern Moth Wing to the Town Guard", kind: "item", target: "lantern_moth_wing", countNeeded: 1, hint: "Lantern moths drift east of the plaza" },
+    ],
+    rewardCoins: 150,
+    rewardXpSkill: "attack",
+    rewardXpAmount: 200,
+    rewardXp2Skill: "hunting",
+    rewardXp2Amount: 100,
+    qp: 0,
+  },
+  {
+    id: "side_ore_and_oak",
+    act: 1,
+    title: "Ore and Oak",
+    main: false,
+    summary: "A forge cannot run on empty hands. Mine copper and tin at Brindle's north rocks, and chop oak north of town for your first tools and vessel.",
+    intro: [
+      "Town Guard: 'A blade is only as good as what feeds it. Mine, chop, gather.'",
+      "'Take these tools: a bronze pickaxe and a bronze axe. Bring me two copper ore, two tin ore and two oak logs. Journal → Works prints where every ingredient comes from.'",
+    ],
+    completeText: ["Town Guard: 'Ore and oak in hand. Now the forge can teach you.'"],
+    giverNpc: "npc_town_guard",
+    requires: "side_a_lantern_for_the_road",
+    giveOnStart: ["bronze_pickaxe", "bronze_axe"],
+    objectives: [
+      { text: "Gather 2 Copper Ore", kind: "item", target: "copper_ore", countNeeded: 2, hint: "Copper rocks north of Brindle's plaza" },
+      { text: "Gather 2 Tin Ore", kind: "item", target: "tin_ore", countNeeded: 2, hint: "Tin rocks north of Brindle's plaza" },
+      { text: "Gather 2 Oak Logs", kind: "item", target: "oak_logs", countNeeded: 2, hint: "Oak trees north of Brindle" },
+    ],
+    rewardCoins: 200,
+    rewardXpSkill: "mining",
+    rewardXpAmount: 250,
+    rewardXp2Skill: "woodcutting",
+    rewardXp2Amount: 250,
+    qp: 0,
+  },
+  {
+    id: "side_your_first_blade",
+    act: 1,
+    title: "Your First Blade",
+    main: false,
+    summary: "Smelt two bronze bars at Brindle's furnace, then hammer them into a bronze sword at the anvil by the Weapon Shop.",
+    intro: [
+      "Town Guard: 'Smelting is the Forge loop's first half. Two copper and two tin make two bronze bars at the furnace.'",
+      "'Take both bars to the anvil by the Weapon Shop and hammer a bronze sword. The Works tab prints the exact bars and levels.'",
+    ],
+    completeText: ["Town Guard: 'Now that blade is yours, because you made it. Keep it.'"],
+    giverNpc: "npc_town_guard",
+    requires: "side_ore_and_oak",
+    objectives: [
+      { text: "Smelt 2 Bronze Bars, then smith a Bronze Sword at Brindle's anvil (Smithing 5)", kind: "item", target: "bronze_sword", countNeeded: 1, keepItem: true, hint: "Furnace and anvil by the Weapon Shop — needs a hammer" },
+    ],
+    rewardCoins: 400,
+    rewardXpSkill: "smithing",
+    rewardXpAmount: 500,
+    qp: 0,
+  },
+  {
+    id: "side_the_offering",
+    act: 1,
+    title: "The Offering",
+    main: false,
+    summary: "Cook a meal, take a lantern moth wing and set them in an oak vessel. Carry the Hearth Wisp Offering to Brindle's shrine to call the wisp, then defeat it.",
+    intro: [
+      "Town Guard: 'There is an old rite at the plaza shrine. A meal, a trophy and a vessel make an offering.'",
+      "'Cook a Raw Chicken, take a Lantern Moth Wing, and craft a Hearth Vessel from two Oak Logs in the Works tab. Craft the Hearth Wisp Offering there too.'",
+      "'Stand at the Shrine of the Plaza Hearth and use the offering. Answer with steel, and its ember is yours.'",
+    ],
+    completeText: ["Town Guard: 'You called a wisp and walked away. The shrine likes you.'"],
+    giverNpc: "npc_town_guard",
+    requires: "side_your_first_blade",
+    objectives: [
+      { text: "Defeat the Hearth Wisp you summoned at Brindle's shrine", kind: "boss", targetId: "boss_hearth_wisp", countNeeded: 1, hint: "Craft a Hearth Wisp Offering in Works, then use it beside the plaza shrine" },
+    ],
+    rewardCoins: 500,
+    rewardXpSkill: "cooking",
+    rewardXpAmount: 400,
+    rewardXp2Skill: "crafting",
+    rewardXp2Amount: 250,
+    qp: 0,
+  },
 ];
 
 
@@ -1117,7 +1215,7 @@ export function completeQuest(state: GameState, questId: string): boolean {
 
   // Consume quest items if needed
   for (const obj of q.objectives) {
-    if (obj.kind === "item" && obj.target) {
+    if (obj.kind === "item" && obj.target && !obj.keepItem) {
       let remaining = obj.countNeeded ?? 1;
       for (let idx = 0; idx < player.inventory.length; idx++) {
         const slot = player.inventory[idx];
@@ -1572,6 +1670,13 @@ const ITEM_SOURCES: Record<string, string> = {
   steel_nails: "brindle_general_shopkeeper",
   feathers: "tut_chicken_1",
   dragonscale_shield: "brindle_weapon_shopkeeper",
+  copper_ore: "rock_copper_brindle_1",
+  tin_ore: "rock_tin_brindle_1",
+  oak_logs: "tree_oak1",
+  bronze_bar: "brindle_furnace",
+  bronze_sword: "brindle_anvil",
+  lantern_moth_wing: "lantern_moth_1",
+  hearth_wisp_offering: "brindle_anvil",
 };
 
 const NPC_ENTITIES: Record<string, string> = {

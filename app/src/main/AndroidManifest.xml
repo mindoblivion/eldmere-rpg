@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Touch-only landscape game: require a touchscreen so Fire TV and
+         other non-touch devices are filtered out on Amazon and Google Play. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="true" />
 
     <application
         android:allowBackup="false"

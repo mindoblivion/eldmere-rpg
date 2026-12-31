@@ -346,7 +346,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   });
   const moreActionsRef = useRef<HTMLDivElement | null>(null);
   const [showJournal, setShowJournal] = useState(false);
-  const [journalInitialTab, setJournalInitialTab] = useState<"quests"|"codex"|"deepening"|"ledgers"|"hearth"|undefined>(undefined);
+  const [journalInitialTab, setJournalInitialTab] = useState<"quests"|"codex"|"deepening"|"ledgers"|"hearth"|"works"|undefined>(undefined);
   const [showBounties, setShowBounties] = useState(false);
   const [showCharacter, setShowCharacter] = useState(false);
   const [showLoot, setShowLoot] = useState(false);
@@ -768,6 +768,21 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   const lastSkillLevel = lastSkillRow?.level ?? 1;
   const lastSkillGain = Math.floor(xpSess.gainBySkill[lastSkillId] ?? 0);
   const fmtXp = (n: number) => Math.floor(n).toLocaleString();
+  // Works (Crafting Ledger) button tooltip. The hint is the skill with the
+  // fewest XP left to its next level, read from the live save only.
+  let worksHint = "Crafting Ledger: Forge, Grove and Hearth loops, recipe ingredients and where they are found. Forge bronze and iron gear at the anvil and craft offerings for the Brindle shrine.";
+  {
+    let best: { name: string; level: number; remaining: number } | null = null;
+    for (const def of [...SKILLS, ...newSkillDefs()]) {
+      const row = player.skills?.[def.id];
+      if (!row) continue;
+      const level = getLevelForXp(row.xp);
+      if (level >= 99) continue;
+      const remaining = Math.max(0, getXpForLevel(level + 1) - row.xp);
+      if (!best || remaining < best.remaining) best = { name: def.name, level, remaining };
+    }
+    if (best) worksHint += ` Closest level-up: ${best.name} ${best.level} (${fmtXp(best.remaining)} XP to ${best.level + 1}).`;
+  }
 
   return (
     <>
@@ -1444,6 +1459,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
               <button onClick={() => setShowGuild(true)} style={{ background: "#203128", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Guild Hall">🚩 Guild</button>
               <button onClick={() => setShowThorns(true)} style={{ background: "#B71C1C", border: "1px solid #FF1744", color: "#FFF", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Theatre of Thorns Expedition">🩸 Thorns</button>
               <button onClick={() => setShowCrypts(true)} style={{ background: "#203128", border: "1px solid #ECE0C8", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Sunken Crypts">⚰️ Crypts</button>
+              <button onClick={() => { setJournalInitialTab("works"); setShowJournal(true); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title={worksHint}>⚒️ Works</button>
               <button onClick={() => setShowWorkshopDialog(true)} style={{ background: "#283E33", border: "1px solid #E0B498", color: "#ECD9B8", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Artisan Crafting & Fletching">🛠️ Craft</button>
               <button onClick={() => setShowRecords(true)} style={{ background: "#1E4A3E", border: "1px solid #4FAE9D", color: "#63C7B2", fontSize: 9, fontWeight: "bold", padding: "1px 5px", borderRadius: 3, cursor: "pointer" }} title="Your Records">🥇 Records</button>
             </>
@@ -1464,6 +1480,7 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
             <button onClick={() => { setJournalInitialTab("deepening"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Deepening keys, boss remnants and your oath">🗝️ Deepening</button>
             <button onClick={() => { setJournalInitialTab("ledgers"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Lantern Ledgers: region diaries and printed perks">📒 Ledgers</button>
             <button onClick={() => { setJournalInitialTab("hearth"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Hearth: cottage museum, town memory, Realm Dimming, Gloom Sight">🏠 Hearth</button>
+            <button onClick={() => { setJournalInitialTab("works"); setShowJournal(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title={worksHint}>⚒️ Works</button>
             <button onClick={() => { setShowHouseBuilder(true); setShowMoreActions(false); }} style={{ background: "#263B30", border: "1px solid #7D9684", color: "#E0A458", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Hero's Cottage (player-owned house)">🏠 Cottage</button>
             <button onClick={() => { setShowExpeditionDialog(true); setShowMoreActions(false); }} style={{ background: "#311B92", border: "1px solid #7B1FA2", color: "#F3E5F5", fontSize: 9.5, fontWeight: "bold", padding: "4px 8px", minHeight: 44, borderRadius: 3, cursor: "pointer" }} title="Chambers of the Deep — 3-boss raid">🐉 Deep Raid</button>
             {UTILITY_TABS.map(tab => (

@@ -468,10 +468,16 @@ function restoreRandom() { Math.random = realRandom; }
   const s = fresh();
   const main = STORY_QUESTS.filter(q => q.main);
   const side = STORY_QUESTS.filter(q => !q.main);
-  check("8 main quests + 13 side quests", main.length === 8 && side.length === 13,
+  // Slice 1 (PLAN.md): four loop-teaching side quests carry 0 Oath Points on
+  // purpose, so the 40-point total and the story endings do not move.
+  const LOOP_QUESTS = new Set([
+    "side_a_lantern_for_the_road", "side_ore_and_oak", "side_your_first_blade", "side_the_offering",
+  ]);
+  check("8 main quests + 17 side quests", main.length === 8 && side.length === 17,
     `${main.length}+${side.length}`);
-  check("every side quest has a giver, objectives and rewards",
-    side.every(q => q.giverNpc && q.objectives.length > 0 && q.rewardCoins > 0 && q.qp === 1));
+  check("every side quest has a giver, objectives and rewards (loop quests carry qp 0)",
+    side.every(q => q.giverNpc && q.objectives.length > 0 && q.rewardCoins > 0
+      && q.qp === (LOOP_QUESTS.has(q.id) ? 0 : 1)));
   check("side quest kill targets are real combat NPCs",
     side.flatMap(q => q.objectives).filter(o => o.kind === "kill")
       .every(o => !!COMBAT_NPCS[o.target ?? ""]));
@@ -479,7 +485,7 @@ function restoreRandom() { Math.random = realRandom; }
     side.flatMap(q => q.objectives).filter(o => o.kind === "item")
       .every(o => !!ITEMS[o.target ?? ""]));
   const vm = journalViewModel(s);
-  check("journal lists side quests separately", vm.main.length === 8 && vm.side.length === 13);
+  check("journal lists side quests separately", vm.main.length === 8 && vm.side.length === 17);
   // Story completion waits on main quests only, not side quests.
   for (const q of main) s.player.storyQuests[q.id] = { stage: 1, progress: [], done: true };
   check("story complete without side quests", storyComplete(s.player) === true);

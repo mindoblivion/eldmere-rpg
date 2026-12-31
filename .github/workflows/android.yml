@@ -5,6 +5,9 @@ name: Android bundle
 #   - a debug APK (always; throwaway debug key, for device QA)
 #   - a minified release APK for device QA (production key when configured; otherwise a disposable rehearsal key)
 #   - a signed release AAB for Google Play (only when all production signing secrets exist)
+# The same signed release APK (zip-aligned by AGP) is also the Amazon Appstore
+# upload candidate for Fire tablets; Amazon accepts an APK or an AAB and
+# re-signs it. Use the same versionCode on both stores.
 # Without production secrets the release APK is a throwaway-key rehearsal and the AAB is deleted.
 #
 # This workflow was lost from main after Dec 9 (only ci.yml remained), which

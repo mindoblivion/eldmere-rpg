@@ -2223,6 +2223,236 @@ function drawMonster(
     return true;
   }
 
+  if (type === "bramble_hare") {
+    // Band 1–10 swarm family: a quick tan bramble hare.
+    ctx.save();
+    drawShadow(ctx, cx, cy + 1 * u, 7 * u, 3.4 * u);
+    // Hind legs tucked under the body
+    ctx.fillStyle = "#6D4C41";
+    ctx.beginPath();
+    ctx.ellipse(cx - 3 * u, base - 2.5 * u, 4.6 * u, 3.2 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Body
+    ctx.fillStyle = "#8D6E63";
+    ctx.beginPath();
+    ctx.ellipse(cx, base - 6 * u, 6 * u, 4.4 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Pale belly
+    ctx.fillStyle = "#D7CCC8";
+    ctx.beginPath();
+    ctx.ellipse(cx + 0.8 * u, base - 4.6 * u, 4 * u, 2.2 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Head facing right
+    ctx.fillStyle = "#8D6E63";
+    ctx.beginPath();
+    ctx.ellipse(cx + 5.6 * u, base - 8.4 * u, 3.4 * u, 3.1 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Long ears with pink inner
+    ctx.fillStyle = "#8D6E63";
+    ctx.beginPath();
+    ctx.ellipse(cx + 4.2 * u, base - 14 * u, 1.3 * u, 4.2 * u, -0.22, 0, Math.PI * 2);
+    ctx.ellipse(cx + 6.8 * u, base - 13.6 * u, 1.3 * u, 4 * u, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#F8BBD0";
+    ctx.beginPath();
+    ctx.ellipse(cx + 4.3 * u, base - 14 * u, 0.6 * u, 2.8 * u, -0.22, 0, Math.PI * 2);
+    ctx.ellipse(cx + 6.8 * u, base - 13.6 * u, 0.6 * u, 2.6 * u, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    // Cotton tail
+    ctx.fillStyle = "#FFF8E1";
+    ctx.beginPath();
+    ctx.arc(cx - 6.4 * u, base - 6.6 * u, 1.9 * u, 0, Math.PI * 2);
+    ctx.fill();
+    // Eye and nose
+    ctx.fillStyle = "#212121";
+    ctx.beginPath();
+    ctx.arc(cx + 7 * u, base - 8.9 * u, 0.75 * u, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#F48FB1";
+    ctx.beginPath();
+    ctx.arc(cx + 8.9 * u, base - 8.2 * u, 0.55 * u, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return true;
+  }
+
+  if (type === "lantern_moth") {
+    // Band 1–10 skirmisher: a pale moth that carries a soft lantern glow.
+    const pulse = glowPulse(nowMs, cx * 0.01 + cy * 0.013, MOTION_REDUCED);
+    const hover = base - 10 * u + (MOTION_REDUCED ? 0 : Math.sin(t * 3.2) * 2 * u);
+    drawGlowPool(ctx, cx, cy - 2 * u, 22 * u, pulse, [255, 214, 130]);
+    ctx.save();
+    drawShadow(ctx, cx, cy + 1 * u, 5 * u, 2.4 * u);
+    const flap = MOTION_REDUCED ? 0.55 : 0.35 + Math.abs(Math.sin(t * 12)) * 0.65;
+    // Upper wings — pale with warm tips
+    ctx.fillStyle = "rgba(255, 241, 200, 0.92)";
+    ctx.beginPath();
+    ctx.ellipse(cx - 4.6 * u * flap - 1.4 * u, hover - 2.6 * u, 5.4 * u * flap, 3.6 * u, -0.5, 0, Math.PI * 2);
+    ctx.ellipse(cx + 4.6 * u * flap + 1.4 * u, hover - 2.6 * u, 5.4 * u * flap, 3.6 * u, 0.5, 0, Math.PI * 2);
+    ctx.fill();
+    // Lower wings, smaller and deeper amber
+    ctx.fillStyle = "rgba(255, 183, 77, 0.85)";
+    ctx.beginPath();
+    ctx.ellipse(cx - 3.4 * u * flap - 1.2 * u, hover + 0.8 * u, 3.6 * u * flap, 2.2 * u, -0.15, 0, Math.PI * 2);
+    ctx.ellipse(cx + 3.4 * u * flap + 1.2 * u, hover + 0.8 * u, 3.6 * u * flap, 2.2 * u, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    // Bright wing spots (the lantern light)
+    ctx.fillStyle = "#FFE082";
+    ctx.beginPath();
+    ctx.arc(cx - 5 * u * flap - 1.4 * u, hover - 3 * u, 1.1 * u, 0, Math.PI * 2);
+    ctx.arc(cx + 5 * u * flap + 1.4 * u, hover - 3 * u, 1.1 * u, 0, Math.PI * 2);
+    ctx.fill();
+    // Fuzzy body and head
+    ctx.fillStyle = "#4E342E";
+    ctx.beginPath();
+    ctx.ellipse(cx, hover, 1.9 * u, 4 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(cx, hover - 4.2 * u, 1.7 * u, 0, Math.PI * 2);
+    ctx.fill();
+    // Antennae
+    ctx.strokeStyle = "#FFD54F";
+    ctx.lineWidth = Math.max(0.6, 0.9 * u);
+    ctx.beginPath();
+    ctx.moveTo(cx - 0.7 * u, hover - 5.6 * u); ctx.lineTo(cx - 2.6 * u, hover - 8.2 * u);
+    ctx.moveTo(cx + 0.7 * u, hover - 5.6 * u); ctx.lineTo(cx + 2.6 * u, hover - 8.2 * u);
+    ctx.stroke();
+    // Glowing eyes
+    ctx.fillStyle = "#FFE082";
+    ctx.beginPath();
+    ctx.arc(cx - 0.7 * u, hover - 4.3 * u, 0.45 * u, 0, Math.PI * 2);
+    ctx.arc(cx + 0.7 * u, hover - 4.3 * u, 0.45 * u, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return true;
+  }
+
+  if (type === "elite_brambleback") {
+    // Band 1–10 elite: Old Brambleback, a massive bramble boar (about 1.6x
+    // the width of a band mob so the elite read holds at 860x400).
+    ctx.save();
+    drawShadow(ctx, cx, cy + 2 * u, 16 * u, 6 * u);
+    // Stocky legs
+    ctx.fillStyle = "#3E2723";
+    ctx.beginPath();
+    ctx.rect(cx - 9 * u, base - 7 * u, 4 * u, 8 * u);
+    ctx.rect(cx - 1 * u, base - 6 * u, 4 * u, 7 * u);
+    ctx.rect(cx + 9 * u, base - 6 * u, 4 * u, 7 * u);
+    ctx.fill();
+    // Heavy body with shoulder hump
+    ctx.fillStyle = "#5D4037";
+    ctx.beginPath();
+    ctx.ellipse(cx - 2 * u, base - 12 * u, 14 * u, 9 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Lighter shaggy back
+    ctx.fillStyle = "#795548";
+    ctx.beginPath();
+    ctx.ellipse(cx - 4 * u, base - 16 * u, 10 * u, 5 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Bramble bristles along the spine
+    ctx.strokeStyle = "#2E7D32";
+    ctx.lineWidth = Math.max(1, 1.6 * u);
+    ctx.beginPath();
+    for (let i = 0; i < 5; i++) {
+      const bx = cx - 12 * u + i * 4 * u;
+      const by = base - (22 - i * 1.1) * u;
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx - 1.2 * u, by - 3.2 * u);
+    }
+    ctx.stroke();
+    // Head facing right
+    ctx.fillStyle = "#4E342E";
+    ctx.beginPath();
+    ctx.ellipse(cx + 11 * u, base - 12 * u, 7 * u, 6.2 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Snout
+    ctx.fillStyle = "#8D6E63";
+    ctx.beginPath();
+    ctx.ellipse(cx + 17 * u, base - 10.4 * u, 3.6 * u, 3 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Curved ivory tusks (the Brambleback Tusk drop)
+    ctx.fillStyle = "#FFF8E1";
+    ctx.strokeStyle = "#D7CCC8";
+    ctx.lineWidth = Math.max(0.7, 1 * u);
+    ctx.beginPath();
+    ctx.moveTo(cx + 16 * u, base - 8 * u);
+    ctx.quadraticCurveTo(cx + 21 * u, base - 7 * u, cx + 22 * u, base - 13 * u);
+    ctx.quadraticCurveTo(cx + 19 * u, base - 8.4 * u, cx + 14.6 * u, base - 8 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(cx + 12.4 * u, base - 7.4 * u);
+    ctx.quadraticCurveTo(cx + 15 * u, base - 5.4 * u, cx + 14 * u, base - 2 * u);
+    ctx.quadraticCurveTo(cx + 13 * u, base - 5.6 * u, cx + 10.6 * u, base - 7.6 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Eye and ear
+    ctx.fillStyle = "#FF7043";
+    ctx.beginPath();
+    ctx.arc(cx + 13 * u, base - 14.4 * u, 1 * u, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#3E2723";
+    ctx.beginPath();
+    ctx.moveTo(cx + 7 * u, base - 17 * u);
+    ctx.lineTo(cx + 5.4 * u, base - 21.6 * u);
+    ctx.lineTo(cx + 10 * u, base - 18.4 * u);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    return true;
+  }
+
+  if (type === "boss_hearth_wisp") {
+    // Summonable mini-boss: a bound hearth flame, larger than any band mob,
+    // with a warm glow pool and a white-hot core.
+    const pulse = glowPulse(nowMs, cx * 0.011 + cy * 0.017, MOTION_REDUCED);
+    const flick = MOTION_REDUCED ? 0 : Math.sin(t * 7.5) * 1.6 * u;
+    const hover = base - 22 * u + (MOTION_REDUCED ? 0 : Math.sin(t * 2.6) * 2.4 * u);
+    drawGlowPool(ctx, cx, cy - 2 * u, 34 * u, pulse, [255, 170, 70]);
+    ctx.save();
+    drawShadow(ctx, cx, cy + 2 * u, 10 * u, 4.4 * u);
+    // Outer flame
+    ctx.fillStyle = "rgba(255, 111, 0, 0.92)";
+    ctx.beginPath();
+    ctx.moveTo(cx, hover - 20 * u - flick);
+    ctx.quadraticCurveTo(cx + 12 * u, hover - 6 * u, cx + 8.4 * u, hover + 5 * u);
+    ctx.quadraticCurveTo(cx + 5 * u, hover + 12 * u, cx, hover + 12.4 * u);
+    ctx.quadraticCurveTo(cx - 5 * u, hover + 12 * u, cx - 8.4 * u, hover + 5 * u);
+    ctx.quadraticCurveTo(cx - 12 * u, hover - 6 * u, cx, hover - 20 * u - flick);
+    ctx.closePath();
+    ctx.fill();
+    // Middle flame
+    ctx.fillStyle = "#FFB300";
+    ctx.beginPath();
+    ctx.moveTo(cx, hover - 11 * u + flick * 0.6);
+    ctx.quadraticCurveTo(cx + 6.6 * u, hover - 1 * u, cx + 4.6 * u, hover + 5.6 * u);
+    ctx.quadraticCurveTo(cx, hover + 10 * u, cx - 4.6 * u, hover + 5.6 * u);
+    ctx.quadraticCurveTo(cx - 6.6 * u, hover - 1 * u, cx, hover - 11 * u + flick * 0.6);
+    ctx.closePath();
+    ctx.fill();
+    // White-hot core
+    ctx.fillStyle = "#FFF3C4";
+    ctx.beginPath();
+    ctx.ellipse(cx, hover + 2.4 * u, 2.8 * u, 4.6 * u, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Two old ember eyes
+    ctx.fillStyle = "#4E2600";
+    ctx.beginPath();
+    ctx.arc(cx - 2.2 * u, hover + 1.2 * u, 0.85 * u, 0, Math.PI * 2);
+    ctx.arc(cx + 2.2 * u, hover + 1.2 * u, 0.85 * u, 0, Math.PI * 2);
+    ctx.fill();
+    // Floating sparks
+    ctx.fillStyle = "#FFE082";
+    ctx.beginPath();
+    ctx.arc(cx - 10 * u, hover - 6 * u + Math.sin(t * 3 + 1) * 2 * u, 1.1 * u, 0, Math.PI * 2);
+    ctx.arc(cx + 10.4 * u, hover - 2 * u + Math.sin(t * 3.6 + 2) * 2 * u, 0.9 * u, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return true;
+  }
+
   return false;
 }
 
@@ -3721,13 +3951,16 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.fillText("⬇️ GOAL", cx, goalY);
         }
 
-        // Name
-        if (e.isNpc || e.isInteractiveObject) {
+        // Name — NPCs and the named foes (the band elite, the summoned wisp).
+        const isNamedFoe = e.type === "elite_brambleback" || e.type === "boss_hearth_wisp";
+        if (e.isNpc || e.isInteractiveObject || isNamedFoe) {
           // Labels keep a readable size at every zoom, so names do not swamp
           // the scene, and long names get room before they are cut.
           const nameSize = Math.min(12, Math.max(10, Math.round(11.5 * zoom)));
           ctx.font = `bold ${nameSize}px sans-serif`;
-          ctx.fillStyle = isGoalTarget ? "#FFD700" : "#FFF";
+          ctx.fillStyle = isGoalTarget ? "#FFD700"
+            : e.type === "boss_hearth_wisp" ? "#FFE0A3"
+            : isNamedFoe ? "#FFCC80" : "#FFF";
           ctx.textAlign = "center";
           const name = e.name.length > 26 ? e.name.substring(0, 24) + "…" : e.name;
           // A dark halo keeps names readable over grass, sand and lava.
@@ -3753,7 +3986,9 @@ export const GameCanvas: React.FC<Props> = ({ state, setState, forceUpdate, onEn
           ctx.font = `bold ${Math.max(11, Math.round(12 * zoom))}px sans-serif`;
           ctx.fillStyle = getRelativeCombatLevelColor(e.combatLevel, state.player.combatLevel);
           ctx.textAlign = "center";
-          const yOffset = e.isNpc || e.isInteractiveObject ? 24 * zoom : 14 * zoom;
+          // Named foes stack two text lines (name + level), so lift the
+          // level higher to keep the two from overlapping.
+          const yOffset = isNamedFoe ? 34 * zoom : e.isNpc || e.isInteractiveObject ? 24 * zoom : 14 * zoom;
           ctx.shadowColor = "rgba(0,0,0,0.9)";
           ctx.shadowBlur = settings.videoQuality === "low" || settings.videoQuality === "medium" ? 0 : Math.max(2, Math.round(3 * zoom));
           const lvText = `Lv.${e.combatLevel}`;

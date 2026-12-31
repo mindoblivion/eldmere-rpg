@@ -163,6 +163,12 @@ const BOSS_ADVICE: Record<string, BossAdvice> = {
     weakness: "Magic — his weakest defence",
     tips: "Stay off marked Lava Vent tiles; keep food ready.",
   },
+  // Summon-only mini-boss (Slice 1): called with a Hearth Wisp Offering.
+  boss_hearth_wisp: {
+    advised: 8,
+    weakness: "Magic — it has low magic defence",
+    tips: "Step out of the flame; hit it between bursts.",
+  },
 };
 
 /** Zone aliases reuse an advice entry; Verza keeps the generic advice. */
