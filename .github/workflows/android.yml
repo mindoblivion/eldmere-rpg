@@ -5,6 +5,7 @@ name: Android bundle
 #   - a debug APK (always; throwaway debug key, for device QA)
 #   - a minified release APK for device QA (production key when configured; otherwise a disposable rehearsal key)
 #   - a signed release AAB for Google Play (only when all production signing secrets exist)
+# The signed release APK is also the Amazon Appstore (Fire OS) upload file.
 # Without production secrets the release APK is a throwaway-key rehearsal and the AAB is deleted.
 #
 # This workflow was lost from main after Dec 9 (only ci.yml remained), which
@@ -228,7 +229,7 @@ jobs:
           fi
           ls -la app/build/outputs/bundle/release/ app/build/outputs/apk/release/
 
-      - name: Verify release signatures and R8 WebView bridge
+      - name: Verify release signatures, APK packaging and R8 WebView bridge
         shell: bash
         env:
           EXPECTED_CERT: ${{ secrets.UPLOAD_CERT_SHA256 }}
@@ -256,6 +257,25 @@ jobs:
           else
             echo "AAB and APK use the disposable CI key; the AAB will be deleted and the APK is NOT FOR PLAY."
           fi
+          # Amazon Appstore (Fire OS) rules for the APK that goes to Amazon:
+          # zip-aligned, not debuggable, and no Google Play-only libraries
+          # (Fire OS has no Google Play services).
+          ZIPALIGN="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -n 1)"
+          test -x "$ZIPALIGN"
+          "$ZIPALIGN" -c 4 "$APK"
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 -type f | sort -V | tail -n 1)"
+          test -x "$AAPT2"
+          BADGING="$("$AAPT2" dump badging "$APK")"
+          printf '%s\n' "$BADGING" | grep -E '^(package|sdkVersion|targetSdkVersion|uses-feature)' || true
+          if printf '%s\n' "$BADGING" | grep -q 'application-debuggable'; then
+            echo "::error::The release APK is debuggable; Amazon Appstore and Google Play reject debuggable release builds."
+            exit 1
+          fi
+          if printf '%s\n' "$BADGING" | grep -qE 'com\.google\.android\.gms|com\.android\.vending|play-services'; then
+            echo "::error::The release APK declares Google Play-only components; Fire OS has no Google Play services."
+            exit 1
+          fi
+          echo "Release APK is zip-aligned, not debuggable, and free of Google Play-only libraries."
           bash scripts/verify-r8-mapping.sh
 
       - name: Remove throwaway-key AAB (never upload)
@@ -788,7 +808,7 @@ jobs:
         run: |
           if [ "$HAS_KEYSTORE" = "true" ]; then
             NAME="eldmere-release-aab-${VERSION_CODE}"
-            KIND="signed release AAB and release APK"
+            KIND="signed release AAB and release APK (Play and Amazon Appstore)"
           else
             NAME="eldmere-release-rehearsal-NOT-FOR-PLAY-${VERSION_CODE}"
             KIND="rehearsal release APK (not for Play)"

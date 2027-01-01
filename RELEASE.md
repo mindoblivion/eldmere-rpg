@@ -55,7 +55,10 @@ stands in its zone.
 the game data, English-only copy, no unshipped claim, no unverified
 device-screenshot claim, icon 512x512, feature graphic 1024x500, two screenshots,
 targetSdk 36, minSdk 24, landscape lock, no network permission, no native `.so`
-(so the 16 KB page rule does not apply), and game art under 1.5 MB.
+(so the 16 KB page rule does not apply), game art under 1.5 MB, and the Amazon
+Appstore checks: 114x114 small icon, alpha channel on both icons, three or more
+screenshots at Amazon-accepted sizes, Fire OS 6+ minSdk, targetSdk for Fire OS
+16, touchscreen-only device targeting and no Google Play-only libraries.
 
 ## Android bundle workflow
 
@@ -155,6 +158,23 @@ to an internal testing track, then open **Testing > Pre-launch report** and run
 it. Google installs the build on real phones and returns crashes, ANRs, warnings
 and screenshots. Read the screenshots first: they show the HUD at 640x360 and
 860x400 on hardware, which no browser here can prove.
+
+## Amazon Appstore (Fire OS) upload
+
+Amazon's Appstore now serves Fire OS devices only (Android-phone submissions
+closed 2025-08-20). The same signed app works on both stores:
+
+1. Run **Actions → Android bundle** on `main` with all four signing secrets.
+2. **Google Play:** upload the AAB from artifact `eldmere-release-aab-<code>`.
+3. **Amazon Appstore (Fire OS):** upload the signed APK (`app-release.apk`)
+   from the same artifact. The workflow checks that this APK is zip-aligned,
+   not debuggable, and has no Google Play-only libraries before upload.
+4. Form answers, icon sizes (512x512 and 114x114, both PNG with alpha),
+   screenshot sizes (3-10 at Amazon-accepted sizes) and Fire OS range
+   (Fire OS 6+, minSdk 24, targetSdk 36) are in `STORE_FORM.md`.
+5. Install the APK on a real Fire tablet (Fire OS 7 or 8) and run the same
+   steps as `DEVICE_TEST.md` before publishing. The workflow emulator is an
+   Android 34 image, not Fire OS.
 
 ## Play Console
 

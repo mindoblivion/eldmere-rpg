@@ -38,6 +38,13 @@ function pngSize(path: string): [number, number] | null {
   if (b.subarray(0, 8).toString("latin1") !== "\x89PNG\r\n\x1a\n") return null;
   return [b.readUInt32BE(16), b.readUInt32BE(20)];
 }
+// PNG IHDR colour type: 6 = RGBA (has an alpha channel), 2 = RGB.
+function pngColorType(path: string): number | null {
+  if (!existsSync(path)) return null;
+  const b = readFileSync(path);
+  if (b.subarray(0, 8).toString("latin1") !== "\x89PNG\r\n\x1a\n") return null;
+  return b[25];
+}
 
 // ---- Listing lengths. Google Play rejects a long title or short description.
 const title = LISTING.match(/^Title \((\d+)\/30\): (.+)$/m);
@@ -153,6 +160,47 @@ check("legacy backup rules exclude app data",
 check("Android 12+ extraction rules exclude cloud backup and device transfer",
   /android:dataExtractionRules="@xml\/data_extraction_rules"/.test(MANIFEST) &&
   existsSync(join(ROOT, "app", "src", "main", "res", "xml", "data_extraction_rules.xml")));
+
+// ---- Amazon Appstore (Fire OS tablets): the same app must also pass
+// Amazon's submission rules. Amazon closed its Android-phone Appstore on
+// 2025-08-20; the store now serves Fire OS devices. Fire OS 6+ is Android
+// 7.1 (API 25+), so minSdk 24 covers it; Fire OS 5 (API 22) is below minSdk.
+const appId = GRADLE.match(/applicationId\s*=\s*"([^"]+)"/)?.[1] ?? "";
+check("package id is Amazon-legal (reverse-DNS, no 'amazon')",
+  /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(appId) && !/amazon/i.test(appId), appId);
+check("minSdk 24 covers Fire OS 6+ (API 25)", Number(minSdk) <= 25, minSdk ?? "missing");
+check("targetSdk meets Amazon's Fire OS 16 minimum (API 36)",
+  Number(target) >= 36, target ?? "missing");
+check("manifest requires a touchscreen so non-touch Fire TV is filtered out",
+  /<uses-feature[^>]*android:name="android\.hardware\.touchscreen"[^>]*android:required="true"/.test(MANIFEST));
+const gmsDeps = GRADLE.split("\n").filter(l =>
+  /com\.google\.android\.gms|play-services|com\.android\.billingclient|com\.android\.vending/i.test(l));
+check("no Google Play-only libraries (Fire OS has no Google Play services)",
+  gmsDeps.length === 0, gmsDeps.join(" "));
+const googleRefs = MANIFEST.split("\n").filter(l =>
+  /com\.google|com\.amazon|play-services|android\.vending/i.test(l));
+check("manifest has no Google Play or Amazon package references",
+  googleRefs.length === 0, googleRefs.join(" "));
+const smallIcon = pngSize(join(ROOT, "store-assets", "store-icon-114.png"));
+check("Amazon small icon is 114x114",
+  !!smallIcon && smallIcon[0] === 114 && smallIcon[1] === 114,
+  smallIcon ? `${smallIcon[0]}x${smallIcon[1]}` : "missing");
+const largeIconColor = pngColorType(join(ROOT, "store-assets", "store-icon-512.png"));
+const smallIconColor = pngColorType(join(ROOT, "store-assets", "store-icon-114.png"));
+check("both store icons have an alpha channel (Amazon icon rule)",
+  largeIconColor === 6 && smallIconColor === 6,
+  `512 colour type ${largeIconColor}, 114 colour type ${smallIconColor}`);
+// Amazon accepts 3 to 10 screenshots at a fixed set of sizes. Only the real
+// 01-04 captures count: promo-* are compositions, capture-* are headless,
+// and legacy-860x400/ has the wrong aspect for both stores.
+const AMAZON_SHOT_SIZES = ["800x480", "1024x600", "1280x720", "1280x800", "1920x1080", "1920x1200", "2560x1600"];
+const amazonShots = shots.filter(f => /^0\d-/.test(f)).filter(f => {
+  const s = pngSize(join(shotDir, f));
+  return !!s && AMAZON_SHOT_SIZES.includes(`${s[0]}x${s[1]}`);
+});
+check("at least 3 listing screenshots use Amazon-accepted sizes",
+  amazonShots.length >= 3 && amazonShots.length <= 10,
+  `${amazonShots.length} accepted (need 3-10)`);
 
 // 16 KB page support only matters when the app ships native code.
 const nativeLibs: string[] = [];
