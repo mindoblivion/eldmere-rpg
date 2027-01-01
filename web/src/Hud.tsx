@@ -281,12 +281,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
   // so the chat can sit above it instead of under it.
   const tabbarRef = useRef<HTMLDivElement | null>(null);
   const [tabbarH, setTabbarH] = useState(50);
+  // Width of the bottom tab row (the last child of the tab bar). The phone
+  // chat pill must end before it: at 560-799px wide the pill used to sit
+  // under the first four tab buttons (smoke: "chat clear of the tab bar").
+  const [tabRowW, setTabRowW] = useState(334);
   useEffect(() => {
     const el = tabbarRef.current;
     if (!el) return;
     const measure = () => {
       const h = Math.round(el.getBoundingClientRect().height);
       setTabbarH(prev => (Math.abs(prev - h) > 1 ? h : prev));
+      const row = el.lastElementChild as HTMLElement | null;
+      const w = Math.round(row ? row.getBoundingClientRect().width : 0);
+      if (w > 0) setTabRowW(prev => (Math.abs(prev - w) > 1 ? w : prev));
     };
     measure();
     window.addEventListener("resize", measure);
@@ -1667,9 +1674,19 @@ export const Hud: React.FC<Props> = ({ state, setState, forceUpdate, activeTab, 
           title="Open chat"
           aria-label="Open chat"
           style={{
-            position: "absolute", left: "calc(196px + env(safe-area-inset-left))",
-            bottom: "calc(8px + env(safe-area-inset-bottom))", zIndex: 6,
-            maxWidth: "min(230px, calc(100vw - 210px))", minHeight: 44,
+            // Bottom-left corner is free on phones (the thumbstick sits
+            // above it). The pill ends 12px before the tab row on its right.
+            // When the row leaves less than 140px (portrait phones), the pill
+            // rides just above the tab bar instead.
+            position: "absolute", left: "calc(8px + env(safe-area-inset-left))",
+            bottom: vw - tabRowW - 26 >= 140
+              ? "calc(8px + env(safe-area-inset-bottom))"
+              : `calc(${tabbarH + 16}px + env(safe-area-inset-bottom))`,
+            zIndex: 6,
+            maxWidth: vw - tabRowW - 26 >= 140
+              ? `min(230px, calc(100vw - ${tabRowW + 26}px - env(safe-area-inset-left) - env(safe-area-inset-right)))`
+              : "min(230px, calc(100vw - 16px))",
+            minHeight: 44, boxSizing: "border-box",
             display: "flex", alignItems: "center", gap: 5,
             background: "rgba(14,21,17,0.92)", border: "1px solid #3d5546",
             borderRadius: 999, padding: "4px 12px", cursor: "pointer",
