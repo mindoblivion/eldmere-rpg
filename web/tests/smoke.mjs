@@ -201,7 +201,9 @@ try {
         };
         return {
           banner: pick("banner"), goal: pick("goal"), target: pick("target"),
-          toast: pick("toast"), chat: pick("chat"), tabbar: pick("tabbar"),
+          // Phone layouts start with the chat collapsed to a one-line pill
+          // (data-hud="chat-pill", tap to open). Either form is the chat.
+          toast: pick("toast"), chat: pick("chat") ?? pick("chat-pill"), tabbar: pick("tabbar"),
         };
       });
       const missing = Object.entries(boxes).filter(([, b]) => !b).map(([k]) => k);
