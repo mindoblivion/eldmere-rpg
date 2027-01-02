@@ -11,7 +11,8 @@ phone and one small phone. Write the result next to each line.
    <https://github.com/mindoblivion/eldmere-rpg/actions/workflows/android.yml>.
    Download the artifact from that run:
    - with all four signing secrets: `eldmere-release-aab-<code>` (production
-     signed AAB, release APK and R8 mapping); or
+     signed AAB for Google Play, signed release APK for the Amazon Appstore /
+     Fire tablets, and the R8 mapping); or
    - without them: `eldmere-release-rehearsal-NOT-FOR-PLAY-<code>` (disposable
      key, for a smoke test only; never upload it to Play).
    Artifacts expire after 14 days (rehearsal, debug) or 30 days (signed), so

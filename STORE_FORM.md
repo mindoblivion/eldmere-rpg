@@ -74,6 +74,50 @@ Skill count, if a form or page asks: 27 total = 24 skills + 3 oath skills
   policy's deletion sentence is broader than Delete save's behaviour
   (settings/error log remain) — proposed wording is in the audit file.
 
+## Amazon Appstore (Fire OS tablets) form answers
+
+Amazon closed its Android-phone Appstore on 2025-08-20; the store now serves
+Fire OS devices. Eldmere targets **Fire OS tablets** (touch), not Fire TV
+(no touchscreen). The manifest declares `android.hardware.touchscreen` as
+required, which keeps Fire TV out of device targeting. The game uses no
+Google Play services, so the same app runs on Fire OS.
+
+- **Binary:** the signed release **APK** (`app-release.apk`) inside
+  workflow artifact `eldmere-release-aab-<code>`. Amazon also accepts an AAB,
+  but the APK is the file the emulator smoke already installed and tested.
+  Amazon re-signs the APK with your account signature; the CI upload key
+  stays yours. Never upload an unsigned APK or a `NOT FOR PLAY` rehearsal APK.
+- **Fire OS support:** minSdk 24, targetSdk 36. Fire OS 6 (API 25),
+  Fire OS 7 (API 28), Fire OS 8 (API 30) and newer tablets can install it.
+  Fire OS 5 tablets (API 22) are below minSdk and are not supported.
+- **Google Play services:** none. No GMS, Play Billing, Firebase or ad SDKs.
+  The workflow fails if the release APK declares Play-only components.
+- **App details:** same title and description as `LISTING.md` (Amazon allows
+  a title up to 128 characters and a description up to 4000; both fit).
+  Category: Games > Role Playing. Price: Free. English only.
+- **Icons (required, PNG with alpha):** large 512x512 =
+  `store-assets/store-icon-512.png`; small 114x114 =
+  `store-assets/store-icon-114.png` (made by
+  `store-assets/generate_amazon_icons.py`).
+- **Screenshots (3 to 10 required):** Amazon accepts 800x480, 1024x600,
+  1280x720, 1280x800, 1920x1080, 1920x1200 or 2560x1600. Upload the four
+  real captures `store-assets/screenshots/01-title.png` to `04-market.png`
+  (1280x720). Never upload `promo-*` (compositions), `capture-*` (headless)
+  or `legacy-860x400/` (wrong aspect).
+- **Content rating:** same answers as Play: fantasy violence (monsters and
+  bosses), no blood detail, no ads, no gambling, no location, no user
+  interaction or user content.
+- **User data privacy:** answer **No** to "Does your app collect user data
+  or transfer user data to third-parties?" (same truth as Play Data Safety:
+  no accounts, no network permission, local saves only). If Amazon asks for
+  a privacy policy anyway, paste the same URL:
+  https://mindoblivion.github.io/game-privacy/eldmere/
+- **Devices:** after upload, check that Fire tablets are supported and
+  Fire TV is not.
+- **Not done yet:** one install and launch on a real Fire tablet (Fire OS 7
+  or 8) with the same checks as `DEVICE_TEST.md`. CI runs an Android emulator
+  only; the Amazon Appstore itself has not been tested from here.
+
 ## Release track
 
 1. Internal testing first. Install on one phone, run `DEVICE_TEST.md`.

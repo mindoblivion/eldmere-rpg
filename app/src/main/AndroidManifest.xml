@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- The game is played with touch only (joystick, tabs, dialogs).
+         Declaring the touchscreen as required filters out non-touch devices
+         such as Amazon Fire TV in the Amazon Appstore device targeting, and
+         TV devices without touch in Google Play. Phones and Fire tablets all
+         report this feature. -->
+    <uses-feature
+        android:name="android.hardware.touchscreen"
+        android:required="true" />
 
     <application
         android:allowBackup="false"

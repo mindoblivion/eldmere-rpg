@@ -7,7 +7,11 @@ filenames LISTING.md references); launcher mipmaps regenerated from the
 `eldmere-feature-1024x500.png` in the art working dir.
 
 ## Files
-- `store-icon-512.png` — 512×512 Play store icon (RGB, no alpha, no text).
+- `store-icon-512.png` — 512×512 store icon (RGBA PNG; alpha channel present
+  for Amazon's icon rule, art fully opaque, no text).
+- `store-icon-114.png` — 114×114 small icon required by the Amazon Appstore.
+  Run `python3 generate_amazon_icons.py` (Pillow) to rebuild both Amazon
+  icons from the 512 icon.
 - `feature-graphic-1024x500.png` — 1024×500 feature graphic / key art.
   Title text: "ELDMERE / THE NINTH OATH". It is key art, not a screenshot;
   it makes no gameplay claims.
